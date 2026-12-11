@@ -351,6 +351,8 @@ export class Komponente {
     const TST = { eingegangen: ['offen', '#9AA3B5'], wartet: ['wird gesendet', '#9AA3B5'], in_arbeit: ['in Arbeit', '#3B8BFF'], rueckfrage: ['Rückfrage', '#FFC72C'], eingebaut: ['eingebaut', '#4CC38A'], erledigt: ['erledigt', '#4CC38A'], abgelehnt: ['abgelehnt', '#E5484D'] };
     const tickets = this.app.ablauf.tickets().slice(0, 8).map(t => { const z = TST[t.status] || ['offen', '#9AA3B5']; const tage = Math.floor((Date.now() - t.erstellt) / 86400000); return { titel: t.titel, wann: tage <= 0 ? 'heute' : tage === 1 ? 'gestern' : 'vor ' + tage + ' Tagen', st: z[0], c: z[1] }; });
     const WT = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+    // Alles vor 1.0 und jede „-beta“-Version gilt als Beta (Paul 11.12.2026)
+    const istBetaVersion = (v) => /^0\./.test(v) || /-beta/.test(v);
     const clAlle = this.app.ablauf.changelog();
     const changelog = (st.logAlle ? clAlle : clAlle.slice(0, 30)).map(u => { const d = u.datum ? new Date(u.datum) : null; return [u.version, d ? d.toDateString() : '', u.titel, u.punkte, d]; });
     const tage = {};
@@ -363,7 +365,7 @@ export class Komponente {
     nachTag.forEach(g => {
       g.e.forEach(([version, datum, titel, punkte]) => {
         const neu = n === 0;
-        timeline.push({ isEntry: true, isDay: false, version, titel, punkte, neu, i: Math.min(n, 10), cls: 'l-tli' + (n === 0 ? ' last' : ''), dotCls: 'l-tldot' + (neu ? ' neu' : ''), vc: neu ? '#FFC72C' : '#3B8BFF' });
+        timeline.push({ isEntry: true, isDay: false, version, titel, punkte, neu, beta: istBetaVersion(version), i: Math.min(n, 10), cls: 'l-tli' + (n === 0 ? ' last' : ''), dotCls: 'l-tldot' + (neu ? ' neu' : ''), vc: neu ? '#FFC72C' : '#3B8BFF' });
         n++;
       });
       timeline.push({ isEntry: false, isDay: true, label: tage[g.d] || g.d, i: Math.min(n, 10) });

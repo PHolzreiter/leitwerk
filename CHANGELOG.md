@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.0.0 – LeitWerk 1.0 – die erste Vollversion
+- **Erste Vollversion:** Alles, was in den Betas bis Beta 86 dazugekommen ist, steckt jetzt auch in der normalen Version von LeitWerk.
+- **Von der Beta umsteigen:** Wer bisher „LeitWerk Beta“ gespielt hat, findet in der normalen Version beim ersten Start seine Einstellungen, Spielstände und Fälle aus der Beta wieder. Die bisherigen Daten der normalen Version werden vorher gesichert (Ordner „sicherung-vor-1.0“ im LeitWerk-Datenordner).
+- **Beta-Kennzeichnung:** Alle Versionen vor 1.0 waren Testversionen und tragen im Update-Verlauf jetzt das Schild „Beta“.
+- **Zwei Wege zu Updates:** Die normale Version bekommt nur noch fertige Vollversionen (1.0, 1.1, …). Die Beta bekommt jede neue Version – die Betas dazwischen (1.0.1-beta, 1.0.2-beta, …) und die Vollversionen.
+
 ## 0.116.0-beta.86 – Stimmen probegehört · leichte NÖ-Färbung
 - **Stimmen fest zugeordnet:** Welche Gemini-Stimme jung, mittel oder älter klingt, ist jetzt nach dem Probehören fest eingetragen – für alle Spieler gleich.
 - **Niederösterreichisch, aber nicht bei jedem:** Viele Anrufer reden mit leichter NÖ-Färbung („ned“, „is“, „a bissl“, „glei“, „daham“) – private Anrufer meistens, Pflegeheim, Arzt, Polizei und andere Stellen eher Hochdeutsch. Adresse, Namen und Zahlen bleiben klar verständlich. Nur mit Gemini als Anrufer-KI.

@@ -823,7 +823,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
                   <div class="{{c.cls}}" style="--i: {{c.i}};">
                     <span class="{{c.dotCls}}" aria-hidden="true"></span>
                     <div>
-                      <div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 13px; font-weight: 700; color: {{c.vc}};">{{c.version}}</span><sc-if value="{{c.neu}}" hint-placeholder-val="{{false}}"><span style="padding: 1px 7px; border-radius: 999px; background: #FFC72C; color: #111216; font-size: 10px; font-weight: 700;">NEU</span></sc-if></div>
+                      <div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 13px; font-weight: 700; color: {{c.vc}};">{{c.version}}</span><sc-if value="{{c.beta}}" hint-placeholder-val="{{false}}"><span class="l-beta" style="padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(154,163,181,0.5); color: #9AA3B5; font-size: 10px; font-weight: 700;">BETA</span></sc-if><sc-if value="{{c.neu}}" hint-placeholder-val="{{false}}"><span style="padding: 1px 7px; border-radius: 999px; background: #FFC72C; color: #111216; font-size: 10px; font-weight: 700;">NEU</span></sc-if></div>
                       <div style="font-size: 15px; font-weight: 600; margin-top: 2px;">{{c.titel}}</div>
                       <ul><sc-for list="{{c.punkte}}" as="p" hint-placeholder-count="2"><li>{{p}}</li></sc-for></ul>
                     </div>

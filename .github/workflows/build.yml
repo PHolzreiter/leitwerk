@@ -7,6 +7,9 @@ name: Build
 # Zweig „beta“: baut das eigene Programm „LeitWerk Beta“ (tauri.beta.conf.json) und veröffentlicht es als
 # Vorab-Release. Die normale Version prüft nur das neueste (nicht Vorab-)Release und bietet die Beta nie an;
 # die Beta prüft nur den Kanal „beta-kanal“.
+# Ab 1.0: Die Beta bekommt jede Version. Steht in tauri.beta.conf.json eine Vollversion (z. B. 1.1.0, ohne „-beta“),
+# kommen die Beta-Dateien dieser Version direkt in den Kanal „beta-kanal“ (das Release v1.1.0 gehört der normalen
+# Version und entsteht über „main“).
 on:
   push:
     # test-*: Probebau (z. B. neue Bibliotheken) – nur Zwischenkopien, nie ein Release
@@ -52,7 +55,14 @@ jobs:
           VERSION="$(jq -r .version src-tauri/tauri.conf.json)"
           if [ "$GITHUB_REF_NAME" = "beta" ]; then VERSION="$(jq -r .version src-tauri/tauri.beta.conf.json)"; fi
           case "$GITHUB_REF_NAME" in test-*) echo "Probebau ($GITHUB_REF_NAME) – ohne Release"; echo "neu=true" >> "$GITHUB_OUTPUT"; exit 0;; esac
-          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && gh release view "v$VERSION" --repo "$DOWNLOAD_REPO" >/dev/null 2>&1; then
+          if [ "$GITHUB_REF_NAME" = "beta" ] && [ "${VERSION#*-}" = "$VERSION" ]; then
+            # Vollversion für die Beta: schon gebaut, wenn ihre Beta-Dateien im Kanal liegen
+            if [ "${{ github.event_name }}" != "workflow_dispatch" ] && gh release view beta-kanal --repo "$DOWNLOAD_REPO" --json assets -q '.assets[].name' 2>/dev/null | grep -q "^LeitWerk-Beta_${VERSION}_"; then
+              echo "Vollversion $VERSION ist schon im Beta-Kanal – kein Bau nötig."; echo "neu=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "neu=true" >> "$GITHUB_OUTPUT"
+            fi
+          elif [ "${{ github.event_name }}" != "workflow_dispatch" ] && gh release view "v$VERSION" --repo "$DOWNLOAD_REPO" >/dev/null 2>&1; then
             echo "Version $VERSION ist schon veröffentlicht – kein Bau nötig."
             echo "neu=false" >> "$GITHUB_OUTPUT"
           else
@@ -413,8 +423,9 @@ jobs:
         run: |
           VERSION="$(jq -r .version src-tauri/tauri.beta.conf.json)"
           TAG="v$VERSION"
-          case "$VERSION" in *-beta*) ;; *) echo "::error::Beta-Version muss „-beta“ enthalten ($VERSION)"; exit 1;; esac
-          if gh release view "$TAG" --repo "$DOWNLOAD_REPO" >/dev/null 2>&1; then
+          # Vollversion (ohne „-beta“): Dateien direkt in den Kanal, kein eigenes Release (v$VERSION gehört der normalen Version)
+          VOLL=""; case "$VERSION" in *-beta*) ;; *-*) echo "::error::Unbekannte Version $VERSION"; exit 1;; *) VOLL=1; TAG="beta-kanal";; esac
+          if [ -z "$VOLL" ] && gh release view "$TAG" --repo "$DOWNLOAD_REPO" >/dev/null 2>&1; then
             echo "Version $VERSION ist schon veröffentlicht – nichts zu tun."
             exit 0
           fi
@@ -434,13 +445,16 @@ jobs:
                "darwin-aarch64": {signature: $macsig, url: $macurl},
                "windows-x86_64": {signature: $winsig, url: $winurl}}}' > latest.json
           cat latest.json
-          gh release create "$TAG" --repo "$DOWNLOAD_REPO" --title "LeitWerk $VERSION" \
-            --notes-file notes.md --prerelease --latest=false \
-            "$MAC" "$WIN" "$DMG"
-          # Kanal: ein festes Vorab-Release, dessen latest.json bei jeder Beta ersetzt wird
+          if [ -z "$VOLL" ]; then
+            gh release create "$TAG" --repo "$DOWNLOAD_REPO" --title "LeitWerk $VERSION" \
+              --notes-file notes.md --prerelease --latest=false \
+              "$MAC" "$WIN" "$DMG"
+          fi
+          # Kanal: ein festes Vorab-Release, dessen latest.json bei jeder Version ersetzt wird
           if ! gh release view beta-kanal --repo "$DOWNLOAD_REPO" >/dev/null 2>&1; then
             gh release create beta-kanal --repo "$DOWNLOAD_REPO" --title "Beta-Kanal (nur für LeitWerk Beta)" \
               --notes "Update-Datei für das Programm LeitWerk Beta. Die normale Version verwendet diesen Kanal nicht." \
               --prerelease --latest=false --target "$GITHUB_SHA"
           fi
+          [ -n "$VOLL" ] && gh release upload beta-kanal "$MAC" "$WIN" "$DMG" --repo "$DOWNLOAD_REPO" --clobber
           gh release upload beta-kanal latest.json --repo "$DOWNLOAD_REPO" --clobber

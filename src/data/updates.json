@@ -1,5 +1,16 @@
 [
  {
+  "version": "1.0.0",
+  "datum": "2026-12-11",
+  "titel": "LeitWerk 1.0 – die erste Vollversion",
+  "punkte": [
+   "Alles aus den Betas bis Beta 86 ist jetzt in der normalen Version",
+   "Wer bisher die Beta gespielt hat: Einstellungen, Spielstände und Fälle werden beim ersten Start einmalig übernommen",
+   "Alle Versionen vor 1.0 sind im Update-Verlauf als Beta gekennzeichnet",
+   "Die normale Version bekommt nur noch Vollversionen, die Beta bekommt jede neue Version"
+  ]
+ },
+ {
   "version": "0.116.0-beta.86",
   "datum": "2026-11-27",
   "titel": "Stimmen probegehört · leichte NÖ-Färbung",

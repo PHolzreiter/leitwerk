@@ -17,6 +17,9 @@ export interface UpdateEintrag {
 
 export const UPDATES = updates as UpdateEintrag[];
 
+/** Beta-Versionen: alles vor 1.0 und jede Version mit „-beta“ (Vollversionen ab 1.0 ohne Zusatz) */
+export const istBetaVersion = (v: string): boolean => /^0\./.test(v) || /-beta/.test(v);
+
 function punktHtml(p: FortschrittPunkt): string {
   const pz = Math.round(p.prozent);
   return `<div class="fs-punkt" data-id="${esc(p.id)}">
@@ -67,7 +70,7 @@ export function changelogOeffnen(): void {
       ? l
           .map(
             (u, i) => `<article class="cl-eintrag${i === 0 && !q ? " neu" : ""}">
-          <header><span class="cl-version">v${esc(u.version)}</span><h3>${esc(u.titel)}</h3><span class="cl-datum">${esc(datumText(u.datum))}</span></header>
+          <header><span class="cl-version">v${esc(u.version)}</span>${istBetaVersion(u.version) ? `<span class="cl-beta">Beta</span>` : ""}<h3>${esc(u.titel)}</h3><span class="cl-datum">${esc(datumText(u.datum))}</span></header>
           <ul>${u.punkte.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>
         </article>`,
           )
