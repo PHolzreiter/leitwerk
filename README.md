@@ -36,6 +36,63 @@ Du sitzt am Platz einer Rettungsleitstelle in Niederösterreich:
 - **Selbst fliegen:** Als Pilot den Notarzthubschrauber in **Microsoft Flight Simulator 2024** oder **X-Plane 12** fliegen, mit Tablet- und Handy-Ansicht.
 - **Dein eigenes Abfrageschema:** Eigene Codelisten und Namen lädst du selbst hoch (Einstellungen › Eigene Dateien). Beispieldateien zum Herunterladen sind dabei.
 
+## So sieht LeitWerk aus
+
+<p align="center">
+  <img src="docs/bilder/arbeitsplatz.jpg" width="900" alt="Der Arbeitsplatz mit Einsatzliste, Einsatz, Karte, Fahrzeugen und Funk">
+  <br><sub><b>Dein Arbeitsplatz</b> – alle Fenster frei anordnen, auf mehrere Bildschirme verteilen</sub>
+</p>
+
+### Notrufe annehmen und abfragen
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/bilder/telefon-anrufe.jpg" alt="Klingelnde Notrufe"></td>
+    <td width="50%"><img src="docs/bilder/telefon-abfrage.jpg" alt="Notrufabfrage im Gespräch"></td>
+  </tr>
+  <tr>
+    <td><sub>Mehrere Notrufe gleichzeitig – mit Leertaste abheben</sub></td>
+    <td><sub>Abfrage Schritt für Schritt, das Gespräch läuft mit</sub></td>
+  </tr>
+</table>
+
+### Einsätze und Fahrzeuge
+
+<p align="center">
+  <img src="docs/bilder/einsatz.jpg" width="900" alt="Ein Einsatz mit freien Fahrzeugen in der Nähe">
+  <br><sub><b>Einsatz anlegen</b> – Ort, Code, Partner wie Polizei oder Feuerwehr, die nächsten freien Fahrzeuge mit Fahrzeit</sub>
+</p>
+
+<p align="center">
+  <img src="docs/bilder/einsatzliste.jpg" width="900" alt="Einsatzliste mit laufenden Notfällen">
+  <br><sub><b>Einsatzliste</b> – alle Notfälle, Krankentransporte und Überstellungen auf einen Blick</sub>
+</p>
+
+<p align="center">
+  <img src="docs/bilder/fahrzeuge.jpg" width="900" alt="Liste der Fahrzeuge im Einsatz">
+  <br><sub><b>Fahrzeuge</b> – Status, Fahrtziel und Ankunftszeit jedes Fahrzeugs</sub>
+</p>
+
+### Karte von ganz Niederösterreich
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/bilder/karte.jpg" alt="Karte in 2D mit einem Rettungswagen auf Anfahrt"></td>
+    <td width="50%"><img src="docs/bilder/karte-3d.jpg" alt="3D-Karte mit Gelände und Satellitenbild"></td>
+  </tr>
+  <tr>
+    <td><sub>2D-Karte: Fahrzeuge fahren live mit, ein Klick zeigt Auftrag, Ziel und Besatzung</sub></td>
+    <td><sub>3D mit Gelände und Satellitenbild</sub></td>
+  </tr>
+</table>
+
+### Funk
+
+<p align="center">
+  <img src="docs/bilder/funk.jpg" width="700" alt="Das Funkgerät">
+  <br><sub><b>Funkgerät</b> – Statusmeldungen und Sprechfunk mit den Fahrzeugen, mit Sprechtaste (PTT)</sub>
+</p>
+
 ## Herunterladen und installieren
 
 | | Was du brauchst |
