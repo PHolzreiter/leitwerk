@@ -10,11 +10,14 @@
  *   POST /api/status             → Stand eigener Tickets {tickets: [{nr, geheim}]}
  *   GET  /api/fortschritt        → Entwicklungsfortschritt (In Arbeit / Geplant, mit Prozent)
  *
+ * Art „frage“ kommt von der Website (Fragen und Antworten): Text und E-Mail für die Antwort sind Pflicht, keine Anhänge.
+ * Paul antwortet aus seinem eigenen Mail-Programm; 30 Tage nach „erledigt“/„abgelehnt“ wird die Adresse gelöscht.
+ *
  * Alles liegt in EINEM Durable Object (SQLite). Die Admin-Seite (Worker „tickets-admin“) benutzt es über RPC.
  */
 import { DurableObject } from "cloudflare:workers";
 
-export const ARTEN = ["dienststelle", "fahrzeug", "poi", "krankenhaus", "vorschlag", "hilfe", "idee", "hubschrauber", "fehler"];
+export const ARTEN = ["dienststelle", "fahrzeug", "poi", "krankenhaus", "vorschlag", "hilfe", "idee", "hubschrauber", "fehler", "frage"];
 export const STATUS = ["eingegangen", "in_arbeit", "rueckfrage", "eingebaut", "erledigt", "abgelehnt"];
 export const GRENZEN = {
   titel: 200,
@@ -27,6 +30,9 @@ export const GRENZEN = {
   gesamtBytes: 5_000_000,
   proStunde: 20,
 };
+/** Fragen von der Website */
+export const FRAGE = { text: 2000, loeschTage: 30 };
+export const EMAIL = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]{2,}$/;
 /** Fehlerberichte bringen Bericht, Protokoll, Funk-Aufnahmen und Bilder mit – dafür größere Grenzen */
 export const GRENZEN_FEHLER = { anhaenge: 16, dateiBytes: 3_000_000, gesamtBytes: 14_000_000 };
 /** Textdateien (als Text) und Bilder/Aufnahmen (als Base64) */
@@ -192,6 +198,15 @@ export class TicketStore extends DurableObject {
     if (!ARTEN.includes(art)) return { fehler: "Unbekannte Art" };
     const titel = text(b.titel, GRENZEN.titel);
     if (!titel) return { fehler: "Titel fehlt" };
+    if (art === "frage") {
+      if (b.falle) return { fehler: "Ungültiges Ticket" };                    // unsichtbares Feld: nur Bots füllen es aus
+      const t = text(b.text, FRAGE.text + 1);
+      if (!t) return { fehler: "Bitte schreib deine Frage" };
+      if (t.length > FRAGE.text) return { fehler: `Die Frage ist länger als ${FRAGE.text} Zeichen` };
+      if (!EMAIL.test(text(b.kontakt, GRENZEN.kontakt))) return { fehler: "Bitte gib eine gültige E-Mail-Adresse an" };
+      if (Array.isArray(b.anhaenge) && b.anhaenge.length) return { fehler: "Fragen haben keine Anhänge" };
+      if (b.daten !== undefined && b.daten !== null) return { fehler: "Ungültiges Ticket" };
+    }
     // Grenze je Stunde
     this.sql.exec(`DELETE FROM rate WHERE zeit < ?`, jetzt - 3_600_000);
     const n = this.sql.exec(`SELECT COUNT(*) AS n FROM rate WHERE ip = ?`, ipHash).one().n;
@@ -255,6 +270,7 @@ export class TicketStore extends DurableObject {
   // ---------------------------------------------------------------- Admin (nur über den Worker „tickets-admin“)
 
   liste(filter = {}) {
+    this.aufraeumen();
     const w = [];
     const p = [];
     if (filter.status) {
@@ -274,6 +290,19 @@ export class TicketStore extends DurableObject {
       )
       .toArray();
     return rows;
+  }
+
+  /** E-Mail-Adressen beantworteter Fragen nach FRAGE.loeschTage Tagen löschen */
+  aufraeumen() {
+    this.sql.exec(
+      `UPDATE tickets SET kontakt = '' WHERE art = 'frage' AND kontakt <> '' AND status IN ('erledigt', 'abgelehnt') AND geaendert < ?`,
+      Date.now() - FRAGE.loeschTage * 86_400_000,
+    );
+  }
+
+  /** Anzahl offener Fragen (für den Reiter „Fragen“) */
+  offeneFragen() {
+    return this.sql.exec(`SELECT COUNT(*) AS n FROM tickets WHERE art = 'frage' AND status NOT IN ('erledigt', 'abgelehnt')`).one().n;
   }
 
   ticket(nr) {

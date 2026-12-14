@@ -135,6 +135,39 @@ check(r.status === 200 && (await r.json()).nr > 0, "Idee/Wunsch als Ticket");
 r = await mitPw("/");
 check((await r.text()).includes("Entwicklungsfortschritt"), "Admin-Seite hat den Reiter Entwicklungsfortschritt");
 
+// Fragen von der Website
+const frage = { art: "frage", titel: "Frage von der Website", text: "Läuft LeitWerk auch auf einem MacBook Air?", kontakt: "spieler@example.com" };
+r = await oeffentlich.fetch(anfrage("/api/tickets", { method: "POST", body: frage, ip: "6.6.6.6", headers: { origin: "https://leitwerk.org" } }), env);
+j = await r.json();
+check(r.status === 200 && j.nr > 0 && r.headers.get("access-control-allow-origin") === "*", `Frage als Ticket #${j.nr} (CORS für die Website)`);
+const frageNr = j.nr;
+await fehlt({ ...frage, kontakt: "" }, "Frage ohne E-Mail");
+await fehlt({ ...frage, kontakt: "keine-mail" }, "Frage mit ungültiger E-Mail");
+await fehlt({ ...frage, text: "  " }, "Frage ohne Text");
+await fehlt({ ...frage, text: "x".repeat(2001) }, "Frage länger als 2000 Zeichen");
+await fehlt({ ...frage, falle: "http://spam" }, "Frage mit ausgefülltem Fangfeld");
+await fehlt({ ...frage, anhaenge: [{ name: "a.txt", inhalt: "x" }] }, "Frage mit Anhang");
+r = await mitPw("/api/fragen/anzahl");
+check((await r.json()).offen === 1, "eine offene Frage gezählt");
+r = await mitPw("/api/tickets?art=frage");
+j = await r.json();
+check(j.length === 1 && j[0].nr === frageNr && j[0].kontakt === "spieler@example.com", "Admin-Liste nur Fragen, mit E-Mail");
+r = await mitPw(`/api/tickets/${frageNr}`, { method: "PATCH", body: { status: "erledigt", antwort: "Ja, ab M1." } });
+check((await r.json()).ok, "Frage als beantwortet markiert");
+r = await mitPw("/api/fragen/anzahl");
+check((await r.json()).offen === 0, "beantwortete Frage zählt nicht mehr");
+store.sql.exec(`UPDATE tickets SET geaendert = ? WHERE nr = ?`, Date.now() - 31 * 86_400_000, frageNr);
+r = await mitPw(`/api/tickets/${frageNr}`);
+check((await r.json()).kontakt === "spieler@example.com", "E-Mail bleibt bis zum Aufräumen");
+await mitPw("/api/tickets?art=frage");
+r = await mitPw(`/api/tickets/${frageNr}`);
+j = await r.json();
+check(j.kontakt === "" && j.text.includes("MacBook"), "E-Mail 30 Tage nach der Antwort gelöscht, Frage bleibt");
+r = await mitPw("/api/tickets/1");
+check((await r.json()).kontakt === "Max", "Kontakt anderer Tickets bleibt");
+r = await mitPw("/");
+{ const html = await r.text(); check(html.includes('data-tab="fragen"') && html.includes("mailto:"), "Admin-Seite hat den Reiter Fragen mit Antwort im Mail-Programm"); }
+
 // Access-Token prüfen (mit eigenem Schlüssel)
 const kp = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
 const jwk = { ...(await crypto.subtle.exportKey("jwk", kp.publicKey)), kid: "k1" };

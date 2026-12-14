@@ -11,6 +11,7 @@
  *   PATCH /api/tickets/:nr       {status?, version?, antwort?}
  *   DELETE /api/tickets/:nr
  *   GET   /api/tickets/:nr/anhang?name=
+ *   GET   /api/fragen/anzahl     offene Fragen von der Website (Reiter „Fragen“)
  *   GET   /api/hilfe             (alle, auch abgeschaltete)
  *   PUT   /api/hilfe             [{id, titel, text, art, aktiv}]
  *   GET   /api/fortschritt       (alle, auch ausgeblendete)
@@ -111,6 +112,7 @@ export default {
     }
     if (m && request.method === "PATCH") return json(await store.setze(Number(m[1]), await request.json()));
     if (m && request.method === "DELETE") return json(await store.loesche(Number(m[1])));
+    if (url.pathname === "/api/fragen/anzahl" && request.method === "GET") return json({ offen: await store.offeneFragen() });
     if (url.pathname === "/api/hilfe" && request.method === "GET") return json(await store.hilfe(true));
     if (url.pathname === "/api/hilfe" && request.method === "PUT") return json(await store.hilfeSpeichern(await request.json()));
     if (url.pathname === "/api/fortschritt" && request.method === "GET") return json(await store.fortschritt(true));
@@ -128,7 +130,7 @@ header{display:flex;gap:12px;align-items:center;padding:14px 20px;border-bottom:
 h1{font-size:18px;margin:0 12px 0 0}button,select,input,textarea{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
 button{cursor:pointer}button.primaer{background:var(--blau);border-color:var(--blau)}.tab.an{border-color:var(--blau)}
 main{display:grid;grid-template-columns:minmax(320px,1fr) 2fr;gap:0;height:calc(100vh - 58px)}
-#liste{overflow:auto;border-right:1px solid var(--line)}#detail{overflow:auto;padding:16px 20px}
+#liste,#fListe{overflow:auto;border-right:1px solid var(--line)}#detail,#fDetail{overflow:auto;padding:16px 20px}
 .zeile{padding:10px 16px;border-bottom:1px solid var(--line);cursor:pointer}.zeile:hover,.zeile.an{background:var(--panel)}
 .zeile b{font-variant-numeric:tabular-nums}.dim{color:var(--dim);font-size:12px}
 .st{font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid currentColor;margin-left:6px}
@@ -137,14 +139,17 @@ pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;paddi
 .feld{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}textarea{width:100%;min-height:70px}
 .fs-z{display:grid;grid-template-columns:24px 1fr 2fr 110px 120px 54px 30px;gap:6px;margin-bottom:6px;align-items:start}.fs-z input[type=range]{width:100%}.fs-z .pz{font-variant-numeric:tabular-nums;font-size:12px;color:var(--dim)}
 .hilfe-z{display:grid;grid-template-columns:24px 1fr 2fr 110px 60px 30px;gap:6px;margin-bottom:6px;align-items:start}
-@media(max-width:800px){main{grid-template-columns:1fr;height:auto}#liste{max-height:45vh}}
+.zahl{display:inline-block;min-width:18px;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--rot);color:#fff;font-size:11px;line-height:18px;text-align:center}.zahl:empty{display:none}
+.frage-text{font-size:15px;white-space:pre-wrap;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+@media(max-width:800px){main{grid-template-columns:1fr;height:auto}#liste,#fListe{max-height:45vh}}
 </style></head><body>
 <header><h1>LeitWerk Tickets</h1>
-<button class="tab an" data-tab="tickets">Tickets</button><button class="tab" data-tab="hilfe">„Deine Hilfe wird gebraucht“</button><button class="tab" data-tab="fortschritt">Entwicklungsfortschritt</button>
+<button class="tab an" data-tab="tickets">Tickets</button><button class="tab" data-tab="fragen">Fragen<span class="zahl" id="fZahl"></span></button><button class="tab" data-tab="hilfe">„Deine Hilfe wird gebraucht“</button><button class="tab" data-tab="fortschritt">Entwicklungsfortschritt</button>
 <select id="fStatus"><option value="">alle Stände</option><option>eingegangen</option><option value="in_arbeit">in Arbeit</option><option value="rueckfrage">Rückfrage</option><option>eingebaut</option><option>erledigt</option><option>abgelehnt</option></select>
-<select id="fArt"><option value="">alle Arten</option><option>dienststelle</option><option>fahrzeug</option><option>poi</option><option>krankenhaus</option><option>vorschlag</option><option>hilfe</option><option value="idee">Idee/Wunsch</option><option value="hubschrauber">Hubschrauber-Wunsch</option><option value="fehler">Fehler</option></select>
+<select id="fArt"><option value="">alle Arten</option><option>dienststelle</option><option>fahrzeug</option><option>poi</option><option>krankenhaus</option><option>vorschlag</option><option>hilfe</option><option value="idee">Idee/Wunsch</option><option value="hubschrauber">Hubschrauber-Wunsch</option><option value="fehler">Fehler</option><option value="frage">Frage (Website)</option></select>
 <button id="csvAlle">Importdaten der Liste herunterladen</button></header>
 <main id="tickets"><div id="liste"></div><div id="detail"><p class="dim">Ticket links auswählen.</p></div></main>
+<main id="fragen" hidden><div id="fListe"></div><div id="fDetail"><p class="dim">Frage links auswählen. Fragen kommen von der Website (Fragen und Antworten). Du antwortest aus deinem Mail-Programm; 30 Tage nach „beantwortet“ wird die E-Mail-Adresse automatisch gelöscht.</p></div></main>
 <section id="hilfe" hidden style="padding:16px 20px"><p class="dim">Diese Punkte sehen alle in LeitWerk auf der Startseite. Haken weg = ausgeblendet.</p><div id="hl"></div>
 <button id="hNeu">+ Punkt</button> <button class="primaer" id="hSpeichern">Speichern</button> <span id="hInfo" class="dim"></span></section>
 <section id="fortschritt" hidden style="padding:16px 20px"><p class="dim">Diese Liste sehen alle in LeitWerk unter „Entwicklungsfortschritt“ – Änderungen gelten sofort. Haken weg = ausgeblendet; ↑↓ ändert die Reihenfolge.</p><div id="fl"></div>
@@ -173,6 +178,27 @@ $("#liste").onclick=e=>{const z=e.target.closest(".zeile");if(z)zeigen(Number(z.
 $("#fStatus").onchange=laden;$("#fArt").onchange=laden;
 $("#csvAlle").onclick=async()=>{const teile={};for(const t of liste){const x=await (await fetch("/api/tickets/"+t.nr)).json();if(!x.import_csv)continue;const [kopf,...rest]=x.import_csv.split("\\n");(teile[kopf]??=[]).push(...rest.filter(Boolean));}
 const k=Object.keys(teile);if(!k.length)return alert("Keine Importdaten in der Liste.");k.forEach((kopf,i)=>speichernDatei("tickets-import-"+(i+1)+".csv",[kopf,...teile[kopf]].join("\\n")));};
+let fragen=[],fAktiv=null,fZeigeAlle=false;
+async function fZahl(){try{const r=await (await fetch("/api/fragen/anzahl")).json();$("#fZahl").textContent=r.offen||"";}catch{}}
+async function fragenLaden(){const alle=await (await fetch("/api/tickets?art=frage")).json();fragen=fZeigeAlle?alle:alle.filter(t=>t.status!=="erledigt"&&t.status!=="abgelehnt");
+$("#fListe").innerHTML='<div class="feld" style="padding:10px 16px;margin:0;border-bottom:1px solid var(--line)"><label class="dim"><input type="checkbox" id="fAlle"'+(fZeigeAlle?' checked':'')+'> auch beantwortete zeigen</label></div>'+(fragen.map(t=>'<div class="zeile'+(t.nr===fAktiv?' an':'')+'" data-nr="'+t.nr+'"><b>#'+t.nr+'</b> '+esc(t.titel)+'<span class="st st-'+t.status+'">'+(t.status==="erledigt"?"beantwortet":esc(STAND[t.status]??t.status))+'</span><div class="dim">'+d(t.erstellt)+(t.kontakt?' · '+esc(t.kontakt):'')+'</div></div>').join("")||'<p class="dim" style="padding:16px">Keine offenen Fragen.</p>');
+$("#fAlle").onchange=e=>{fZeigeAlle=e.target.checked;fragenLaden();};fZahl();}
+async function frageZeigen(nr){fAktiv=nr;document.querySelectorAll("#fListe .zeile").forEach(z=>z.classList.toggle("an",Number(z.dataset.nr)===nr));
+const t=await (await fetch("/api/tickets/"+nr)).json();
+$("#fDetail").innerHTML='<h2>Frage #'+t.nr+'</h2><div class="dim">eingegangen '+d(t.erstellt)+' · '+(t.status==="erledigt"?"beantwortet":esc(STAND[t.status]??t.status))+'</div>'+
+'<h3>Frage</h3><div class="frage-text">'+esc(t.text)+'</div>'+
+'<h3>Antwort an</h3><p>'+(t.kontakt?'<b>'+esc(t.kontakt)+'</b>':'<span class="dim">E-Mail-Adresse bereits gelöscht</span>')+'</p>'+
+'<textarea id="fAntwort" style="min-height:160px" placeholder="Deine Antwort – sie wird ins Mail-Programm übernommen">'+esc(t.antwort??"")+'</textarea>'+
+'<div class="feld"><button class="primaer" id="fMail"'+(t.kontakt?'':' disabled')+'>Im Mail-Programm antworten</button><button id="fFertig">Als beantwortet markieren</button><button id="fAbl">Ablehnen</button><button id="fLoeschen">Löschen</button><span id="fInfo" class="dim"></span></div>'+
+'<p class="dim">„Im Mail-Programm antworten“ öffnet eine neue Mail mit Betreff, deiner Antwort und der Frage als Zitat. Nach dem Senden auf „Als beantwortet markieren“ klicken.</p>';
+const speichern=async(status)=>{await fetch("/api/tickets/"+t.nr,{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify(status?{status,antwort:$("#fAntwort").value}:{antwort:$("#fAntwort").value})});};
+$("#fMail").onclick=async()=>{await speichern();const zitat=String(t.text||"").split("\\n").map(z=>"> "+z).join("\\n");
+const body=$("#fAntwort").value+"\\n\\n—\\nDeine Frage vom "+new Date(t.erstellt).toLocaleDateString("de-AT")+":\\n"+zitat;
+location.href="mailto:"+encodeURIComponent(t.kontakt)+"?subject="+encodeURIComponent("Deine Frage zu LeitWerk (#"+t.nr+")")+"&body="+encodeURIComponent(body);$("#fInfo").textContent="Mail-Programm geöffnet – nach dem Senden als beantwortet markieren";};
+$("#fFertig").onclick=async()=>{await speichern("erledigt");$("#fInfo").textContent="beantwortet";fragenLaden();};
+$("#fAbl").onclick=async()=>{await speichern("abgelehnt");$("#fInfo").textContent="abgelehnt";fragenLaden();};
+$("#fLoeschen").onclick=async()=>{if(!confirm("Frage #"+t.nr+" wirklich löschen?"))return;await fetch("/api/tickets/"+t.nr,{method:"DELETE"});$("#fDetail").innerHTML="";fragenLaden();};}
+$("#fListe").onclick=e=>{const z=e.target.closest(".zeile");if(z)frageZeigen(Number(z.dataset.nr));};
 let hl=[];async function hilfeLaden(){hl=await (await fetch("/api/hilfe")).json();hilfeZeigen();}
 function hilfeZeigen(){$("#hl").innerHTML='<div class="hilfe-z dim"><span>an</span><span>Titel</span><span>Text</span><span>Art</span><span>Reihe</span><span></span></div>'+hl.map((p,i)=>'<div class="hilfe-z" data-i="'+i+'"><input type="checkbox" data-f="aktiv"'+(p.aktiv?' checked':'')+'><input data-f="titel" value="'+esc(p.titel)+'"><textarea data-f="text">'+esc(p.text)+'</textarea><select data-f="art">'+["fahrzeug","dienststelle","poi","krankenhaus","vorschlag"].map(a=>'<option'+(a===p.art?' selected':'')+'>'+a+'</option>').join("")+'</select><span>'+(i+1)+'</span><button data-weg>✕</button></div>').join("");}
 $("#hl").oninput=e=>{const z=e.target.closest(".hilfe-z");if(!z)return;const p=hl[Number(z.dataset.i)];const f=e.target.dataset.f;p[f]=f==="aktiv"?e.target.checked:e.target.value;};
@@ -186,6 +212,6 @@ $("#fl").oninput=e=>{const z=e.target.closest(".fs-z");if(!z)return;const p=fl[N
 $("#fl").onclick=e=>{const z=e.target.closest(".fs-z");if(!z)return;const i=Number(z.dataset.i);if(e.target.dataset.weg!==undefined)fl.splice(i,1);else if(e.target.dataset.hoch!==undefined&&i>0)fl.splice(i-1,0,fl.splice(i,1)[0]);else if(e.target.dataset.runter!==undefined&&i<fl.length-1)fl.splice(i+1,0,fl.splice(i,1)[0]);else return;fsZeigen();};
 $("#fNeu").onclick=()=>{fl.push({id:"f"+Date.now(),titel:"",text:"",stand:"geplant",prozent:0,aktiv:true});fsZeigen();};
 $("#fSpeichern").onclick=async()=>{const r=await (await fetch("/api/fortschritt",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify(fl)})).json();fl=r.punkte??fl;fsZeigen();$("#fInfo").textContent="gespeichert";};
-document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("an",x===b));const t=b.dataset.tab;$("#tickets").hidden=t!=="tickets";$("#hilfe").hidden=t!=="hilfe";$("#fortschritt").hidden=t!=="fortschritt";const nt=t!=="tickets";$("#fStatus").hidden=nt;$("#fArt").hidden=nt;$("#csvAlle").hidden=nt;if(t==="hilfe")hilfeLaden();if(t==="fortschritt")fsLaden();});
-laden();
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("an",x===b));const t=b.dataset.tab;$("#tickets").hidden=t!=="tickets";$("#fragen").hidden=t!=="fragen";if(t==="fragen")fragenLaden();$("#hilfe").hidden=t!=="hilfe";$("#fortschritt").hidden=t!=="fortschritt";const nt=t!=="tickets";$("#fStatus").hidden=nt;$("#fArt").hidden=nt;$("#csvAlle").hidden=nt;if(t==="hilfe")hilfeLaden();if(t==="fortschritt")fsLaden();});
+laden();fZahl();setInterval(fZahl,120000);
 </script></body></html>`;
