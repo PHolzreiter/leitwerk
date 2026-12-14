@@ -130,7 +130,8 @@ jobs:
       matrix:
         include:
           - name: macos
-            runner: macos-15
+            # 14.12.2026: macos-15 bekam für das Programm dreimal keinen Rechner (nach 15 min abgebrochen) – macos-14 ist auch Apple Silicon
+            runner: macos-14
             bundles: app,dmg
             xp: mac_x64
           - name: windows
