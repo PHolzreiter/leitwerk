@@ -18,6 +18,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["freizeit", "wohnung", "garten"],
     stelle: ["[ort=freizeit] am Spielplatz bei der Rutsche", "[ort=wohnung] im Wohnzimmer", "[ort=garten] im Garten"],
     anrufer: ["eltern"],
+    hintergrund: ["p:kind_weint?"],
     geschehen: [
       "{P} ist {von der Rutsche gefallen|gegen die Tischkante gelaufen|über einen Stein gestolpert} und hat sich die Stirn angehaut.",
       "Jetzt hat {er} eine Platzwunde über der Augenbraue, die stark blutet, wie das am Kopf halt so ist.",
@@ -42,6 +43,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "strasse", "geschaeft"],
     stelle: ["[ort=wohnung] im Vorzimmer", "[ort=strasse] am Gehsteig", "[ort=geschaeft] im Geschäft"],
     anrufer: ["eltern"],
+    hintergrund: ["p:kind_weint?"],
     geschehen: [
       "Du hast {P} an der Hand hochgezogen, weil {er} sich hinwerfen wollte, da hat es geknackst.",
       "Seitdem lässt {er} den Arm hängen, bewegt ihn nicht und weint, wenn man ihn angreift.",
@@ -65,6 +67,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus", "lokal"],
     stelle: ["[ort=wohnung|haus] in der Küche", "[ort=lokal] in der Küche vom Gasthaus"],
     anrufer: ["selbst", "partner", "kollege"],
+    hintergrund: [],
     geschehen: [
       "{P} hat sich {an der Brotschneidemaschine|beim Zwiebelschneiden|beim Öffnen einer Dose} tief in den Zeigefinger geschnitten.",
       "Es blutet durch das Küchentuch durch.",
@@ -93,6 +96,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["garten", "haus"],
     stelle: ["beim Holzplatz hinter dem Haus", "in der Scheune"],
     anrufer: ["partner", "kind", "nachbar"],
+    hintergrund: ["p:stoehnen"],
     jahreszeit: ["herbst", "winter", "fruehling"],
     tageszeit: "tag",
     geschehen: [
@@ -119,6 +123,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["in der Küche", "im Wohnzimmer"],
     anrufer: ["eltern"],
+    hintergrund: ["p:kind_weint", "wasser"],
     geschehen: [
       "{P} hat am Tischtuch gezogen und sich eine Tasse heißen Tee über {den Arm|die Schulter und den Arm} geschüttet.",
       "Die Haut ist rot und es bilden sich Blasen.",
@@ -145,6 +150,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Schlafzimmer im Bett", "im Wohnzimmer auf der Couch"],
     anrufer: ["partner", "selbst", "kind"],
+    hintergrund: ["p:stoehnen?"],
     geschehen: [
       "{P} hat seit ein paar Tagen Kreuzschmerzen, die ins {rechte|linke} Bein ausstrahlen.",
       "Heute kommt {er} vor Schmerzen nicht mehr aus dem Bett, auch aufs Klo geht es nicht.",
@@ -168,6 +174,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Bad", "im Schlafzimmer"],
     anrufer: ["partner", "selbst", "kind"],
+    hintergrund: ["p:erbrechen?"],
     jahreszeit: ["herbst", "winter", "fruehling"],
     geschehen: [
       "{P} hat seit gestern Abend Erbrechen und Durchfall, alle halbe Stunde.",
@@ -193,6 +200,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Wohnzimmer", "im Schlafzimmer"],
     anrufer: ["selbst", "partner"],
+    hintergrund: [],
     stunden: [17, 8],
     geschehen: [
       "{P} hat seit drei Tagen Brennen beim Wasserlassen.",
@@ -217,6 +225,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Wohnzimmer", "in der Küche"],
     anrufer: ["selbst", "partner"],
+    hintergrund: [],
     stunden: [18, 7],
     geschehen: [
       "{P} hat seit ein paar Tagen Zahnweh, jetzt ist die ganze Backe dick geschwollen.",
@@ -244,6 +253,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     tageszeit: "tag",
     stelle: ["auf der Liegewiese", "beim Einstieg ins Wasser"],
     anrufer: ["bademeister", "eltern", "begleiter"],
+    hintergrund: [],
     geschehen: [
       "{P} ist barfuß in eine Glasscherbe gestiegen.",
       "Die Fußsohle hat einen tiefen Schnitt und blutet ordentlich.",
@@ -266,6 +276,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     kategorien: ["sporthalle", "fitnessstudio"],
     stelle: ["[ort=sport] in der Sporthalle", "[ort=schule] im Turnsaal"],
     anrufer: ["trainer", "lehrer", "begleiter"],
+    hintergrund: ["p:stoehnen?"],
     geschehen: [
       "{P} ist beim {Volleyball|Basketball|Handball} nach einem Sprung auf dem Fuß von jemand anderem gelandet und umgeknickt.",
       "Der Knöchel ist dick und blau, auftreten geht nicht.",
@@ -287,6 +298,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["strasse", "freizeit", "lokal"],
     stelle: ["[ort=strasse] bei der Bushaltestelle", "[ort=freizeit] im Park", "[ort=lokal] vor dem Zeltfest"],
     anrufer: ["begleiter", "passant"],
+    hintergrund: ["p:erbrechen?", "stimmen?"],
     tageszeit: "nacht",
     auchGeschlossen: true,
     geschehen: [
@@ -312,6 +324,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Kinderzimmer", "im Schlafzimmer der Eltern"],
     anrufer: ["eltern"],
+    hintergrund: ["p:kind_weint"],
     stunden: [20, 5],
     jahreszeit: ["herbst", "winter", "fruehling"],
     geschehen: [
@@ -337,6 +350,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Bett", "im Wohnzimmer im Fauteuil"],
     anrufer: ["kind", "partner", "nachbar"],
+    hintergrund: ["p:husten?"],
     jahreszeit: ["herbst", "winter", "fruehling"],
     geschehen: [
       "{P} ist seit ein paar Tagen verkühlt, hustet und hat Schnupfen.",
@@ -363,6 +377,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     tageszeit: "tag",
     stelle: ["im Labor der Ordination", "im Warteraum"],
     anrufer: ["ordi"],
+    hintergrund: [],
     geschehen: [
       "{P} ist beim Blutabnehmen ohnmächtig geworden und vom Sessel gerutscht.",
       "Nach ein paar Sekunden war {er} wieder da.",
@@ -389,6 +404,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     tageszeit: "tag",
     stelle: ["auf der Liegewiese", "beim Bademeisterhäuschen"],
     anrufer: ["bademeister", "eltern"],
+    hintergrund: [],
     geschehen: [
       "{P} war den ganzen Tag ohne Kappe in der Sonne.",
       "Jetzt hat {er} Kopfweh, ist ganz rot im Gesicht, hat einmal erbrochen und ist schlapp.",
@@ -411,6 +427,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "arbeit", "sport"],
     stelle: ["[ort=wohnung] im Wohnzimmer", "[ort=arbeit] im Büro", "[ort=sport] im Fitnessstudio"],
     anrufer: ["selbst", "partner", "kollege"],
+    hintergrund: [],
     geschehen: [
       "{P} hat seit dem Vormittag ein Stechen links in der Brust.",
       "Es wird stärker, wenn {er} sich dreht oder tief einatmet, und man kann draufdrücken, dann tut es weh.",
@@ -435,6 +452,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Wohnzimmer", "im Schlafzimmer"],
     anrufer: ["partner", "selbst"],
+    hintergrund: ["p:stoehnen?"],
     geschehen: [
       "{P} ist in der 39. Woche und hat regelmäßige Wehen, ungefähr alle zehn Minuten.",
       "Das Fruchtwasser ist noch nicht abgegangen.",
@@ -459,6 +477,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Bad", "im Schlafzimmer"],
     anrufer: ["partner", "selbst"],
+    hintergrund: ["p:erbrechen?"],
     geschehen: [
       "{P} ist in der neunten Woche schwanger und erbricht seit Tagen alles, auch Wasser.",
       "Heute ist sie ganz schwach und schwindlig, der Harn ist dunkel.",
@@ -485,6 +504,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     stunden: [20, 5],
     stelle: ["[ort=strasse] am Gehsteig vor dem Lokal", "[ort=lokal] vor dem Lokal"],
     anrufer: ["polizei"],
+    hintergrund: [],
     geschehen: [
       "Die Streife hat nach einer Rauferei einen Mann festgenommen.",
       "Er hat eine Platzwunde an der Augenbraue, die etwas blutet, und ist alkoholisiert.",
@@ -509,6 +529,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     stelle: ["[ort=strasse] an der Kreuzung", "[ort=landstrasse] am Straßenrand"],
     wo: ["auf der Landstraße bei {ort}"],
     anrufer: ["polizei"],
+    hintergrund: ["warnblinker?"],
     geschehen: [
       "Die Streife nimmt einen Blechschaden auf.",
       "Eine Beteiligte klagt jetzt doch über Nacken- und Kopfschmerzen.",
@@ -533,6 +554,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["arbeit", "haus", "garten"],
     stelle: ["[ort=arbeit] in der Werkstatt", "[ort=haus] in der Garage", "[ort=garten] beim Schuppen"],
     anrufer: ["kollege", "partner", "selbst"],
+    hintergrund: [],
     geschehen: [
       "{P} hat ohne Schutzbrille mit der Flex gearbeitet, da ist {ihm} was ins {rechte|linke} Auge geflogen.",
       "Das Auge tränt, ist rot und brennt, {er} kann es kaum offen halten.",
@@ -559,6 +581,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     tageszeit: "tag",
     stelle: ["[ort=garten] im Garten", "[ort=freizeit] am Spielplatz", "[ort=wasser] auf der Liegewiese im Bad"],
     anrufer: ["eltern"],
+    hintergrund: ["p:kind_weint"],
     geschehen: [
       "{P} ist barfuß auf eine Biene gestiegen bzw. in die Hand gestochen worden.",
       "Die Stelle ist rot und dick geschwollen, {er} weint.",
@@ -582,6 +605,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     tageszeit: "tag",
     stelle: ["im Turnsaal", "am Sportplatz der Schule"],
     anrufer: ["lehrer"],
+    hintergrund: [],
     geschehen: [
       "{P} ist beim Fangenspielen mit einem anderen Kind mit dem Kopf zusammengestoßen und hingefallen.",
       "{Er} hat eine Beule an der Stirn und Kopfweh, ist aber ganz klar.",
@@ -606,6 +630,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     tageszeit: "tag",
     stelle: ["im Gemüsebeet", "beim Komposthaufen", "auf der Terrassenstufe"],
     anrufer: ["partner", "selbst", "nachbar"],
+    hintergrund: ["p:stoehnen?"],
     geschehen: [
       "{P} ist im Garten über {den Gartenschlauch|eine Stufe|die Schubkarre} gestolpert und auf die Seite gegen die Kante vom Hochbeet gefallen.",
       "Jetzt tun die Rippen links weh, vor allem beim Einatmen und Husten.",
@@ -632,6 +657,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     stelle: ["am Wanderweg unterhalb vom Gipfel", "beim Steig zur Hütte"],
     wo: ["am Wanderweg oberhalb von {ort}, ungefähr eine Stunde unter der Hütte"],
     anrufer: ["begleiter", "selbst"],
+    hintergrund: [],
     geschehen: [
       "{P} ist beim Aufstieg völlig erschöpft, die Beine zittern, {er} kann nicht mehr weiter, weder rauf noch runter.",
       "Verletzt ist {er} nicht.",
@@ -657,6 +683,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["pflegeheim"],
     stelle: ["im Zimmer neben dem Bett"],
     anrufer: ["pflege"],
+    hintergrund: [],
     stunden: [20, 7],
     geschehen: [
       "Die Bewohnerin {P} ist in der Nacht aus dem Bett gerutscht und am Boden gefunden worden.",
@@ -683,6 +710,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["pflegeheim", "wohnung"],
     stelle: ["[ort=pflegeheim] im Zimmer", "[ort=wohnung] im Pflegebett"],
     anrufer: ["pflege", "kind"],
+    hintergrund: [],
     geschehen: [
       "{P} hat sich die Magensonde (PEG) aus dem Bauch gezogen.",
       "Die Stelle blutet ein bisschen, sonst geht es {ihm} wie immer.",
@@ -705,6 +733,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["pflegeheim"],
     stelle: ["im Zimmer", "im Speisesaal"],
     anrufer: ["pflege"],
+    hintergrund: [],
     geschehen: [
       "{P} hat in der Früh Insulin bekommen, aber kaum gefrühstückt.",
       "Jetzt ist {er} ganz schläfrig, schwitzt und reagiert nur langsam.",
@@ -728,6 +757,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["pflegeheim"],
     stelle: ["im Zimmer"],
     anrufer: ["pflege"],
+    hintergrund: ["p:husten"],
     jahreszeit: ["herbst", "winter", "fruehling"],
     geschehen: [
       "{P} hat seit gestern Fieber und hustet, heute atmet {er} schneller.",
@@ -760,6 +790,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     tageszeit: "tag",
     stelle: ["beim Trampolin im Garten"],
     anrufer: ["eltern", "nachbar"],
+    hintergrund: ["p:schreien"],
     geschehen: [
       "{P} ist beim Springen vom Trampolin gefallen und auf den ausgestreckten Arm gelandet.",
       "Der Unterarm ist verbogen, {er} schreit vor Schmerzen.",
@@ -782,6 +813,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Kinderzimmer", "im Wohnzimmer am Wickeltisch"],
     anrufer: ["eltern"],
+    hintergrund: ["p:baby?"],
     geschehen: [
       "{P} ist zwei Monate alt. Nach dem Trinken ist {er} plötzlich blass bis blau um den Mund und ganz schlaff geworden.",
       "Du hast {ihn} hochgenommen und geschüttelt, nach ein paar Sekunden hat {er} wieder geatmet und geweint.",
@@ -805,6 +837,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Wohnzimmer", "im Kinderzimmer"],
     anrufer: ["eltern"],
+    hintergrund: [],
     geschehen: [
       "{P} hat mit der Fernbedienung gespielt, jetzt fehlt die Knopfbatterie, und {er} hat etwas im Mund gehabt.",
       "{Er} hat kurz gehustet, jetzt ist {er} ruhig und spielt.",
@@ -828,6 +861,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     tageszeit: "tag",
     stelle: ["in der Klasse", "im Turnsaal"],
     anrufer: ["lehrer"],
+    hintergrund: [],
     geschehen: [
       "{P} hat Diabetes und eine Insulinpumpe.",
       "Nach dem Turnen ist {er} zittrig, verschwitzt und ganz komisch, redet durcheinander.",
@@ -851,6 +885,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Kinderzimmer", "im Wohnzimmer auf der Couch"],
     anrufer: ["eltern"],
+    hintergrund: [],
     geschehen: [
       "{P} hat seit dem Vormittag hohes Fieber und ist immer schläfriger geworden.",
       "Jetzt hat {er} kleine dunkelrote Flecken an den Beinen, die beim Draufdrücken nicht weggehen.",
@@ -878,6 +913,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     tageszeit: "tag",
     stelle: ["im Behandlungsraum"],
     anrufer: ["arzt", "ordi"],
+    hintergrund: [],
     geschehen: [
       "Ein Patient ist mit Brustdruck in die Ordination gekommen.",
       "Im EKG sind ST-Hebungen zu sehen, ein Herzinfarkt.",
@@ -901,6 +937,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "strasse"],
     stelle: ["[ort=wohnung] in der Wohnung", "[ort=strasse] am Gehsteig"],
     anrufer: ["polizei"],
+    hintergrund: [],
     geschehen: [
       "Die Streife ist wegen Lärm gerufen worden und hat eine Person angetroffen, die sehr verwirrt und ängstlich ist.",
       "Sie glaubt, dass sie abgehört wird, hat seit Tagen nicht geschlafen.",
@@ -926,6 +963,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     tageszeit: "tag",
     stelle: ["im Büro der Schulpsychologin", "im Lehrerzimmer"],
     anrufer: ["lehrer"],
+    hintergrund: ["p:weinen?"],
     geschehen: [
       "{P} hat einer Lehrerin erzählt, dass {er} nicht mehr leben will und schon darüber nachgedacht hat, wie.",
       "Verletzt hat {er} sich nicht, und {er} hat nichts eingenommen.",
@@ -953,6 +991,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     stelle: ["am Steig, im felsigen Teil"],
     wo: ["am Steig oberhalb von {ort}, im felsigen Teil, ungefähr eine halbe Stunde vom Parkplatz"],
     anrufer: ["begleiter"],
+    hintergrund: ["p:stoehnen"],
     geschehen: [
       "{P} ist am Steig auf nassem Fels ausgerutscht und ein paar Meter abgerutscht.",
       "[variante=A] {Er} sitzt am Weg, der Knöchel ist dick und auftreten geht nicht.",
@@ -981,6 +1020,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     stelle: ["im Klettersteig, im unteren Drittel"],
     wo: ["im Klettersteig oberhalb von {ort}, im unteren Drittel"],
     anrufer: ["begleiter", "passant"],
+    hintergrund: ["p:stoehnen?"],
     geschehen: [
       "{P} ist im Klettersteig abgerutscht und ein paar Meter ins Seil gestürzt, dabei gegen den Fels geprallt.",
       "{Er} hängt im Klettersteigset und hält sich den Oberarm.",
@@ -1007,6 +1047,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     stelle: ["am Einstieg der Tauchbasis", "am Ufer beim Steg"],
     wo: ["am Seeufer bei {ort}, beim Einstieg der Taucher"],
     anrufer: ["begleiter"],
+    hintergrund: [],
     geschehen: [
       "{P} ist von einem Tauchgang auf 30 Meter zu schnell aufgetaucht.",
       "Jetzt hat {er} Schmerzen in den Gelenken, Kribbeln in den Beinen und ist sehr müde.",
@@ -1035,6 +1076,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus", "schule"],
     stelle: ["[ort=wohnung|haus] im Zimmer", "[ort=schule] im Sanitätsraum"],
     anrufer: ["eltern", "lehrer", "selbst"],
+    hintergrund: ["p:stoehnen?"],
     geschehen: [
       "{P} hat ganz plötzlich starke Schmerzen im {rechten|linken} Hoden bekommen, ohne Verletzung.",
       "Ihm ist übel, er hat einmal erbrochen.",
@@ -1058,6 +1100,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Wohnzimmer", "in der Küche"],
     anrufer: ["partner", "kind", "selbst"],
+    hintergrund: [],
     geschehen: [
       "{P} ist seit heute ganz schwindlig und war beim Aufstehen kurz schwarz vor Augen.",
       "Das Blutdruckgerät zeigt einen Puls von 38.",
@@ -1085,6 +1128,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Bad", "im Schlafzimmer"],
     anrufer: ["partner", "selbst", "kind"],
+    hintergrund: [],
     geschehen: [
       "Bei {P} ist eine Krampfader am Unterschenkel aufgegangen, einfach so.",
       "Es blutet stark, am Boden ist schon eine Lacke.",
@@ -1110,6 +1154,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Wohnzimmer", "in der Küche"],
     anrufer: ["partner", "selbst"],
+    hintergrund: [],
     geschehen: [
       "{P} war heute bei der Dialyse. Jetzt blutet der Shunt am Unterarm nach, durch den Verband durch.",
       "[variante=B] Es spritzt im Strahl, {er} ist ganz blass.",
@@ -1136,6 +1181,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus", "strasse"],
     stelle: ["[ort=wohnung|haus] im Wohnzimmer", "[ort=strasse] beim Spazierengehen auf einer Bank"],
     anrufer: ["partner", "selbst", "passant"],
+    hintergrund: [],
     geschehen: [
       "{P} hat beim {Stiegensteigen|Spazierengehen} wieder die bekannte Enge in der Brust bekommen.",
       "{Er} hat zweimal das Nitro-Spray genommen, es ist besser, aber nicht ganz weg.",
@@ -1162,6 +1208,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["in der Küche", "im Stiegenhaus vor der Wohnung"],
     anrufer: ["selbst", "nachbar", "partner"],
+    hintergrund: ["p:husten", "rauchmelder?"],
     geschehen: [
       "Auf dem Herd ist ein Topf mit Öl in Brand geraten.",
       "{P} hat den Deckel draufgegeben, das Feuer ist aus, aber die Küche war voller Rauch.",
@@ -1187,6 +1234,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     jahreszeit: ["sommer"],
     stelle: ["im Wohnzimmer", "im Schlafzimmer unterm Dach"],
     anrufer: ["kind", "nachbar", "pflege"],
+    hintergrund: [],
     geschehen: [
       "Es ist seit Tagen sehr heiß in der Wohnung, und {P} trinkt fast nichts.",
       "Heute ist {er} ganz matt, schläfrig und ein bisschen durcheinander.",
@@ -1210,6 +1258,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Schlafzimmer", "im abgedunkelten Wohnzimmer"],
     anrufer: ["partner", "kind", "selbst"],
+    hintergrund: [],
     geschehen: [
       "{P} hat seit gestern immer stärkere Kopfschmerzen und hohes Fieber.",
       "Den Kopf kann {er} kaum nach vorne beugen, Licht tut {ihm} weh.",

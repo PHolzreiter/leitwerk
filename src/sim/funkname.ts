@@ -89,3 +89,72 @@ export function fahrzeugZuName<T extends FunkFz>(text: string, alle: T[]): T | u
     .sort((a, b) => b.n.length - a.n.length);
   return (kand.find((x) => t === x.n) ?? kand.find((x) => t.includes(x.n)))?.f;
 }
+
+/** Rufname genau am Anfang des Spruchs (1–4 Wörter): „C9 von LEO“ ja, „Notarztmittel ist der C9“ nein */
+export function fahrzeugAmAnfang<T extends FunkFz>(text: string, alle: T[]): T | undefined {
+  const w = text.split(/[,.!?:]/)[0].trim().split(/\s+/).filter(Boolean);
+  const norm = (t: string) => t.toLowerCase().replace(/christophorus\s*/g, "c").replace(/[\s.\-]/g, "");
+  const namen = rufnamen(alle);
+  for (let k = Math.min(4, w.length); k >= 1; k--) {
+    const t = norm(w.slice(0, k).join(" "));
+    const f = alle.find((x) => norm(x.funkrufname) === t || norm(namen.get(x.id) ?? "") === t);
+    if (f) return f;
+  }
+  return undefined;
+}
+
+/** Abstand zweier Wörter (Einfügen, Löschen, Ersetzen je 1) */
+function abstand(a: string, b: string): number {
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let vor = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const t = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, vor + (a[i - 1] === b[j - 1] ? 0 : 1));
+      vor = t;
+    }
+  }
+  return d[b.length];
+}
+
+/** wie es klingt: Umlaute, Doppelbuchstaben, ph/v → f, ohne Leerzeichen („NEF Tulln“ → „neftuln“ ≈ „Neptul“) */
+function klang(t: string): string {
+  return t
+    .toLowerCase()
+    .replace(/christophorus\s*/g, "c")
+    .replace(/ä/g, "e").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ß/g, "s")
+    .replace(/ph|v/g, "f")
+    .replace(/[^a-z0-9]/g, "")
+    .replace(/(.)\1+/g, "$1");
+}
+
+/**
+ * Ungefähr gehörter Rufname beim Anrufen („Neptun von LEO“ → NEF Tulln, Ticket 29): nur Wort-Rufnamen, nur wenn genau
+ * einer klar am ähnlichsten ist. bevorzugt = Fahrzeuge, die gerade zählen (Einsatz, Funk) – bei Gleichstand gewinnen sie.
+ */
+export function fahrzeugUngefaehr<T extends FunkFz>(text: string, alle: T[], bevorzugt: Set<string> = new Set()): T | undefined {
+  const t = klang(text);
+  if (t.length < 4 || /^\d/.test(t)) return undefined;
+  const namen = rufnamen(alle);
+  let best: { f: T; d: number; v: boolean } | null = null;
+  let zweiter = 99;
+  for (const f of alle) {
+    const n = namen.get(f.id) ?? "";
+    if (!/\p{L}{3,}/u.test(n.replace(/^(NEF|RTW|KTW|ACN|BEL|NAH)\b/i, ""))) continue;
+    const k = klang(n);
+    if (Math.abs(k.length - t.length) > 3) continue;
+    const d = abstand(t, k);
+    const v = bevorzugt.has(f.id);
+    if (!best || d < best.d || (d === best.d && v && !best.v)) {
+      if (best && best.d <= d) zweiter = Math.min(zweiter, best.d);
+      else if (best) zweiter = best.d;
+      best = { f, d, v };
+    } else zweiter = Math.min(zweiter, d);
+  }
+  if (!best) return undefined;
+  const grenze = Math.max(1, Math.floor(klang(namen.get(best.f.id) ?? "").length * 0.34));
+  if (best.d > grenze) return undefined;
+  if (zweiter <= best.d && !best.v) return undefined;
+  return best.f;
+}

@@ -292,9 +292,20 @@ function stimmeFuer(g: "w" | "m", schluessel: string): { voice: SpeechSynthesisV
   return { voice, pitch: Math.max(0.5, Math.min(1.6, pitch)) };
 }
 
+/**
+ * Ortsnamen, die Sprachausgaben falsch aussprechen (nur fürs Vorlesen, der angezeigte Text bleibt):
+ * „Gföhl“ wird sonst „Geföhl“ (Ticket 25) – das G ist im Dialekt stimmlos, also „Kföhl“. Weitere Orte hier ergänzen.
+ */
+export const AUSSPRACHE: [RegExp, string][] = [[/\bGföhl/g, "Kföhl"]];
+
+export function ausspracheOrte(t: string): string {
+  for (const [re, ersatz] of AUSSPRACHE) t = t.replace(re, ersatz);
+  return t;
+}
+
 /** Text fürs Vorlesen säubern: Regieanweisungen in Klammern, Sternchen, Sonderzeichen */
 export function sprechText(t: string): string {
-  return t
+  return ausspracheOrte(t)
     .replace(/\([^)]*\)/g, " ")
     .replace(/\*[^*]*\*/g, " ")
     .replace(/\[[^\]]*\]/g, " ")
@@ -704,7 +715,7 @@ const ZAHL_MAL: Record<string, string> = { "1": "einmal", "2": "zweimal", "3": "
 
 /** Am Funk geschrieben wie üblich („Pat.“, „St. Pölten“), vorgelesen ausgesprochen („Patient“, „Sankt Pölten“) */
 export function funkAussprache(t: string): string {
-  return t
+  return ausspracheOrte(t)
     .replace(/\b(\d+)\s?[x×]\s?(?=[A-ZÄÖÜa-zäöü])/g, (_m, n: string) => `${ZAHL_MAL[n] ?? `${n} mal`} `)
     // Funkrufnamen wie gesprochen: „75/001“ → „75 1“
     .replace(/\b(\d{2,3})\/0*(\d+)\b/g, "$1 $2")

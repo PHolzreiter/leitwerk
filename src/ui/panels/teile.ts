@@ -153,11 +153,9 @@ export function typHtml(fz: SimFahrzeug): string {
 
 /**
  * Hinweis vor Dienstende: eine Stunde vorher ein dezentes Uhr-Symbol, 30 Minuten vorher deutlicher.
- * Laut Dienstplan nicht im Dienst: nur Status „Abgemeldet“ (keine eigene Marke).
+ * Laut Dienstplan nicht im Dienst: nächster Dienstbeginn (Ticket 28).
  */
 export function dienstHtml(fz: SimFahrzeug): string {
-  const t = sim.state.zeit;
-  const hhmm = (x: number) => new Date(x).toTimeString().slice(0, 5);
   if (fz.ausserDienst && fz.ersatzFuer) return ` <span class="dienst-aus" title="Ersatz-NEF für ${esc(fz.ersatzFuer)}: wird angemeldet, wenn der Hubschrauber wegen des Wetters nicht fliegen kann">nur bei Flugverbot</span>`;
   if (fz.ersatzFuer && !fz.ausserDienst) return ` <span class="dienst-ende st1" title="Ersatz für ${esc(fz.ersatzFuer)} – der Hubschrauber kann gerade nicht fliegen">statt ${esc(fz.ersatzFuer)}</span>`;
   // Wechsel bzw. Dienstende fällig, aber noch unterwegs (gewechselt wird nur auf der Dienststelle)
@@ -166,9 +164,28 @@ export function dienstHtml(fz: SimFahrzeug): string {
     ? ` <span class="dienst-ueber" title="${fz.wechselOffen === "ende" ? "Dienstende vorbei – meldet sich ab, sobald das Fahrzeug auf der Dienststelle ist" : "Schichtwechsel fällig – das neue Team übernimmt auf der Dienststelle"}. Alarmieren nur nach Anfunken (Vormerken).">${fz.wechselOffen === "ende" ? "Dienstende – fährt heim" : "Wechsel ausständig"}</span>${vorgem && vorgem.zustand !== "abgeschlossen" ? ` <span class="dienst-vorgemerkt" title="Für ${esc(vorgem.nummer)} vorgemerkt – zuerst anfunken und fragen, ob sie den Einsatz noch übernehmen">vorgemerkt ${esc(vorgem.nummer)} – anfunken</span>` : ""}`
     : "";
   if (fz.wechselOffen) return ueber;
-  // laut Dienstplan nicht im Dienst: das zeigt der Status „Abgemeldet“ – keine eigene Marke (Paul 15.11.2026)
-  if (fz.ausserDienst) return "";
+  const d = dienstSchicht(fz);
+  return d ? ` <span class="${d.cls}" data-dienstfz="${esc(fz.id)}" data-titel="${esc(d.titel)}">${esc(d.t)}</span>` : "";
+}
+
+/**
+ * Dienstzeit als kurze Marke: im Dienst die aktuelle Schicht („◷ 05–13“, kurz vor Ende hervorgehoben),
+ * außer Dienst der nächste Dienstbeginn („◷ ab Mo 05:00“, Ticket 28 – vorher stand dort nichts).
+ * Mit der Maus darüber: Wochenübersicht (data-dienstfz).
+ */
+export function dienstSchicht(fz: SimFahrzeug): { t: string; titel: string; cls: string } | null {
+  const t = sim.state.zeit;
+  const hhmm = (x: number) => new Date(x).toTimeString().slice(0, 5);
+  const plan = sim.dienstplanVon(fz.id);
+  if (fz.ersatzFuer) return null;
+  if (fz.ausserDienst) {
+    const b = fz.dienstBeginn;
+    if (!b) return plan?.length ? { t: "◷ kein Dienst", titel: `${planKurz(plan)} · diese Woche kein Dienst mehr`, cls: "dienst-schicht dienst-aus" } : null;
+    const tag = new Date(b).toDateString() !== new Date(t).toDateString() ? `${["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][new Date(b).getDay()]} ` : "";
+    return { t: `◷ ab ${tag}${hhmm(b)}`, titel: `${planKurz(plan)} · nächster Dienstbeginn ${tag}${hhmm(b)}`, cls: "dienst-schicht dienst-aus" };
+  }
   // aktuelle Schicht immer sichtbar; kurz vor Dienstende hervorgehoben. Länger darüber: Wochenübersicht
+  {
   const plan = sim.dienstplanVon(fz.id);
   const w = aktuelleSchicht(plan, t, fz.heim);
   // Schicht dieses Fensters (Sonnenaufgang/-untergang?), ganze Tage als „24 h“
@@ -184,11 +201,12 @@ export function dienstHtml(fz: SimFahrzeug): string {
   const e = fz.dienstEnde;
   const rest = e ? (e - t) / 60_000 : Infinity;
   const stufe = rest <= 30 && rest >= -1 ? 2 : rest <= 60 && rest >= -1 ? 1 : 0;
-  if (!schicht) return "";
+  if (!schicht) return null;
   const tagE = e && new Date(e).toDateString() !== new Date(t).toDateString() ? `${["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][new Date(e).getDay()]} ` : "";
   const genau = sonne && w ? ` (${sch!.von === "SA" ? "Sonnenaufgang" : "Beginn"} ${hhmm(w.start)} – ${sch!.bis === "SU" ? "Sonnenuntergang" : "Ende"} ${hhmm(w.ende)})` : "";
   const titel = `${planKurz(plan)}${genau}${e ? ` · Dienstende ${tagE}${hhmm(e)}${stufe ? ` (in ${Math.max(0, Math.round(rest))} min)` : ""}` : ""}`;
-  return ` <span class="dienst-schicht${stufe ? ` dienst-ende st${stufe}` : ""}" data-dienstfz="${esc(fz.id)}" data-titel="${esc(titel)}">◷ ${schicht}</span>`;
+  return { t: `◷ ${schicht}`, titel, cls: `dienst-schicht${stufe ? ` dienst-ende st${stufe}` : ""}` };
+  }
 }
 
 export function statusChip(fz: SimFahrzeug): string {

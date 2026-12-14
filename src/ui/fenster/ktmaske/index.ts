@@ -143,7 +143,7 @@ export function ktFenster(ctx: PanelKontext, sek: boolean): { el: HTMLElement; d
       begleit: !!opt.begleit,
       nurVormerken: frei && !p && !sim.verfuegbar(fz),
       begleitVorschlag: "begleit" in v && v.begleit ? v.begleit.id : null,
-      titel: !frei ? (fz.einsatzId ? "im Notfalleinsatz" : "nicht verfügbar") : v.hinweis ?? "",
+      titel: !frei ? (fz.einsatzId ? "im Notfalleinsatz" : fz.ausserDienst ? `außer Dienst${fz.dienstBeginn ? ` – Dienstbeginn ${new Date(fz.dienstBeginn).toTimeString().slice(0, 5)}` : ""}` : fz.status === "abgemeldet" ? "abgemeldet" : "nicht verfügbar") : v.hinweis ?? "",
       plan:
         p && p.fahrten.length && frei
           ? {

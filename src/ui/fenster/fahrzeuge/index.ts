@@ -14,7 +14,7 @@ import { store } from "../../../data/store";
 import { toast } from "../../dom";
 import type { PanelKontext, PanelInstanz } from "../../ws/arbeitsplatz";
 import { fahrzeugZeigen, karteZeigen, waehle } from "../../ws/auswahl";
-import { besetzungDialog, fehlerZeigen, istFunkStatus } from "../../panels/teile";
+import { besetzungDialog, dienstSchicht, fehlerZeigen, istFunkStatus } from "../../panels/teile";
 import { entwurfEinbinden } from "../../entwurf/einbinden";
 import { hoverMarkieren, markiert, onMarkiert } from "../../ws/markieren";
 import vorlage from "./vorlage.html?raw";
@@ -207,6 +207,11 @@ function marken(fz: SimFahrzeug): FzZeile["marken"] {
     ? { t: "nur bei Flugverbot", titel: `Ersatz-NEF für ${fz.ersatzFuer}: wird angemeldet, wenn der Hubschrauber wegen des Wetters nicht fliegen kann`, cls: "aussen", fz: "" }
     : { t: `statt ${fz.ersatzFuer}`, titel: `Ersatz für ${fz.ersatzFuer} – der Hubschrauber kann gerade nicht fliegen`, cls: "aussen", fz: "" });
   else if (fz.wechselOffen) l.push({ t: fz.wechselOffen === "ende" ? "Dienstende – fährt heim" : "Wechsel ausständig", titel: fz.wechselOffen === "ende" ? "Dienstende vorbei – meldet sich ab, sobald das Fahrzeug auf der Dienststelle ist" : "Schichtwechsel fällig – das neue Team übernimmt auf der Dienststelle", cls: "aussen", fz: fz.id });
+  // Dienstzeit (Ticket 28: vorher in der Fahrzeugliste gar nicht sichtbar) – Maus darüber: Wochenübersicht
+  if (!fz.ersatzFuer && !fz.wechselOffen) {
+    const d = dienstSchicht(fz);
+    if (d) l.push({ t: d.t, titel: d.titel, cls: `aussen ${d.cls}`, fz: fz.id });
+  }
   if (fz.kt && !fz.kt.aktiv && fz.kt.fahrten.length) l.push({ t: `KT vorgemerkt${fz.kt.losUm ? ` ab ${hhmm(fz.kt.losUm)}` : ""}`, titel: "Für einen Krankentransport vorgemerkt – wird beim Alarmieren für einen Notfall gelöst", cls: "aussen", fz: "" });
   return l;
 }

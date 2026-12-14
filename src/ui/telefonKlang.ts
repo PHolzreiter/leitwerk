@@ -23,6 +23,8 @@ export interface KlangDatei {
 }
 
 export const KLANG_DATEIEN = liste as KlangDatei[];
+/** vorhandene Aufnahmen: Kennung und Kennung#Art (für die Auswahl in klangPlan) */
+const VORHANDEN = new Set(KLANG_DATEIEN.flatMap((d) => [d.tag, `${d.tag}#${d.art}`]));
 
 /** Einstellung: Hintergrundgeräusche aus/dezent/realistisch (Standard dezent) */
 export function klangStufe(): KlangStufe {
@@ -43,6 +45,10 @@ const TAG_LAUT: Record<string, number> = {
   raum: 0.5, uhr: 0.35, fernseher: 0.45, flur: 0.5, verkehr: 0.8, verkehr_land: 0.7, autobahn: 0.9, auto_innen: 0.7,
   menge: 0.7, geschirr: 0.6, maschinen: 0.8, baustelle: 0.8, kinder: 0.7, menge_draussen: 0.7, wind: 0.6, voegel: 0.5,
   wasser: 0.6, regen: 0.6, starkregen: 0.8, sturm: 0.8, regen_drinnen: 0.4, feuer: 0.7, warnblinker: 0.4,
+  // 1.0.1-beta: mehr Orte
+  radio: 0.35, kueche: 0.5, strasse_fenster: 0.5, garten: 0.55, rasenmaeher_fern: 0.35, flur_heim: 0.45, wartezimmer: 0.5,
+  verkehr_ort: 0.6, bahnhof: 0.7, feld: 0.55, supermarkt: 0.6, lokal: 0.6, buero: 0.5, werkstatt: 0.6, lager: 0.6,
+  schulgang: 0.6, sporthalle: 0.6, park: 0.55, wald: 0.55, berg: 0.5, fluss: 0.6, schwimmbad: 0.6,
 };
 
 const puffer = new Map<string, Promise<AudioBuffer | null>>();
@@ -84,7 +90,7 @@ export function telefonKlangStarten(e: Einsatz): void {
   telefonKlangStoppen();
   if (stufe === "aus") return;
   const wetter = sim.state.wetter as { lage?: string; wind?: number } | undefined;
-  const plan = klangPlan(e, wetter);
+  const plan = klangPlan(e, wetter, VORHANDEN);
   const pegel = PEGEL[stufe];
   const ctx = new AudioContext();
   const timer: ReturnType<typeof setTimeout>[] = [];
@@ -208,7 +214,7 @@ export function telefonKlangStarten(e: Einsatz): void {
     }
     if (tag) {
       // Patientin: weibliche Stimme, wenn es eine gibt
-      const t2 = patientW && KLANG_DATEIEN.some((d) => d.tag === `${tag}_w`) ? `${tag}_w` : tag;
+      const t2 = patientW && plan.vomPatienten.includes(tag) && KLANG_DATEIEN.some((d) => d.tag === `${tag}_w`) ? `${tag}_w` : tag;
       const d = wahl(t2, "ereignis") ?? wahl(t2, "loop");
       const b = d ? await laden(ctx, d.datei) : null;
       if (d && b && jetzt?.ctx === ctx) {
@@ -238,9 +244,10 @@ export function telefonKlangStarten(e: Einsatz): void {
     const z = zustand(x);
     if (z !== war) {
       war = z;
-      const neu = klangPlan(x, wetter);
+      const neu = klangPlan(x, wetter, VORHANDEN);
       const vorher = plan.ereignisse.map(([k]) => k).join(",");
       plan.ereignisse = neu.ereignisse;
+      plan.vomPatienten = neu.vomPatienten;
       plan.aufregung = neu.aufregung;
       const nachher = plan.ereignisse.map(([k]) => k).join(",");
       if (nachher !== vorher) {

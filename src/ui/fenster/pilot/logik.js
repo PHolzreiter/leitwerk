@@ -138,7 +138,7 @@ export class PilotLogik extends DCLogic {
     const G = !!D.gs;
     const kompakt = B < 1500;
 
-    // ---- Status-Tasten (gedrückt halten, ca. 2 s)
+    // ---- Status-Tasten (Drücken sendet sofort)
     const stl = D.stl.map((s) => ({
       n: s.n, t: kompakt ? s.kurz : s.t, k: s.k, f: s.f,
       cls: "pv-sb" + (s.aktiv ? " aktiv" : "") + (s.halten ? " halten" : "") + (s.leise ? " leise" : "") + (s.aus ? " aus" : ""),

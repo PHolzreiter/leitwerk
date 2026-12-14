@@ -286,7 +286,7 @@ export function funkLiveAuftrag(g: FunkGespraech, a: FunkAusstehend): { system: 
   const { kopf, inhalt, schluss } = zerlegen(a.fest);
   return {
     system: gesprochen(
-      `${systemText(g, a, { kopf, schluss })}\nAussprache: Funkrufnamen sprichst du genau so, wie sie hier ausgeschrieben stehen (z. B. „fünfundsiebzig eins“) – nie „Schrägstrich“ und nie „null null“. „NEF“ sprichst du „Neff“, „RTW“ „er-te-we“, „LEO“ „Le-o“.`,
+      `${systemText(g, a, { kopf, schluss })}\nAussprache: Funkrufnamen sprichst du genau so, wie sie hier ausgeschrieben stehen (z. B. „fünfundsiebzig eins“) – nie „Schrägstrich“ und nie „null null“. „NEF“ sprichst du „Neff“, „RTW“ „er-te-we“, „LEO“ „Le-o“, den Ort „Gföhl“ einsilbig „Kföhl“ (nie „Geföhl“).`,
     ),
     text: gesprochen(`${aufgabeText(g, a, inhalt)}\nSprich jetzt den ganzen Funkspruch.`),
   };

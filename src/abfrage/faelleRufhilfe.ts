@@ -25,6 +25,7 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     orte: ZUHAUSE,
     stelle: ["im Vorzimmer am Boden", "im Badezimmer am Boden", "im Schlafzimmer neben dem Bett am Boden", "in der Küche am Boden"],
     anrufer: ["selbst"],
+    hintergrund: [],
     geschehen: [
       "Du lebst allein und hast eine Rufhilfe-Uhr am Handgelenk. Du bist gestürzt und liegst am Boden, du kommst allein nicht mehr hoch. Deshalb hast du auf den Knopf gedrückt.",
       "[variante=A] Weh tut dir eigentlich nichts, nur ein bisschen der Ellbogen. Du bist nur zu schwach zum Aufstehen.",
@@ -54,6 +55,7 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     orte: ZUHAUSE,
     stelle: ["im Wohnzimmer auf der Couch", "im Schlafzimmer im Bett", "in der Küche auf einem Sessel"],
     anrufer: ["selbst"],
+    hintergrund: [],
     geschehen: [
       "Du lebst allein und hast eine Rufhilfe-Uhr. Seit einer halben Stunde drückt es dich in der Brust, es zieht in den linken Arm. Dir ist schlecht und du schwitzt.",
       "Du sitzt, aufstehen magst du nicht. Du hast Angst.",
@@ -80,6 +82,7 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     orte: ZUHAUSE,
     stelle: ["im Schlafzimmer, sitzt am Bettrand", "im Wohnzimmer im Lehnstuhl"],
     anrufer: ["selbst"],
+    hintergrund: [],
     geschehen: [
       "Du lebst allein und hast eine Rufhilfe-Uhr. Du bekommst seit dem Aufwachen immer schlechter Luft, im Liegen geht es gar nicht. Die Beine sind dick geschwollen.",
       "Du redest kurzatmig, immer nur ein paar Wörter, dann musst du schnaufen.",
@@ -106,6 +109,7 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     orte: ZUHAUSE,
     stelle: ["im Wohnzimmer auf der Couch", "im Schlafzimmer im Bett", "am WC"],
     anrufer: ["selbst"],
+    hintergrund: [],
     geschehen: [
       "Du lebst allein und hast eine Rufhilfe-Uhr. Dir ist seit gestern so schwindlig und du bist ganz schwach, du hast kaum etwas getrunken. Beim Aufstehen wird dir schwarz vor den Augen.",
       "[variante=B] Seit heute in der Früh hast du auch Durchfall gehabt, mehrmals.",
@@ -132,6 +136,7 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     orte: ZUHAUSE,
     stelle: ["im Schlafzimmer im Bett", "im Wohnzimmer"],
     anrufer: ["selbst"],
+    hintergrund: [],
     geschehen: [
       "Du lebst allein und hast eine Rufhilfe-Uhr. Du bist durcheinander: du weißt nicht genau, welcher Tag ist, und redest manchmal von anderen Dingen. Dir ist heiß und kalt zugleich, beim Wasserlassen brennt es seit Tagen.",
       "Warum du gedrückt hast, weißt du selbst nicht mehr so genau – dir geht es halt nicht gut.",
@@ -158,6 +163,7 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     orte: ZUHAUSE,
     stelle: ["im Vorzimmer am Boden", "im Badezimmer", "im Schlafzimmer"],
     anrufer: ["selbst"],
+    hintergrund: [],
     geschehen: ["Nach der Ansage meldet sich niemand – über die Rufhilfe-Basis ist nichts zu hören."],
     hergang: ["…"],
     seitMin: [5, 240],
@@ -182,6 +188,7 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     orte: ZUHAUSE,
     stelle: ["in der Küche", "im Wohnzimmer"],
     anrufer: ["selbst"],
+    hintergrund: [],
     geschehen: [
       "Du lebst allein und hast eine Rufhilfe-Uhr. Du bist beim Abwaschen bzw. beim Anziehen mit dem Ärmel an den Knopf gekommen – es ist NICHTS passiert, dir geht es gut.",
       "Du entschuldigst dich und sagst, dass du keine Rettung brauchst. Kommt trotzdem jemand, ist das für dich auch in Ordnung.",

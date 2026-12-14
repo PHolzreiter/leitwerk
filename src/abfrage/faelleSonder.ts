@@ -25,6 +25,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     stelle: ["im Auto am Straßenrand"],
     wo: ["auf der Straße bei {ort}"],
     anrufer: ["lenker"],
+    hintergrund: ["warnblinker", "[variante=B] p:stoehnen?"],
     geschehen: [
       "Ihr seid zu zweit im Auto. Vor euch hat jemand plötzlich gebremst, du bist aufgefahren – nicht schnell, aber es hat ordentlich gekracht.",
       "Das Auto hat von selbst die Rettung angerufen, ihr habt nichts gedrückt.",
@@ -54,6 +55,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     stelle: ["auf der Kreuzung", "auf der Landstraße"],
     wo: ["auf der Landstraße bei {ort}, an einer Kreuzung"],
     anrufer: ["lenker"],
+    hintergrund: ["stimmen?", "p:stoehnen?"],
     geschehen: [
       "Ein anderes Auto hat euch die Vorfahrt genommen, ihr seid seitlich zusammengekracht. Das Auto hat von selbst die Rettung angerufen.",
       "[variante=A] Ihr seid zu dritt im Auto. Deine Frau hat Schmerzen im Brustkorb vom Gurt, dein Sohn hinten hat eine Platzwunde an der Stirn. Alle sind wach. Im anderen Auto sitzt nur der Lenker, der ist schon ausgestiegen und sagt, ihm fehlt nichts.",
@@ -80,6 +82,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     stelle: ["im Auto neben der Fahrbahn"],
     wo: ["auf der Landstraße bei {ort}"],
     anrufer: ["lenker"],
+    hintergrund: [],
     geschehen: ["Das Auto ist von der Fahrbahn abgekommen und frontal gegen einen Baum geprallt. Im Auto sitzt nur der Lenker. Niemand antwortet über die Freisprechanlage."],
     hergang: ["…"],
     seitMin: [1, 2],
@@ -101,6 +104,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     stelle: ["im Feld neben der Straße, das Auto liegt am Dach"],
     wo: ["auf der Landstraße bei {ort}, das Auto liegt im Feld"],
     anrufer: ["begleiter"],
+    hintergrund: ["p:stoehnen?"],
     geschehen: [
       "Ihr seid in einer Kurve von der Straße abgekommen, das Auto hat sich überschlagen und liegt jetzt am Dach im Feld. Das Auto hat von selbst die Rettung angerufen.",
       "Du bist {der} Beifahrer{in} und hängst noch im Gurt, dir tut nur die Schulter weh.",
@@ -128,6 +132,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     stelle: ["im Auto, frontal gegen einen LKW"],
     wo: ["auf der Landstraße bei {ort}"],
     anrufer: ["lenker"],
+    hintergrund: ["p:stoehnen"],
     geschehen: [
       "Du warst allein im Auto und bist frontal mit einem Lastwagen zusammengestoßen. Das Auto hat von selbst die Rettung angerufen.",
       "Deine Beine sind im Fußraum eingeklemmt, du kommst nicht raus. Die Tür geht nicht auf.",
@@ -156,6 +161,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     stelle: ["auf der Straße vor dem Auto"],
     wo: ["auf der Straße bei {ort}"],
     anrufer: ["lenker"],
+    hintergrund: ["warnblinker", "stimmen?", "[variante=A] p:stoehnen?", "[variante=C] p:schreien"],
     geschehen: [
       "Du warst allein im Auto. Das Auto hat von selbst die Rettung angerufen.",
       "[variante=A] Ein Fußgänger ist plötzlich zwischen parkenden Autos auf die Straße gelaufen, du hast ihn erwischt. Er liegt vor dem Auto, ist wach und jammert, das Bein tut ihm weh. Dir selbst ist nichts passiert.",
@@ -196,6 +202,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     stelle: ["unten in der Böschung neben der Straße"],
     wo: ["auf der Bergstraße oberhalb von {ort}, das Auto liegt unten in der Böschung"],
     anrufer: ["lenker"],
+    hintergrund: [],
     geschehen: [
       "Du warst allein im Auto und bist in einer Kurve über den Rand gekommen, das Auto ist etwa zehn Meter die Böschung hinuntergestürzt und an einem Baum hängen geblieben. Das Auto hat von selbst die Rettung angerufen.",
       "Von der Straße aus sieht man dich nicht.",
@@ -225,6 +232,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     stelle: ["im Auto an der Leitschiene"],
     wo: ["auf der Straße bei {ort}"],
     anrufer: ["partner"],
+    hintergrund: [],
     geschehen: [
       "Ihr seid gegen die Leitschiene geprallt, das Auto hat von selbst die Rettung angerufen. Du bist die Beifahrerin, dir ist nichts passiert.",
       "[variante=A] Dein Mann sitzt am Steuer und reagiert nicht, auch wenn du ihn rüttelst. Er atmet aber.",
@@ -253,6 +261,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     stelle: ["im Auto"],
     wo: ["auf der Straße bei {ort}"],
     anrufer: ["lenker"],
+    hintergrund: [],
     geschehen: [
       "Du bist beim Fahren mit dem Ärmel an die SOS-Taste im Dachhimmel gekommen. Es ist KEIN Unfall passiert, niemand ist verletzt.",
       "Du sagst klar, dass alles in Ordnung ist und du keine Rettung brauchst, und entschuldigst dich.",
@@ -281,6 +290,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     stelle: ["in der Wiese neben der Landstraße"],
     wo: ["auf der Landstraße bei {ort}, in einer Kurve"],
     anrufer: ["selbst"],
+    hintergrund: [],
     geschehen: [
       "Du bist allein mit dem Motorrad unterwegs, bist in der Kurve weggerutscht und über den Lenker in die Wiese geschleudert worden. Deine Uhr hat von selbst die Rettung angerufen.",
       "Du liegst in der Wiese, der Helm ist noch auf.",
@@ -309,6 +319,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     stelle: ["[ort=strasse] am Gehsteig", "[ort=natur] am Wanderweg", "[ort=wald] am Waldweg", "[ort=sport] am Sportplatz"],
     wo: ["am Weg bei {ort}"],
     anrufer: ["selbst"],
+    hintergrund: [],
     geschehen: [
       "Du bist beim {Laufen|Wandern|Radfahren} gestolpert bzw. hingefallen, und deine Uhr hat das für einen schweren Sturz gehalten und von selbst die Rettung angerufen – du hast den Countdown nicht bemerkt.",
       "Dir ist NICHTS passiert, höchstens ein aufgeschürftes Knie. Du sagst klar, dass du keine Rettung brauchst, und entschuldigst dich für den Fehlalarm.",
@@ -332,6 +343,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["zu Hause im Wohnzimmer"],
     anrufer: ["hotline"],
+    hintergrund: [],
     geschehen: [
       "Du bist diplomierte Pflegekraft bei der Gesundheitshotline und hast gerade mit {P} telefoniert.",
       "{Er} hat COPD, seit gestern mehr Atemnot, heute kommt {er} kaum mehr durch die Wohnung. Das Messgerät zu Hause zeigt eine Sättigung von 88.",
@@ -352,6 +364,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["zu Hause im Schlafzimmer"],
     anrufer: ["hotline"],
+    hintergrund: [],
     geschehen: [
       "Du bist diplomierte Pflegekraft bei der Gesundheitshotline. Die Tochter von {P} hat angerufen: {er} hat seit zwei Tagen Fieber um 38,5, trinkt kaum und kommt allein nicht mehr aus dem Bett.",
       "Akut lebensbedrohlich ist es nicht, aber es gehört heute im Krankenhaus abgeklärt – liegend.",
@@ -374,6 +387,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["zu Hause im Wohnzimmer"],
     anrufer: ["hotline"],
+    hintergrund: [],
     geschehen: [
       "Du bist diplomierte Pflegekraft bei der Gesundheitshotline und hast gerade mit {P} telefoniert.",
       "Seit einer guten Stunde Druck auf der Brust, der in den linken Arm zieht, dazu Übelkeit und Schweiß. {Er} hatte vor Jahren schon einen Herzinfarkt.",
@@ -394,12 +408,15 @@ export const FAELLE_SONDER: FallVorlage[] = [
     thema: "anforderung_arzt",
     haeufigkeit: 2,
     alter: [10, 70],
-    orte: ["berg"],
+    // nur in echten Schigebieten (Ticket 30: vorher irgendein Berg, z. B. bei Hardegg)
+    orte: ["sport"],
+    kategorien: ["skigebiet"],
     jahreszeit: ["winter"],
     tageszeit: "tag",
     stelle: ["auf der Piste beim Lift", "bei der Talstation"],
     wo: ["im Schigebiet oberhalb von {ort}, bei der Talstation"],
     anrufer: ["pistenrettung"],
+    hintergrund: [],
     geschehen: [
       "Du bist bei der Pistenrettung und hast {P} nach einem Sturz versorgt und zur Talstation gebracht.",
       "[variante=A] {Er} hat sich das Knie verdreht, Verdacht auf Bänderriss, {er} kann nicht auftreten. Du brauchst einen Transport, sofort, liegend.",
@@ -424,12 +441,15 @@ export const FAELLE_SONDER: FallVorlage[] = [
     thema: "anforderung_arzt",
     haeufigkeit: 1,
     alter: [15, 75],
-    orte: ["berg"],
+    // nur in echten Schigebieten (Ticket 30: vorher irgendein Berg, z. B. bei Hardegg)
+    orte: ["sport"],
+    kategorien: ["skigebiet"],
     jahreszeit: ["winter"],
     tageszeit: "tag",
     stelle: ["auf der Piste, mit dem Akja zur Talstation gebracht"],
     wo: ["im Schigebiet oberhalb von {ort}, bei der Talstation"],
     anrufer: ["pistenrettung"],
+    hintergrund: [],
     geschehen: [
       "Du bist bei der Pistenrettung. {P} ist mit hoher Geschwindigkeit gestürzt, Verdacht auf Oberschenkelbruch, starke Schmerzen, {er} ist blass und kaltschweißig.",
       "Ihr habt {ihn} mit dem Akja zur Talstation gebracht. Du brauchst einen Transport sofort, mit Monitor und Schmerztherapie.",
@@ -449,12 +469,15 @@ export const FAELLE_SONDER: FallVorlage[] = [
     thema: "anforderung_arzt",
     haeufigkeit: 1,
     alter: [10, 70],
-    orte: ["berg"],
+    // nur in echten Schigebieten (Ticket 30: vorher irgendein Berg, z. B. bei Hardegg)
+    orte: ["sport"],
+    kategorien: ["skigebiet"],
     jahreszeit: ["winter"],
     tageszeit: "tag",
     stelle: ["auf der Piste, mittlerer Hang"],
     wo: ["im Schigebiet oberhalb von {ort}, auf der Piste"],
     anrufer: ["pistenrettung"],
+    hintergrund: [],
     geschehen: [
       "Du bist bei der Pistenrettung. Zwei Schifahrer sind zusammengestoßen, {P} ist mit dem Kopf auf die Piste geprallt.",
       "{Er} ist eingetrübt, reagiert nur verzögert und hat einmal erbrochen. Du forderst einen Notarzt an.",

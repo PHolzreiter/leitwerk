@@ -37,14 +37,14 @@ try:
         check(not r["bef"], "Prüfung der Fälle ohne Symptom-Fehler")
         # --- Engine: Fall bestimmt die Zuweisung
         z = A.evaluate("""async () => { const s = window.__lw.sim; const out = {};
-          for (const [f, v] of [['sturz_huefte', 'A'], ['rast_lkw_brust', 'A'], ['hyperventilation', 'A'], ['reiten_sturz', 'B'], ['insult', 'B']]) {
+          for (const [f, v] of [['sturz_huefte', 'A'], ['rast_lkw_brust', 'A'], ['hyperventilation', 'A'], ['hyperventilation', 'AN'], ['reiten_sturz', 'B'], ['insult', 'B']]) {
             const e = await s.generiereFall(f, v); if (e.anruf) e.anruf.status = 'beendet';
             out[f + '/' + v] = s.verdacht(e); }
           return out; }""")
         print("   ", z)
         check(z.get("sturz_huefte/A", "").startswith("avn:schenkelhalsfraktur:20:"), "Sturz Hüfte → Schenkelhalsfraktur, dringend")
         check(z.get("rast_lkw_brust/A", "").startswith("avn:st_hebungsinfarkt_oder_stemi_aequivalent:30:"), "STEMI → Schockraum/rot")
-        check(z.get("hyperventilation/A", "").startswith("avn:angstsymptomatik:10:"), "Hyperventilation → stabil")
+        check(z.get("hyperventilation/A", "").startswith("avn:atemnot:10:") and z.get("hyperventilation/AN", "").startswith("avn:angstsymptomatik:"), "Hyperventilation → Atemnot, bei Angststörung Angstsymptomatik")
         check(z.get("reiten_sturz/B", "").startswith("avn:schaedelhirntrauma:30:"), "Sturz vom Pferd B → SHT")
         # Verschlechterung auf rot stuft hoch
         h = A.evaluate("""async () => { const s = window.__lw.sim; const e = await s.generiereFall('insult', 'B'); if (e.anruf) e.anruf.status = 'beendet';

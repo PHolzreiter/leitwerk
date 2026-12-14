@@ -715,6 +715,8 @@ export async function sprechStopp(grund?: string): Promise<void> {
   const r = await textP.catch(() => ({ text: "" }) as { text: string; sicherheit?: number });
   let text = r.text;
   if (/^(untertitel|vielen dank( für)? (fürs )?zuschauen|copyright|\[?musik\]?|\*.*\*)/i.test(text)) text = "";
+  // fremde Sprache erfunden (Parakeet bei Rauschen: „¿Qué?“, Ticket 25) – nicht als Funkspruch nehmen
+  if (fremdeSprache(text)) text = "";
   if (s.aufzeichnung?.length) aufnahmeSichern(`${s.von}`, s.aufzeichnung, text ? funkGlaetten(text) : "(nichts erkannt)", r.sicherheit);
   if (text) {
     text = funkGlaetten(text);
@@ -1000,4 +1002,12 @@ export function funkVorleseLaut(g: { fzId: string; an?: { fzId: string } | null;
   if (heli?.einsatzId && gE && gE === heli.einsatzId) return grund;
   const p = sprachPrefs();
   return p.mithoeren ? grund * Math.max(0, Math.min(1, p.mithoerenLaut / 100)) : 0;
+}
+
+/** Text ist offensichtlich nicht Deutsch (spanische/französische Satzzeichen oder nur fremde Kurzwörter) */
+export function fremdeSprache(t: string): boolean {
+  if (/[¿¡]/.test(t)) return true;
+  const w = t.toLowerCase().replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter(Boolean);
+  if (!w.length || w.length > 4) return false;
+  return w.every((x) => /^(qué|que|sí|si|gracias|hola|bueno|vale|vamos|merci|oui|non|bonjour|ciao|grazie|yes|okay|thank|thanks|you)$/.test(x)) && !w.every((x) => x === "okay");
 }

@@ -193,22 +193,18 @@ export function pilotFliegenNaechstes(): void {
   void befehl(sim.call("pilotFliegen", fz.id, ziel));
 }
 
-/** Status wie am Funkgerät: Drücken gibt einen kurzen Ton, nach ca. 2 s Halten geht er durch (düt-düt-düt-düt) */
-const STATUS_HALTE_MS = 2000;
+/**
+ * Status senden: sofort mit dem „düt-düt-düt-düt“ – wie über MSFS (EFB, CARLS) und das Handy (Paul 14.12.2026,
+ * vorher: kurzer Ton beim Drücken, nach 2 s Halten gesendet).
+ */
 let statusHalt: { s: StatusKey; timer: number } | null = null;
 
 function statusHaltenStart(s: StatusKey): void {
   if (!meinFz()) return;
   if (statusHalt) window.clearTimeout(statusHalt.timer);
-  funkTon("statusDruck");
-  const timer = window.setTimeout(() => {
-    statusHalt = null;
-    statusHaltAnzeigen(null);
-    funkTon("statusGesendet");
-    pilotStatusDruecken(s);
-  }, STATUS_HALTE_MS);
-  statusHalt = { s, timer };
-  statusHaltAnzeigen(s);
+  statusHalt = null;
+  funkTon("statusGesendet");
+  pilotStatusDruecken(s);
 }
 
 /** losgelassen: vor der Zeit → nichts passiert (noch einmal drücken) */

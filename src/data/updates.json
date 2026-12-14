@@ -1,5 +1,21 @@
 [
  {
+  "version": "1.0.1-beta",
+  "datum": "2026-12-14",
+  "titel": "Funk versteht besser · Geräusche passen zum Fall · Dienstzeiten sichtbar",
+  "punkte": [
+   "Funk: ungenau erkannte Rufnamen werden zugeordnet, sonst „bitte nochmal rufen“; Rufnamen mitten im Satz rufen niemanden",
+   "Funk: Nachforderungsgrund kann abgefragt werden; fremdsprachige Fehlerkennungen werden verworfen",
+   "„Gföhl“ wird richtig ausgesprochen",
+   "KT mit Notfall: Grund bekannt, Endgrund „Übergabe“ statt „Belassung“",
+   "KT: Fahrzeuge, die erst später Dienst haben, können vorgemerkt werden",
+   "Fahrzeugliste zeigt Schicht bzw. nächsten Dienstbeginn",
+   "Schiunfälle nur im Skigebiet, Hyperventilation meist als Atemnot",
+   "Pilotenansicht: Status sendet sofort, mit demselben Ton wie in MSFS",
+   "Hintergrundgeräusche fest je Fall, abwechslungsreichere Umgebung"
+  ]
+ },
+ {
   "version": "1.0.0",
   "datum": "2026-12-11",
   "titel": "LeitWerk 1.0 – die erste Vollversion",

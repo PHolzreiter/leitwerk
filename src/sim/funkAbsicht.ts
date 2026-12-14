@@ -10,7 +10,7 @@
  * Reine Funktionen ohne Spielzustand – getestet in tools/tests (funkAbsichtTest).
  */
 
-export type FrageThema = "status" | "eintreffen" | "werte" | "patient" | "verdacht" | "ziel" | "naMit" | "bedarf" | "funkcheck" | "landeplatz" | "standort" | "frei" | "imKh" | "sonst";
+export type FrageThema = "status" | "eintreffen" | "werte" | "patient" | "verdacht" | "ziel" | "naMit" | "bedarf" | "grund" | "funkcheck" | "landeplatz" | "standort" | "frei" | "imKh" | "sonst";
 export type InfoThema = "naKommt" | "kraefteKommen" | "partner" | "zusatz" | "ziel" | "warten" | "dritteStorno" | "keinNa" | "sonst";
 
 export type Absicht =
@@ -61,7 +61,7 @@ const HALLUZINATION = /untertitel|amara|zuschauen|abonnier|copyright|vielen dank
 
 /** Wörter, die im Rettungsdienst-Funk vorkommen – fehlen sie ganz, ist der Spruch vermutlich falsch erkannt */
 const FUNKWORT =
-  /\b(leo|kommen|ende|verstanden|patient\w*|einsatz\w*|lage\w*|storno|notarzt|nef|rtw|nah|krankenhaus|kh|klinik|schockraum|notaufnahme|transport\w*|status|eintreff\w*|minute\w*|unterwegs|alarmiert|alarm|vor ort|wache|frei|fahrt|fahrzeug\w*|feuerwehr|polizei|rendezvous|treffpunkt|ziel\w*|nachforder\w*|bitte|danke|ja|nein|wo|wie|was|wann|hubschrauber|christophorus|werte|standort|navi|dienststelle|gebietsabdeckung|heimatdienststelle|sättigung|blutdruck|puls|zustand|verdacht|wiederhol\w*|warten|wartet|rückt|ein|aus|ort|adresse|stock|stiege|tür|landeplatz|lande\w*|übernehm\w*|übergabe|sichtung|rot|gelb|grün|reanimation|kind|mann|frau|jahre|alt|wach|atmung|bewusst\w*|okay|ok|unterstützung|kräfte|hilfe|braucht|benötigt|ihr|euch|seid|fährt|code|schlüssel)\b/i;
+  /\b(leo|kommen|ende|verstanden|patient\w*|einsatz\w*|lage\w*|storno|notarzt\w*|nef|rtw|nah|krankenhaus|kh|klinik|schockraum|notaufnahme|transport\w*|status|eintreff\w*|minute\w*|unterwegs|alarmiert|alarm|vor ort|wache|frei|fahrt|fahrzeug\w*|feuerwehr|polizei|rendezvous|treffpunkt|ziel\w*|nachforder\w*|bitte|danke|ja|nein|wo|wie|was|wann|hubschrauber|christophorus|werte|standort|navi|dienststelle|gebietsabdeckung|heimatdienststelle|sättigung|blutdruck|puls|zustand|verdacht|wiederhol\w*|warten|wartet|rückt|ein|aus|ort|adresse|stock|stiege|tür|landeplatz|lande\w*|übernehm\w*|übergabe|sichtung|rot|gelb|grün|reanimation|kind|mann|frau|jahre|alt|wach|atmung|bewusst\w*|okay|ok|unterstützung|kräfte|hilfe|braucht|benötigt|ihr|euch|seid|fährt|code|schlüssel)\b/i;
 
 /**
  * Absicht eines Funkspruchs der Leitstelle an ein Fahrzeug.
@@ -128,6 +128,8 @@ export function absichtErkennen(text: string, opt: { sicherheit?: number; angesp
   }
   if (/\blage\s?meldung\b|wie (ist|schaut|sieht) (eure|die|es mit der) lage|\blage\W*$|\blage\b.*\b(durchgeben|melden|bitte)\b|gebt? mir (eine|die) lage/.test(inhalt)) return { art: "lageAnfordern" };
 
+  // Grund der Nachforderung (Ticket 27): „Was ist der Nachforderungsgrund?“, „Warum braucht ihr den Notarzt?“
+  if (/nachforderungsgrund|\bgrund\b.{0,40}\b(nachforder\w*|anforder\w*|notarzt\w*|nef|rtw|alarmierung)|\b(warum|wieso|weshalb|wofür|wozu)\b.{0,40}\b(notarzt\w*|nef|rtw\w*|nachforder\w*|anforder\w*|braucht|benötigt)/.test(inhalt)) return { art: "frage", thema: "grund" };
   if (frage) {
     if (/sättigung|spo2|blutdruck|\brr\b|puls|herzfrequenz|blutzucker|\bbz\b|vitalwerte|vitalparameter|temperatur|fieber|\bgcs\b|atemfrequenz|\bwerte\b/.test(inhalt)) return { art: "frage", thema: "werte" };
     if (/(fährt|fahrt|kommt|geht).{0,25}(notarzt|nef|na\b).{0,15}mit|(notarzt|nef|na\b).{0,25}(mit|begleit)/.test(inhalt)) return { art: "frage", thema: "naMit" };
@@ -149,12 +151,15 @@ export function absichtErkennen(text: string, opt: { sicherheit?: number; angesp
   // „kein Notarzt in Reichweite“: die Besatzung fährt nach kurzer Zeit ohne Notarzt
   if (/\bkein(en)?\s+(notarzt|na|nef|arzt|hubschrauber)\b.{0,30}\b(verfügbar|frei|in reichweite|erreichbar|vorhanden|da|mehr)\b|\b(notarzt|nef|na)\b.{0,20}\bnicht\s+(verfügbar|erreichbar|frei|möglich)\b|\bkeiner\s+(in reichweite|verfügbar|frei)\b|\b(nichts|keins|keines)\s+(frei|verfügbar|in reichweite)\b|\bkein(en)?\s+(rtw-?c|nef oder rtw-?c)\b|\bohne notarzt\b/.test(inhalt))
     return { art: "info", thema: "keinNa" };
+  // „Notarztmittel ist der C9“, „Notarzt ist das NEF Tulln“ (Ticket 29): wer als Notarzt kommt
+  if (dritter && /\bnotarzt\w*\s+(ist|wird|kommt)\b|\bna-?mittel\b/.test(inhalt)) return { art: "info", thema: "naKommt", wer: dritter };
   if (dritter && /\b(alarmiert|nachalarmiert|unterwegs|kommt|kommen zu euch|zu euch|geschickt|schicke|losgeschickt|eintreffzeit|eintreffen|ist auf dem weg|fliegt|startet)\b/.test(inhalt)) {
     const na = /\b(nef|notarzt|na\b|nah\b|naw\b|hubschrauber|christoph\w*|c\s?\d{1,2})\b/i.test(dritter);
     return { art: "info", thema: na ? "naKommt" : "kraefteKommen", wer: dritter };
   }
   if (/(feuerwehr|polizei|bergrettung|wasserrettung).*(vor ort|kommt|unterwegs|alarmiert|angefordert|verständigt)/.test(inhalt)) return { art: "info", thema: "partner" };
   if (/einsatz .*(code|adresse|einsatzort)|neuer einsatz|einsatzauftrag|übernehmt|übernehmen sie|folgeeinsatz|nächster einsatz|anschlusseinsatz/.test(inhalt)) return { art: "einsatz" };
+  if (/\b(uk|lk|kh|krankenhaus|klinikum|klinik|spital)\b.{0,40}\b(gebucht|angemeldet|voranmeldet|vorangemeldet|reserviert)\b/.test(inhalt)) return { art: "info", thema: "ziel" };
   if (/zielkrankenhaus|zielklinik|(fahrt|fährt|kommt|geht|fliegt) ins|ins (uk|lk|kh|krankenhaus|klinikum|spital)|bringt (ihn|sie|den patienten)|nehmt|transport (ins|nach)/.test(inhalt)) return { art: "info", thema: "ziel" };
   if (/\b(wartet|warte|warten sie|bleibt (vor ort|dort)|bleiben sie)\b/.test(inhalt)) return { art: "info", thema: "warten" };
   if (/zusatzinfo|zur info|beachtet|achtung|hinweis|information|stock|stiege|türcode|\bcode\b|schlüssel|zufahrt|eingang|hund|aufzug|lift|\blaut (dem )?(anrufer\w*|angehörigen|polizei|feuerwehr|nachbar\w*)\b|folgeanruf|anrufer (meldet|sagt|hat)|\bpatient(in)? (ist )?jetzt\b|\bneue info/.test(inhalt)) return { art: "info", thema: "zusatz" };

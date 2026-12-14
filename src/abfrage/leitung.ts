@@ -8,6 +8,10 @@
  */
 import type { Einsatz } from "../sim/engine";
 import { panikStufe } from "./anrufer";
+import klangListe from "../data/klang.json";
+
+/** vorhandene Aufnahmen: Kennung und Kennung#Art */
+const KLANG_DA = new Set((klangListe as { tag: string; art: string }[]).flatMap((d) => [d.tag, `${d.tag}#${d.art}`]));
 
 export interface Leitung {
   art: "handy" | "festnetz";
@@ -219,6 +223,8 @@ export interface KlangPlan {
   umgebung: string[];
   /** einzelne Geräusche mit Gewicht (je höher, desto öfter) */
   ereignisse: [string, number][];
+  /** Ereignisse, die vom Patienten selbst kommen (bei einer Patientin die weibliche Aufnahme) */
+  vomPatienten: string[];
   /** 0 ruhig … 1 außer sich – wie oft/heftig */
   aufregung: number;
   draussen: boolean;
@@ -228,74 +234,77 @@ export interface KlangPlan {
 
 const REGEN = /regen|niesel|gewitter|hagel|unwetter|schneeregen|eisregen/;
 
+/** Laute des Patienten selbst (im Fall mit „p:“ davor): ruft er selbst an, macht die KI-Stimme sie – keine zweite Aufnahme */
+/** fehlt eine Aufnahme, klingt dafür diese */
+const ERSATZ: Record<string, string> = { stimmen: "menge" };
+
+export const PATIENT_LAUTE = ["stoehnen", "husten", "erbrechen", "roecheln", "schreien", "baby", "kind_weint", "weinen", "atmen"];
+
 /**
- * Geräusche zum Anruf: Umgebung aus dem Ort, Ereignisse aus Thema, Variante, Patient und Stimmung
- * (ein Fall kann mit `geraeusche` eigene dazugeben).
+ * Umgebung je Ort: mehrere mögliche Klangbilder (eines wird je Anruf gewählt). Kennungen ohne Aufnahme werden
+ * übersprungen – so kann die Liste mehr enthalten, als es gerade an Dateien gibt.
  */
-export function klangPlan(e: Einsatz, wetter?: { lage?: string; wind?: number }): KlangPlan {
+const UMGEBUNG: Record<string, string[][]> = {
+  wohnung: [["raum"], ["raum", "fernseher"], ["raum", "uhr"], ["raum", "radio"], ["kueche"], ["raum", "strasse_fenster"]],
+  haus: [["raum"], ["raum", "fernseher"], ["raum", "uhr"], ["raum", "radio"], ["kueche"]],
+  garten: [["garten"], ["voegel", "wind"], ["garten", "rasenmaeher_fern"]],
+  pflegeheim: [["raum", "flur_heim"], ["raum", "fernseher"], ["raum"]],
+  arzt: [["wartezimmer"], ["raum", "flur_heim"]],
+  strasse: [["verkehr"], ["verkehr", "menge_draussen"], ["verkehr_ort"]],
+  bahnhof: [["bahnhof"], ["verkehr", "menge_draussen"]],
+  landstrasse: [["verkehr_land"]],
+  autobahn: [["autobahn"]],
+  feldweg: [["wind", "voegel"], ["feld"]],
+  auto: [["auto_innen"]],
+  geschaeft: [["menge"], ["supermarkt"]],
+  lokal: [["menge", "geschirr"], ["lokal"]],
+  arbeit: [["maschinen"], ["buero"], ["werkstatt"], ["lager"]],
+  baustelle: [["baustelle"]],
+  schule: [["kinder"], ["schulgang"]],
+  sport: [["menge_draussen"], ["sporthalle"]],
+  freizeit: [["menge_draussen"], ["park"]],
+  natur: [["wind", "voegel"], ["wald"]],
+  wald: [["wald"], ["wind", "voegel"]],
+  berg: [["wind"], ["berg"]],
+  feld: [["feld"], ["wind", "voegel"]],
+  ufer: [["wind", "wasser"], ["fluss"]],
+  wasser: [["wind", "wasser"], ["schwimmbad"]],
+};
+
+/**
+ * Hintergrund-Liste des Falls lesen (Bedingungen sind beim Bauen des Szenarios schon aufgelöst):
+ * „p:“ davor = Laut des Patienten, „?“ dahinter = nur manchmal (je Anruf fest).
+ */
+export function hintergrundLesen(liste: string[], rnd: () => number): { tag: string; patient: boolean }[] {
+  const out: { tag: string; patient: boolean }[] = [];
+  for (const roh of liste) {
+    let x = roh.trim().replace(/^\[[^\]]*\]\s*/, "");
+    const manchmal = x.endsWith("?");
+    if (manchmal) x = x.slice(0, -1);
+    if (manchmal && rnd() < 0.5) continue;
+    const patient = x.startsWith("p:");
+    if (x) out.push({ tag: patient ? x.slice(2) : x, patient });
+  }
+  return out;
+}
+
+/**
+ * Geräusche zum Anruf: Umgebung aus dem Ort, Ereignisse NUR aus der Liste des Falls (`hintergrund`, Variante vor Fall).
+ * Der Zustand des Patienten (bewusstlos, Atmung) und wer anruft (der Patient selbst) filtern die Laute des Patienten.
+ * vorhanden = Kennungen, die es als Aufnahme gibt (sonst werden die Umgebungs-Varianten nicht geprüft).
+ */
+export function klangPlan(e: Einsatz, wetter?: { lage?: string; wind?: number }, vorhanden: Set<string> = KLANG_DA): KlangPlan {
   const leitung = leitungFuer(e);
   const rnd = zufallAus(leitung.seed ^ 0x51ed27);
   const ort = ortVon(e);
   const ab = e.wahr.abfrage;
   const a = ab?.anrufer;
   const sz = ab?.szenario;
-  const thema = String(sz?.thema ?? "");
-  const id = `${e.wahr.lage?.fall?.id ?? ""} ${sz?.vorlage ?? ""}`;
-  const text = [...(sz?.geschehen ?? []), ...(sz?.details ?? []), ...(sz?.umgebung ?? []), sz?.hergang ?? ""].join(" ").toLowerCase();
-  const alter = Number(sz?.patient?.alter ?? ab?.antworten?.alter ?? 50);
   const draussen = DRAUSSEN.has(ort);
-  const umgebung: string[] = [];
-  switch (ort) {
-    case "wohnung":
-    case "haus":
-      umgebung.push("raum");
-      if (rnd() < 0.3) umgebung.push("fernseher");
-      else if (rnd() < 0.2) umgebung.push("uhr");
-      break;
-    case "pflegeheim":
-    case "arzt":
-      umgebung.push("raum", "flur");
-      break;
-    case "strasse":
-    case "bahnhof":
-      umgebung.push("verkehr");
-      break;
-    case "landstrasse":
-      umgebung.push("verkehr_land");
-      break;
-    case "autobahn":
-      umgebung.push("autobahn");
-      break;
-    case "auto":
-      umgebung.push("auto_innen");
-      break;
-    case "geschaeft":
-      umgebung.push("menge");
-      break;
-    case "lokal":
-      umgebung.push("menge", "geschirr");
-      break;
-    case "arbeit":
-      umgebung.push("maschinen");
-      break;
-    case "baustelle":
-      umgebung.push("baustelle");
-      break;
-    case "schule":
-      umgebung.push("kinder");
-      break;
-    case "sport":
-    case "freizeit":
-      umgebung.push("menge_draussen");
-      break;
-    case "ufer":
-    case "wasser":
-      umgebung.push("wind", "wasser");
-      break;
-    default:
-      umgebung.push("wind");
-      if (ort !== "berg" && rnd() < 0.6) umgebung.push("voegel");
-  }
+  const gibt = (k: string) => !vorhanden || vorhanden.has(k);
+  // Umgebung: eines der Klangbilder des Ortes, nur aus vorhandenen Aufnahmen
+  const bilder = (UMGEBUNG[ort] ?? [["wind"]]).map((b) => b.filter(gibt)).filter((b) => b.length);
+  const umgebung: string[] = [...(bilder.length ? bilder[Math.floor(rnd() * bilder.length)] : [])];
   if (a?.art === "ecall" && !umgebung.includes("auto_innen")) umgebung.push("auto_innen");
   // Wetter hört man nur draußen
   const wt: string[] = [];
@@ -306,50 +315,40 @@ export function klangPlan(e: Einsatz, wetter?: { lage?: string; wind?: number })
     if ((wetter?.wind ?? 0) >= 45 || /unwetter|gewitter/.test(lage)) wt.push("sturm");
     else if ((wetter?.wind ?? 0) >= 25 && !umgebung.includes("wind")) wt.push("wind");
   } else if (/starkregen|gewitter|hagel|unwetter/.test(lage)) wt.push("regen_drinnen");
-  // Ereignisse
+  // Ereignisse: nur, was der Fall festlegt
+  const selbst = !!a?.selbst;
+  const liste = (sz as { hintergrund?: string[] } | undefined)?.hintergrund ?? [];
   const ev = new Map<string, number>();
-  const dazu = (k: string, g: number) => ev.set(k, (ev.get(k) ?? 0) + g);
-  const t = `${thema} ${id} ${text}`;
+  const vomPatienten = new Set<string>();
+  for (const x0 of hintergrundLesen(liste, rnd)) {
+    // Ersatz, solange es keine eigene Aufnahme gibt
+    const x = vorhanden.has(x0.tag) ? x0 : { ...x0, tag: ERSATZ[x0.tag] ?? x0.tag };
+    // Dauergeräusch im Fall (Feuer, Warnblinker, Wasser): zur Umgebung
+    if (vorhanden && !vorhanden.has(x.tag) && !vorhanden.has(`${x.tag}#ereignis`)) continue;
+    if (vorhanden?.has(`${x.tag}#loop`) && !vorhanden.has(`${x.tag}#ereignis`)) {
+      if (!umgebung.includes(x.tag)) umgebung.push(x.tag);
+      continue;
+    }
+    // ruft der Patient selbst an, macht seine Stimme die Laute – keine zweite, fremde Stimme im Hintergrund
+    if (x.patient && selbst) continue;
+    ev.set(x.tag, (ev.get(x.tag) ?? 0) + 3);
+    if (x.patient) vomPatienten.add(x.tag);
+  }
+  // der Zustand des Patienten (Antworten bzw. Verlauf) zählt: bewusstlos = keine Laute; Schnappatmung = Röcheln
   const bw = String(ab?.antworten?.bw ?? "");
   const at = String(ab?.antworten?.at ?? "");
-  if (/stillstand|reanimation|leblos/.test(t) || at === "agonal" || /schnappatmung|röchel/.test(t)) dazu("roecheln", 4);
-  else if (/bewusstlos/.test(thema) || bw === "nein") dazu("roecheln", 1.5);
-  if (/sturz|verletzung|ruecken|bauch|blutung|eingeklemmt|verkehrsunfall|tierbiss|strom|hitze_kaelte|alpin/.test(thema)) dazu("stoehnen", 3);
-  if (/eingeklemmt|verkehrsunfall|brand|gewalt|stich_schuss|strom/.test(thema) || /schreit|schreien|brüllt/.test(text)) dazu("schreien", 2.5);
-  if (/schwangerschaft/.test(thema) && /wehe|geburt|presst/.test(text)) dazu("schreien", 2), dazu("stoehnen", 2);
-  if (/atemnot|brand|ersticken|infekt|gefahrstoff|allergie/.test(thema) || /hustet|husten/.test(text)) dazu("husten", 3);
-  if (/vergiftung|bauch|kopfschmerz/.test(thema) || /erbricht|erbrochen|übergeben|speib|kotzt/.test(text)) dazu("erbrechen", 1.5);
-  if (alter < 2) dazu("baby", 4);
-  else if (alter < 12) dazu("kind_weint", 3);
-  else if (a?.typ === "eltern" || /kinder (weinen|schreien)|das kind weint/.test(text)) dazu("kind_weint", 1);
-  if (/brand/.test(thema) || /rauchmelder|feuer|brennt|rauch/.test(text)) dazu("rauchmelder", 2), dazu("feuer", 3);
-  if (/verkehrsunfall|eingeklemmt/.test(thema) && draussen) dazu("hupe", 1), dazu("warnblinker", 0.5);
-  if (/hund/.test(text) || ((ort === "wohnung" || ort === "haus" || ort === "garten") && rnd() < 0.15)) dazu("hund", /hund/.test(text) ? 3 : 1);
-  if ((ort === "wohnung" || ort === "haus") && rnd() < 0.1) dazu("tuerklingel", 0.6);
-  if (draussen && /verkehrsunfall|brand|gewalt|eingeklemmt/.test(thema) && rnd() < 0.5) dazu("sirene_fern", 0.8);
-  // eigene Liste des Falls
-  for (const k of (sz as { geraeusche?: string[] } | undefined)?.geraeusche ?? []) dazu(k, 3);
-  // Beta 83: was der Patient selbst von sich gibt, folgt seinem Zustand (ändert er sich im Gespräch, ändern sich die Geräusche)
-  if (bw || at) {
-    const mal = (k: string, f: number) => ev.has(k) && ev.set(k, (ev.get(k) ?? 0) * f);
-    const weg = bw === "nein" || at === "keine" || at === "agonal";
-    if (weg) {
-      for (const k of ["stoehnen", "husten", "erbrechen"]) ev.delete(k);
-      mal("schreien", 0.35); // schreien andere am Ort
-      if (alter < 2) ev.delete("baby");
-      else if (alter < 12) ev.delete("kind_weint");
-    } else if (bw === "getruebt") {
-      mal("stoehnen", 0.6);
-      mal("schreien", 0.4);
-    }
-    if (at === "keine") ev.delete("roecheln");
-    else if (at === "agonal") ev.set("roecheln", Math.max(4, ev.get("roecheln") ?? 0));
-    else if (bw === "nein") ev.set("roecheln", Math.max(2, ev.get("roecheln") ?? 0));
-    else ev.delete("roecheln");
+  if (bw === "nein" || at === "keine" || at === "agonal") {
+    for (const k of [...vomPatienten]) if (k !== "roecheln") ev.delete(k);
+  } else if (bw === "getruebt") {
+    for (const k of vomPatienten) ev.set(k, (ev.get(k) ?? 0) * 0.5);
   }
+  if (at === "agonal" && !selbst) {
+    ev.set("roecheln", Math.max(4, ev.get("roecheln") ?? 0));
+    vomPatienten.add("roecheln");
+  } else if (at === "keine" || (bw !== "nein" && at !== "agonal")) ev.delete("roecheln");
   const ereignisse = [...ev.entries()].filter(([, g]) => g > 0);
   const aufregung = Math.max(0, Math.min(1, (ab?.stimmung?.stufe ?? panikStufe(a?.emotion)) / 5));
-  return { leitung, umgebung, ereignisse, aufregung, draussen, wetter: wt };
+  return { leitung, umgebung, ereignisse, vomPatienten: [...vomPatienten], aufregung, draussen, wetter: wt };
 }
 
 /** wie oft ein Ereignis kommt (Sekunden zwischen zwei), je nach Stufe und Aufregung */

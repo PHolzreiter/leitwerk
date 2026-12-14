@@ -12,7 +12,7 @@ export type PilotAktion = "s9" | "s1" | "s2" | "s3" | "s4" | "s5" | "s6" | "s8" 
 /** Aktionen, die man gedrückt hält (Sprechtasten) – lösen beim Drücken und beim Loslassen aus */
 export const HALTEN: PilotAktion[] = ["funk", "funkRtw"];
 
-/** Statustasten: wie am Funkgerät gedrückt halten (ca. 2 s), bis der Status durchgeht */
+/** Statustasten: Drücken sendet den Status sofort (düt-düt-düt-düt) */
 export const STATUS_HALTEN: PilotAktion[] = ["s9", "s1", "s2", "s3", "s4", "s5", "s6", "s8"];
 
 export const AKTIONEN: { id: PilotAktion; name: string; status?: StatusKey }[] = [

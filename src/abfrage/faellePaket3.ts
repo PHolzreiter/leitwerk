@@ -19,6 +19,7 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     tageszeit: "tag",
     stelle: ["im Behandlungsraum", "im Warteraum"],
     anrufer: ["arzt", "ordi"],
+    hintergrund: [],
     geschehen: [
       "{P} ist mit Husten und Fieber in die Ordination gekommen, die Lunge rasselt rechts, Verdacht auf Lungenentzündung.",
       "{Er} ist wach, kann sitzen und gehen, braucht aber das Krankenhaus.",
@@ -42,6 +43,7 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Schlafzimmer", "im Pflegebett im Wohnzimmer"],
     anrufer: ["arzt"],
+    hintergrund: [],
     tageszeit: "tag",
     geschehen: [
       "Du bist die Hausärztin bzw. der Hausarzt und gerade auf Hausbesuch bei {P}.",
@@ -66,6 +68,7 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     orte: ["pflegeheim"],
     stelle: ["im Zimmer"],
     anrufer: ["pflege"],
+    hintergrund: [],
     geschehen: [
       "Der Heimarzt war heute Vormittag da und hat {P} eingewiesen.",
       "Grund: {seit gestern ein dickes, rotes, warmes Bein|zunehmend verwirrt und Harnwegsinfekt|Blutzucker seit Tagen entgleist|Wunde am Fuß, die nicht heilt}.",
@@ -90,6 +93,7 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Schlafzimmer", "im Wohnzimmer"],
     anrufer: ["aerztefunk"],
+    hintergrund: [],
     stunden: [17, 8],
     geschehen: [
       "Du bist vom Ärztefunkdienst und gerade bei {P} auf Visite.",
@@ -116,6 +120,7 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     tageszeit: "tag",
     stelle: ["in der Dialysestation"],
     anrufer: ["arzt", "pflege"],
+    hintergrund: [],
     geschehen: [
       "Ein Dialysepatient hat seit gestern Fieber, der Shunt ist gerötet und überwärmt.",
       "Die Dialyse heute ist erledigt, {er} ist stabil, soll aber stationär abgeklärt werden.",
@@ -140,6 +145,7 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     tageszeit: "tag",
     stelle: ["im Warteraum der Ordination"],
     anrufer: ["ordi", "arzt"],
+    hintergrund: [],
     geschehen: [
       "Der Facharzt hat bei {P} {eine tiefe Venenthrombose im Bein|einen sehr hohen Blutdruck ohne Beschwerden|eine Wundinfektion nach Operation} festgestellt.",
       "{Er} soll heute noch ins Krankenhaus, kann aber nicht selbst fahren.",
@@ -164,6 +170,7 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     tageszeit: "tag",
     stelle: ["im Behandlungsraum"],
     anrufer: ["arzt", "ordi"],
+    hintergrund: [],
     geschehen: [
       "{P} hat in der Ordination {einen Blutzucker von über 400 und ist sehr durstig|Blut im Harn und Fieber|ein neu aufgetretenes Vorhofflimmern mit Puls 120, aber stabil}.",
       "Es soll möglichst bald ins Krankenhaus gehen, einen Notarzt braucht es nicht.",
@@ -188,6 +195,7 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Wohnzimmer", "in der Küche"],
     anrufer: ["selbst", "kind", "partner"],
+    hintergrund: [],
     geschehen: [
       "{P} ist vor ein paar Tagen in der Wohnung gestürzt und hat sich {die Schulter|das Handgelenk|die Rippen} angeschlagen.",
       "Damals hat es nicht so weh getan, jetzt wird es immer schlimmer, {er} kann sich kaum anziehen.",
@@ -211,6 +219,7 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     orte: ["wohnung", "haus", "pflegeheim"],
     stelle: ["[ort=wohnung|haus] im Wohnzimmer", "[ort=wohnung|haus] am Gang", "[ort=pflegeheim] im Zimmer"],
     anrufer: ["partner", "selbst", "nachbar", "pflege"],
+    hintergrund: [],
     geschehen: [
       "{P} ist beim {Umdrehen|Aufstehen vom Sessel|Gehen mit dem Rollator} langsam zu Boden gesackt.",
       "Weh tut {ihm} nichts, angeschlagen hat {er} sich nicht.",

@@ -16,6 +16,7 @@ export const FAELLE_SPEZIAL: FallVorlage[] = [
     orte: ["strasse", "wohnung", "geschaeft"],
     stelle: ["unterwegs"],
     anrufer: ["passant"],
+    hintergrund: [],
     spezial: "hosentasche",
     ohnePatient: "Es gibt keinen Notfall – das Handy hat in der Hosentasche von selbst gewählt. Niemand weiß von dem Anruf.",
     geschehen: ["Das Handy hat in der Hosentasche den Notruf gewählt. Man hört nur Rascheln und gedämpfte Geräusche."],
@@ -35,6 +36,7 @@ export const FAELLE_SPEZIAL: FallVorlage[] = [
     orte: ["wohnung", "strasse"],
     stelle: ["[ort=wohnung] im Kinderzimmer", "[ort=strasse] im Park"],
     anrufer: ["passant"],
+    hintergrund: [],
     tageszeit: "tag",
     spezial: "scherz",
     ohnePatient: "Es gibt keinen Notfall – du bist ein Jugendlicher und machst mit Freunden einen Scherzanruf.",
@@ -60,6 +62,7 @@ export const FAELLE_SPEZIAL: FallVorlage[] = [
     orte: ["strasse", "bahnhof", "geschaeft"],
     stelle: ["[ort=strasse] auf einer Parkbank", "[ort=strasse] am Gehsteig", "[ort=bahnhof] auf dem Bahnsteig", "[ort=geschaeft] vor dem Eingang"],
     anrufer: ["passant", "verkauf"],
+    hintergrund: [],
     auchGeschlossen: true,
     stunden: [17, 7],
     geschehen: [
@@ -96,6 +99,7 @@ export const FAELLE_SPEZIAL: FallVorlage[] = [
     orte: ["lokal", "strasse"],
     stelle: ["[ort=lokal] vor dem Lokal", "[ort=strasse] bei der Bushaltestelle"],
     anrufer: ["begleiter", "passant", "wirt"],
+    hintergrund: ["schreien", "stimmen"],
     tageszeit: "nacht",
     auchGeschlossen: true,
     geschehen: [
@@ -129,6 +133,7 @@ export const FAELLE_SPEZIAL: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Schlafzimmer", "im Wohnzimmer auf der Couch"],
     anrufer: ["partner"],
+    hintergrund: ["p:stoehnen", "p:husten?"],
     geschehen: [
       "{P} hat seit gestern Fieber, heute früh 38,6, dazu Husten und Gliederschmerzen.",
       "{Er} liegt im Bett, ist wach, trinkt Tee und redet ganz normal – aber {er} jammert die ganze Zeit.",
@@ -155,6 +160,7 @@ export const FAELLE_SPEZIAL: FallVorlage[] = [
     orte: ["strasse", "landstrasse"],
     stelle: ["im Taxi am Straßenrand"],
     anrufer: ["taxi"],
+    hintergrund: ["warnblinker"],
     geschehen: [
       "Dein Fahrgast, {P}, ist während der Fahrt plötzlich ganz blass geworden und auf dem Rücksitz kurz weggesackt.",
       "Du bist sofort rechts rangefahren. Jetzt ist {er} wieder da und redet, ist aber ganz schwach und verschwitzt.",
@@ -181,6 +187,7 @@ export const FAELLE_SPEZIAL: FallVorlage[] = [
     orte: ["wohnung", "haus"],
     stelle: ["im Schlafzimmer", "im Wohnzimmer"],
     anrufer: ["aerztefunk"],
+    hintergrund: [],
     stunden: [17, 8],
     geschehen: [
       "Du bist Ärztin/Arzt vom Ärztefunkdienst (141) und gerade bei {P} auf Hausbesuch.",

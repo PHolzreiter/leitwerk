@@ -8,7 +8,7 @@
 import { falscheAdresseZiehen } from "./falscheAdresse";
 import { ohneKopf, absichtErkennen, istQuittung } from "./funkAbsicht";
 import { funkSprechform, zahlenAlsZiffern } from "./funkErkennung";
-import { fahrzeugZuName, rufnamen } from "./funkname";
+import { fahrzeugAmAnfang, fahrzeugUngefaehr, fahrzeugZuName, rufnamen } from "./funkname";
 import { aktuelleSchicht, dienstEnde, imDienst, naechsterBeginn, type Schicht } from "./dienst";
 import { nachKlick } from "../klick";
 import { ACTIVE_CATEGORIES, bereicheVon, khAnkunft, khLandung, type Hospital, type Vehicle, type Zufahrt } from "../data/model";
@@ -988,7 +988,7 @@ export interface Einsatz {
   /** mehrere Patienten: so viele Transportfahrzeuge sind schon mit einem Patienten abgefahren */
   abfahrten?: number;
   /** Nachforderung eines KTW (Patient verschlechtert sich im Krankentransport): was gebraucht wird */
-  ktHilfe?: { braucht: "NA" | "NFS"; ktwId: string; ktId: string } | null;
+  ktHilfe?: { braucht: "NA" | "NFS"; ktwId: string; ktId: string; grund?: string; weiterImKtw?: boolean } | null;
   /** Rendezvous: RTW fährt dem (zu weit entfernten) NEF entgegen, Treffpunkt unterwegs */
   rendezvous?: { rtwId: string; nefId: string; punkt: Ort; status: "anfahrt" | "treffen" | "fertig"; bis?: number | null } | null;
   /** Besatzung hat gefragt, ob der Hubschrauber verfügbar ist (Rufname, z. B. „C2“) – LEOs Antwort wird verstanden */
@@ -3085,7 +3085,7 @@ export class Simulation extends GsKern {
       } else {
         this.log(e, `${fz.funkrufname}: Einsatz beendet`);
         // Notarzt übergibt an den RTW bzw. kein Transport (Revers, Belassung, verstorben)
-        this.endegrund(e, fz, e.wahr.transport ? "uebergabe" : this.fallVar(e)?.tot ? "verstorben" : e.wahr.revers ? "revers" : "belassung");
+        this.endegrund(e, fz, e.wahr.transport || e.ktHilfe?.weiterImKtw ? "uebergabe" : this.fallVar(e)?.tot ? "verstorben" : e.wahr.revers ? "revers" : "belassung");
         return this.fertigBeimPatienten(fz, e);
       }
       fz.phase = "warteKH";
@@ -3154,6 +3154,12 @@ export class Simulation extends GsKern {
     }
     if (!e.wahr.transport) {
       // Paul 14./15.11.2026: Revers und Belassung nicht über Funk – stehen als Storno/Endegrund beim erledigten Einsatz
+      if (e.ktHilfe?.weiterImKtw) {
+        // Patient fährt im KTW weiter (Notarzt hat dort versorgt): der RTW wird nicht mehr gebraucht
+        this.log(e, `${fz.funkrufname}: Patient bleibt im KTW, Transport dort weiter`);
+        this.endegrund(e, fz, "uebergabe");
+        return this.freigeben(fz);
+      }
       this.log(e, `${fz.funkrufname}: ${e.wahr.revers ? "Transportverweigerung, Revers unterschrieben" : "kein Transport erforderlich"}`);
       this.endegrund(e, fz, e.wahr.revers ? "revers" : "belassung");
       return this.freigeben(fz);
@@ -7780,8 +7786,16 @@ export class Simulation extends GsKern {
     const vorVon = kopf.match(/^(.{1,40}?)\s+von\s+leo\b/i)?.[1];
     const anfang = kopf.split(/[,.!?]/)[0].split(/\s+/).slice(0, 4).join(" ");
     let ziel = vorVon ? fahrzeugZuName(vorVon, alle) : undefined;
+    // ungefähr gehört („Neptun von LEO“ = NEF Tulln, Ticket 29): Fahrzeuge im Einsatz bzw. im Funk zählen zuerst
+    if (vorVon && !ziel && !/\bleo\b/i.test(vorVon)) {
+      const wichtig = new Set([...alle.filter((f) => f.einsatzId || f.kt).map((f) => f.id), ...gespr.map((g) => g.fzId)]);
+      ziel = fahrzeugUngefaehr(vorVon, alle, wichtig);
+      // Ruf an jemanden, den es nicht gibt: nicht beim bisherigen Partner landen lassen
+      if (!ziel) throw new Error(`Rufname „${vorVon}“ nicht erkannt – bitte nochmal rufen (oder tippen)`);
+    }
+    // Rufname nur ganz am Anfang („C9 kommt …“), nicht mitten im Satz („Notarztmittel ist der C9“, Ticket 29)
     if (!ziel && !/^hier\b/i.test(kopf)) {
-      const z = fahrzeugZuName(anfang, alle);
+      const z = fahrzeugAmAnfang(anfang, alle);
       if (z && z.id !== partner?.fzId) ziel = z;
     }
     // „Hier LEO, kommen“ (evtl. mit Rufnamen davor): Antwort auf einen Ruf
@@ -8224,6 +8238,16 @@ export class Simulation extends GsKern {
             const fehlt = this.fehlendeKraefte(e);
             const bedarfText = fehlt.na || fehlt.nfs || fehlt.rtw ? `, ${[fehlt.na && "benötigen Notarzt", !fehlt.na && fehlt.nfs && "Frage: ist ein NEF oder RTW-C verfügbar", fehlt.rtw && rtwBedarf(fehlt.rtw, this.transportfaehig(fz))].filter(Boolean).join(", ")}` : ", keine weiteren Kräfte erforderlich";
             return absicht.thema === "bedarf" ? `${hier}${bedarfText.replace(/^, /, ", ")}, kommen` : `${hier}, ${patientKurz()}${bedarfText}, kommen`;
+          }
+          case "grund": {
+            // „Was ist der Nachforderungsgrund?“ (Ticket 27): Zustand bzw. Grund statt nur die Anforderung wiederholen
+            if (!e) return `${hier}, keine Nachforderung, kommen`;
+            const offen = (e.nachforderungen ?? []).filter((n) => !n.erledigt).map((n) => (n.art === "NA" ? "Notarzt" : n.art === "NFS" ? "NEF oder RTW-C" : n.art));
+            const wofuer = offen.length ? `, deshalb ${offen.join(" und ")}` : "";
+            if (e.ktHilfe?.grund && e.ktHilfe.ktwId === fz.id) return `${hier}, ${e.ktHilfe.grund}${wofuer}, kommen`;
+            if (!vorOrt) return `${hier}, sind noch nicht beim Patienten, kommen`;
+            const v = e.verdacht ?? this.verdacht(e);
+            return `${hier}, ${patientKurz()}${v ? `, Verdacht ${buchungName(v)}` : ""}${wofuer}, kommen`;
           }
           case "verdacht": {
             if (!vorOrt || !e) return `${hier}, sind noch nicht beim Patienten, kommen`;
@@ -8927,16 +8951,18 @@ export class Simulation extends GsKern {
     const von = k?.d.von;
     if (!k || !von) return [];
     const info = codeInfo(k.d.code);
-    // abgemeldete und außer Dienst stehende Fahrzeuge fallen ganz weg (Paul 12.11.2026)
-    let alle = Object.values(this.state.fahrzeuge).filter(
-      (f) => !f.einsatzId && !istFlughafenFz(f) && !f.ausserDienst && f.status !== "abgemeldet" && (this.verfuegbar(f) || f.kt),
-    );
     // Fahrzeit vom Abholort zum Ziel (für „los spätestens“ und die Hubschrauber-Frage)
     let fahrzeit = 0;
     if (k.d.nach) fahrzeit = (await travelTimes(k.d.nach, [von]))[0] ?? 0;
     const soll = k.d.abholung ?? (k.d.termin ? k.d.termin - fahrzeit * 1000 - 15 * MIN : null);
-    // nur Fahrzeuge, die zur Abholzeit laut Dienstplan im Dienst sind (auch solche, die erst später anfangen)
     const um = Math.max(this.state.zeit, soll ?? this.state.zeit);
+    // abgemeldete Fahrzeuge fallen weg (Paul 12.11.2026) – außer sie haben zur Abholzeit laut Dienstplan Dienst:
+    // die kann man für später vormerken (Ticket 28, Paul 14.12.2026). Von Hand abgemeldete und defekte bleiben weg.
+    const spaeterImDienst = (f: SimFahrzeug) => !!f.ausserDienst && f.dienstBeginn != null && f.dienstBeginn <= um && !f.ersatzFuer && !(f.defektBis && f.defektBis > um) && um > this.state.zeit && this.imDienstUm(f, um);
+    let alle = Object.values(this.state.fahrzeuge).filter(
+      (f) => !f.einsatzId && !istFlughafenFz(f) && ((!f.ausserDienst && f.status !== "abgemeldet" && (this.verfuegbar(f) || f.kt)) || spaeterImDienst(f)),
+    );
+    // nur Fahrzeuge, die zur Abholzeit laut Dienstplan im Dienst sind (auch solche, die erst später anfangen)
     const imDienst = new Set(alle.filter((f) => this.imDienstUm(f, um)).map((f) => f.id));
     if (!alle_) alle = alle.filter((f) => imDienst.has(f.id));
 
@@ -9012,6 +9038,7 @@ export class Simulation extends GsKern {
       const hinweise: string[] = [];
       if (wahl.hinweis) hinweise.push(wahl.hinweis);
       if (!imDienst.has(fz.id)) hinweise.push("zur Abholzeit nicht im Dienst");
+      else if (fz.ausserDienst) hinweise.push(fz.dienstBeginn ? `Dienstbeginn ${hhmm(fz.dienstBeginn)} – nur vormerken` : "jetzt außer Dienst – nur vormerken");
       const hindernis = this.flugHindernis(fz);
       if (hindernis && !alle_) continue;
       if (hindernis) hinweise.push(hindernis);
@@ -9071,6 +9098,10 @@ export class Simulation extends GsKern {
     const hindernis = this.flugHindernis(fz);
     if (hindernis) throw new Error(`${fz.funkrufname}: ${hindernis}`);
     if (fz.rmTyp === "NEF") throw new Error("Das NEF fährt nur als Notarzt-Begleitung mit – bitte zusätzlich ein Transportfahrzeug wählen");
+    if (fz.ausserDienst) {
+      const ab = Math.max(this.state.zeit, k.d.abholung ?? (k.d.termin ? k.d.termin - 60 * MIN : this.state.zeit));
+      if (!this.imDienstUm(fz, ab)) throw new Error(`${fz.funkrufname} hat zur Abholzeit keinen Dienst`);
+    }
     const nef = begleitId ? this.state.fahrzeuge[begleitId] : undefined;
     if (begleitId && (!nef || nef.einsatzId || nef.kt)) throw new Error("Das NEF ist nicht mehr frei");
     if (nef && fliegt(fz)) throw new Error(`${fz.funkrufname} fliegt – ohne NEF-Begleitung`);
@@ -9567,6 +9598,7 @@ export class Simulation extends GsKern {
     this.nachfordern(e, fz, braucht === "NA" ? { na: 1, rtw: 0, bit: 0 } : { na: 0, rtw: 0, bit: 0, nfs: 1 });
     const wo = standortText(fz);
     const was = pick(["Atemnot", "Brustschmerzen", "zunehmend eingetrübt", "Kreislauf instabil", "Krampfanfall"]);
+    e.ktHilfe.grund = `Patient verschlechtert sich während des Transports, ${was}`;
     this.fzRuft(fz, e, "nachforderung", braucht === "NA" ? `Patient verschlechtert sich während des Transports, ${was}, benötigen NEF, Standort ${wo}` : `Patient verschlechtert sich während des Transports, ${was}, Frage: ist ein NEF oder RTW-C verfügbar, Standort ${wo}`);
   }
 
@@ -9585,12 +9617,21 @@ export class Simulation extends GsKern {
         if (k) this.ktLog(k, `${da.funkrufname} versorgt den Patienten im ${fz.funkrufname}, danach Transport weiter`);
         fz.phaseEnde = this.state.zeit + rnd(10, 15) * MIN;
         e.wahr.transport = false;
+        // der Patient fährt im KTW weiter: für die anderen Fahrzeuge des Einsatzes „Übergabe“, nicht „Belassung“ (Ticket 26)
+        if (e.ktHilfe) e.ktHilfe.weiterImKtw = true;
         continue;
       }
       plan.wartetAuf = null;
       if (k && k.status === "anBord") {
         k.status = "erledigt";
         this.ktLog(k, `Patient an ${e.nummer} übergeben`);
+      }
+      // Ticket 26: ein RTW übernimmt den Patienten aus dem KTW – dann transportiert er auch (kein „kein Transport erforderlich“)
+      if (da && e.ktHilfe && !e.ktHilfe.weiterImKtw) {
+        e.wahr.transport = true;
+        e.wahr.revers = false;
+        e.wahr.reversGeprueft = true;
+        this.endegrund(e, fz, "uebergabe");
       }
       fz.phaseEnde = this.state.zeit + rnd(3, 8) * MIN;
     }

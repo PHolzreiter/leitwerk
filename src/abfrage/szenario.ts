@@ -133,6 +133,13 @@ export interface SzenarioVorlage {
   ohneSicht?: boolean;
   /** Anrufer hat den Patienten nur gefunden (nicht gesehen, wie es angefangen hat): „seit“ = seit dem Finden */
   gefunden?: boolean;
+  /**
+   * Was man im Hintergrund des Anrufs hört (Paul 14.12.2026 – fest im Fall, keine Wortsuche): Kennungen aus
+   * src/data/klang.json, „p:“ davor = Laut des Patienten (fällt weg, wenn er selbst anruft oder bewusstlos ist),
+   * „?“ dahinter = nur manchmal. Bedingungen wie bei den Texten: „[variante=B] p:roecheln“, „[ort=wohnung|haus] hund?“.
+   * Leer bzw. fehlt = nur die Umgebung des Ortes.
+   */
+  hintergrund?: string[];
   /** Abweichungen bei Anleitungen (anleitungen.ts), z. B. { reanimation: ["alt", "[variante=B] bett"] } */
   anleitung?: Partial<Record<AnleitungTyp, string[]>>;
   /** Wissensstufen: was der Anrufer nur ungefähr bzw. gar nicht weiß (Merkmal-IDs, Bedingungen erlaubt) – sonst weiß er es sicher */
@@ -145,6 +152,8 @@ export interface SzenarioVorlage {
 
 export interface Szenario {
   vorlage: string;
+  /** Hintergrund-Geräusche des Falls (Bedingungen schon aufgelöst) – siehe SzenarioVorlage.hintergrund */
+  hintergrund?: string[];
   thema: string;
   ortArt: OrtArt;
   /** genaue Ortskategorie (Freibad, Bahnhof, Tierpark …), wenn der Fall an einem echten Ort spielt */
@@ -614,6 +623,7 @@ export function szenarioBauen(
   const arztOrt = /^\d+$/.test(opt.ort.trim()) || !opt.ort.trim() ? "im Ort" : `in ${opt.ort}`;
   return {
     vorlage: v.id,
+    hintergrund: (v.hintergrund ?? []).filter((t) => passtBedingung(t, { ...alle, variante: String(a.variante ?? "") })).map(ohneBedingung),
     thema: v.thema,
     ortArt,
     ...(opt.ortKat ? { ortKat: opt.ortKat } : {}),

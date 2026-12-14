@@ -1,5 +1,18 @@
 # Änderungen
 
+## 1.0.1-beta – Funk versteht besser · Geräusche passen zum Fall · Dienstzeiten sichtbar
+- **Funk – Rufnamen:** Wird ein Rufname nicht ganz richtig erkannt („Neptun von LEO“ statt „NEF Tulln von LEO“), findet das Spiel das gemeinte Fahrzeug trotzdem, wenn es eindeutig ist. Sonst kommt der Hinweis „Rufname nicht erkannt – bitte nochmal rufen“, statt dass ein falsches Fahrzeug antwortet. Ein Rufname mitten im Satz („Notarztmittel ist der C9“) ruft dieses Fahrzeug nicht mehr.
+- **Funk – Nachforderungsgrund:** Fragst du „Was ist der Nachforderungsgrund?“ oder „Warum braucht ihr den Notarzt?“, nennt die Besatzung den Grund, statt die Nachforderung zu wiederholen. „Ihr seid im UK Krems angemeldet“ wird als Ziel verstanden.
+- **Funk – Spracherkennung:** Fremdsprachige Fehlerkennungen wie „¿Qué?“ werden verworfen.
+- **Aussprache:** „Gföhl“ wird jetzt einsilbig gesprochen, nicht mehr „Geföhl“.
+- **KT mit Notfall:** Fordert ein KTW während eines Krankentransports Notarzt oder RTW nach, kennen beide den Grund. Übernimmt der RTW den Patienten, bekommt er den Endgrund „Übergabe“ statt „Belassung“; fährt der Patient im KTW weiter, ebenso.
+- **KT – später im Dienst:** Fahrzeuge, die zur Abholzeit laut Dienstplan Dienst haben, jetzt aber noch nicht, werden vorgeschlagen und können vorgemerkt werden („Dienstbeginn 17:30 – nur vormerken“).
+- **Dienstzeiten sichtbar:** In der Fahrzeugliste steht bei jedem Fahrzeug die aktuelle Schicht (z. B. „◷ 05–13“) oder, wenn es außer Dienst ist, der nächste Dienstbeginn („◷ ab 17:30“). Beim Darüberfahren siehst du den Wochenplan. Auch die KT-Maske sagt, warum ein Fahrzeug nicht verfügbar ist.
+- **Schiunfälle:** Unfälle auf der Piste passieren nur noch in Skigebieten.
+- **Hyperventilation:** wird meist als Atemnot zugewiesen, nur bei bekannter Angststörung als Angstsymptomatik.
+- **Statuston:** Statustasten in der Pilotenansicht senden sofort beim Drücken – mit demselben „düt-düt-düt-düt“ wie in MSFS. Kein Gedrückthalten mehr.
+- **Geräusche im Hintergrund:** Jeder Fall legt jetzt genau fest, was man im Hintergrund hört – kein Feueralarm mehr ohne Brand, kein Hund ohne Hund. Ruft der Patient selbst an, schreit oder stöhnt keine zweite Stimme im Hintergrund. Die Umgebung (Wohnung, Küche, Garten, Pflegeheim, Wartezimmer, Bahnhof, Wald, Berg …) ist abwechslungsreicher.
+
 ## 1.0.0 – LeitWerk 1.0 – die erste Vollversion
 - **Erste Vollversion:** Alles, was in den Betas bis Beta 86 dazugekommen ist, steckt jetzt auch in der normalen Version von LeitWerk.
 - **Von der Beta umsteigen:** Wer bisher „LeitWerk Beta“ gespielt hat, findet in der normalen Version beim ersten Start seine Einstellungen, Spielstände und Fälle aus der Beta wieder. Die bisherigen Daten der normalen Version werden vorher gesichert (Ordner „sicherung-vor-1.0“ im LeitWerk-Datenordner).

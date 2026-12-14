@@ -126,7 +126,7 @@
       </sc-for>
     </div>
     <section class="pvn-schnell" aria-label="Status">
-      <div class="pvn-lk"><span class="lbl">Status</span><span class="pv-hint">gedrückt halten</span></div>
+      <div class="pvn-lk"><span class="lbl">Status</span><span class="pv-hint">drücken – geht sofort durch</span></div>
       <div class="pvn-mini">
         <sc-for list="{{tasten}}" as="s">
           <sc-if value="{{s.da}}"><button class="{{s.miniCls}}" style="background: {{s.f}};" onPointerDown="{{s.an}}" onPointerUp="{{s.ab}}" onPointerCancel="{{s.ab}}" onPointerLeave="{{s.ab}}" onContextMenu="{{s.kein}}" title="{{s.tip}}"><b>{{s.n}}</b></button></sc-if>
@@ -257,7 +257,7 @@
       <!-- Status und Funk -->
       <sc-if value="{{zeigeStatus}}">
         <div class="pvn-status">
-          <section class="pv-k"><div class="pv-kk"><span class="lbl">Status</span><span class="pv-hint">gedrückt halten (ca. 2 s) – auch mit Taste oder Joystick</span></div><div class="pv-ki">
+          <section class="pv-k"><div class="pv-kk"><span class="lbl">Status</span><span class="pv-hint">drücken – geht sofort durch, auch mit Taste oder Joystick</span></div><div class="pv-ki">
             <div class="pvn-tasten">
               <sc-for list="{{tasten}}" as="s">
                 <sc-if value="{{s.da}}"><button class="{{s.grossCls}}" style="background: {{s.f}};" onPointerDown="{{s.an}}" onPointerUp="{{s.ab}}" onPointerCancel="{{s.ab}}" onPointerLeave="{{s.ab}}" onContextMenu="{{s.kein}}" title="{{s.tip}}"><b>{{s.n}}</b><span>{{s.t}}</span><sc-if value="{{s.k}}"><kbd>{{s.k}}</kbd></sc-if></button></sc-if>
