@@ -342,6 +342,12 @@ export class SeitenBasis {
           H('Schritt 6 · Probeanruf'),
           B('Probeanruf', [{ l: 'Starten', ok: 'Es klingelt …' }], 'Es klingelt, ein Anrufer spricht, dann antwortest du', { chip: 'noch nicht gemacht', dot: gelb })
         ]},
+        { id: 'statistik', label: 'Meine Statistik', info: 'Spielzeit, Einsätze', kw: 'statistik spielzeit stunden gespielt disponiert geflogen einsätze notfälle kt sek überstellungen anonym senden', rows: [
+          H('Spielzeit'),
+          TAB(['', 'Heute', 'Diese Woche', 'Gesamt'], [['In LeitWerk', '0 min', '0 min', '0 min'], ['Disponiert', '0 min', '0 min', '0 min']]),
+          H('Anonyme Statistik an LeitWerk'),
+          T('Anonyme Spielstatistik senden', 'statistikSenden', true, 'Nur Zahlen (Spielzeit, Anzahl Einsätze), Version und Windows/Mac – keine Namen, Orte oder Inhalte')
+        ]},
         { id: 'aussehen', label: 'Aussehen', info: 'Hell/Dunkel, Größe, Farben', kw: 'dunkelmodus nachtmodus thema zoom schriftgröße skalierung animation 3d poi grenzen funkgruppen farbe akzent status design darstellung', rows: [
           H('Darstellung'),
 

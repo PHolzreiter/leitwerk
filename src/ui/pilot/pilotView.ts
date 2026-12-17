@@ -7,6 +7,7 @@
  * Aussehen nach dem Entwurf „Pilot“ (LeitWerk Arbeitsplatz, 09.11.): Vorlage, CSS und Logik liegen in
  * src/ui/fenster/pilot; hier entstehen die Daten (ansichtDaten) und Aktionen dazu.
  */
+import { ankunft, patientAkte, type Trend } from "./patientAkte";
 import { statusFarbeNr } from "../statusFarben";
 import "./pilot.css";
 import type maplibregl from "maplibre-gl";
@@ -1611,6 +1612,8 @@ function ansichtDaten(): Record<string, unknown> {
           fw: !!kind?.fw && (gsE?.gs?.erreichbar[kind.nr] ?? 0) > sim.state.zeit,
           versorgt: kind ? (sim.pilotGsHinweis(fz)?.text ?? "").replace(/^.*?\. (?=Patient wird|Versorgt)/, "") : "",
           fakt: kind ? [] : wahreFakten(e),
+          // „Dein Team berichtet“ (1.0.2-beta) – nur bei Fällen aus dem Katalog, nicht im Großeinsatz
+          akte: kind ? null : akteAnzeige(e, fz),
           v: [
             { t: `Bewusstsein: ${BW[x.bw] ?? x.bw}`, c: x.bw === "ja" ? "" : "w" },
             { t: `Atmung: ${AT[x.at] ?? x.at}`, c: x.at === "normal" ? "" : "w" },
@@ -2281,6 +2284,30 @@ function peilung(a: { lat: number; lon: number }, b: { lat: number; lon: number 
  * Was der Notarzt vor Ort sieht: die wahren Antworten zur Notrufabfrage (nicht die des Anrufers).
  * Ohne Bewusstsein/Atmung, Alter, Geschlecht und Anzahl (stehen schon oben).
  */
+const TREND_TEXT: Record<Trend, [string, string]> = { besser: ["wird besser", "▲"], gleich: ["unverändert", "▶"], schlechter: ["wird schlechter", "▼"] };
+/** Patientenakte für PC, Handy und Tablet (gleiche Felder, kurze Namen wegen ES5-Tablet) */
+function akteAnzeige(e: Einsatz, fz: SimFahrzeug): Record<string, unknown> | null {
+  const jetzt = sim.state.zeit;
+  const ab = ankunft(sim.state.statusLog, fz.id, e) ?? jetzt;
+  const a = patientAkte(e, ab, jetzt);
+  if (!a) return null;
+  const [tt, tp] = TREND_TEXT[a.trend];
+  return {
+    tr: a.trend,
+    trT: tt,
+    trP: tp,
+    satz: a.satz,
+    wichtig: a.wichtig,
+    // neueste oben, neue Meldungen (weniger als 90 s Spielzeit) markiert
+    ber: a.bericht
+      .slice()
+      .reverse()
+      .map((b) => ({ z: uhrzeit(b.um), t: b.t, f: b.fach ?? "", a: b.art, neu: jetzt - b.um < 90_000 && b.art !== "eindruck" })),
+    nae: a.naechste ? `Nächste Meldung des Teams in ca. ${Math.max(1, Math.ceil((a.naechste - jetzt) / 60_000))} min` : "",
+    vg: a.vorgeschichte,
+  };
+}
+
 function wahreFakten(e: Einsatz): { k: string; w: string; c: string }[] {
   const w = e.wahr.abfrage;
   const schema = store.schema;

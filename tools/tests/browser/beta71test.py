@@ -24,7 +24,7 @@ try:
         A.click(".l-tab:has-text('Mein Platz')"); A.wait_for_timeout(800)
         seiten = A.evaluate("() => [...document.querySelectorAll('.l-spage')].map(x => x.innerText.split('\\n')[0].trim())")
         print("    Seiten:", seiten)
-        check(seiten == ["Einrichten", "Aussehen", "Kopfhörer & Mikrofon", "Telefon, Funk & KI", "Töne", "Pilot & Flugsimulator", "Bedienung"], "Mein Platz: sieben Seiten in der richtigen Reihenfolge")
+        check(seiten == ["Einrichten", "Meine Statistik", "Aussehen", "Kopfhörer & Mikrofon", "Telefon, Funk & KI", "Töne", "Pilot & Flugsimulator", "Bedienung"], "Mein Platz: acht Seiten in der richtigen Reihenfolge (1.0.2-beta: Meine Statistik)")
         def seite(n):
             A.click(f".l-spage:has-text('{n}')"); A.wait_for_timeout(1000)
         def knopf(t, warte=800):

@@ -209,7 +209,13 @@ export class PilotLogik extends DCLogic {
         const t = x.charAt(0).toUpperCase() + x.slice(1);
         (EMPF.test(t) ? empf : bef).push(t);
       });
-      return { ...p, l: p.lage ? "" : p.l, bef: bef.length ? bef : null, empf: empf.length ? empf.join(" · ") : "", fakt: p.fakt && p.fakt.length ? p.fakt.map((f) => ({ ...f, cls: "pvn-fw" + (f.c === "w" ? " w" : "") })) : null, fwT: p.fw ? "Erst nach Befreiung bzw. Rettung durch die Feuerwehr erreichbar" : "", versorgt: p.versorgt || "" };
+      // „Dein Team berichtet“ (1.0.2-beta): ersetzt Befund/Empfehlung aus dem Lagebild (steht im Teambericht)
+      const A = p.akte;
+      const ak = A
+        ? { ...A, trCls: A.tr === "schlechter" ? "w pva-tr schlecht" : A.tr === "besser" ? "pva-tr gut" : "pva-tr", ber: (A.ber || []).map((b) => ({ ...b, cls: "pva-b " + b.a + (b.neu ? " neu" : "") })), vg: A.vg && A.vg.length ? A.vg : null, nae: A.nae || "" }
+        : null;
+      if (ak) return { ...p, l: "", bef: null, empf: "", ak, fakt: p.fakt && p.fakt.length ? p.fakt.map((f) => ({ ...f, cls: "pvn-fw" + (f.c === "w" ? " w" : "") })) : null, fwT: "", versorgt: "" };
+      return { ...p, ak: null, l: p.lage ? "" : p.l, bef: bef.length ? bef : null, empf: empf.length ? empf.join(" · ") : "", fakt: p.fakt && p.fakt.length ? p.fakt.map((f) => ({ ...f, cls: "pvn-fw" + (f.c === "w" ? " w" : "") })) : null, fwT: p.fw ? "Erst nach Befreiung bzw. Rettung durch die Feuerwehr erreichbar" : "", versorgt: p.versorgt || "" };
     };
     const bereitIn = Number(T.bereitIn) || 0;
     let d = null;
@@ -217,7 +223,7 @@ export class PilotLogik extends DCLogic {
       d = { mk: marke(ein.stufe || it.stufe), code: ein.code || it.code, sw: ein.sw || it.sw, meta: ein.nr || "Nr. " + it.nr, zustand: "LÄUFT", zcls: "pvn-zu l", meldebild: it.meldebild,
         zi: !!ein.zi, ziB: ein.ziB || "", ziS: ein.ziS || "", ziT: ein.ziT || "", gsText: T.gs ? "" : ein.gsText || "", fzs: null, stufe: ein.stufe || "–", gruppe: D.gruppe || "",
         adr: ein.adr || it.adr, zusatz: ein.zusatz || "", fl: D.fl ? D.fl.km + " · " + D.fl.t : "", nav: D.nav && D.nav.length ? D.nav : null, ortT: D.gs ? "Einsatzort und Bereitstellungsraum" : D.kt ? "Abholort und Ziel" : "Berufungsort",
-        patZu: D.patZu || "", pats: D.pats && D.pats.length ? D.pats.map(patMehr) : null, patVerlauf: D.patVerlauf && D.patVerlauf.length ? D.patVerlauf : null, keinPat: !D.patZu && !(D.pats && D.pats.length) && !(T.pat && T.pat.verdacht),
+        patZu: D.patZu || "", pats: D.pats && D.pats.length ? D.pats.map(patMehr) : null, patVerlauf: D.patVerlauf && D.patVerlauf.length && !(D.pats || []).some((p) => p.akte) ? D.patVerlauf : null, keinPat: !D.patZu && !(D.pats && D.pats.length) && !(T.pat && T.pat.verdacht),
         patVd: !(D.pats && D.pats.length) && T.pat && T.pat.verdacht ? "Verdacht: " + T.pat.verdacht : "", notruf: T.pat && T.pat.meldung ? "„" + T.pat.meldung + "“" : "",
         // Einheiten wie im Tablet: Status, Rufname, Typ, Statustext mit Wache, Ankunft
         einh: (T.fz || []).length ? T.fz.map((x, i) => ({ ...x, i, cls: "pvn-eh" + (x.ich ? " ich" : "") + (x.funk ? " funk" : "") })) : null, einhN: String((T.fz || []).length),

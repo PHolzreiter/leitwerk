@@ -38,9 +38,9 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     fest: { ...RH, rh_kontakt: "ja", bw: "ja", at: "normal" },
     details: ["Du hörst ein bisschen schlecht und musst manchmal nachfragen.", "Die Rettung kommt mit dem Schlüssel aus dem Schlüsselsafe in die Wohnung."],
     varianten: [
-      { id: "A", p: 0.55, sichtung: "gruen", lage: "nach Sturz unverletzt, kommt allein nicht hoch – aufgeholfen, möchte zu Hause bleiben", braucht: "RS", transport: false, symptom: "kollaps", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
-      { id: "B", p: 0.3, sichtung: "gelb", lage: "Sturz auf die rechte Hüfte, Bein verkürzt und außenrotiert, Verdacht auf Schenkelhalsfraktur, Kreislauf stabil", braucht: "NFS", reichtNicht: 0.3, symptom: "schenkelhalsfraktur", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
-      { id: "C", p: 0.15, sichtung: "gelb", lage: "Kopfplatzwunde Stirn unter Antikoagulation, wach und orientiert", braucht: "RS", symptom: "kopfverletzung", dringlichkeit: 20, buchung: "bu_gesichtsschaedelverletzung" },
+      { id: "A", p: 0.55, sichtung: "gruen", lage: "nach Sturz unverletzt, kommt allein nicht hoch – aufgeholfen, möchte zu Hause bleiben", bild: "{Er} sitzt am Boden und kommt allein nicht hoch, wirkt aber wach, unverletzt und etwas verlegen.", braucht: "RS", transport: false, symptom: "kollaps", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+      { id: "B", p: 0.3, sichtung: "gelb", lage: "Sturz auf die rechte Hüfte, Bein verkürzt und außenrotiert, Verdacht auf Schenkelhalsfraktur, Kreislauf stabil", bild: "{Er} liegt am Boden und kann das rechte Bein vor Schmerz kaum bewegen, das Bein liegt verdreht da.", braucht: "NFS", reichtNicht: 0.3, symptom: "schenkelhalsfraktur", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
+      { id: "C", p: 0.15, sichtung: "gelb", lage: "Kopfplatzwunde Stirn unter Antikoagulation, wach und orientiert", bild: "{Er} sitzt wach am Boden, an der Stirn hat {er} eine kleine blutende Wunde vom Kasten.", braucht: "RS", symptom: "kopfverletzung", dringlichkeit: 20, buchung: "bu_gesichtsschaedelverletzung" },
     ],
   },
 
@@ -66,8 +66,8 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     fest: { ...RH, rh_kontakt: "ja", bw: "ja", at: "normal" },
     details: ["Du hast Tabletten fürs Herz.", "Die Tür ist zu, der Schlüssel ist im Schlüsselsafe."],
     varianten: [
-      { id: "A", p: 0.6, sichtung: "rot", lage: "Thoraxschmerz mit Ausstrahlung in den linken Arm, kaltschweißig, 12-Kanal-EKG mit ST-Hebungen", braucht: "NA", symptom: "st_hebungsinfarkt_oder_stemi_aequivalent", dringlichkeit: 30, buchung: "bu_stemi" },
-      { id: "B", p: 0.4, sichtung: "gelb", lage: "Thoraxschmerz, Kreislauf stabil, EKG ohne ST-Hebungen", braucht: "NFS", reichtNicht: 0.3, symptom: "thoraxschmerz_nicht_traumatisch", dringlichkeit: 20, buchung: "bu_acs_ohne_st_hebung_unklarer_thoraxschmer" },
+      { id: "A", p: 0.6, sichtung: "rot", lage: "Thoraxschmerz mit Ausstrahlung in den linken Arm, kaltschweißig, 12-Kanal-EKG mit ST-Hebungen", bild: "{Er} sitzt blass und verschwitzt da, drückt die Hand auf die Brust und hat sichtlich Angst.", braucht: "NA", symptom: "st_hebungsinfarkt_oder_stemi_aequivalent", dringlichkeit: 30, buchung: "bu_stemi" },
+      { id: "B", p: 0.4, sichtung: "gelb", lage: "Thoraxschmerz, Kreislauf stabil, EKG ohne ST-Hebungen", bild: "{Er} sitzt ängstlich da und hält sich die Brust, wirkt aber wach und ist nicht auffällig blass.", braucht: "NFS", reichtNicht: 0.3, symptom: "thoraxschmerz_nicht_traumatisch", dringlichkeit: 20, buchung: "bu_acs_ohne_st_hebung_unklarer_thoraxschmer" },
     ],
   },
 
@@ -93,8 +93,8 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     fest: { ...RH, rh_kontakt: "ja", bw: "ja", at: "abnorm" },
     details: ["Du nimmst Wassertabletten und etwas fürs Herz."],
     varianten: [
-      { id: "A", p: 0.6, sichtung: "gelb", lage: "dekompensierte Herzinsuffizienz, Orthopnoe, Beinödeme, SpO2 86 %", braucht: "NKV", reichtNicht: 0.3, symptom: "herzinsuffizienz", dringlichkeit: 20, buchung: "bu_pneumonie_atemnot_copd" },
-      { id: "B", p: 0.4, sichtung: "rot", lage: "Lungenödem, SpO2 78 %, brodelnde Atmung, kaltschweißig", braucht: "NA", symptom: "herzinsuffizienz", dringlichkeit: 30, buchung: "bu_pneumonie_atemnot_copd" },
+      { id: "A", p: 0.6, sichtung: "gelb", lage: "dekompensierte Herzinsuffizienz, Orthopnoe, Beinödeme, SpO2 86 %", bild: "{Er} sitzt aufrecht und schnauft schwer, redet nur in kurzen Sätzen, die Beine sind dick geschwollen.", braucht: "NKV", reichtNicht: 0.3, symptom: "herzinsuffizienz", dringlichkeit: 20, buchung: "bu_pneumonie_atemnot_copd" },
+      { id: "B", p: 0.4, sichtung: "rot", lage: "Lungenödem, SpO2 78 %, brodelnde Atmung, kaltschweißig", bild: "{Er} sitzt aufrecht und ringt nach Luft, beim Atmen brodelt es laut, die Haut ist kalt und nass.", braucht: "NA", symptom: "herzinsuffizienz", dringlichkeit: 30, buchung: "bu_pneumonie_atemnot_copd" },
     ],
   },
 
@@ -120,8 +120,8 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     fest: { ...RH, rh_kontakt: "ja", bw: "ja", at: "normal" },
     details: ["Du hast keinen Schmerz in der Brust.", "Hingefallen bist du nicht."],
     varianten: [
-      { id: "A", p: 0.6, sichtung: "gruen", lage: "Exsikkose, Blutdruck 95/60, orthostatischer Schwindel, sonst unauffällig", braucht: "RS", symptom: "kollaps", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
-      { id: "B", p: 0.4, sichtung: "gelb", lage: "Exsikkose bei Gastroenteritis, Tachykardie 110/min, Blutdruck 90/55", braucht: "NFS", symptom: "kollaps", dringlichkeit: 20, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+      { id: "A", p: 0.6, sichtung: "gruen", lage: "Exsikkose, Blutdruck 95/60, orthostatischer Schwindel, sonst unauffällig", bild: "{Er} sitzt matt und blass da, hat einen trockenen Mund, und beim Aufstehen wird {ihm} schwindlig.", braucht: "RS", symptom: "kollaps", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+      { id: "B", p: 0.4, sichtung: "gelb", lage: "Exsikkose bei Gastroenteritis, Tachykardie 110/min, Blutdruck 90/55", bild: "{Er} wirkt sehr schwach und blass, kann kaum stehen und war heute schon oft mit Durchfall am Klo.", braucht: "NFS", symptom: "kollaps", dringlichkeit: 20, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
     ],
   },
 
@@ -147,8 +147,8 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     fest: { ...RH, rh_kontakt: "ja", bw: "getruebt", at: "normal" },
     details: ["Deine Tochter kommt sonst immer am Wochenende."],
     varianten: [
-      { id: "A", p: 0.65, sichtung: "gelb", lage: "Harnwegsinfekt mit Fieber 38,9 °C, neu verwirrt, Kreislauf stabil", braucht: "NFS", symptom: "fieber", dringlichkeit: 20, buchung: "bu_sepsis" },
-      { id: "B", p: 0.35, sichtung: "rot", lage: "Urosepsis, Fieber 39,6 °C, Blutdruck 80/45, Tachykardie 125/min, somnolent", braucht: "NA", symptom: "sepsis", dringlichkeit: 30, buchung: "bu_sepsis" },
+      { id: "A", p: 0.65, sichtung: "gelb", lage: "Harnwegsinfekt mit Fieber 38,9 °C, neu verwirrt, Kreislauf stabil", bild: "{Er} liegt fiebrig im Bett, ist durcheinander und weiß nicht genau, welcher Tag ist.", braucht: "NFS", symptom: "fieber", dringlichkeit: 20, buchung: "bu_sepsis" },
+      { id: "B", p: 0.35, sichtung: "rot", lage: "Urosepsis, Fieber 39,6 °C, Blutdruck 80/45, Tachykardie 125/min, somnolent", bild: "{Er} liegt heiß und sehr schläfrig im Bett, reagiert kaum, die Haut ist fleckig und {er} atmet schnell.", braucht: "NA", symptom: "sepsis", dringlichkeit: 30, buchung: "bu_sepsis" },
     ],
   },
 
@@ -170,10 +170,10 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     extern: ["Alarm ausgelöst, keine Sprechverbindung – über die Basis ist nichts zu hören"],
     fest: { ...RH, rh_kontakt: "nein", bw: "unbekannt", at: "unbekannt" },
     varianten: [
-      { id: "A", p: 0.4, sichtung: "gruen", wahr: { bw: "ja", at: "normal" }, lage: "im Bad gestürzt, unverletzt, hat die Basis ohne Hörgerät nicht gehört – aufgeholfen, bleibt zu Hause", braucht: "RS", transport: false, symptom: "kollaps", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
-      { id: "B", p: 0.25, sichtung: "gelb", wahr: { bw: "getruebt", at: "normal" }, lage: "liegt seit Stunden am Boden, Exsikkose, Druckstellen, schläfrig, Verdacht auf Rhabdomyolyse", braucht: "NFS", symptom: "kollaps", dringlichkeit: 20, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
-      { id: "C", p: 0.2, sichtung: "rot", wahr: { bw: "nein", at: "normal" }, lage: "am Boden aufgefunden, reagiert kaum, rechtsseitige Lähmung, Verdacht auf Schlaganfall", braucht: "NA", symptom: "schlaganfall_apss_4_9", dringlichkeit: 30, buchung: "bu_schlaganfall" },
-      { id: "D", p: 0.15, sichtung: "gruen", wahr: { bw: "ja", at: "normal" }, lage: "wohlauf im Garten angetroffen, Alarm aus Versehen ausgelöst", braucht: "RS", transport: false, fehleinsatz: "Person wohlauf im Garten angetroffen, Rufhilfe-Alarm aus Versehen ausgelöst – kein Einsatzgrund", buchung: "" },
+      { id: "A", p: 0.4, sichtung: "gruen", wahr: { bw: "ja", at: "normal" }, lage: "im Bad gestürzt, unverletzt, hat die Basis ohne Hörgerät nicht gehört – aufgeholfen, bleibt zu Hause", bild: "{Er} sitzt unverletzt am Badezimmerboden, hat ohne Hörgerät nichts gehört und ist froh über die Hilfe.", braucht: "RS", transport: false, symptom: "kollaps", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+      { id: "B", p: 0.25, sichtung: "gelb", wahr: { bw: "getruebt", at: "normal" }, lage: "liegt seit Stunden am Boden, Exsikkose, Druckstellen, schläfrig, Verdacht auf Rhabdomyolyse", bild: "{Er} liegt schläfrig und ausgetrocknet am Boden, offenbar schon seit Stunden, mit roten Druckstellen an der Haut.", braucht: "NFS", symptom: "kollaps", dringlichkeit: 20, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+      { id: "C", p: 0.2, sichtung: "rot", wahr: { bw: "nein", at: "normal" }, lage: "am Boden aufgefunden, reagiert kaum, rechtsseitige Lähmung, Verdacht auf Schlaganfall", bild: "{Er} liegt am Boden und reagiert kaum, die rechte Körperhälfte hängt schlaff, das Gesicht ist schief.", braucht: "NA", symptom: "schlaganfall_apss_4_9", dringlichkeit: 30, buchung: "bu_schlaganfall" },
+      { id: "D", p: 0.15, sichtung: "gruen", wahr: { bw: "ja", at: "normal" }, lage: "wohlauf im Garten angetroffen, Alarm aus Versehen ausgelöst", bild: "{Er} arbeitet wohlauf im Garten und hat den Alarm gar nicht bemerkt – niemand braucht Hilfe.", braucht: "RS", transport: false, fehleinsatz: "Person wohlauf im Garten angetroffen, Rufhilfe-Alarm aus Versehen ausgelöst – kein Einsatzgrund", buchung: "" },
     ],
   },
 
@@ -198,7 +198,7 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     seitMin: [0, 1],
     fest: { ...RH, rh_kontakt: "ja", bw: "ja", at: "normal" },
     varianten: [
-      { id: "A", p: 1, sichtung: "gruen", lage: "wohlauf, Rufhilfe-Alarm versehentlich ausgelöst", braucht: "RS", transport: false, fehleinsatz: "Person wohlauf, Rufhilfe-Alarm aus Versehen ausgelöst – kein Einsatzgrund", buchung: "" },
+      { id: "A", p: 1, sichtung: "gruen", lage: "wohlauf, Rufhilfe-Alarm versehentlich ausgelöst", bild: "{Er} öffnet wohlauf die Tür und entschuldigt sich für den versehentlichen Alarm – niemand braucht Hilfe.", braucht: "RS", transport: false, fehleinsatz: "Person wohlauf, Rufhilfe-Alarm aus Versehen ausgelöst – kein Einsatzgrund", buchung: "" },
     ],
   },
 ];

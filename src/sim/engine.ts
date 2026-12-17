@@ -1720,10 +1720,20 @@ export class Simulation extends GsKern {
    * Die Oberfläche ruft Änderungen immer hierüber auf.
    */
   async call<K extends Befehl>(name: K, ...args: Parameters<Simulation[K]>): Promise<Awaited<ReturnType<Simulation[K]>>> {
-    if (this.remote) return (await this.remote(name, args)) as Awaited<ReturnType<Simulation[K]>>;
-    if (this.mode === "host" && this.ich) return (await this.ausfuehren(name, args, this.ich)) as Awaited<ReturnType<Simulation[K]>>;
-    return (await (this[name] as (...a: unknown[]) => unknown)(...args)) as Awaited<ReturnType<Simulation[K]>>;
+    const r = (
+      this.remote
+        ? await this.remote(name, args)
+        : this.mode === "host" && this.ich
+          ? await this.ausfuehren(name, args, this.ich)
+          : await (this[name] as (...a: unknown[]) => unknown)(...args)
+    ) as Awaited<ReturnType<Simulation[K]>>;
+    // eigene Befehle dieses Spielers (Spielstatistik)
+    this.nachBefehl?.(name, args, r);
+    return r;
   }
+
+  /** wird nach jedem eigenen Befehl gerufen (Spielstatistik, nur im Hauptfenster gesetzt) */
+  nachBefehl: ((name: string, args: unknown[], ergebnis: unknown) => void) | null = null;
 
   /** Beim Host: Befehl eines Mitspielers ausführen (Berechtigung ist schon geprüft). */
   async ausfuehren(name: Befehl, args: unknown[], von: Bearbeiter): Promise<unknown> {

@@ -16,6 +16,7 @@
  *   PUT   /api/hilfe             [{id, titel, text, art, aktiv}]
  *   GET   /api/fortschritt       (alle, auch ausgeblendete)
  *   PUT   /api/fortschritt       [{id, titel, text, stand, prozent, aktiv}]
+ *   GET   /api/statistik         anonyme Spielstatistik (Worker „statistik“, über RPC)
  */
 
 const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -116,6 +117,10 @@ export default {
     if (url.pathname === "/api/hilfe" && request.method === "GET") return json(await store.hilfe(true));
     if (url.pathname === "/api/hilfe" && request.method === "PUT") return json(await store.hilfeSpeichern(await request.json()));
     if (url.pathname === "/api/fortschritt" && request.method === "GET") return json(await store.fortschritt(true));
+    if (url.pathname === "/api/statistik" && request.method === "GET") {
+      if (!env.STATISTIK) return json({ fehler: "Statistik-Dienst nicht verbunden" }, 503);
+      return json(await env.STATISTIK.get(env.STATISTIK.idFromName("haupt")).auswertung());
+    }
     if (url.pathname === "/api/fortschritt" && request.method === "PUT") return json(await store.fortschrittSpeichern(await request.json()));
     return json({ fehler: "Nicht gefunden" }, 404);
   },
@@ -144,7 +149,7 @@ pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;paddi
 @media(max-width:800px){main{grid-template-columns:1fr;height:auto}#liste,#fListe{max-height:45vh}}
 </style></head><body>
 <header><h1>LeitWerk Tickets</h1>
-<button class="tab an" data-tab="tickets">Tickets</button><button class="tab" data-tab="fragen">Fragen<span class="zahl" id="fZahl"></span></button><button class="tab" data-tab="hilfe">„Deine Hilfe wird gebraucht“</button><button class="tab" data-tab="fortschritt">Entwicklungsfortschritt</button>
+<button class="tab an" data-tab="tickets">Tickets</button><button class="tab" data-tab="fragen">Fragen<span class="zahl" id="fZahl"></span></button><button class="tab" data-tab="hilfe">„Deine Hilfe wird gebraucht“</button><button class="tab" data-tab="fortschritt">Entwicklungsfortschritt</button><button class="tab" data-tab="statistik">Statistik</button>
 <select id="fStatus"><option value="">alle Stände</option><option>eingegangen</option><option value="in_arbeit">in Arbeit</option><option value="rueckfrage">Rückfrage</option><option>eingebaut</option><option>erledigt</option><option>abgelehnt</option></select>
 <select id="fArt"><option value="">alle Arten</option><option>dienststelle</option><option>fahrzeug</option><option>poi</option><option>krankenhaus</option><option>vorschlag</option><option>hilfe</option><option value="idee">Idee/Wunsch</option><option value="hubschrauber">Hubschrauber-Wunsch</option><option value="fehler">Fehler</option><option value="frage">Frage (Website)</option></select>
 <button id="csvAlle">Importdaten der Liste herunterladen</button></header>
@@ -154,6 +159,7 @@ pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;paddi
 <button id="hNeu">+ Punkt</button> <button class="primaer" id="hSpeichern">Speichern</button> <span id="hInfo" class="dim"></span></section>
 <section id="fortschritt" hidden style="padding:16px 20px"><p class="dim">Diese Liste sehen alle in LeitWerk unter „Entwicklungsfortschritt“ – Änderungen gelten sofort. Haken weg = ausgeblendet; ↑↓ ändert die Reihenfolge.</p><div id="fl"></div>
 <button id="fNeu">+ Punkt</button> <button class="primaer" id="fSpeichern">Speichern</button> <span id="fInfo" class="dim"></span></section>
+<section id="statistik" hidden style="padding:16px 20px;overflow:auto;height:calc(100vh - 58px)"><p class="dim">Anonyme Spielstatistik aus LeitWerk (Standard an, abschaltbar). Spieler = verschiedene zufällige Kennungen; die Kennung wechselt jeden Monat.</p><div id="stInhalt">lädt …</div></section>
 <script>
 const $=s=>document.querySelector(s);const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const STAND={eingegangen:"eingegangen",in_arbeit:"in Arbeit",rueckfrage:"Rückfrage",eingebaut:"eingebaut",erledigt:"erledigt",abgelehnt:"abgelehnt"};
@@ -212,6 +218,16 @@ $("#fl").oninput=e=>{const z=e.target.closest(".fs-z");if(!z)return;const p=fl[N
 $("#fl").onclick=e=>{const z=e.target.closest(".fs-z");if(!z)return;const i=Number(z.dataset.i);if(e.target.dataset.weg!==undefined)fl.splice(i,1);else if(e.target.dataset.hoch!==undefined&&i>0)fl.splice(i-1,0,fl.splice(i,1)[0]);else if(e.target.dataset.runter!==undefined&&i<fl.length-1)fl.splice(i+1,0,fl.splice(i,1)[0]);else return;fsZeigen();};
 $("#fNeu").onclick=()=>{fl.push({id:"f"+Date.now(),titel:"",text:"",stand:"geplant",prozent:0,aktiv:true});fsZeigen();};
 $("#fSpeichern").onclick=async()=>{const r=await (await fetch("/api/fortschritt",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify(fl)})).json();fl=r.punkte??fl;fsZeigen();$("#fInfo").textContent="gespeichert";};
-document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("an",x===b));const t=b.dataset.tab;$("#tickets").hidden=t!=="tickets";$("#fragen").hidden=t!=="fragen";if(t==="fragen")fragenLaden();$("#hilfe").hidden=t!=="hilfe";$("#fortschritt").hidden=t!=="fortschritt";const nt=t!=="tickets";$("#fStatus").hidden=nt;$("#fArt").hidden=nt;$("#csvAlle").hidden=nt;if(t==="hilfe")hilfeLaden();if(t==="fortschritt")fsLaden();});
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("an",x===b));const t=b.dataset.tab;$("#statistik").hidden=t!=="statistik";if(t==="statistik")statistikLaden();$("#tickets").hidden=t!=="tickets";$("#fragen").hidden=t!=="fragen";if(t==="fragen")fragenLaden();$("#hilfe").hidden=t!=="hilfe";$("#fortschritt").hidden=t!=="fortschritt";const nt=t!=="tickets";$("#fStatus").hidden=nt;$("#fArt").hidden=nt;$("#csvAlle").hidden=nt;if(t==="hilfe")hilfeLaden();if(t==="fortschritt")fsLaden();});
+const stH=m=>(Math.round((m||0)/6)/10).toLocaleString("de-AT");
+const stTab=(kopf,zeilen)=>'<table style="border-collapse:collapse;margin:6px 0 18px">'+'<tr>'+kopf.map(k=>'<th style="text-align:left;padding:4px 12px 4px 0;color:var(--dim);font-weight:500">'+k+'</th>').join("")+'</tr>'+zeilen.map(z=>'<tr>'+z.map(x=>'<td style="padding:4px 12px 4px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums">'+esc(x)+'</td>').join("")+'</tr>').join("")+'</table>';
+async function statistikLaden(){const r=await fetch("/api/statistik");const a=await r.json();if(a.fehler){$("#stInhalt").textContent=a.fehler;return;}
+const l=a.letzte30;
+$("#stInhalt").innerHTML='<h3>Letzte 30 Tage</h3>'+stTab(["Spieler","davon Pilot","Host","Gast","allein"],[[l.spieler,l.pilot,l.host,l.gast,l.solo]])+
+'<h3>Je Monat</h3>'+stTab(["Monat","Spieler","Stunden","disponiert","Pilot","geflogen","Notfälle","KT","SEK","Anrufe","Pilot-Einsätze"],a.monate.map(m=>[m.monat,m.spieler,stH(m.ges),stH(m.dispo),stH(m.pilot),stH(m.flug),m.nf,m.kt,m.sek,m.anrufe,(m.p_eins||0)+(m.p_ueb||0)]))+
+'<h3>Je Tag (30 Tage)</h3>'+stTab(["Tag","Spieler","Stunden","disponiert","Pilot","Notfälle","KT","SEK"],a.tage.map(t=>[t.tag,t.spieler,stH(t.ges),stH(t.dispo),stH(t.pilot),t.nf,t.kt,t.sek]))+
+'<h3>Versionen (30 Tage)</h3>'+stTab(["Version","Spieler","Stunden"],a.versionen.map(v=>[v.wert,v.spieler,stH(v.ges)]))+
+'<h3>Systeme und Kanal (30 Tage)</h3>'+stTab(["System","Spieler","Stunden"],a.systeme.map(v=>[{win:"Windows",mac:"Mac",linux:"Linux"}[v.wert]||v.wert,v.spieler,stH(v.ges)]))+stTab(["Kanal","Spieler"],a.kanaele.map(v=>[v.wert==="voll"?"Vollversion":"Beta",v.spieler]))+
+'<p class="dim">'+esc(a.hinweis)+'</p>';}
 laden();fZahl();setInterval(fZahl,120000);
 </script></body></html>`;

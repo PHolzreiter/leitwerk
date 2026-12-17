@@ -1,0 +1,16 @@
+# Statistik-Dienst für LeitWerk (anonyme Spielstatistik, Standard an, in LeitWerk abschaltbar).
+# Öffentlich, ohne Schlüssel im Programm. Speichert je zufälliger Monats-Kennung und Tag nur Zahlen – keine IP-Adressen.
+# Daten in einem Durable Object mit SQLite (Gratis-Tarif). Die Admin-Seite (ticketdienst/admin) liest über RPC.
+# Wird per GitHub Action (.github/workflows/statistik.yml) veröffentlicht: https://statistik.leitwerk.workers.dev
+name = "statistik"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "STATISTIK"
+class_name = "StatistikStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["StatistikStore"]

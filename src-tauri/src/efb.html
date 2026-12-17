@@ -141,6 +141,15 @@
   .pat .l { font-size: 13px; color: #C4CAD6; margin-top: 4px; }
   .vit span { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; background: #262A34; color: #C4CAD6; margin: 5px 5px 0 0; }
   .vit span.w { background: rgba(255,199,44,0.12); color: #FFD866; }
+  .vit span.tr.schlecht { background: rgba(229,72,77,0.16); color: #FF8A8E; }
+  .vit span.tr.gut { background: rgba(76,195,138,0.14); color: #6FE0A8; }
+  .akte { margin-top: 8px; }
+  .akte .satz { font-size: 14.5px; line-height: 1.45; padding: 8px 10px; border-radius: 9px; background: #20242C; }
+  .akte .wichtig { margin-top: 8px; padding: 8px 10px; border-radius: 9px; background: rgba(47,111,237,0.14); border: 1px solid rgba(47,111,237,0.4); }
+  .akte .wichtig b { display: block; font-size: 13.5px; margin-top: 2px; }
+  .akte .ber small { display: block; font-size: 11.5px; color: #8A93A3; margin-top: 2px; }
+  .akte .ber .schlechter span { color: #FF8A8E; }
+  .akte .ber .neu { background: rgba(255,199,44,0.12); border-radius: 6px; }
   .zitat { padding: 6px 10px; border-left: 3px solid #3A4150; color: #C4CAD6; font-size: 13px; font-style: italic; margin-top: 8px; }
   /* Großeinsatz */
   .gsk { border: 2px solid #475569; }
@@ -594,11 +603,15 @@
     for (i = 0; i < pats.length; i++) {
       var p = pats[i], v = "";
       for (var j = 0; j < (p.v || []).length; j++) v += '<span class="' + esc(p.v[j].c) + '">' + esc(p.v[j].t) + "</span>";
-      l += '<div class="pat"><div class="k"><span class="sicht" style="background:' + esc(p.sf) + ";color:" + esc(p.sc) + '">' + esc(p.s) + "</span><b>" + esc(p.t) + "</b></div>" + (p.l ? '<div class="l">' + esc(p.l) + "</div>" : "") + (v ? '<div class="vit">' + v + "</div>" : "") + "</div>";
+      var ak = p.akte;
+      if (ak) v += '<span class="' + (ak.tr === "schlechter" ? "w tr schlecht" : ak.tr === "besser" ? "tr gut" : "tr") + '">' + esc(ak.trP + " " + ak.trT) + "</span>";
+      l += '<div class="pat"><div class="k"><span class="sicht" style="background:' + esc(p.sf) + ";color:" + esc(p.sc) + '">' + esc(p.s) + "</span><b>" + esc(p.t) + "</b></div>" + (p.l && !ak ? '<div class="l">' + esc(p.l) + "</div>" : "") + (v ? '<div class="vit">' + v + "</div>" : "") + "</div>";
+      if (ak) l += akteHtml(ak);
     }
     var tp = akt ? t.pat : null;
     if (tp && tp.meldung) l += '<div class="zitat">„' + esc(tp.meldung) + "“</div>";
     var pv = akt ? n.patVerlauf || [] : [];
+    for (i = 0; i < pats.length; i++) if (pats[i].akte) pv = [];
     if (pv.length) { l += '<div class="liz" style="margin-top:8px">'; for (i = 0; i < pv.length; i++) l += "<div><code>" + esc(pv[i].z) + "</code><span>" + esc(pv[i].t) + "</span></div>"; l += "</div>"; }
     if (!patZu && !pats.length) l += '<div class="leise">Keine Angaben.</div>';
     l += "</div>";
@@ -643,6 +656,24 @@
     for (i = 0; i < zeiten.length; i++) r += '<div class="' + (zeiten[i].leer ? "leer" : "") + '"><code>' + esc(zeiten[i].z) + "</code><span>" + esc(zeiten[i].t) + "</span></div>";
     r += "</div></div>";
     return h + '<div class="spalten' + (eng() ? " eng" : "") + '"><div class="sp1">' + (eng() ? lKopf + r + l : lKopf + l) + '</div><div class="sp2">' + (eng() ? "" : r) + "</div></div>";
+  }
+
+  // Patientenakte „Dein Team berichtet“ (1.0.2-beta) – gleich wie am PC und am Handy
+  function akteHtml(ak) {
+    var h = '<div class="akte"><div class="satz">' + esc(ak.satz) + "</div>";
+    h += '<div class="wichtig"><span class="lbl">Was jetzt wichtig ist</span><b>' + esc(ak.wichtig) + "</b></div>";
+    h += '<span class="lbl" style="margin-top:8px">Dein Team berichtet' + (ak.nae ? " <span>· " + esc(ak.nae) + "</span>" : "") + '</span><div class="liz ber">';
+    for (var j = 0; j < (ak.ber || []).length; j++) {
+      var b = ak.ber[j];
+      h += '<div class="' + esc(b.a) + (b.neu ? " neu" : "") + '"><code>' + esc(b.z) + "</code><span>" + esc(b.t) + (b.f ? "<small>" + esc(b.f) + "</small>" : "") + "</span></div>";
+    }
+    h += "</div>";
+    if (ak.vg && ak.vg.length) {
+      h += '<span class="lbl" style="margin-top:8px">Vorgeschichte</span><div class="erl">';
+      for (var k = 0; k < ak.vg.length; k++) h += "<div><small>" + esc(ak.vg[k].k) + "</small><b>" + esc(ak.vg[k].w) + "</b></div>";
+      h += "</div>";
+    }
+    return h + "</div>";
   }
 
   // ------------------------------------------------------------ Zielort buchen (Befehle „bu:…“)

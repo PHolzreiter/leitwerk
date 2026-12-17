@@ -440,6 +440,7 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
     // Discord-Aktivität (Beta 74)
     discord: persBool("discord", true),
     discordDetails: persBool("discordDetails", true),
+    statistikSenden: persBool("statistikSenden", true),
     fdev: {
       l: () => sprachPrefs().geraetFunk || WIE_TEL,
       s: (w) => {

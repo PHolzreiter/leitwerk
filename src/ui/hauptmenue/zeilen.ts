@@ -8,6 +8,8 @@ import { KLANG_DATEIEN } from "../telefonKlang";
 import { statusFarbeStandard } from "../statusFarben";
 import { FARBEN, type Bausteine, type Knopf, type Zeile, type ZeilenQuelle } from "./vertrag";
 import { discordAn, discordVerbunden } from "../discord";
+import { dauerText, letzteGesendet, statistik as statistikWerte, vorschau as statistikVorschau } from "../statistik";
+import { openDialog } from "../dialog";
 import { decodeText, inTauri, saveTextFile } from "../../platform";
 import { store } from "../../data/store";
 import {
@@ -913,6 +915,53 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   // ---------------- Töne (je Ereignis und eigene Dateien auf einer Seite)
   // ---------------- Discord (Beta 74): „Spielt LeitWerk“
   let discordStand: { ok: boolean; um: number } | null = null;
+  function statistikSeite(b: Bausteine): Zeile[] {
+    const s = statistikWerte();
+    const zeile = (titel: string, f: (x: typeof s.heute) => string): string[] => [titel, f(s.heute), f(s.woche), f(s.gesamt)];
+    const zeit = (k: "ges" | "dispo" | "pilot" | "flug") => (x: typeof s.heute) => dauerText(x[k]);
+    const zahl = (k: "nf" | "kt" | "sek" | "anrufe" | "pEins" | "pUeb") => (x: typeof s.heute) => String(x[k]);
+    const out: Zeile[] = [
+      b.H("Spielzeit"),
+      b.TAB(["", "Heute", "Diese Woche", "Gesamt"], [
+        zeile("In LeitWerk (mit Menüs)", zeit("ges")),
+        zeile("Disponiert", zeit("dispo")),
+        zeile("Als Pilot", zeit("pilot")),
+        zeile("davon geflogen", zeit("flug")),
+      ]),
+      b.H("Selbst disponiert"),
+      b.TAB(["", "Heute", "Diese Woche", "Gesamt"], [
+        zeile("Notfälle", zahl("nf")),
+        zeile("Krankentransporte (KT)", zahl("kt")),
+        zeile("Überstellungen (SEK)", zahl("sek")),
+        zeile("Anrufe angenommen", zahl("anrufe")),
+      ]),
+    ];
+    if (s.gesamt.pilot > 0 || s.gesamt.pEins + s.gesamt.pUeb > 0)
+      out.push(b.H("Als Pilot"), b.TAB(["", "Heute", "Diese Woche", "Gesamt"], [zeile("Einsätze geflogen", zahl("pEins")), zeile("Überstellungen geflogen", zahl("pUeb"))]));
+    const monate = s.monate.filter((m) => m.std > 0);
+    if (monate.length)
+      out.push(
+        b.H("Stunden je Monat"),
+        b.TAB(["Monat", "Stunden"], monate.map((m) => [new Date(`${m.monat}-01T12:00:00`).toLocaleDateString("de-AT", { month: "long", year: "numeric" }), m.std.toLocaleString("de-AT", { maximumFractionDigits: 1 })])),
+      );
+    out.push(
+      b.I("Gezählt", "nur auf diesem Rechner", `Seit dem Update auf 1.0.2-beta · ${s.gesamt.tage} Spieltag${s.gesamt.tage === 1 ? "" : "e"}. Nach 10 Minuten ohne Maus und Tastatur zählt die Zeit nicht weiter (als Pilot zählt sie, solange der Flugsimulator verbunden ist).`, GRAU),
+      b.H("Anonyme Statistik an LeitWerk"),
+      b.T("Anonyme Spielstatistik senden", "statistikSenden", true, "Hilft zu sehen, wie viel gespielt wird. Nur Zahlen, Version und Windows/Mac – keine Namen, Orte, Gespräche oder Spielstände. Die Kennung ist zufällig und wechselt jeden Monat."),
+      b.B("Was wird gesendet?", [
+        knopf("Zeigen", async () => {
+          const m = letzteGesendet() ?? statistikVorschau(await appVersion().catch(() => "?"));
+          const pre = document.createElement("pre");
+          pre.style.cssText = "white-space: pre-wrap; font-size: 13px; margin: 0; max-height: 60vh; overflow: auto;";
+          pre.textContent = `${letzteGesendet() ? "Zuletzt gesendet:" : "So sieht die Nachricht für heute aus (noch nicht gesendet):"}\n\n${JSON.stringify(m, null, 2)}`;
+          openDialog({ title: "Anonyme Spielstatistik", body: pre, actions: [{ label: "Schließen", kind: "primary" }] });
+          return "";
+        }),
+      ], "Genau diese Daten – einmal pro Stunde die Summen des Tages"),
+    );
+    return out;
+  }
+
   function discordSeite(b: Bausteine): Zeile[] {
     if (!discordStand || Date.now() - discordStand.um > 5000) {
       const vorher = discordStand?.ok;
@@ -1805,6 +1854,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     statusfarben,
     einrichten,
     discord: discordSeite,
+    statistik: statistikSeite,
     audio,
     gespraech,
     toene: toeneSeite,

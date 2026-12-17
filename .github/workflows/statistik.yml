@@ -1,0 +1,42 @@
+name: Statistik
+
+# Veröffentlicht den anonymen Statistik-Dienst (statistik.leitwerk.workers.dev) und danach die Admin-Seite
+# (tickets-admin, Reiter „Statistik“ liest den Dienst über RPC – deshalb zuerst der Dienst).
+# Nur von Hand starten (Actions › Statistik › Run workflow).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Testen (lokal)
+        run: |
+          node --experimental-sqlite statistik/test/statistik-test.mjs
+          node --experimental-sqlite ticketdienst/test/tickets-test.mjs
+      - name: Statistik-Dienst veröffentlichen
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: statistik
+      - name: Admin-Seite veröffentlichen
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: ticketdienst/admin
+      - name: Prüfen
+        run: |
+          sleep 5
+          curl -fsS https://statistik.leitwerk.workers.dev/
+          echo
+          curl -fsS https://statistik.leitwerk.workers.dev/api/gesamt
+          echo

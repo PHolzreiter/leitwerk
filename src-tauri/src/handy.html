@@ -93,6 +93,18 @@
   .vit { display:flex; flex-wrap:wrap; gap:5px; margin-top:4px; }
   .vit span { border-radius:6px; padding:2px 8px; font-size:12px; font-weight:600; background:var(--flaeche-2); color:var(--text-2); }
   .vit span.w { background:var(--gelb-flaeche); color:var(--gelb-text); }
+  .vit span.tr.schlecht { background:var(--rot-flaeche); color:var(--rot-text); }
+  .vit span.tr.gut { background:var(--ok-flaeche); color:var(--ok); }
+  .akte { margin-top:8px; display:flex; flex-direction:column; gap:4px; }
+  .akte .satz { font-size:15px; line-height:1.45; padding:9px 11px; border-radius:10px; background:var(--flaeche-2); }
+  .akte .wichtig { padding:8px 11px; border-radius:10px; background:var(--akzent-flaeche); }
+  .akte .wichtig b { display:block; font-size:14px; margin-top:2px; }
+  .akte .ber small { display:block; font-size:12px; color:var(--text-2); margin-top:2px; }
+  .akte .ber .schlechter span { color:var(--rot-text); }
+  .akte .ber .neu { background:var(--gelb-flaeche); border-radius:6px; }
+  .akte .vg div { padding:5px 0; border-top:1px solid var(--trenner); }
+  .akte .vg div:first-child { border-top:0; }
+  .akte .vg small { display:block; font-size:12px; color:var(--text-2); }
   .zi { background:var(--gelb-flaeche); color:var(--gelb-text); border-radius:8px; padding:6px 10px; font-size:13px; font-weight:600; }
   .plan { background:var(--ok-flaeche); color:var(--ok); border-radius:10px; padding:8px 10px; font-size:13px; font-weight:600; }
   /* Zielort: Zustand nur als Marke, kein farbiger Rahmen (Paul 18.11.2026) */
@@ -213,7 +225,16 @@
 const t = new URLSearchParams(location.search).get("t") || "";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" })[c]);
-const IC = { zur: '<svg class="ic" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>', senden: '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M3 20.5 21 12 3 3.5l2.5 7L15 12l-9.5 1.5z"/></svg>' };
+
+/** Patientenakte „Dein Team berichtet“ (1.0.2-beta) – gleich wie am PC und im Tablet */
+function akteHtml(a) {
+  return `<div class="akte"><div class="satz">${esc(a.satz)}</div>
+    <div class="wichtig"><span class="lbl">Was jetzt wichtig ist</span><b>${esc(a.wichtig)}</b></div>
+    <span class="lbl" style="margin-top:8px">Dein Team berichtet${a.nae ? ` <span>· ${esc(a.nae)}</span>` : ""}</span>
+    <div class="ver ber">${(a.ber || []).map((b) => `<div class="${esc(b.a)}${b.neu ? " neu" : ""}"><code>${esc(b.z)}</code><span>${esc(b.t)}${b.f ? `<small>${esc(b.f)}</small>` : ""}</span></div>`).join("")}</div>
+    ${(a.vg || []).length ? `<span class="lbl" style="margin-top:8px">Vorgeschichte</span><div class="vg">${a.vg.map((g) => `<div><small>${esc(g.k)}</small><b>${esc(g.w)}</b></div>`).join("")}</div>` : ""}
+  </div>`;
+}const IC = { zur: '<svg class="ic" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>', senden: '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M3 20.5 21 12 3 3.5l2.5 7L15 12l-9.5 1.5z"/></svg>' };
 
 // ---------------- Einstellungen am Gerät (nur hier gespeichert)
 const PREF = (() => { try { return JSON.parse(localStorage.getItem("lw-handy") || "{}"); } catch { return {}; } })();
@@ -385,8 +406,8 @@ function detailsHtml(it) {
   const patZu = akt ? n.patZu : [it.patient ? "Patient " + it.patient : "", it.patText || ""].filter(Boolean).join(" · ");
   h += `<section class="karte"><span class="lbl">Patient</span>
     ${patZu ? `<div class="leise">${esc(patZu)}</div>` : ""}
-    ${pats.map((p) => `<div class="pat"><span class="sicht" style="background:${esc(p.sf)};color:${esc(p.sc)}">${esc(p.s)}</span><div style="min-width:0"><b style="font-size:14px">${esc(p.t)}</b>${p.l ? `<div style="font-size:13px;color:var(--text-2)">${esc(p.l)}</div>` : ""}<div class="vit">${(p.v || []).map((v) => `<span class="${esc(v.c)}">${esc(v.t)}</span>`).join("")}</div></div></div>`).join("")}
-    ${akt && (n.patVerlauf || []).length ? `<div class="ver" style="border-top:1px solid var(--trenner);padding-top:6px">${n.patVerlauf.map((v) => `<div><code>${esc(v.z)}</code><span>${esc(v.t)}</span></div>`).join("")}</div>` : ""}
+    ${pats.map((p) => `<div class="pat"><span class="sicht" style="background:${esc(p.sf)};color:${esc(p.sc)}">${esc(p.s)}</span><div style="min-width:0"><b style="font-size:14px">${esc(p.t)}</b>${p.l && !p.akte ? `<div style="font-size:13px;color:var(--text-2)">${esc(p.l)}</div>` : ""}<div class="vit">${(p.v || []).map((v) => `<span class="${esc(v.c)}">${esc(v.t)}</span>`).join("")}${p.akte ? `<span class="tr ${p.akte.tr === "schlechter" ? "schlecht" : p.akte.tr === "besser" ? "gut" : ""}">${esc(p.akte.trP + " " + p.akte.trT)}</span>` : ""}</div></div></div>${p.akte ? akteHtml(p.akte) : ""}`).join("")}
+    ${akt && (n.patVerlauf || []).length && !pats.some((p) => p.akte) ? `<div class="ver" style="border-top:1px solid var(--trenner);padding-top:6px">${n.patVerlauf.map((v) => `<div><code>${esc(v.z)}</code><span>${esc(v.t)}</span></div>`).join("")}</div>` : ""}
     ${!patZu && !pats.length ? `<div class="leise">Keine Angaben.</div>` : ""}
   </section>`;
   // Zeiten und Verlauf

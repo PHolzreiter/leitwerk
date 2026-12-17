@@ -49,13 +49,16 @@ import { besatzungBei, personenBei } from "./sim/bewegung";
 import { landeplatzLesen, zufahrtLesen, zufahrtText } from "./data/schema";
 import { geoStatus, geoTest } from "./sim/geo";
 import { toast } from "./ui/dom";
-import { confirmDialog } from "./ui/dialog";
+import { confirmDialog, openDialog } from "./ui/dialog";
 import { checkOnStart, ensureGrundpaket } from "./ui/packsView";
 import { setupSpielStatus } from "./ui/spielDialog";
 import { autosaveStarten } from "./net/spielstand";
 import { kiBeimStart } from "./abfrage/ki";
 import { mp, umgebungPruefen, umgebungSetzen } from "./net/mehrspieler";
 import { istPilot } from "./ui/pilot/modus";
+import { inAlltag, patientAkte, wichtigText } from "./ui/pilot/patientAkte";
+import { aktivitaetBeobachten, statistikStarten, statistik as statistikWerte, _test as statistikTest, vorschau as statistikVorschau, zaehleTakt, summe as statistikSumme } from "./ui/statistik";
+import { datenFrisch, flugsim } from "./ui/pilot/flugsim";
 import { appVersion, onPacksChanged } from "./updates";
 // Fenster (registrieren sich selbst)
 import "./ui/panels/karte";
@@ -114,7 +117,7 @@ protokollBeobachterStarten();
 void joystickStarten();
 
 // Für automatische Tests im Browser (…/?debug): Zugriff auf Simulation und Daten
-if (location.search.includes("debug")) Object.assign(window, { __lw: { sim, store, mp, discord: { aktivitaet: discordAktivitaet, lage: discordLage, link: beitrittPerLink }, sprachTest, testStimme, sprechfunk: { statistik: funkStatistik, start: sprechStart, stopp: sprechStopp }, codesystemLaden: (s: Schema & { kt?: { codes?: unknown[]; abfrage?: unknown[] } }) => {
+if (location.search.includes("debug")) Object.assign(window, { __lw: { sim, store, mp, statistik: { werte: statistikWerte, test: statistikTest, vorschau: statistikVorschau, zaehleTakt, summe: statistikSumme }, akte: { patientAkte, inAlltag, wichtigText }, discord: { aktivitaet: discordAktivitaet, lage: discordLage, link: beitrittPerLink }, sprachTest, testStimme, sprechfunk: { statistik: funkStatistik, start: sprechStart, stopp: sprechStopp }, codesystemLaden: (s: Schema & { kt?: { codes?: unknown[]; abfrage?: unknown[] } }) => {
         // Test: ein Satz mit KT-Teil wird wie zwei getrennte Sätze geladen (RD + KT/SEK)
         const { kt, ...rd } = structuredClone(s);
         store.setKtSatz(kt?.codes?.length ? { name: "Test", ...kt } : null);
@@ -240,6 +243,7 @@ async function init(): Promise<void> {
   }
 
   steuerleisteBauen(document.getElementById("steuerleiste")!);
+  aktivitaetBeobachten();
   if (IST_HAUPT) {
     setupSpielStatus();
     mp.onMeldung((t) => toast(t));
@@ -249,6 +253,30 @@ async function init(): Promise<void> {
     });
     autosaveStarten();
     void watchGeo();
+    statistikStarten({
+      sim,
+      lage: () => ({
+        imSpiel: !!sim.state.laeuft && !hauptmenueOffen(),
+        pilot: istPilot(),
+        simDaten: datenFrisch() && flugsim.quelle !== "test",
+        inDerLuft: !!flugsim.daten && !flugsim.daten.am_boden,
+        modus: sim.mode,
+        simulator: flugsim.quelle === "msfs" || flugsim.quelle === "xplane" ? flugsim.quelle : null,
+      }),
+      senden: () => pers().statistikSenden !== false,
+      version: appVersion,
+    });
+    // einmal nach dem Update: Hinweis, dass die anonyme Statistik an ist (abschaltbar)
+    if (!pers().statistikHinweis && !navigator.webdriver)
+      window.setTimeout(() => {
+        setzePers({ statistikHinweis: true });
+        const p = document.createElement("div");
+        p.innerHTML =
+          "<p style='margin:0 0 10px'>LeitWerk zählt jetzt mit, wie lange du spielst und wie viele Einsätze du disponierst – zu sehen unter <b>Einstellungen › Mein Platz › Meine Statistik</b>.</p>" +
+          "<p style='margin:0 0 10px'>Damit wir sehen, wie viel LeitWerk gespielt wird, schickt es einmal pro Stunde <b>nur diese Zahlen</b> an LeitWerk – anonym, mit einer zufälligen Kennung, die jeden Monat wechselt. Keine Namen, keine Orte, keine Gespräche.</p>" +
+          "<p style='margin:0'>Du kannst das dort jederzeit ausschalten.</p>";
+        openDialog({ title: "Neu: Meine Statistik", body: p, actions: [{ label: "Ausschalten", onClick: () => setzePers({ statistikSenden: false }) }, { label: "Passt", kind: "primary" }] });
+      }, 8000);
   } else {
     document.getElementById("btn-spiel")?.setAttribute("hidden", "");
   }

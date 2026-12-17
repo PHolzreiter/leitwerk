@@ -201,7 +201,15 @@
             <sc-for list="{{d.pats}}" as="pat"><div class="pv-pat">
               <span class="pv-sicht" style="background: {{pat.sf}}; color: {{pat.sc}};">{{pat.s}}</span>
               <div class="pv-pz"><b>{{pat.t}}</b><sc-if value="{{pat.l}}"><span>{{pat.l}}</span></sc-if>
-                <div class="pv-vit"><sc-for list="{{pat.v}}" as="v"><span class="{{v.c}}">{{v.t}}</span></sc-for></div>
+                <div class="pv-vit"><sc-for list="{{pat.v}}" as="v"><span class="{{v.c}}">{{v.t}}</span></sc-for><sc-if value="{{pat.ak}}"><span class="{{pat.ak.trCls}}">{{pat.ak.trP}} {{pat.ak.trT}}</span></sc-if></div>
+                <sc-if value="{{pat.ak}}"><div class="pva">
+                  <div class="pva-satz">{{pat.ak.satz}}</div>
+                  <div class="pvn-empf"><span class="lbl">Was jetzt wichtig ist</span><b>{{pat.ak.wichtig}}</b></div>
+                  <div class="pvn-pl"><span class="lbl">Dein Team berichtet<sc-if value="{{pat.ak.nae}}"><em class="pva-nae"> · {{pat.ak.nae}}</em></sc-if></span>
+                    <sc-for list="{{pat.ak.ber}}" as="b"><div class="{{b.cls}}"><span class="pva-z">{{b.z}}</span><span class="pva-t">{{b.t}}<sc-if value="{{b.f}}"><small>{{b.f}}</small></sc-if></span></div></sc-for>
+                  </div>
+                  <sc-if value="{{pat.ak.vg}}"><div class="pvn-pl"><span class="lbl">Vorgeschichte</span><sc-for list="{{pat.ak.vg}}" as="g"><div class="pvn-fw"><small>{{g.k}}</small><b>{{g.w}}</b></div></sc-for></div></sc-if>
+                </div></sc-if>
                 <sc-if value="{{pat.bef}}"><div class="pvn-pl"><span class="lbl">Befund</span><sc-for list="{{pat.bef}}" as="b"><div class="pvn-bef">{{b}}</div></sc-for></div></sc-if>
                 <sc-if value="{{pat.empf}}"><div class="pvn-empf"><span class="lbl">Empfehlung</span><b>{{pat.empf}}</b></div></sc-if>
                 <sc-if value="{{pat.fakt}}"><div class="pvn-pl"><span class="lbl">Vor Ort festgestellt</span><sc-for list="{{pat.fakt}}" as="f"><div class="{{f.cls}}"><small>{{f.k}}</small><b>{{f.w}}</b></div></sc-for></div></sc-if>

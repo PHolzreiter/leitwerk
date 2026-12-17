@@ -38,9 +38,9 @@ export const FAELLE_SONDER: FallVorlage[] = [
     fest: { ...AUTO, ecall_insassen: 2, ecall_selbst: "nein", ecall_patient: "die Person neben dir am Beifahrersitz", sprachkontakt: "ja", lebensbedrohung: "nein", mechanismus: "nein", anzahl_patienten: "1", bw: "ja", at: "normal" },
     details: ["Das andere Auto ist weitergefahren bzw. steht vorne, dort ist niemand verletzt.", "Aus dem Motorraum dampft es ein bisschen, es brennt nicht.", "Ihr steht mit der Warnblinkanlage am Fahrbahnrand."],
     varianten: [
-      { id: "A", p: 0.45, sichtung: "gruen", fest: { verletzte: "leicht" }, lage: "HWS-Distorsion und Gurtprellung nach Auffahrunfall, beide stabil", braucht: "RS", symptom: "wirbelsaeulenverletzung_ohne_neurologische_ausfa", dringlichkeit: 10, buchung: "bu_bagatellverletzung" },
-      { id: "B", p: 0.35, sichtung: "gelb", fest: { verletzte: "eine" }, lage: "Unterarmfraktur der Beifahrerin, Kreislauf stabil", braucht: "NFS", symptom: "unterarmverletzung", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
-      { id: "C", p: 0.2, sichtung: "gelb", fest: { verletzte: "unbekannt" }, lage: "Gehirnerschütterung mit Amnesie beim Beifahrer, sonst stabil", braucht: "RS", symptom: "kopfverletzung", dringlichkeit: 20, buchung: "bu_gesichtsschaedelverletzung" },
+      { id: "A", p: 0.45, sichtung: "gruen", fest: { verletzte: "leicht" }, lage: "HWS-Distorsion und Gurtprellung nach Auffahrunfall, beide stabil", bild: "{Er} steht neben dem Auto und reibt sich den Nacken, ist wach und ruhig, der zweite Insasse hält sich die Schulter.", braucht: "RS", symptom: "wirbelsaeulenverletzung_ohne_neurologische_ausfa", dringlichkeit: 10, buchung: "bu_bagatellverletzung" },
+      { id: "B", p: 0.35, sichtung: "gelb", fest: { verletzte: "eine" }, lage: "Unterarmfraktur der Beifahrerin, Kreislauf stabil", bild: "{Er} sitzt im Auto und hält den geschwollenen Unterarm, wirkt gefasst, hat aber bei jeder Bewegung Schmerzen.", braucht: "NFS", symptom: "unterarmverletzung", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
+      { id: "C", p: 0.2, sichtung: "gelb", fest: { verletzte: "unbekannt" }, lage: "Gehirnerschütterung mit Amnesie beim Beifahrer, sonst stabil", bild: "{Er} sitzt im Auto und redet, fragt aber immer wieder, was passiert ist, an der Schläfe ist eine Beule.", braucht: "RS", symptom: "kopfverletzung", dringlichkeit: 20, buchung: "bu_gesichtsschaedelverletzung" },
     ],
   },
 
@@ -66,8 +66,8 @@ export const FAELLE_SONDER: FallVorlage[] = [
     fest: { ...AUTO, ecall_insassen: 3, ecall_sprecher: "m", ecall_selbst: "nein", ecall_patient: "deine Frau und dein Sohn (und die Leute im anderen Auto)", sprachkontakt: "ja", lebensbedrohung: "nein", mechanismus: "nein", anzahl_patienten: "n", bw: "ja", at: "normal" },
     details: ["Beide Autos stehen auf der Kreuzung.", "Es läuft etwas Kühlwasser aus, es brennt nicht."],
     varianten: [
-      { id: "A", p: 0.6, sichtung: "gelb", fest: { verletzte: "mehrere_1" }, lage: "zwei leicht Verletzte (Gurtprellung, Platzwunde), stabil", braucht: "RS", symptom: "thoraxverletzung_stumpf", dringlichkeit: 20, buchung: "bu_bagatellverletzung" },
-      { id: "B", p: 0.4, sichtung: "gelb", fest: { verletzte: "mehrere_n" }, lage: "fünf Verletzte in zwei Fahrzeugen, alle wach, mehrere Rettungswagen nötig", braucht: "NFS", symptom: "thoraxverletzung_stumpf", dringlichkeit: 20, buchung: "bu_schweres_thoraxtrauma" },
+      { id: "A", p: 0.6, sichtung: "gelb", fest: { verletzte: "mehrere_1" }, lage: "zwei leicht Verletzte (Gurtprellung, Platzwunde), stabil", bild: "Zwei beschädigte Autos stehen auf der Kreuzung, {er} hält sich den Brustkorb, ein Mitfahrer blutet leicht an der Stirn.", braucht: "RS", symptom: "thoraxverletzung_stumpf", dringlichkeit: 20, buchung: "bu_bagatellverletzung" },
+      { id: "B", p: 0.4, sichtung: "gelb", fest: { verletzte: "mehrere_n" }, lage: "fünf Verletzte in zwei Fahrzeugen, alle wach, mehrere Rettungswagen nötig", bild: "Mehrere Verletzte sitzen in und neben zwei Autos, {er} hält sich den Brustkorb, alle sind wach, einige bluten.", braucht: "NFS", symptom: "thoraxverletzung_stumpf", dringlichkeit: 20, buchung: "bu_schweres_thoraxtrauma" },
     ],
   },
 
@@ -88,8 +88,8 @@ export const FAELLE_SONDER: FallVorlage[] = [
     seitMin: [1, 2],
     fest: { ...AUTO, ecall_insassen: 1, sprachkontakt: "nein", bw: "unbekannt", at: "unbekannt", anzahl_patienten: "unbekannt" },
     varianten: [
-      { id: "A", p: 0.6, sichtung: "rot", wahr: { bw: "nein", at: "abnorm" }, lage: "Frontalaufprall gegen Baum, Lenker bewusstlos, Atmung schnarchend, Verdacht auf schweres SHT", braucht: "NA", symptom: "polytrauma_mit_sht", dringlichkeit: 30, buchung: "bu_polytrauma" },
-      { id: "B", p: 0.4, sichtung: "gelb", wahr: { bw: "getruebt", at: "normal" }, lage: "Lenkerin benommen und unter Schock, kann nicht sprechen, Prellungen", braucht: "NFS", symptom: "schwerwiegender_unfallmechanismus_ohne_offensich", dringlichkeit: 20, buchung: "bu_schweres_sht" },
+      { id: "A", p: 0.6, sichtung: "rot", wahr: { bw: "nein", at: "abnorm" }, lage: "Frontalaufprall gegen Baum, Lenker bewusstlos, Atmung schnarchend, Verdacht auf schweres SHT", bild: "{Er} sitzt reglos hinter dem Steuer des zerstörten Autos am Baum und atmet laut schnarchend.", braucht: "NA", symptom: "polytrauma_mit_sht", dringlichkeit: 30, buchung: "bu_polytrauma" },
+      { id: "B", p: 0.4, sichtung: "gelb", wahr: { bw: "getruebt", at: "normal" }, lage: "Lenkerin benommen und unter Schock, kann nicht sprechen, Prellungen", bild: "{Er} sitzt benommen und zitternd im Auto am Baum, starrt vor sich hin und bringt kein Wort heraus.", braucht: "NFS", symptom: "schwerwiegender_unfallmechanismus_ohne_offensich", dringlichkeit: 20, buchung: "bu_schweres_sht" },
     ],
   },
 
@@ -116,8 +116,8 @@ export const FAELLE_SONDER: FallVorlage[] = [
     fest: { ...AUTO, ecall_insassen: 2, ecall_selbst: "nein", ecall_patient: "der Lenker neben dir", sprachkontakt: "ja", lebensbedrohung: "nein", mechanismus: "ueberschlag", verletzte: "eine", anzahl_patienten: "1", at: "normal" },
     details: ["Es riecht nach Benzin, es brennt aber nicht.", "Die Türen gehen vermutlich auf, ihr habt es noch nicht probiert."],
     varianten: [
-      { id: "A", p: 0.6, sichtung: "gelb", fest: { bw: "ja" }, lage: "Überschlag, Lenker mit Verdacht auf Wirbelsäulenverletzung, neurologisch unauffällig", braucht: "NKV", symptom: "wirbelsaeulenverletzung_ohne_neurologische_ausfa", dringlichkeit: 20, buchung: "bu_polytrauma" },
-      { id: "B", p: 0.4, sichtung: "rot", fest: { bw: "getruebt" }, lage: "Überschlag, Lenker mit SHT, GCS 12, Kopfplatzwunde", braucht: "NA", symptom: "schaedelhirntrauma", dringlichkeit: 30, buchung: "bu_schweres_sht" },
+      { id: "A", p: 0.6, sichtung: "gelb", fest: { bw: "ja" }, lage: "Überschlag, Lenker mit Verdacht auf Wirbelsäulenverletzung, neurologisch unauffällig", bild: "{Er} hängt im Gurt im Auto, das am Dach liegt, redet, traut sich wegen Rückenschmerzen aber nicht zu bewegen.", braucht: "NKV", symptom: "wirbelsaeulenverletzung_ohne_neurologische_ausfa", dringlichkeit: 20, buchung: "bu_polytrauma" },
+      { id: "B", p: 0.4, sichtung: "rot", fest: { bw: "getruebt" }, lage: "Überschlag, Lenker mit SHT, GCS 12, Kopfplatzwunde", bild: "{Er} hängt benommen im Gurt im Auto, das am Dach liegt, blutet am Kopf und redet wirres Zeug.", braucht: "NA", symptom: "schaedelhirntrauma", dringlichkeit: 30, buchung: "bu_schweres_sht" },
     ],
   },
 
@@ -145,8 +145,8 @@ export const FAELLE_SONDER: FallVorlage[] = [
     fest: { ...AUTO, ecall_insassen: 1, sprachkontakt: "ja", lebensbedrohung: "nein", mechanismus: "eingeklemmt", verletzte: "eine", anzahl_patienten: "1", bw: "ja" },
     details: ["Der LKW-Fahrer ist ausgestiegen und steht neben dem Auto, ihm fehlt nichts.", "Es brennt nicht."],
     varianten: [
-      { id: "A", p: 0.6, sichtung: "rot", fest: { at: "normal" }, lage: "eingeklemmt im Fußraum, Unterschenkelfraktur rechts, Kreislauf stabil", braucht: "NA", symptom: "unterschenkelverletzung", dringlichkeit: 30, buchung: "bu_polytrauma", partner: [{ art: "fw", grund: "Person eingeklemmt", blockiert: true }] },
-      { id: "B", p: 0.4, sichtung: "rot", fest: { at: "abnorm" }, lage: "eingeklemmt, Thoraxtrauma mit Atemnot, Schock beginnend", braucht: "NA", symptom: "thoraxverletzung_stumpf", dringlichkeit: 30, buchung: "bu_schweres_thoraxtrauma", partner: [{ art: "fw", grund: "Person eingeklemmt", blockiert: true }] },
+      { id: "A", p: 0.6, sichtung: "rot", fest: { at: "normal" }, lage: "eingeklemmt im Fußraum, Unterschenkelfraktur rechts, Kreislauf stabil", bild: "{Er} sitzt mit den Beinen im Fußraum eingeklemmt im zerdrückten Auto und schreit vor Schmerz im rechten Bein.", braucht: "NA", symptom: "unterschenkelverletzung", dringlichkeit: 30, buchung: "bu_polytrauma", partner: [{ art: "fw", grund: "Person eingeklemmt", blockiert: true }] },
+      { id: "B", p: 0.4, sichtung: "rot", fest: { at: "abnorm" }, lage: "eingeklemmt, Thoraxtrauma mit Atemnot, Schock beginnend", bild: "{Er} sitzt eingeklemmt im zerdrückten Auto, ist blass und kalt, ringt nach Luft und hält sich die Brust.", braucht: "NA", symptom: "thoraxverletzung_stumpf", dringlichkeit: 30, buchung: "bu_schweres_thoraxtrauma", partner: [{ art: "fw", grund: "Person eingeklemmt", blockiert: true }] },
     ],
   },
 
@@ -184,10 +184,10 @@ export const FAELLE_SONDER: FallVorlage[] = [
     fest: { ...AUTO, ecall_insassen: 1, sprachkontakt: "ja", lebensbedrohung: "nein" },
     details: ["Andere Leute sind schon da und kümmern sich.", "Du stehst mit der Warnblinkanlage auf der Straße."],
     varianten: [
-      { id: "A", p: 0.3, sichtung: "gelb", fest: { mechanismus: "fussgaenger", verletzte: "eine", anzahl_patienten: "1", bw: "ja", at: "normal", ecall_selbst: "nein", ecall_patient: "der Fußgänger, den du angefahren hast" }, lage: "Fußgänger angefahren, Unterschenkelfraktur, wach, stabil", braucht: "NFS", symptom: "unterschenkelverletzung", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
-      { id: "B", p: 0.25, sichtung: "gelb", fest: { mechanismus: "fahrrad", verletzte: "mehrere_1", anzahl_patienten: "n", bw: "ja", at: "normal", ecall_selbst: "nein", ecall_patient: "der Radfahrer (und du selbst mit Schnittwunden an der Hand)" }, lage: "Radfahrer nach Kollision mit Kopfplatzwunde und Gehirnerschütterung, Lenkerin/Lenker mit Schnittwunden an der Hand, beide stabil", braucht: "RS", symptom: "kopfverletzung", dringlichkeit: 20, buchung: "bu_gesichtsschaedelverletzung" },
-      { id: "C", p: 0.2, sichtung: "rot", fest: { mechanismus: "motorrad", verletzte: "eine", anzahl_patienten: "1", bw: "ja", at: "normal", ecall_selbst: "nein", ecall_patient: "der Motorradfahrer" }, lage: "Motorradfahrer nach Frontalkollision, Beckenfraktur, Schock beginnend", braucht: "NA", symptom: "beckenverletzung", dringlichkeit: 30, buchung: "bu_polytrauma" },
-      { id: "D", p: 0.25, sichtung: "gelb", fest: { mechanismus: "nein", verletzte: "eine", anzahl_patienten: "1", bw: "ja", at: "normal", ecall_selbst: "ja" }, lage: "Anprall gegen Baum nach Ausweichmanöver, Gurtprellung und Knieprellung, stabil", braucht: "RS", symptom: "thoraxverletzung_stumpf", dringlichkeit: 20, buchung: "bu_bagatellverletzung" },
+      { id: "A", p: 0.3, sichtung: "gelb", fest: { mechanismus: "fussgaenger", verletzte: "eine", anzahl_patienten: "1", bw: "ja", at: "normal", ecall_selbst: "nein", ecall_patient: "der Fußgänger, den du angefahren hast" }, lage: "Fußgänger angefahren, Unterschenkelfraktur, wach, stabil", bild: "{Er} liegt wach vor dem Auto auf der Straße, jammert und hält sich das verletzte Bein.", braucht: "NFS", symptom: "unterschenkelverletzung", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
+      { id: "B", p: 0.25, sichtung: "gelb", fest: { mechanismus: "fahrrad", verletzte: "mehrere_1", anzahl_patienten: "n", bw: "ja", at: "normal", ecall_selbst: "nein", ecall_patient: "der Radfahrer (und du selbst mit Schnittwunden an der Hand)" }, lage: "Radfahrer nach Kollision mit Kopfplatzwunde und Gehirnerschütterung, Lenkerin/Lenker mit Schnittwunden an der Hand, beide stabil", bild: "{Er} liegt wach mit kaputtem Helm auf der Straße und blutet am Kopf, im Auto hat jemand Schnittwunden an der Hand.", braucht: "RS", symptom: "kopfverletzung", dringlichkeit: 20, buchung: "bu_gesichtsschaedelverletzung" },
+      { id: "C", p: 0.2, sichtung: "rot", fest: { mechanismus: "motorrad", verletzte: "eine", anzahl_patienten: "1", bw: "ja", at: "normal", ecall_selbst: "nein", ecall_patient: "der Motorradfahrer" }, lage: "Motorradfahrer nach Frontalkollision, Beckenfraktur, Schock beginnend", bild: "{Er} liegt neben dem Motorrad auf der Straße, schreit vor Schmerzen im Becken und wird blass und unruhig.", braucht: "NA", symptom: "beckenverletzung", dringlichkeit: 30, buchung: "bu_polytrauma" },
+      { id: "D", p: 0.25, sichtung: "gelb", fest: { mechanismus: "nein", verletzte: "eine", anzahl_patienten: "1", bw: "ja", at: "normal", ecall_selbst: "ja" }, lage: "Anprall gegen Baum nach Ausweichmanöver, Gurtprellung und Knieprellung, stabil", bild: "{Er} sitzt im Auto, das gegen einen Baum geprallt ist, hält sich Brust und Knie, ist aber wach und redet normal.", braucht: "RS", symptom: "thoraxverletzung_stumpf", dringlichkeit: 20, buchung: "bu_bagatellverletzung" },
     ],
   },
 
@@ -215,8 +215,8 @@ export const FAELLE_SONDER: FallVorlage[] = [
     fest: { ...AUTO, ecall_insassen: 1, sprachkontakt: "ja", lebensbedrohung: "nein", mechanismus: "absturz", verletzte: "eine", anzahl_patienten: "1", bw: "ja" },
     details: ["Das Auto steht schief, du traust dich nicht auszusteigen.", "Es ist niemand anderer da."],
     varianten: [
-      { id: "A", p: 0.6, sichtung: "gelb", fest: { at: "normal" }, lage: "Absturz mit dem Pkw, Handgelenksfraktur, Rückenschmerz ohne neurologische Ausfälle", braucht: "NFS", symptom: "wirbelsaeulenverletzung_ohne_neurologische_ausfa", dringlichkeit: 20, buchung: "bu_polytrauma", partner: [{ art: "fw", grund: "Fahrzeug in der Böschung – Sicherung und Bergung", blockiert: true }] },
-      { id: "B", p: 0.4, sichtung: "rot", fest: { at: "abnorm" }, lage: "Absturz mit dem Pkw, Thoraxtrauma und SHT, Schock beginnend", braucht: "NA", symptom: "polytrauma_mit_sht", dringlichkeit: 30, buchung: "bu_polytrauma", partner: [{ art: "fw", grund: "Fahrzeug in der Böschung – Sicherung und Bergung", blockiert: true }] },
+      { id: "A", p: 0.6, sichtung: "gelb", fest: { at: "normal" }, lage: "Absturz mit dem Pkw, Handgelenksfraktur, Rückenschmerz ohne neurologische Ausfälle", bild: "{Er} sitzt im schief hängenden Auto unten in der Böschung, hält sich das Handgelenk und klagt über Rückenschmerzen.", braucht: "NFS", symptom: "wirbelsaeulenverletzung_ohne_neurologische_ausfa", dringlichkeit: 20, buchung: "bu_polytrauma", partner: [{ art: "fw", grund: "Fahrzeug in der Böschung – Sicherung und Bergung", blockiert: true }] },
+      { id: "B", p: 0.4, sichtung: "rot", fest: { at: "abnorm" }, lage: "Absturz mit dem Pkw, Thoraxtrauma und SHT, Schock beginnend", bild: "{Er} sitzt blass im schief hängenden Auto in der Böschung, blutet am Kopf, atmet mühsam und muss würgen.", braucht: "NA", symptom: "polytrauma_mit_sht", dringlichkeit: 30, buchung: "bu_polytrauma", partner: [{ art: "fw", grund: "Fahrzeug in der Böschung – Sicherung und Bergung", blockiert: true }] },
     ],
   },
 
@@ -244,9 +244,9 @@ export const FAELLE_SONDER: FallVorlage[] = [
     fest: { ...AUTO, ecall_insassen: 2, ecall_sprecher: "w", ecall_selbst: "nein", ecall_patient: "dein Mann am Steuer", sprachkontakt: "ja", mechanismus: "nein", verletzte: "eine", anzahl_patienten: "1" },
     details: ["Das Auto steht am Pannenstreifen bzw. Fahrbahnrand.", "Du sitzt noch im Auto neben ihm."],
     varianten: [
-      { id: "A", p: 0.45, sichtung: "rot", fest: { bw: "nein", at: "normal", lebensbedrohung: "unbekannt" }, lage: "bewusstloser Lenker nach Anprall, Atmung vorhanden, Verdacht auf SHT", braucht: "NA", symptom: "schaedelhirntrauma", dringlichkeit: 30, buchung: "bu_schweres_sht" },
-      { id: "B", p: 0.25, sichtung: "rot", fest: { bw: "nein", at: "agonal", lebensbedrohung: "ja" }, lage: "Kreislaufstillstand am Steuer (vermutlich Herzinfarkt vor dem Unfall), Schnappatmung", braucht: "NA", symptom: "reanimation_medizinische_ursache", dringlichkeit: 30, buchung: "bu_laufende_reanimation_ecpr" },
-      { id: "C", p: 0.3, sichtung: "rot", fest: { bw: "ja", at: "normal", lebensbedrohung: "ja" }, lage: "starke Blutung am Hals durch Glassplitter, Schock beginnend", braucht: "NA", symptom: "polytrauma_ohne_sht", dringlichkeit: 30, buchung: "bu_polytrauma" },
+      { id: "A", p: 0.45, sichtung: "rot", fest: { bw: "nein", at: "normal", lebensbedrohung: "unbekannt" }, lage: "bewusstloser Lenker nach Anprall, Atmung vorhanden, Verdacht auf SHT", bild: "{Er} sitzt reglos am Steuer und reagiert nicht, atmet aber, daneben sitzt die aufgelöste Beifahrerin.", braucht: "NA", symptom: "schaedelhirntrauma", dringlichkeit: 30, buchung: "bu_schweres_sht" },
+      { id: "B", p: 0.25, sichtung: "rot", fest: { bw: "nein", at: "agonal", lebensbedrohung: "ja" }, lage: "Kreislaufstillstand am Steuer (vermutlich Herzinfarkt vor dem Unfall), Schnappatmung", bild: "{Er} hängt grau und reglos am Steuer und schnappt nur ganz selten nach Luft, die Beifahrerin schreit um Hilfe.", braucht: "NA", symptom: "reanimation_medizinische_ursache", dringlichkeit: 30, buchung: "bu_laufende_reanimation_ecpr" },
+      { id: "C", p: 0.3, sichtung: "rot", fest: { bw: "ja", at: "normal", lebensbedrohung: "ja" }, lage: "starke Blutung am Hals durch Glassplitter, Schock beginnend", bild: "{Er} sitzt wach am Steuer, aus einer Wunde am Hals läuft viel Blut, die Beifahrerin drückt verzweifelt darauf.", braucht: "NA", symptom: "polytrauma_ohne_sht", dringlichkeit: 30, buchung: "bu_polytrauma" },
     ],
   },
 
@@ -271,7 +271,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     seitMin: [0, 1],
     fest: { ...AUTO, ecall_insassen: 1, ecall_ausloesung: "manuell", sprachkontakt: "ja", lebensbedrohung: "nein", mechanismus: "nein", verletzte: "keine", anzahl_patienten: "1", bw: "ja", at: "normal" },
     details: ["Du fährst ganz normal weiter bzw. bist kurz stehen geblieben."],
-    varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "Fehlalarm – SOS-Taste versehentlich gedrückt, niemand verletzt, keine Rettung gewünscht", braucht: "RS", transport: false, dringlichkeit: 10, buchung: "" }],
+    varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "Fehlalarm – SOS-Taste versehentlich gedrückt, niemand verletzt, keine Rettung gewünscht", bild: "Kein Unfall – {er} sitzt wohlauf im Auto und hat die Notruftaste aus Versehen gedrückt, niemand braucht Hilfe.", braucht: "RS", transport: false, dringlichkeit: 10, buchung: "" }],
   },
 
   // ================================================================ AUTOMATISCHE UNFALLMELDUNG – SMARTWATCH
@@ -303,8 +303,8 @@ export const FAELLE_SONDER: FallVorlage[] = [
     fest: { ecall_quelle: "uhr", ecall_insassen: 1, sprachkontakt: "ja", lebensbedrohung: "nein", mechanismus: "geschleudert", verletzte: "eine", anzahl_patienten: "1", bw: "ja" },
     details: ["Das Motorrad liegt auf der Straße.", "Andere Fahrzeuge waren nicht beteiligt.", "Von der Straße sieht man dich vielleicht nicht gleich."],
     varianten: [
-      { id: "A", p: 0.6, sichtung: "gelb", fest: { at: "normal" }, lage: "Motorradsturz, Schulterluxation bzw. Klavikulafraktur rechts, stabil", braucht: "NFS", symptom: "schulterverletzung", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
-      { id: "B", p: 0.4, sichtung: "rot", fest: { at: "abnorm" }, lage: "Motorradsturz, Thoraxtrauma mit Verdacht auf Pneumothorax, Sättigung 88", braucht: "NA", symptom: "thoraxverletzung_stumpf", dringlichkeit: 30, buchung: "bu_schweres_thoraxtrauma" },
+      { id: "A", p: 0.6, sichtung: "gelb", fest: { at: "normal" }, lage: "Motorradsturz, Schulterluxation bzw. Klavikulafraktur rechts, stabil", bild: "{Er} liegt mit Helm in der Wiese, hält den rechten Arm eng am Körper und hat starke Schmerzen in der Schulter.", braucht: "NFS", symptom: "schulterverletzung", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
+      { id: "B", p: 0.4, sichtung: "rot", fest: { at: "abnorm" }, lage: "Motorradsturz, Thoraxtrauma mit Verdacht auf Pneumothorax, Sättigung 88", bild: "{Er} liegt mit Helm in der Wiese, ringt nach Luft und redet nur stoßweise, jeder Atemzug tut weh.", braucht: "NA", symptom: "thoraxverletzung_stumpf", dringlichkeit: 30, buchung: "bu_schweres_thoraxtrauma" },
     ],
   },
 
@@ -329,7 +329,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     seitMin: [0, 2],
     fest: { ecall_quelle: "uhr", ecall_insassen: 1, sprachkontakt: "ja", lebensbedrohung: "nein", mechanismus: "nein", verletzte: "keine", anzahl_patienten: "1", bw: "ja", at: "normal" },
     details: ["Du gehst gleich weiter nach Hause."],
-    varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "Fehlalarm der Smartwatch – gestürzt, unverletzt, keine Rettung gewünscht", braucht: "RS", transport: false, dringlichkeit: 10, buchung: "" }],
+    varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "Fehlalarm der Smartwatch – gestürzt, unverletzt, keine Rettung gewünscht", bild: "{Er} steht wohlauf mit einem aufgeschürften Knie da und erklärt, dass die Uhr Fehlalarm gegeben hat – niemand braucht Hilfe.", braucht: "RS", transport: false, dringlichkeit: 10, buchung: "" }],
   },
 
   // ================================================================ GESUNDHEITSHOTLINE (medizinisches Personal am Telefon)
@@ -353,7 +353,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     seitMin: [10, 30],
     fest: { anforderer: "ecn", ecn_anf: "geraete", bw: "ja", at: "abnorm", anzahl_patienten: "1" },
     details: ["Die Haustür sperrt der Patient selbst auf.", "Eine Rückrufnummer vom Patienten hast du.", "Fieber hat er keines angegeben."],
-    varianten: [{ id: "A", p: 1, sichtung: "gelb", lage: "exazerbierte COPD, Sättigung 88 unter Raumluft, Atemfrequenz 26", braucht: "NFS", symptom: "atemnot", dringlichkeit: 20, buchung: "bu_pneumonie_atemnot_copd" }],
+    varianten: [{ id: "A", p: 1, sichtung: "gelb", lage: "exazerbierte COPD, Sättigung 88 unter Raumluft, Atemfrequenz 26", bild: "{Er} sitzt vornübergebeugt im Wohnzimmer, schnauft schwer und kann nur ein paar Worte am Stück sagen.", braucht: "NFS", symptom: "atemnot", dringlichkeit: 20, buchung: "bu_pneumonie_atemnot_copd" }],
   },
   {
     id: "hotline_fieber",
@@ -374,8 +374,8 @@ export const FAELLE_SONDER: FallVorlage[] = [
     fest: { anforderer: "ecn", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Die Tochter ist bei {ihm} und sperrt auf.", "Vorerkrankungen laut Tochter: Diabetes und Nierenschwäche."],
     varianten: [
-      { id: "A", p: 0.6, sichtung: "gruen", fest: { ecn_anf: "ohne" }, lage: "Exsikkose bei Harnwegsinfekt, Kreislauf stabil", braucht: "RS", symptom: "exsikkose", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
-      { id: "B", p: 0.4, sichtung: "gelb", fest: { ecn_anf: "sofort" }, lage: "fieberhafter Infekt, Verdacht auf beginnende Sepsis, Blutdruck 100/60", braucht: "RS", symptom: "fieber", dringlichkeit: 20, buchung: "bu_sepsis" },
+      { id: "A", p: 0.6, sichtung: "gruen", fest: { ecn_anf: "ohne" }, lage: "Exsikkose bei Harnwegsinfekt, Kreislauf stabil", bild: "{Er} liegt matt mit trockenen Lippen im Bett und redet klar, die Tochter sitzt daneben.", braucht: "RS", symptom: "exsikkose", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+      { id: "B", p: 0.4, sichtung: "gelb", fest: { ecn_anf: "sofort" }, lage: "fieberhafter Infekt, Verdacht auf beginnende Sepsis, Blutdruck 100/60", bild: "{Er} liegt heiß und zittrig im Bett, wirkt sehr schwach und etwas verwirrt, die Tochter ist besorgt.", braucht: "RS", symptom: "fieber", dringlichkeit: 20, buchung: "bu_sepsis" },
     ],
   },
   {
@@ -397,7 +397,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     seitMin: [50, 120],
     fest: { anforderer: "ecn", ecn_anf: "na", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Die Ehefrau ist bei {ihm} und sperrt auf.", "Eine Rückrufnummer vom Patienten hast du."],
-    varianten: [{ id: "A", p: 1, sichtung: "rot", lage: "akutes Koronarsyndrom, Hebungen in II, III, aVF", braucht: "NA", symptom: "st_hebungsinfarkt_oder_stemi_aequivalent", dringlichkeit: 30, buchung: "bu_stemi" }],
+    varianten: [{ id: "A", p: 1, sichtung: "rot", lage: "akutes Koronarsyndrom, Hebungen in II, III, aVF", bild: "{Er} sitzt blass und verschwitzt auf der Couch und drückt sich die Hand auf die Brust, die Ehefrau ist bei {ihm}.", braucht: "NA", symptom: "st_hebungsinfarkt_oder_stemi_aequivalent", dringlichkeit: 30, buchung: "bu_stemi" }],
   },
 
   // ================================================================ PISTENRETTUNG
@@ -429,10 +429,10 @@ export const FAELLE_SONDER: FallVorlage[] = [
     fest: { anforderer: "schi", schi_anf: "transport", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Ihr wartet in der Pistenrettungshütte bei der Talstation.", "Die Zufahrt zur Talstation ist geräumt."],
     varianten: [
-      { id: "A", p: 0.35, sichtung: "gelb", fest: { dringlichkeit: "sofort", transportart: "liegend" }, lage: "Knietrauma nach Schisturz, Verdacht auf Kreuzbandriss", braucht: "RS", symptom: "knieverletzung", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
-      { id: "B", p: 0.3, sichtung: "gruen", fest: { dringlichkeit: "ohne", transportart: "sitzend" }, lage: "Verdacht auf distale Radiusfraktur, stabil", braucht: "RS", symptom: "handgelenksverletzung", dringlichkeit: 10, buchung: "bu_isolierte_extremitaetenverletzung" },
-      { id: "C", p: 0.15, sichtung: "gruen", fest: { dringlichkeit: "ohne", transportart: "gehend" }, lage: "Schidaumen, sonst unverletzt", braucht: "RS", symptom: "handverletzung_ohne_amputation", dringlichkeit: 10, buchung: "bu_bagatellverletzung" },
-      { id: "D", p: 0.2, sichtung: "gelb", fest: { dringlichkeit: "sofort", transportart: "sitzend" }, lage: "Verdacht auf Unterschenkelfraktur (Schischuhrand), stabil, geschient", braucht: "NFS", symptom: "unterschenkelverletzung", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
+      { id: "A", p: 0.35, sichtung: "gelb", fest: { dringlichkeit: "sofort", transportart: "liegend" }, lage: "Knietrauma nach Schisturz, Verdacht auf Kreuzbandriss", bild: "{Er} liegt in der Hütte mit hochgelagertem Bein, kann nicht auftreten und hält sich vor Schmerz das Knie.", braucht: "RS", symptom: "knieverletzung", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
+      { id: "B", p: 0.3, sichtung: "gruen", fest: { dringlichkeit: "ohne", transportart: "sitzend" }, lage: "Verdacht auf distale Radiusfraktur, stabil", bild: "{Er} sitzt in der Hütte und hält das geschwollene Handgelenk, ist sonst aber ganz munter.", braucht: "RS", symptom: "handgelenksverletzung", dringlichkeit: 10, buchung: "bu_isolierte_extremitaetenverletzung" },
+      { id: "C", p: 0.15, sichtung: "gruen", fest: { dringlichkeit: "ohne", transportart: "gehend" }, lage: "Schidaumen, sonst unverletzt", bild: "{Er} sitzt gut gelaunt in der Hütte und hält sich nur den verletzten Daumen.", braucht: "RS", symptom: "handverletzung_ohne_amputation", dringlichkeit: 10, buchung: "bu_bagatellverletzung" },
+      { id: "D", p: 0.2, sichtung: "gelb", fest: { dringlichkeit: "sofort", transportart: "sitzend" }, lage: "Verdacht auf Unterschenkelfraktur (Schischuhrand), stabil, geschient", bild: "{Er} sitzt mit geschientem Unterschenkel in der Hütte, der Schischuh ist schon ausgezogen, {er} hat Schmerzen.", braucht: "NFS", symptom: "unterschenkelverletzung", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
     ],
   },
   {
@@ -459,8 +459,8 @@ export const FAELLE_SONDER: FallVorlage[] = [
     fest: { anforderer: "schi", schi_anf: "transport", dringlichkeit: "geraete", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Der Kreislauf ist noch stabil, Puls 110.", "Ihr seid in der Pistenrettungshütte bei der Talstation."],
     varianten: [
-      { id: "A", p: 0.7, sichtung: "gelb", fest: { transportart: "liegend" }, lage: "Oberschenkelschaftfraktur nach Schisturz, Puls 110, starke Schmerzen", braucht: "NKV", symptom: "oberschenkelverletzung", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
-      { id: "B", p: 0.3, sichtung: "gelb", fest: { transportart: "sitzend" }, lage: "Schulterluxation mit starken Schmerzen nach Schisturz", braucht: "NKV", symptom: "schulterverletzung", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
+      { id: "A", p: 0.7, sichtung: "gelb", fest: { transportart: "liegend" }, lage: "Oberschenkelschaftfraktur nach Schisturz, Puls 110, starke Schmerzen", bild: "{Er} liegt blass und verschwitzt mit geschientem Bein auf der Trage und stöhnt bei jeder Bewegung vor Schmerz.", braucht: "NKV", symptom: "oberschenkelverletzung", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
+      { id: "B", p: 0.3, sichtung: "gelb", fest: { transportart: "sitzend" }, lage: "Schulterluxation mit starken Schmerzen nach Schisturz", bild: "{Er} sitzt vornübergebeugt, hält den Arm verkrampft vor dem Körper und verzieht vor Schmerz das Gesicht.", braucht: "NKV", symptom: "schulterverletzung", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
     ],
   },
   {
@@ -486,6 +486,6 @@ export const FAELLE_SONDER: FallVorlage[] = [
     seitMin: [5, 15],
     fest: { anforderer: "schi", schi_anf: "na", bw: "getruebt", at: "normal", anzahl_patienten: "1" },
     details: ["Der andere Schifahrer ist unverletzt.", "Ihr seid mitten am Hang, mit dem Akja zur Talstation dauert es zehn Minuten."],
-    varianten: [{ id: "A", p: 1, sichtung: "rot", lage: "SHT nach Kollision auf der Piste, GCS 12, Erbrechen", braucht: "NA", symptom: "schaedelhirntrauma", dringlichkeit: 30, buchung: "bu_schweres_sht" }],
+    varianten: [{ id: "A", p: 1, sichtung: "rot", lage: "SHT nach Kollision auf der Piste, GCS 12, Erbrechen", bild: "{Er} liegt benommen auf der Piste, reagiert nur verzögert und hat erbrochen, die Pistenretter sind bei {ihm}.", braucht: "NA", symptom: "schaedelhirntrauma", dringlichkeit: 30, buchung: "bu_schweres_sht" }],
   },
 ];

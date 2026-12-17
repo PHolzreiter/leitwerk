@@ -35,6 +35,10 @@ export interface Persoenlich {
   /** Discord: „Spielt LeitWerk“ anzeigen (Standard an) bzw. mit Details (Rolle, Funkgruppe, Einsätze) */
   discord?: boolean;
   discordDetails?: boolean;
+  /** Anonyme Spielstatistik an LeitWerk senden (Standard an, 1.0.2-beta) */
+  statistikSenden?: boolean;
+  /** Hinweis auf die anonyme Statistik schon gezeigt */
+  statistikHinweis?: boolean;
   thema: Thema;
   /** Kartenstil: „auto“ folgt dem Thema, „hell“ bleibt immer hell */
   karte: "auto" | "hell";
