@@ -2,9 +2,21 @@ name: Statistik
 
 # Veröffentlicht den anonymen Statistik-Dienst (statistik.leitwerk.workers.dev) und danach die Admin-Seite
 # (tickets-admin, Reiter „Statistik“ liest den Dienst über RPC – deshalb zuerst der Dienst).
-# Nur von Hand starten (Actions › Statistik › Run workflow).
+# Startet von selbst bei einem Push auf beta46, wenn sich der Dienst, die Admin-Seite oder diese Datei ändert
+# (Paul 18.12.2026, „Weg 2“ – von Hand geht ein Workflow nur, wenn er auf main liegt). Sonst: Actions › Statistik › Run workflow.
 on:
+  push:
+    branches: [beta46]
+    paths:
+      - "statistik/**"
+      - "ticketdienst/admin/**"
+      - ".github/workflows/statistik.yml"
   workflow_dispatch:
+
+# zwei Pushes kurz hintereinander: nacheinander ausrollen, nicht gleichzeitig
+concurrency:
+  group: statistik-deploy
+  cancel-in-progress: false
 
 permissions:
   contents: read
