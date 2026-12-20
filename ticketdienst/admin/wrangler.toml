@@ -1,4 +1,5 @@
-# Admin-Seite des Ticket-Dienstes (nur für Paul): https://tickets-admin.leitwerk.workers.dev
+# Admin-Seite des Ticket-Dienstes (nur für Paul): https://leitwerk.org/tickets/admin
+# (und weiterhin https://tickets-admin.leitwerk.workers.dev)
 # Schutz: Cloudflare Access (Anmeldung mit GitHub) – die Seite prüft das Access-Token selbst.
 # Solange ACCESS_TEAM und ACCESS_AUD leer sind und kein Passwort (Secret ADMIN_PASSWORT) gesetzt ist,
 # bleibt die Seite gesperrt.
@@ -6,6 +7,12 @@ name = "tickets-admin"
 main = "src/index.js"
 compatibility_date = "2025-09-01"
 workers_dev = true
+
+# Pfad auf der Website-Domain. Geht dem Website-Worker „leitwerk“ (Custom Domain) vor;
+# alle anderen Pfade von leitwerk.org bleiben bei der Website.
+routes = [
+  { pattern = "leitwerk.org/tickets/admin*", zone_name = "leitwerk.org" },
+]
 
 [vars]
 # Team-Domain von Cloudflare Zero Trust, z. B. "deinteam.cloudflareaccess.com"

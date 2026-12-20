@@ -106,6 +106,19 @@ check(t.length === 1_500_000, `großer Anhang wieder zusammengesetzt (${t.length
 r = await mitPw(`/api/tickets/${hubNr}/anhang?name=bild.png&ansehen=1`);
 const bin = new Uint8Array(await r.arrayBuffer());
 check(r.headers.get("content-type") === "image/png" && bin.length === 9 && bin[7] === 250 && /inline/.test(r.headers.get("content-disposition")), "Bild als echte Datei (Vorschau)");
+// Unter leitwerk.org/tickets/admin (Route): Vorspann wird abgeschnitten
+r = await mitPw("/tickets/admin/api/tickets/1");
+j = await r.json();
+check(r.status === 200 && j.nr === 1, "Admin unter /tickets/admin/api/… erreichbar");
+r = await mitPw("/tickets/admin?x=1");
+check(r.status === 301 && r.headers.get("location") === "https://admin.test/tickets/admin/?x=1", "/tickets/admin leitet auf /tickets/admin/ weiter");
+r = await mitPw("/tickets/admin/");
+const seite = await r.text();
+check(r.status === 200 && seite.includes('startsWith("/tickets/admin")') && !/[^+]"\/api\//.test(seite), "Seite unter /tickets/admin/, alle API-Aufrufe mit Vorspann");
+r = await mitPw("/tickets/administrator");
+check(r.status === 404, "/tickets/administrator nicht gefunden");
+r = await admin.fetch(new Request("https://admin.test/tickets/admin/api/tickets"), { ...env, ACCESS_TEAM: "team.cloudflareaccess.com", ACCESS_AUD: "aud1" });
+check(r.status === 401, "/tickets/admin ohne Anmeldung gesperrt");
 r = await mitPw(`/api/tickets/${fehlerNr}/anhang?name=fehlerbericht.md`);
 check((await r.text()).length === 2_500_000, "Fehlerbericht wieder zusammengesetzt");
 r = await mitPw("/api/tickets/1", { method: "PATCH", body: { status: "eingebaut", version: "0.67.0", antwort: "Danke, ist drin!" } });
