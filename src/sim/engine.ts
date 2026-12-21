@@ -188,15 +188,48 @@ function infoKurz(text: string): string {
 }
 
 /** Storno/Endegrund je Fahrzeug (Paul 15.11.2026) – steht bei den erledigten Einsätzen, leer = mit Transport */
-export type Endegrund = "uebergabe" | "storno" | "revers" | "belassung" | "verstorben" | "fehleinsatz";
+// 1.0.2 (Paul 20.12.2026): dazu „abbestellt vor Ort“, „abbestellt durch Anrufer/Patient“ und „Patient nicht angetroffen“
+// (getrennt vom Fehleinsatz ohne Einsatzgrund) – so unterscheiden es auch übliche Einsatzprotokolle.
+export type Endegrund = "uebergabe" | "storno" | "abbestelltVorOrt" | "abbestelltAnrufer" | "revers" | "belassung" | "verstorben" | "nichtAngetroffen" | "fehleinsatz";
 export const ENDEGRUND_TEXT: Record<Endegrund, string> = {
   uebergabe: "Übergabe an anderes Einsatzmittel",
   storno: "Storno durch Leitstelle",
+  abbestelltVorOrt: "Abbestellt durch Einsatzmittel vor Ort",
+  abbestelltAnrufer: "Abbestellt durch Anrufer/Patient",
   revers: "Patient verweigert Mitfahrt",
   belassung: "Untersuchung/Behandlung ohne Transport",
   verstorben: "NACA 7: Patient verstorben",
+  nichtAngetroffen: "Patient nicht angetroffen",
   fehleinsatz: "Fehleinsatz",
 };
+/** Kurze Erklärung je Endegrund (Auswahlliste, Hilfe) */
+export const ENDEGRUND_HILFE: Record<Endegrund, string> = {
+  uebergabe: "Ein anderes Fahrzeug (RTW, Notarzt, Hubschrauber) hat den Patienten übernommen",
+  storno: "Die Leitstelle hat das Fahrzeug abbestellt oder für einen anderen Einsatz abgezogen",
+  abbestelltVorOrt: "Die Besatzung vor Ort hat das Fahrzeug abbestellt (z. B. Notarzt nicht mehr nötig)",
+  abbestelltAnrufer: "Der Anrufer oder Patient hat den Einsatz abgesagt",
+  revers: "Der Patient lehnt den Transport ab und unterschreibt einen Revers",
+  belassung: "Der Patient wurde untersucht bzw. behandelt und bleibt vor Ort",
+  verstorben: "Der Notarzt hat den Tod festgestellt",
+  nichtAngetroffen: "Am Einsatzort war kein Patient (schon weg, nicht auffindbar)",
+  fehleinsatz: "Es gab keinen Einsatzgrund (z. B. Alarm aus Versehen)",
+};
+/** Wie ein Einsatz ausging, nach Wichtigkeit: das erste, das bei einem Fahrzeug vorkommt, gilt für den Einsatz */
+export const ENDEGRUND_RANG: Endegrund[] = ["verstorben", "revers", "belassung", "nichtAngetroffen", "fehleinsatz", "abbestelltAnrufer", "abbestelltVorOrt", "storno", "uebergabe"];
+/** Ausgang eines ganzen Einsatzes (1.0.2): Transport, ein Grund ohne Transport, nur Storno oder nur Übergabe */
+export type EinsatzAusgang = Endegrund | "transport";
+export function einsatzAusgang(e: Pick<Einsatz, "endegrund" | "kh" | "gs" | "gsKind" | "zustand">): EinsatzAusgang | null {
+  if (e.gsKind || e.gs) return null;
+  const g = Object.values(e.endegrund ?? {});
+  // ein Grund ohne Transport geht vor (Revers, Belassung, verstorben, nicht angetroffen, Fehleinsatz, abgesagt)
+  const kein = ENDEGRUND_RANG.slice(0, 6).find((x) => g.includes(x));
+  if (kein) return kein;
+  if (e.kh) return "transport";
+  if (!g.length) return null;
+  if (g.every((x) => x === "storno" || x === "abbestelltVorOrt")) return g.includes("storno") ? "storno" : "abbestelltVorOrt";
+  return g.includes("uebergabe") ? "uebergabe" : null;
+}
+export const AUSGANG_TEXT: Record<EinsatzAusgang, string> = { ...ENDEGRUND_TEXT, transport: "Transport ins Krankenhaus" };
 
 /** Partner nur als Bitte (Krisenintervention, Berg-/Wasserrettung ohne die es auch geht): einmal fragen, keine Folgen */
 function partnerNurBitte(x: PartnerGrund): boolean {
@@ -2845,6 +2878,7 @@ export class Simulation extends GsKern {
           break;
         }
         const grund = e.wahr.fehleinsatz;
+        const fg: Endegrund = /kein Einsatzgrund|aus Versehen/i.test(grund) ? "fehleinsatz" : "nichtAngetroffen";
         e.wahr.fehleinsatz = null;
         e.wahr.transport = false;
         this.log(e, `${fz.funkrufname}: Fehleinsatz – ${grund}`);
@@ -2852,10 +2886,10 @@ export class Simulation extends GsKern {
         this.fzRuft(fz, e, "info", `${grund}, rücken ein${andere.length ? `, ${andere.map((x) => this.rufname(x)).join(" und ")} kann storniert werden` : ""}`);
         for (const x of andere) {
           this.log(e, `Storno an ${x.funkrufname} (Fehleinsatz)`);
-          this.endegrund(e, x, "fehleinsatz");
+          this.endegrund(e, x, fg);
           this.freigeben(x);
         }
-        this.endegrund(e, fz, "fehleinsatz");
+        this.endegrund(e, fz, fg);
         this.freigeben(fz);
         break;
       }
@@ -3116,6 +3150,16 @@ export class Simulation extends GsKern {
         }
       }
       return;
+    }
+    // Ticket 32: ein Patient, ein anderes Transportfahrzeug hat ihn schon (fährt bzw. ist abfahrbereit) – dieses
+    // Fahrzeug wird nicht mehr gebraucht (sonst wartet z. B. der KTW weiter auf den Notarzt und fordert ihn neu an)
+    const hatPatient = this.patientBeiAnderem(e, fz);
+    if (hatPatient) {
+      e.naWarten = null;
+      this.log(e, `${fz.funkrufname}: Patient wird von ${hatPatient.funkrufname} transportiert, frei`);
+      this.endegrund(e, fz, "uebergabe");
+      this.funk(fz.funkrufname, e.id, `Patient an ${hatPatient.funkrufname} übergeben, sind frei`, "info");
+      return this.freigeben(fz);
     }
     // Schwerer Patient: der BIT transportiert; bis er da ist, wartet die Besatzung
     const l = e.wahr.lage;
@@ -4235,7 +4279,10 @@ export class Simulation extends GsKern {
     if (!e || e.gsKind || (e.gs && !e.gs.aufgehoben)) return;
     e.endegrund ??= {};
     if (e.endegrund[fz.id] && this.endegrundVonHand.has(`${e.id}|${fz.id}`)) return;
+    if (e.endegrund[fz.id] === g) return;
     e.endegrund[fz.id] = g;
+    // 1.0.2: auch automatisch gesetzte Endegründe stehen im Einsatzprotokoll
+    this.log(e, `Storno/Endegrund ${fz.funkrufname}: ${ENDEGRUND_TEXT[g]}`);
   }
 
   /** Disponent setzt bzw. ändert den Storno/Endegrund (leer = mit Transport) */
@@ -6978,7 +7025,7 @@ export class Simulation extends GsKern {
   private funkAktion(e: Einsatz | undefined, an: SimFahrzeug | undefined, aktion: FunkSatz["aktion"], g?: FunkGespraech): void {
     if (aktion === "nefStorno" && e && an && an.einsatzId === e.id) {
       this.log(e, `Storno an ${an.funkrufname} durch die Besatzung vor Ort`);
-      this.endegrund(e, an, "storno");
+      this.endegrund(e, an, "abbestelltVorOrt");
       this.freigeben(an);
     }
     // Storno an den Hubschrauber eines Piloten: hat er geantwortet, gilt der Storno (der Pilot fliegt selbst weiter)
@@ -6987,7 +7034,7 @@ export class Simulation extends GsKern {
       if (heli && heli.einsatzId === e.id) {
         e.naStorniert = true;
         this.log(e, `Storno an ${heli.funkrufname} durch ${g.an?.funkname ?? "die Besatzung vor Ort"} (Sprechfunk mit dem Piloten)`);
-        this.endegrund(e, heli, "storno");
+        this.endegrund(e, heli, "abbestelltVorOrt");
         this.freigeben(heli);
       }
     }
@@ -9928,6 +9975,22 @@ export class Simulation extends GsKern {
   spielerNah(e: Einsatz): SimFahrzeug | undefined {
     if ((e.gs && !e.gs.aufgehoben) || e.gsKind || e.naStorniert) return undefined;
     return this.einsatzFz(e).find((x) => !!x.pilot && fliegt(x) && x.einsatzId === e.id);
+  }
+
+  /**
+   * Ticket 32: Ein Patient – hat ihn schon ein anderes Transportfahrzeug des Einsatzes (fährt ins Krankenhaus, zum
+   * Treffpunkt oder steht abfahrbereit)? Steht es nur abfahrbereit und ist dieses Fahrzeug höherwertig (RTW vor KTW),
+   * übernimmt dieses – dann gilt der Patient nicht als „beim anderen“.
+   */
+  private patientBeiAnderem(e: Einsatz, fz: SimFahrzeug): SimFahrzeug | undefined {
+    if (e.gs || e.gsKind || e.fremd || e.ktHilfe || fz.begleitet) return undefined;
+    if ((e.wahr.lage?.patienten.length ?? 1) > 1) return undefined;
+    const rang = (x: SimFahrzeug) => (["RTW-C", "NAW", "SNAW"].includes(x.rmTyp) ? 3 : ["RTW", "SRTW", "BIT"].includes(x.rmTyp) ? 2 : 1);
+    return this.einsatzFz(e).find((x) => {
+      if (x.id === fz.id || !this.transportfaehig(x) || x.begleitet) return false;
+      if (x.phase === "transport" || x.phase === "treffpunkt" || x.status === "zumZO" || x.status === "amZO") return true;
+      return x.phase === "warteKH" && rang(x) >= rang(fz);
+    });
   }
 
   /**

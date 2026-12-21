@@ -9,7 +9,7 @@
  * - Anonym an LeitWerk (abschaltbar, Standard an): einmal pro Stunde die Summen des Tages – nur Zahlen, Version,
  *   Windows/Mac und eine zufällige Kennung, die jeden Monat neu gewürfelt wird. Keine Namen, Orte, Inhalte.
  */
-import type { Simulation } from "../sim/engine";
+import { einsatzAusgang, type Simulation } from "../sim/engine";
 
 export const STATISTIK_URL = "https://statistik.leitwerk.workers.dev";
 const LS = "leitwerk.statistik.v1";
@@ -34,6 +34,8 @@ export interface TagWerte {
   /** Spielarten an diesem Tag: solo, host, gast, pilot; Simulatoren: msfs, xplane */
   arten: string[];
   sims: string[];
+  /** 1.0.2: wie die selbst disponierten Notfälle ausgingen (Transport, Belassung, Storno …) – nur lokal, wird nicht gesendet */
+  ende?: Record<string, number>;
 }
 
 interface Daten {
@@ -146,6 +148,8 @@ export function zaehleTakt(w: TagWerte, sek: number, l: Lage, aktiv: boolean): v
 let lageQuelle: (() => Lage) | null = null;
 let letzterTakt = Date.now();
 
+let simQuelle: Simulation | null = null;
+
 function takt(): void {
   const jetzt = Date.now();
   // Ruhezustand des Rechners: höchstens zwei Takte nachzählen
@@ -153,7 +157,21 @@ function takt(): void {
   letzterTakt = jetzt;
   if (!lageQuelle) return;
   zaehleTakt(heute(), sek, lageQuelle(), jetzt - zuletztAktiv() < LEERLAUF_MS);
+  if (simQuelle) endeZaehlen(simQuelle);
   speichern();
+}
+
+/** 1.0.2: abgeschlossene, selbst disponierte Notfälle nach ihrem Ausgang zählen (jeder einmal) */
+export function endeZaehlen(sim: Simulation): void {
+  const g = d().gezaehlt;
+  for (const e of sim.state.einsaetze) {
+    if (e.zustand !== "abgeschlossen" || !g[`nf:${e.id}:${e.erstellt}`]) continue;
+    const a = einsatzAusgang(e);
+    if (!a || !einmal(`ende:${e.id}:${e.erstellt}`)) continue;
+    const w = heute();
+    w.ende ??= {};
+    w.ende[a] = (w.ende[a] ?? 0) + 1;
+  }
 }
 
 function einmal(schluessel: string): boolean {
@@ -207,15 +225,17 @@ export function befehlZaehlen(sim: Simulation, name: string, args: unknown[], er
 
 // ------------------------------------------------------------------ Auswerten (Seite „Meine Statistik“)
 
-export interface Summe extends Omit<TagWerte, "arten" | "sims"> {
+export interface Summe extends Omit<TagWerte, "arten" | "sims" | "ende"> {
   tage: number;
+  ende: Record<string, number>;
 }
 
 export function summe(von: string, bis: string, tage: Record<string, TagWerte> = d().tage): Summe {
-  const s: Summe = { ges: 0, dispo: 0, pilot: 0, flug: 0, nf: 0, kt: 0, sek: 0, anrufe: 0, pEins: 0, pUeb: 0, tage: 0 };
+  const s: Summe = { ges: 0, dispo: 0, pilot: 0, flug: 0, nf: 0, kt: 0, sek: 0, anrufe: 0, pEins: 0, pUeb: 0, tage: 0, ende: {} };
   for (const [t, w] of Object.entries(tage)) {
     if (t < von || t > bis) continue;
     if (w.ges > 0) s.tage++;
+    for (const [k, n] of Object.entries(w.ende ?? {})) s.ende[k] = (s.ende[k] ?? 0) + n;
     for (const k of ["ges", "dispo", "pilot", "flug", "nf", "kt", "sek", "anrufe", "pEins", "pUeb"] as const) s[k] += w[k] ?? 0;
   }
   return s;
@@ -327,6 +347,7 @@ async function senden(an: () => boolean, version: () => Promise<string>): Promis
 
 export function statistikStarten(opt: { sim: Simulation; lage: () => Lage; senden: () => boolean; version: () => Promise<string> }): void {
   lageQuelle = opt.lage;
+  simQuelle = opt.sim;
   letzterTakt = Date.now();
   opt.sim.nachBefehl = (name, args, ergebnis) => {
     try {
@@ -342,4 +363,4 @@ export function statistikStarten(opt: { sim: Simulation; lage: () => Lage; sende
 }
 
 /** nur für Tests */
-export const _test = { takt, zuruecksetzen: () => ((daten = { tage: {}, gezaehlt: {}, kennung: {}, gesendet: {} }), speichern()), daten: () => d() };
+export const _test = { takt, endeZaehlen, zuruecksetzen: () => ((daten = { tage: {}, gezaehlt: {}, kennung: {}, gesendet: {} }), speichern()), daten: () => d() };

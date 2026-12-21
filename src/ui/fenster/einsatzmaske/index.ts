@@ -15,7 +15,7 @@ import { buchungName } from "../../../data/klinik";
 import { altersgruppeVon, DRINGLICHKEIT_NAME, dringlichkeitFuer, symptom, symptomAusDiagnose, symptomSuche, zuweisungId, zuweisungLesen, type Altersgruppe, type Dringlichkeit, type Symptom } from "../../../data/zuweisung";
 import { store } from "../../../data/store";
 import { allCodes, findCode, hasCodes, searchCodes } from "../../../sim/codes";
-import { ENDEGRUND_TEXT, PARTNER_PHASE_TEXT, sim, type Einsatz, type Endegrund, type SimFahrzeug, type Vorschlag } from "../../../sim/engine";
+import { AUSGANG_TEXT, ENDEGRUND_HILFE, ENDEGRUND_TEXT, einsatzAusgang, PARTNER_PHASE_TEXT, sim, type Einsatz, type Endegrund, type SimFahrzeug, type Vorschlag } from "../../../sim/engine";
 import { mp } from "../../../net/mehrspieler";
 import { distanceM, searchAddress } from "../../../sim/geo";
 import { KATEGORIE_LABEL } from "../../../sim/settings";
@@ -406,9 +406,12 @@ export function einsatzFenster(ctx: PanelKontext): { el: HTMLElement; dispose():
           sort: drin ? eta.sort : 1000 + eta.sort,
           kannStorno: drin,
           // Storno/Endegrund (Paul 15.11.2026): sobald das Fahrzeug nicht mehr im Einsatz ist – änderbar
-          endeZeigen: !drin && !gs && !e.gsKind,
+          // 1.0.2: auch schon während des Einsatzes wählbar (z. B. vor dem Freigeben) – die Wahl bleibt, die Automatik überschreibt sie nicht
+          endeZeigen: !gs && !e.gsKind,
           ende: e.endegrund?.[fz.id] ?? "",
-          endeOpts: [{ v: "", t: "mit Transport" }, ...(Object.keys(ENDEGRUND_TEXT) as Endegrund[]).map((k) => ({ v: k, t: ENDEGRUND_TEXT[k] }))].map((o) => ({ ...o, sel: o.v === (e.endegrund?.[fz.id] ?? "") })),
+          endeCls: drin && !e.endegrund?.[fz.id] ? "offen" : "",
+          endeTitel: `Storno/Endegrund ${fz.funkrufname}: wie der Einsatz für dieses Fahrzeug ausging. Wird meist von selbst gesetzt – deine Wahl bleibt.`,
+          endeOpts: [{ v: "", t: drin ? "Endgrund: offen" : "mit Transport", h: drin ? "Noch offen – wird beim Ende automatisch gesetzt" : "Das Fahrzeug hat den Patienten transportiert" }, ...(Object.keys(ENDEGRUND_TEXT) as Endegrund[]).map((k) => ({ v: k, t: ENDEGRUND_TEXT[k], h: ENDEGRUND_HILFE[k] }))].map((o) => ({ ...o, sel: o.v === (e.endegrund?.[fz.id] ?? "") })),
           stornoText: unterwegs ? "Storno" : "Freigeben",
           stornoTitel: unterwegs ? "Storno über Funk – Fahrzeug rückt ein" : "Fahrzeug aus dem Einsatz freigeben",
           titel: "",
@@ -490,6 +493,12 @@ export function einsatzFenster(ctx: PanelKontext): { el: HTMLElement; dispose():
       telefon: e.telefon ?? "",
       rueckTitel: a ? "Anrufer zurückrufen" : e.rueckrufGemacht ? "Anrufer hat die Adresse bestätigt" : "Rückruf beim Anrufer (Adresse bestätigen)",
       nachforderungen,
+      ...(() => {
+        // 1.0.2: wie der ganze Einsatz ausging (Transport, ohne Transport, Storno, Übergabe)
+        const a = einsatzAusgang(e);
+        const je = Object.entries(e.endegrund ?? {}).map(([id, g]) => `${sim.state.fahrzeuge[id]?.funkrufname ?? id}: ${ENDEGRUND_TEXT[g]}`);
+        return { hatAusgang: !!a, ausgang: a ? AUSGANG_TEXT[a] : "", ausgangTitel: je.length ? `Je Fahrzeug: ${je.join(" · ")}` : "Ausgang des Einsatzes" };
+      })(),
       alarmiert,
       partner,
       partnerInfo,

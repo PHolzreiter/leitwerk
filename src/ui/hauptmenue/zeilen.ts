@@ -34,7 +34,7 @@ import { FUNK_FARBEN, FUNKGRUPPEN } from "../../sim/funkgruppen";
 import { KATEGORIE_LABEL, KATEGORIEN, NOTARZT_LABEL, defaultSettings, defaultStufeFuer, stufeRaten, type Kategorie, type NotarztRegel, type Settings, type StufeDef } from "../../sim/settings";
 import { allCodes, codeKategorien } from "../../sim/codes";
 import { ktCodes } from "../../sim/ktCodes";
-import { sim } from "../../sim/engine";
+import { AUSGANG_TEXT, ENDEGRUND_RANG, sim, type EinsatzAusgang } from "../../sim/engine";
 import { geoStatus, regionSetzen, searchAddress, REGIONEN, type GeoStatus } from "../../sim/geo";
 import { GRUNDPAKET, appVersion, formatBytes, installPack, packSize, packsChanged, packsLocal, packsManifest, removePack, type Pack, type PacksLocal, type UpdateInfo } from "../../updates";
 import { updateInfo, updateInstallieren, onUpdate, updateJetztPruefen } from "../updateDienst";
@@ -936,6 +936,9 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
         zeile("Anrufe angenommen", zahl("anrufe")),
       ]),
     ];
+    // 1.0.2: wie die selbst disponierten Notfälle ausgingen (Storno/Endegrund)
+    const endeArten = (["transport", ...ENDEGRUND_RANG] as EinsatzAusgang[]).filter((k) => (s.gesamt.ende[k] ?? 0) > 0);
+    if (endeArten.length) out.push(b.H("Wie deine Notfälle ausgingen"), b.TAB(["", "Heute", "Diese Woche", "Gesamt"], endeArten.map((k) => zeile(AUSGANG_TEXT[k], (x) => String(x.ende[k] ?? 0)))));
     if (s.gesamt.pilot > 0 || s.gesamt.pEins + s.gesamt.pUeb > 0)
       out.push(b.H("Als Pilot"), b.TAB(["", "Heute", "Diese Woche", "Gesamt"], [zeile("Einsätze geflogen", zahl("pEins")), zeile("Überstellungen geflogen", zahl("pUeb"))]));
     const monate = s.monate.filter((m) => m.std > 0);

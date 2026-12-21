@@ -94,6 +94,7 @@
         <div class="feldz"><input class="feld nr" value="{{rueck.wert}}" placeholder="Rückrufnummer" aria-label="Rückrufnummer" onFocus="{{rueck.fokus}}" onInput="{{rueck.ein}}" onBlur="{{rueck.fertig}}" onKeyDown="{{rueck.taste}}"><button class="kn ik" aria-label="{{rueckTitel}}" title="{{rueckTitel}}" onClick="{{rueckKlick}}"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg></button></div>
       </div>
       <sc-for list="{{nachforderungen}}" as="n"><div class="band gelb"><span class="pkt" style="background: var(--gelb);"></span>{{n}}</div></sc-for>
+      <sc-if value="{{hatAusgang}}"><div class="band blau ew-ausgang" title="{{ausgangTitel}}"><span class="band-t">Ausgang: {{ausgang}}</span></div></sc-if>
       <sc-if value="{{hatAlarm}}">
       <div class="alarmiert" aria-label="Alarmierte Fahrzeuge, nach Eintreffzeit">
         <sc-for list="{{alarmiert}}" as="z">
@@ -101,7 +102,7 @@
             <span class="stz">{{z.status}}</span>
             <div style="min-width: 0;"><b class="nr">{{z.ruf}}</b><div class="vcrew"><sc-for list="{{z.crewQ}}" as="q"><span class="{{q.cls}}">{{q.t}}</span></sc-for></div> <span class="fz-ty">{{z.typ}}</span><span class="zeit fz-wa"> · {{z.wache}}</span><div class="zeit">{{z.stText}}<span class="fz-crew"> · {{z.crew}}</span></div></div>
             <span class="pill blau">{{z.eta}}</span>
-            <sc-if value="{{z.endeZeigen}}"><select class="feld ew-ende" aria-label="Storno/Endegrund {{z.ruf}}" title="Storno/Endegrund {{z.ruf}}" value="{{z.ende}}" onChange="{{z.endeWahl}}"><sc-for list="{{z.endeOpts}}" as="o"><option value="{{o.v}}">{{o.t}}</option></sc-for></select></sc-if>
+            <sc-if value="{{z.endeZeigen}}"><select class="feld ew-ende {{z.endeCls}}" aria-label="Storno/Endegrund {{z.ruf}}" title="{{z.endeTitel}}" value="{{z.ende}}" onChange="{{z.endeWahl}}"><sc-for list="{{z.endeOpts}}" as="o"><option value="{{o.v}}" title="{{o.h}}">{{o.t}}</option></sc-for></select></sc-if>
             <span class="fz-kn"><button class="kn sm leise ew-funk" onClick="{{z.funk}}" aria-label="{{z.ruf}} über Funk rufen" title="{{z.ruf}} über Funk rufen"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="14" rx="2"></rect><path d="M10 7V3M10 11h4M10 14h4"></path></svg></button><sc-if value="{{z.kannStorno}}"><button class="kn sm leise fz-storno" onClick="{{z.storno}}" aria-label="{{z.stornoText}} {{z.ruf}}" title="{{z.stornoTitel}}"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg><span class="t">{{z.stornoText}}</span></button></sc-if></span>
           </div>
         </sc-for>

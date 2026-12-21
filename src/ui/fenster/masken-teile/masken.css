@@ -159,3 +159,5 @@
 
 /* Storno/Endegrund je Fahrzeug (Paul 15.11.2026) */
 :where(.ew-maske) .alarmiert .ew-ende{grid-column:1/-1;width:100%;height:28px;font-size:12px;margin-top:4px}
+:where(.ew-maske) .alarmiert .ew-ende.offen{height:24px;opacity:.65}
+:where(.ew-maske) .alarmiert .ew-ende.offen:hover,:where(.ew-maske) .alarmiert .ew-ende.offen:focus{opacity:1}

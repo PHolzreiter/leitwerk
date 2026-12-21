@@ -1,5 +1,18 @@
 [
  {
+  "version": "1.0.2-beta",
+  "datum": "2026-12-20",
+  "titel": "Meine Statistik · Patient: „Dein Team berichtet“ · Endgründe ausgebaut",
+  "punkte": [
+   "Meine Statistik: Spielzeit, disponierte Einsätze und wie deine Notfälle ausgingen – nur auf deinem Rechner",
+   "Anonyme Spielstatistik an LeitWerk (nur Zahlen, abschaltbar, „Was wird gesendet?“ zeigt alles)",
+   "Pilotenansicht: Patient mit Zustand, Alltags-Satz, „Was jetzt wichtig ist“ und Bericht deines Teams – am PC, Handy und Tablet",
+   "Neue Endgründe: abbestellt vor Ort, abbestellt durch Anrufer/Patient, Patient nicht angetroffen",
+   "Endgrund schon während des Einsatzes wählbar; Ausgang des Einsatzes in Maske und Liste; alles im Protokoll",
+   "Übernimmt der RTW den Patienten, wird der KTW frei und fordert den Notarzt nicht erneut an"
+  ]
+ },
+ {
   "version": "1.0.1-beta",
   "datum": "2026-12-14",
   "titel": "Funk versteht besser · Geräusche passen zum Fall · Dienstzeiten sichtbar",

@@ -33,7 +33,8 @@ try:
         if r["g"] is None:
             print("     (Fehleinsatz-Phase im Test nicht ausgelöst)")
         else:
-            check(r["g"].get(r["rtw"]) == "fehleinsatz" and r["g"].get(r["nef"]) == "fehleinsatz", "Fehleinsatz: Endegrund „Fehleinsatz“ für alle Fahrzeuge")
+            # seit 1.0.2: kein Patient angetroffen = eigener Endegrund („Patient nicht angetroffen“), Fehleinsatz = kein Einsatzgrund
+            check(r["g"].get(r["rtw"]) == "nichtAngetroffen" and r["g"].get(r["nef"]) == "nichtAngetroffen", "Fehleinsatz ohne Patient: Endegrund „Patient nicht angetroffen“ für alle Fahrzeuge")
 
         # ---- Spieler-NAH: Auswahl mit den Endegründen, jeder Grund landet beim Einsatz
         r = A.evaluate("""async () => { const s = window.__lw.sim; const out = {};

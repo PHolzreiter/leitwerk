@@ -142,7 +142,7 @@ export class EinsatzmaskeLogik extends MaskeBasis {
       zusatz: this.feld('zusatz', d.zusatz, v => tun('aktualisiere', { zusatz: v })),
       rueck: this.feld('rueck', d.telefon, v => tun('aktualisiere', { telefon: v.trim() })),
       rueckTitel: d.rueckTitel, rueckKlick: () => tun('rueckruf'),
-      nachforderungen: d.nachforderungen,
+      nachforderungen: d.nachforderungen, hatAusgang: d.hatAusgang, ausgang: d.ausgang, ausgangTitel: d.ausgangTitel,
       alarmiert, hatAlarm: alarmiert.length > 0,
       partner: d.partner.map(p => ({ ...p, klick: () => { if (!p.aus) tun('partner', p.art); } })),
       partnerInfo: d.partnerInfo,

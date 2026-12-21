@@ -1254,7 +1254,7 @@ function ausgang(fz: SimFahrzeug, e: Einsatz): { ziel: string; art: string } {
   const kh = e.kh ? store.get("hospitals", e.kh.hospitalId) : undefined;
   const g = e.endegrund?.[fz.id];
   if (kh && (!g || g === "uebergabe")) return { ziel: kh.kurzname || kh.name, art: g === "uebergabe" ? "Übergabe an den RTW" : "Transport" };
-  if (g) return { ziel: g === "uebergabe" ? "Übergabe" : "Kein Transport", art: ENDEGRUND_TEXT[g] };
+  if (g) return { ziel: g === "uebergabe" ? "Übergabe" : g === "storno" || g.startsWith("abbestellt") ? "Storno" : "Kein Transport", art: ENDEGRUND_TEXT[g] };
   return { ziel: "", art: "" };
 }
 /**

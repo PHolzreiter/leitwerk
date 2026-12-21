@@ -5,7 +5,7 @@
  */
 import { store } from "../../../data/store";
 import { findCode } from "../../../sim/codes";
-import { ENDEGRUND_TEXT, sim, type Einsatz, type Endegrund, type SimFahrzeug } from "../../../sim/engine";
+import { AUSGANG_TEXT, ENDEGRUND_TEXT, einsatzAusgang, sim, type Einsatz, type SimFahrzeug } from "../../../sim/engine";
 import { ortKurz } from "../../../sim/funkErkennung";
 import { hhmm, sekLeer, KT_TRANSPORTART_LABEL, type KtAuftrag, type KtOrt } from "../../../sim/kt";
 import { codeInfo, istUeberstellung, ktCode } from "../../../sim/ktCodes";
@@ -195,10 +195,13 @@ function rdEintrag(e: Einsatz): Roh {
   if (lage !== "erledigt") mk.push(...anrufMarken(e.anruf, false));
   if (e.zusammengelegt) mk.push(MK("zusammengelegt", "", "zweiter Notruf, mit einem anderen Einsatz zusammengelegt"));
   // Storno/Endegrund (Paul 15.11.2026): was den Einsatz beendet hat – je Fahrzeug in der Einsatzmaske änderbar
-  if (lage === "erledigt" && e.endegrund) {
-    const g = Object.values(e.endegrund);
-    const haupt = (["verstorben", "revers", "belassung", "fehleinsatz"] as Endegrund[]).find((x) => g.includes(x)) ?? (!e.kh && g.length && g.every((x) => x === "storno") ? "storno" : null);
-    if (haupt) mk.push(MK(ENDEGRUND_TEXT[haupt], "", "Storno/Endegrund – je Fahrzeug in der Einsatzmaske änderbar"));
+  // 1.0.2: Ausgang des ganzen Einsatzes (auch Storno und Übergabe); Hover = Endegrund je Fahrzeug
+  if (lage === "erledigt") {
+    const a = einsatzAusgang(e);
+    if (a && a !== "transport") {
+      const je = Object.entries(e.endegrund ?? {}).map(([id, g]) => `${sim.state.fahrzeuge[id]?.funkrufname ?? id}: ${ENDEGRUND_TEXT[g]}`);
+      mk.push(MK(AUSGANG_TEXT[a], "", `Storno/Endegrund${je.length ? ` – ${je.join(" · ")}` : ""} (je Fahrzeug in der Einsatzmaske änderbar)`));
+    }
   }
   if (e.fremd) mk.push(MK(`Zone ${e.fremd.zone}`, "", "Einsatz einer anderen Zone – dort disponiert, deine Fahrzeuge fahren mit"));
   if (e.zustand !== "abgeschlossen") mk.push(...bearbeiterMarke(e.bearbeiter));
