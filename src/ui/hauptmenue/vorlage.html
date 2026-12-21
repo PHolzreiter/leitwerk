@@ -1252,7 +1252,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
       <span class="{{haloCls}}" aria-hidden="true"><span class="l-halo-glow"></span><span class="l-halo-dark"></span><img class="l-halo-sil weit" src="{{logoUrl}}" alt=""><img class="l-halo-sil" src="{{logoUrl}}" alt=""></span>
       <span class="l-sp1 l-epic" style="position: absolute; left: 0; right: 0; text-align: center; font-size: 14px; font-weight: 600; letter-spacing: .3em; color: #F5F7FA;">LEITSTELLENSIMULATOR · NIEDERÖSTERREICH</span>
       <span class="l-press l-sp2" style="position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 14px; font-size: 18px; font-weight: 500; color: #F5F7FA;"><span class="l-kbd" style="background: #23262F; color: #F5F7FA; height: 28px; min-width: 34px;">⏎</span>Beliebige Taste drücken</span>
-      <span style="position: absolute; left: 0; right: 0; bottom: 40px; text-align: center; font-size: 12px; color: #6B7385; line-height: 1.6;">Nur eine Simulation. Ereignisse frei erfunden, kein offizielles Produkt, keine Verbindung zu Organisationen.<br>v0.113.0</span>
+      <span style="position: absolute; left: 0; right: 0; bottom: 40px; text-align: center; font-size: 12px; color: #6B7385; line-height: 1.6;">Nur eine Simulation. Ereignisse frei erfunden, kein offizielles Produkt, keine Verbindung zu Organisationen.<br>{{versionText}}</span>
     </button>
   </sc-if>
   <!-- „Spiel verlassen?“ – erscheint mit Esc auf dem Startbildschirm, genau dort, wo sonst das große Logo steht -->
@@ -1263,6 +1263,45 @@ select.l-select.dd-auf{border-color:#3B8BFF}
       <div class="l-quit-b">
         <button class="l-ghost" ref="{{quitRef}}" onClick="{{quitNein}}">Zurück <span class="l-kbd">Esc</span></button>
         <button class="l-btn" onClick="{{quitJa}}">Spiel verlassen <span class="l-kbd">Enter</span></button>
+      </div>
+    </div>
+  </sc-if>
+  <!-- Einführung beim ersten Start (1.0.3): Einrichten mit den Zeilen der Einstellungen, danach Erklärseiten mit Bild -->
+  <sc-if value="{{ezOffen}}" hint-placeholder-val="{{false}}">
+    <div class="ez-schirm">
+      <div class="ez-fenster" role="dialog" aria-modal="true" aria-labelledby="ez-titel">
+        <div class="ez-kopf">
+          <span class="ez-art">{{ezKopf}}</span>
+          <span class="ez-nr">{{ezNr}}</span>
+        </div>
+        <div class="ez-leiste">
+          <sc-for list="{{ezPunkte}}" as="p" hint-placeholder-count="9"><button class="{{p.cls}}" title="{{p.title}}" aria-label="{{p.title}}" onClick="{{p.go}}"><i></i><span>{{p.kurz}}</span></button></sc-for>
+        </div>
+        <div class="ez-inhalt">
+          <div class="ez-teil">{{ezTeil}}</div>
+          <h2 id="ez-titel" class="ez-titel">{{ezTitel}}</h2>
+          <sc-for list="{{ezText}}" as="t" hint-placeholder-count="2"><p class="ez-text">{{t.t}}</p></sc-for>
+          <sc-if value="{{ezHatBild}}" hint-placeholder-val="{{false}}">
+            <figure class="ez-bild"><img src="{{ezBild}}" alt="{{ezBildText}}"><figcaption>{{ezBildText}}</figcaption></figure>
+          </sc-if>
+          <sc-if value="{{ezSubDa}}" hint-placeholder-val="{{false}}">
+            <button class="l-back ez-subzurueck" onClick="{{ezSubZurueck}}"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>Zurück zu „{{ezTitel}}“</button>
+            <div class="ez-subtitel">{{ezSubTitel}}</div>
+          </sc-if>
+          <sc-if value="{{ezHatRows}}" hint-placeholder-val="{{false}}">
+            <div class="ez-zeilen">
+<!--EINFUEHRUNGSZEILEN-->
+            </div>
+          </sc-if>
+          <sc-if value="{{ezHatWo}}" hint-placeholder-val="{{false}}"><p class="ez-wo">Später ändern: {{ezWo}}</p></sc-if>
+        </div>
+        <div class="ez-fuss">
+          <button class="l-link ez-beenden" onClick="{{ezBeenden}}">Einführung beenden</button>
+          <span class="ez-fknoepfe">
+            <sc-if value="{{ezHatZurueck}}" hint-placeholder-val="{{false}}"><button class="l-ghost" onClick="{{ezZurueck}}">Zurück</button></sc-if>
+            <button class="l-btn ez-weiter" onClick="{{ezWeiter}}">{{ezWeiterText}}</button>
+          </span>
+        </div>
       </div>
     </div>
   </sc-if>

@@ -9,7 +9,18 @@ import css from "./seiten.css?raw";
 export const seitenVorlage = seiten.replace("<!--ZUSATZZEILEN-->", zusatz);
 export const seitenCss = css;
 
-/** Platzhalter <!--EINSTELLUNGSSEITEN--> in einer Vorlage ersetzen */
+/**
+ * Nur der Zeilenblock einer Seite (für die Einführung, 1.0.3): dieselbe Darstellung wie in den Einstellungen,
+ * aber mit eigenen Schlüsseln (ezRows/ezRowsCls), damit beide gleichzeitig im Menü stehen können.
+ */
+function zeilenBlock(): string {
+  const start = seitenVorlage.indexOf('<div class="{{rowsCls}}">');
+  const ende = seitenVorlage.indexOf('<sc-if value="{{page.kannStd}}"');
+  if (start < 0 || ende < start) return "";
+  return seitenVorlage.slice(start, ende).trim().replace("{{rowsCls}}", "{{ezRowsCls}}").replace('list="{{rows}}"', 'list="{{ezRows}}"');
+}
+
+/** Platzhalter <!--EINSTELLUNGSSEITEN--> (und <!--EINFUEHRUNGSZEILEN-->) in einer Vorlage ersetzen */
 export function mitSeiten(vorlage: string): string {
-  return vorlage.replace("<!--EINSTELLUNGSSEITEN-->", seitenVorlage);
+  return vorlage.replace("<!--EINSTELLUNGSSEITEN-->", seitenVorlage).replace("<!--EINFUEHRUNGSZEILEN-->", zeilenBlock());
 }

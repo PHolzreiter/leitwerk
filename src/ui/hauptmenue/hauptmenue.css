@@ -769,3 +769,38 @@ select.l-select.dd-auf{border-color:#3B8BFF}
 
 /* Leisten oben und unten: an den Außenkanten (fester Rand), unabhängig von der Spalte der Menüpunkte (--gx) */
 .l-root{--rand:72px}
+/* Einführung beim ersten Start (1.0.3) */
+.ez-schirm{position:absolute;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:4vh 4vw;background:rgba(10,11,14,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:ez-ein .3s ease backwards}
+.ez-fenster{width:min(980px,100%);height:min(780px,100%);display:flex;flex-direction:column;background:#171920;border:1px solid #2A2F3A;border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden;animation:ez-hoch .4s cubic-bezier(.2,.8,.2,1) backwards}
+.ez-kopf{display:flex;justify-content:space-between;align-items:baseline;padding:18px 28px 0;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#9AA3B5}
+.ez-art{font-weight:600;color:#3B8BFF}
+.ez-nr{letter-spacing:.04em;text-transform:none}
+.ez-leiste{display:flex;gap:4px;padding:14px 28px 0}
+.ez-punkt{all:unset;flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:6px;font-size:11px;color:#6B7385;text-align:center}
+.ez-punkt i{display:block;height:4px;border-radius:2px;background:#2A2F3A;transition:background .25s}
+.ez-punkt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ez-punkt.ez-sp i{background:#252a35}
+.ez-punkt.ez-fertig i{background:#2d5fae}
+.ez-punkt.ez-an i{background:#3B8BFF}
+.ez-punkt.ez-an span{color:#F5F7FA;font-weight:600}
+.ez-punkt:hover span{color:#C9D0DC}
+.ez-inhalt{flex:1;min-height:0;overflow:auto;padding:22px 28px 10px;scrollbar-width:thin;scrollbar-color:#2A2F3A transparent}
+.ez-teil{min-height:16px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6B7385}
+.ez-titel{margin:6px 0 10px;font-size:28px;font-weight:700;letter-spacing:-.015em;color:#F5F7FA}
+.ez-text{margin:0 0 10px;max-width:760px;font-size:15px;line-height:1.55;color:#C9D0DC}
+.ez-bild{margin:16px 0 4px}
+.ez-bild img{display:block;width:auto;max-width:100%;max-height:420px;border:1px solid #2A2F3A;border-radius:10px;background:#111216}
+.ez-bild figcaption{margin-top:6px;font-size:12px;color:#6B7385}
+.ez-zeilen{margin-top:14px;padding:4px 16px;border:1px solid #23262F;border-radius:12px;background:#13151a}
+.ez-subzurueck{margin-top:12px}
+.ez-subtitel{margin:4px 0 0;font-size:16px;font-weight:600;color:#F5F7FA}
+.ez-wo{margin:12px 0 0;font-size:12px;color:#6B7385}
+.ez-fuss{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 28px;border-top:1px solid #23262F}
+.ez-fknoepfe{display:flex;gap:10px;align-items:center}
+.ez-fknoepfe .l-ghost{padding:12px 18px;font-size:15px}
+.ez-weiter{padding:12px 22px;font-size:15px}
+@keyframes ez-ein{from{opacity:0}}
+@keyframes ez-hoch{from{opacity:0;transform:translateY(16px) scale(.985)}}
+.ez-zeilen .l-srow{grid-template-columns:minmax(240px,1fr) minmax(0,auto)}
+.ez-zeilen .l-sctl{flex-wrap:wrap;justify-content:flex-end}
+.ez-zeilen .l-segs{flex-wrap:wrap;height:auto}

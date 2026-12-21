@@ -59,8 +59,11 @@ export interface Persoenlich {
   kuerzel: Record<KuerzelId, string>;
   /** eigene Statusfarben (Schlüssel = Status) */
   statusFarben: Record<string, string>;
-  /** Hinweise zum Arbeitsbereich schon gesehen */
+  /** Hinweise zum Arbeitsbereich schon gesehen (alt, bis 1.0.2) */
   einfuehrung: boolean;
+  /** Einführung beim ersten Start gesehen (1.0.3): Disponent bzw. Pilot */
+  einfDispo?: boolean;
+  einfPilot?: boolean;
   /** Knopf „Gespräch exportieren“ anzeigen */
   exportKnopf: boolean;
   /** Töne je Ereignis: Quelle („vorlage:…“, „datei:…“, „aus“) und Lautstärke 0–100 */

@@ -17,6 +17,9 @@ import { einstellungsBindung } from "./bindung";
 import type { ZeilenQuelle } from "./vertrag";
 import { zusatzBauen } from "../einstellungen/zusatz";
 import { mp } from "../../net/mehrspieler";
+import { pers, setzePers } from "../ws/persoenlich";
+import { anrufKiModus } from "../../abfrage/liveKi";
+import { einfSchritte, type EinfArt } from "../einfuehrung/schritte";
 
 export interface Rahmen {
   neuZeichnen(): void;
@@ -44,6 +47,14 @@ export function anbindungBauen(r: Rahmen) {
     feldWert: (k: string, v: unknown) => feldWert?.(k, v),
     logoUrl,
     funkgruppenKarte: karte,
+    /** Einführung beim ersten Start (1.0.3): Schritte, gesehen?, merken */
+    einfuehrung: {
+      schritte: (art: EinfArt) => einfSchritte(art),
+      gesehen: (art: EinfArt) => !!(art === "pilot" ? pers().einfPilot : pers().einfDispo),
+      merken: (art: EinfArt, gesehen = true) => setzePers(art === "pilot" ? { einfPilot: gesehen } : { einfDispo: gesehen }),
+      bild: (datei: string) => `/einfuehrung/${datei}`,
+      kiModus: () => anrufKiModus(),
+    },
     bilder: {
       "21x9-morgen": b21m, "21x9-mittag": b21t, "21x9-abend": b21a, "21x9-nacht": b21n,
       "32x9-morgen": b32m, "32x9-mittag": b32t, "32x9-abend": b32a, "32x9-nacht": b32n,

@@ -4,6 +4,7 @@
 // seitenOpt() liefern: { imSpiel, gesperrt, gross, angefragt, anfragen(), tab(t) }.
 // Eigene Bausteine (KH-Aufnahme, Dienstplan, Karte, Einrichtungen, CSV-Import, Zuordnung, Textfeld) zeichnet bausteine.js.
 /* eslint-disable */
+import { setzePers } from '../ws/persoenlich';
 import { zusatzZeile } from './bausteine.js';
 
 export class SeitenBasis {
@@ -512,7 +513,10 @@ export class SeitenBasis {
           H('Discord'),
           B('„Spielt LeitWerk“ in Discord', [{ l: 'Einstellen …', sub: 'discord' }], 'Freunde sehen in Discord, dass du LeitWerk spielst'),
           H('Sonstiges'),
-          B('Einführung', [{ l: 'Noch einmal zeigen', ok: 'Kommt beim nächsten Spielstart' }]),
+          B('Einführung', [
+            { l: 'Disponent', act: () => this.einfOeffnen ? (this.einfOeffnen('dispo'), 'Geöffnet') : (setzePers({ einfDispo: false }), 'Kommt im Hauptmenü bei „Spiel starten“') },
+            { l: 'Pilot', act: () => this.einfOeffnen ? (this.einfOeffnen('pilot'), 'Geöffnet') : (setzePers({ einfPilot: false }), 'Kommt im Hauptmenü bei „Als Pilot beitreten“') }
+          ], 'Einrichten und kurze Erklärung des Spiels – wie beim ersten Start'),
           T('Entwicklerfunktionen', 'dev', false, 'Nur zum Prüfen der Daten')
         ]},
         { id: 'discord', sub: true, parent: 'bedienung', label: 'Discord', info: '„Spielt LeitWerk“', kw: 'discord aktivität rich presence status freunde spielt', rows: [

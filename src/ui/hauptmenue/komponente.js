@@ -95,6 +95,7 @@ export class Komponente {
     e.preventDefault();
     // erst Rückfragen schließen, dann aus einer Unterseite zurück, dann zuklappen
     if (st.cfm || st.warn || st.saveRen || st.saveDel) { this.setState({ cfm: null, warn: null, saveRen: false, saveDel: false }); return; }
+    if (st.ez) { if (e.key === 'Escape') { if (st.ezSub) this.setState({ ezSub: null }); else this.einfZu(); } return; }
     if (st.fp === 'hilfe' && st.mh) { this.setState({ mh: null, mhF: {}, mhFehlt: null }); return; }
     if ((st.screen || 'main') === 'settings' && st.q) { this.setState({ q: '' }); return; }
     if ((st.screen || 'main') === 'settings' && this.subParent) { this.setState({ sp: this.subParent, edit: null, sw: (st.sw || 0) + 1, swLate: false }); return; }
@@ -194,6 +195,8 @@ export class Komponente {
   toggle(id) {
     clearTimeout(this.t1);
     const cur = (this.state || {}).screen || 'main';
+    // Einführung beim ersten Öffnen von „Spiel starten“/„Als Disponent beitreten“ bzw. „Als Pilot beitreten“ (1.0.3)
+    if (cur !== id && (id === 'start' || id === 'join' || id === 'pilot')) this.einfPruefen(id === 'pilot' ? 'pilot' : 'dispo');
     const oeffnen = () => this.setState(id === 'settings' ? { screen: id, sw: ((this.state || {}).sw || 0) + 1, swLate: true } : { screen: id });
     if (cur === id) return this.setState({ screen: 'main', swapping: false });
     // Beitreten: Code-Feld gleich bereit zum Tippen
@@ -203,6 +206,85 @@ export class Komponente {
     this.setState({ swapping: true });
     oeffnen();
     this.t1 = setTimeout(() => this.setState({ swapping: false }), 700);
+  }
+  // ---------- Einführung beim ersten Start (1.0.3, Schritte in ../einfuehrung/schritte.ts)
+  einfPruefen(art) {
+    const E = this.app.einfuehrung;
+    if (!E || E.gesehen(art) || (this.state || {}).ez) return;
+    // automatische Tests: nur mit ?einf (sonst stünde das Fenster vor jedem Menü-Klick)
+    if (navigator.webdriver && !/[?&]einf\b/.test(location.search)) return;
+    this.setState({ ez: art, ezI: 0, ezSub: null });
+  }
+  einfOeffnen(art) {
+    this.setState({ ez: art, ezI: 0, ezSub: null });
+  }
+  einfZu() {
+    const st = this.state || {};
+    if (st.ez && this.app.einfuehrung) this.app.einfuehrung.merken(st.ez);
+    this.setState({ ez: null, ezI: 0, ezSub: null, cfm: null, keyCap: null });
+  }
+  einfGehe(i) {
+    this.setState({ ezI: i, ezSub: null, cfm: null, keyCap: null, ezW: ((this.state || {}).ezW || 0) + 1 });
+    setTimeout(() => { const el = document.querySelector('.ez-inhalt'); if (el) el.scrollTop = 0; }, 0);
+  }
+  /** Zeilen einer Einstellungsseite (bzw. eines Abschnitts) – gerechnet wie in den Einstellungen */
+  einfZeilen(q) {
+    const alt = this.state, altSub = this.subParent, altEdit = this.editInfo;
+    let W;
+    this.state = { ...alt, sg: q.g, sp: q.p, q: '', edit: null, impVon: null, sw: alt.ezW || 0, swLate: false };
+    try { W = this.seitenWerte(); } finally { this.state = alt; this.subParent = altSub; this.editInfo = altEdit; }
+    let rows = W.rows || [];
+    if (q.abschnitt) {
+      const a = rows.findIndex(r => r.isHead && r.label === q.abschnitt);
+      if (a < 0) return [];
+      const b = rows.findIndex((r, k) => k > a && r.isHead);
+      rows = rows.slice(a + 1, b < 0 ? undefined : b);
+    }
+    if (q.ohne) rows = rows.filter(r => !q.ohne.includes(r.label));
+    // Knöpfe, die in eine Unterseite springen (z. B. „Andere Größe …“), öffnen sie hier im Fenster
+    return rows.map(r => !r.btns ? r : { ...r, btns: r.btns.map(b => ({ ...b, click: () => {
+      const vor = { sg: this.state.sg, sp: this.state.sp };
+      b.click();
+      const n = this.state;
+      if (n.sp === vor.sp && n.sg === vor.sg) return;
+      const zurueck = { sg: vor.sg, sp: vor.sp, edit: null };
+      this.setState((this.state.ezSub ? { ...zurueck, ezSub: null } : { ...zurueck, ezSub: { g: n.sg || q.g, p: n.sp } }));
+    } })) });
+  }
+  einfWerte() {
+    const st = this.state || {};
+    const E = this.app.einfuehrung;
+    if (!st.ez || !E) return { ezOffen: false, ezRows: [], ezPunkte: [], ezText: [] };
+    const liste = E.schritte(st.ez);
+    const i = Math.max(0, Math.min(liste.length - 1, st.ezI || 0));
+    const s = liste[i];
+    let rows = [];
+    let subTitel = '';
+    if (st.ezSub) {
+      rows = this.einfZeilen({ g: st.ezSub.g, p: st.ezSub.p });
+      const seite = [].concat(...this.settingsData().map(g => g.pages)).find(p => p.id === st.ezSub.p);
+      subTitel = seite ? seite.label : '';
+    } else (s.quellen || []).forEach(q => { if (q.ki && q.ki !== E.kiModus()) return; rows.push(...this.einfZeilen(q)); });
+    rows = rows.map((r, k) => ({ ...r, i: Math.min(k, 14), rowCls: r.rowCls ? r.rowCls.replace(/ first\b/g, '') + (k === 0 ? ' first' : '') : r.rowCls }));
+    const einr = liste.filter(x => x.teil === 'einrichten').length;
+    const letzter = i === liste.length - 1;
+    return {
+      ezOffen: true,
+      ezKopf: st.ez === 'pilot' ? 'Einführung · Pilot' : 'Einführung · Disponent',
+      ezNr: 'Schritt ' + (i + 1) + ' von ' + liste.length,
+      ezTeil: s.teil === 'einrichten' ? (i === 0 ? '' : 'Einrichten · ' + i + ' von ' + (einr - 1)) : 'So funktioniert LeitWerk',
+      ezPunkte: liste.map((x, k) => ({ kurz: x.kurz, title: (k + 1) + '. ' + x.titel, cls: 'ez-punkt' + (k === i ? ' ez-an' : k < i ? ' ez-fertig' : '') + (x.teil === 'spiel' ? ' ez-sp' : ''), go: () => this.einfGehe(k) })),
+      ezTitel: s.titel,
+      ezText: s.text.map(t => ({ t })),
+      ezHatBild: !!s.bild && !st.ezSub, ezBild: s.bild ? E.bild(s.bild) : '', ezBildText: s.bildText || '',
+      ezSubDa: !!st.ezSub, ezSubTitel: subTitel, ezSubZurueck: () => this.setState({ ezSub: null }),
+      ezHatRows: rows.length > 0, ezRows: rows, ezRowsCls: 'ez-rows ' + ((st.ezW || 0) % 2 ? 'l-swapA' : 'l-swapB'),
+      ezHatWo: !!s.wo, ezWo: s.wo || '',
+      ezHatZurueck: i > 0, ezZurueck: () => this.einfGehe(i - 1),
+      ezWeiter: () => letzter ? this.einfZu() : this.einfGehe(i + 1),
+      ezWeiterText: letzter ? (st.ez === 'pilot' ? 'Fertig – guten Flug' : 'Fertig – los geht’s') : i === 0 ? 'Los geht’s' : 'Weiter',
+      ezBeenden: () => this.einfZu(),
+    };
   }
   renderVals() {
     const st = this.state || {};
@@ -435,6 +517,7 @@ export class Komponente {
       weiter: e => this.weiter(e),
       zumStart: () => this.zumStart(),
       i0: item('start'), i1: item('join'), i2: item('pilot'), i3: item('settings'),
+      ...this.einfWerte(),
 
       tabNeu: 'l-tab' + (tab === 'neu' ? ' on' : ''), tabFort: 'l-tab' + (tab === 'fort' ? ' on' : ''),
       goNeu: () => set('tab', 'neu'), goFort: () => set('tab', 'fort'),

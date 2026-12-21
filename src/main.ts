@@ -185,29 +185,6 @@ function kuerzelEinrichten(): void {
   kuerzelAktion("funk", () => panelZeigen("funk"));
 }
 
-/** Beim ersten Start: kurz erklären, wie die Fenster funktionieren */
-function einfuehrung(): void {
-  if (pers().einfuehrung || !IST_HAUPT) return;
-  const box = document.createElement("div");
-  box.className = "einfuehrung";
-  box.innerHTML = `<b>Neu: frei anordenbare Fenster</b>
-    <ul>
-      <li>Reiter (z. B. „Funk“) mit der Maus ziehen: daneben, darunter oder als weiterer Reiter ablegen.</li>
-      <li>Ränder zwischen den Fenstern ziehen ändert die Größe. Rechts im Fensterkopf: <b>Vollbild</b>, <b>In neuem Fenster öffnen</b> (zweiter Bildschirm) und <b>Schließen</b>.</li>
-      <li>Geschlossene Fenster holst du oben über <b>Fenster ▾</b> zurück. Fertige Anordnungen gibt es unter <b>Anordnung ▾</b>.</li>
-    </ul>`;
-  const ok = document.createElement("button");
-  ok.className = "btn small primary";
-  ok.textContent = "Verstanden";
-  ok.addEventListener("click", () => {
-    box.classList.add("zu");
-    setTimeout(() => box.remove(), 200);
-    setzePers({ einfuehrung: true });
-  });
-  box.appendChild(ok);
-  document.body.appendChild(box);
-}
-
 async function init(): Promise<void> {
   anwenden();
   statusFarbenAnwenden();
@@ -318,12 +295,8 @@ async function init(): Promise<void> {
     if (!navigator.webdriver || params.has("start"))
       hauptmenueZeigen(() => {
         void nebenfensterWiederherstellen();
-        einfuehrung();
       });
-    else {
-      void nebenfensterWiederherstellen();
-      einfuehrung();
-    }
+    else void nebenfensterWiederherstellen();
   }
 }
 
