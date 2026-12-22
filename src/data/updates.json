@@ -1,5 +1,16 @@
 [
  {
+  "version": "1.0.3-beta",
+  "datum": "2026-12-22",
+  "titel": "Einführung beim ersten Start · richtige Version auf der Startseite",
+  "punkte": [
+   "Einführung für Disponenten beim ersten „Spiel starten“ bzw. „Als Disponent beitreten“: erst Ton, Mikrofon, Sprechtasten, Anrufer-KI und Probeanruf, dann das Spiel mit Bildern",
+   "Einführung für Piloten beim ersten „Als Pilot beitreten“: Ton, Tasten und Joystick, Flugsimulator, Handy, dann Alarm, Funk und Patient",
+   "Weiter / Zurück / Einführung beenden; wieder ansehen unter Einstellungen › Mein Platz › Bedienung › Einführung",
+   "Startseite und Fußleiste zeigen die installierte Version"
+  ]
+ },
+ {
   "version": "1.0.2-beta",
   "datum": "2026-12-20",
   "titel": "Meine Statistik · Patient: „Dein Team berichtet“ · Endgründe ausgebaut",

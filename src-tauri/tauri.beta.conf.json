@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "LeitWerk Beta",
-  "version": "1.0.2-beta",
+  "version": "1.0.3-beta",
   "identifier": "at.pholzreiter.leitwerk.beta"
 }

@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.0.3-beta – Einführung beim ersten Start · richtige Version auf der Startseite
+- **Einführung für Disponenten:** Beim ersten Klick auf „Spiel starten“ oder „Als Disponent beitreten“ öffnet sich ein großes Fenster, das dich Schritt für Schritt einrichtet: Kopfhörer und Probeton, Spracherkennung, Mikrofon, Sprechtasten, wer die Anrufer spricht (Gemini mit Schlüssel oder lokale KI) und ein Probeanruf. Du stellst alles direkt im Fenster ein. Danach zeigt es mit Bildern, wie das Spiel funktioniert: Fenster, Notruf und Abfrage, Fahrzeuge alarmieren, Funk und wo du später etwas umstellst. Die Einführung kommt nur einmal – egal, welchen der beiden Knöpfe du zuerst drückst.
+- **Einführung für Piloten:** Beim ersten Klick auf „Als Pilot beitreten“ gibt es eine eigene Einführung: Ton, Sprechen, Sprech- und Statustasten (auch am Joystick), Flugsimulator, Handy als Statusgerät, dann Alarm und Status, Funk mit Leitstelle und RTW und der Bericht deines Teams zum Patienten.
+- **Bedienung:** Weiter, Zurück und „Einführung beenden“, oben eine Leiste zum Springen zwischen den Schritten; Esc schließt. Jeder Schritt sagt, wo du die Einstellung später findest. Noch einmal ansehen: Einstellungen › Mein Platz › Bedienung › Einführung („Disponent“ oder „Pilot“).
+- **Version:** Startseite und Fußleiste zeigen jetzt immer die installierte Version statt einer alten festen Nummer.
+
 ## 1.0.2-beta – Meine Statistik · Patient: „Dein Team berichtet“ · Endgründe ausgebaut
 - **Meine Statistik:** Unter Einstellungen › Mein Platz › Meine Statistik siehst du, wie lange du LeitWerk benutzt, disponiert und als Pilot geflogen hast und wie viele Notfälle, Krankentransporte und Überstellungen du selbst disponiert hast – heute, diese Woche, gesamt und je Monat. Neu ist auch, wie deine Notfälle ausgingen (Transport, ohne Transport, Storno …). Gezählt wird nur auf deinem Rechner; nach 10 Minuten ohne Maus und Tastatur zählt die Zeit nicht weiter.
 - **Anonyme Spielstatistik:** Einmal pro Stunde gehen die Summen des Tages anonym an LeitWerk – nur Zahlen, Version und Windows/Mac, mit einer zufälligen Kennung, die jeden Monat wechselt. Keine Namen, Orte, Gespräche oder Spielstände. Unter „Was wird gesendet?“ siehst du genau die Nachricht; abschalten geht mit einem Schalter.
