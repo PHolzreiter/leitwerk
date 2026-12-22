@@ -13,6 +13,8 @@ export function zusatzZeile(r, base, ctx) {
   const segL = (key, opts, def) => opts.map(o => ({ label: o, cls: 'l-seg' + (V(key, def) === o ? ' on' : ''), pick: () => this.wert(key, o) }));
   const melde = t => this.setState({ ['ok_' + rk]: t });
 
+  if (r.t === 'hangar') return { ...base, ...r, isRow: false, isHangar: true };
+
   if (r.t === 'area') return { ...base, isRow: false, isArea: true, zeilen: r.zeilen || 3, ph: r.ph || '', val: V(r.key, r.def || ''), set: setV(r.key) };
 
   if (r.t === 'lage') {

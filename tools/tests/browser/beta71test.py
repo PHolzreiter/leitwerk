@@ -24,7 +24,7 @@ try:
         A.click(".l-tab:has-text('Mein Platz')"); A.wait_for_timeout(800)
         seiten = A.evaluate("() => [...document.querySelectorAll('.l-spage')].map(x => x.innerText.split('\\n')[0].trim())")
         print("    Seiten:", seiten)
-        check(seiten == ["Einrichten", "Meine Statistik", "Aussehen", "Kopfhörer & Mikrofon", "Telefon, Funk & KI", "Töne", "Pilot & Flugsimulator", "Bedienung"], "Mein Platz: acht Seiten in der richtigen Reihenfolge (1.0.2-beta: Meine Statistik)")
+        check(seiten == ["Einrichten", "Meine Statistik", "Aussehen", "Kopfhörer & Mikrofon", "Telefon, Funk & KI", "Töne", "Pilot & Flugsimulator", "Mein Hangar", "Bedienung"], "Mein Platz: neun Seiten in der richtigen Reihenfolge (1.0.4-beta: Mein Hangar)")
         def seite(n):
             A.click(f".l-spage:has-text('{n}')"); A.wait_for_timeout(1000)
         def knopf(t, warte=800):
@@ -33,7 +33,7 @@ try:
         # ---- Einrichten
         seite("Einrichten")
         t = txt()
-        check(all(f"Schritt {i}" in t.replace("SCHRITT", "Schritt") for i in range(1, 7)) and "von 6 Schritten" in t, "Einrichten: sechs Schritte mit Stand")
+        check(all(f"Schritt {i}" in t.replace("SCHRITT", "Schritt") for i in range(1, 4)) and "von 3 Schritten" in t, "Einrichten: drei Schritte mit Stand")
         check("noch nicht gehört" in t, "Einrichten: Hören noch offen")
         knopf("▶ Abspielen")
         knopf("Ich habe beides gehört")
@@ -56,7 +56,7 @@ try:
         A.click("button:text-is('Starten')"); A.wait_for_timeout(500)
         A.wait_for_timeout(14000)
         t = txt()
-        i = t.find("Probeanruf", t.find("SCHRITT 6") + 12); print("    Probeanruf:", t[i:i+300].replace("\n", " | "))
+        i = t.find("Probeanruf", t.find("ZUM AUSPROBIEREN") + 1); print("    Probeanruf:", t[i:i+300].replace("\n", " | "))
         check("so kommt es im Spiel an" in t, "Einrichten: Probeanruf läuft durch (klingeln, Anrufer, antworten)")
 
         # ---- Kopfhörer & Mikrofon

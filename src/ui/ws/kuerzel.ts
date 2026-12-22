@@ -1,6 +1,7 @@
 /** Tastenkürzel (einstellbar unter Einstellungen → Persönlich). */
 import { pers, type KuerzelId } from "./persoenlich";
 import { JOY, joyName } from "../joystick";
+import { menueOffen } from "../tastenSperre";
 
 /** Taste als Text, z. B. „Ctrl+F“, „F1“, „Escape“, „Space“ */
 export function tasteVon(e: KeyboardEvent): string {
@@ -58,6 +59,7 @@ export function kuerzelStarten(): void {
       fn(t);
       return;
     }
+    if (menueOffen()) return;
     const t = tasteVon(e);
     const k = pers().kuerzel;
     for (const [id, taste] of Object.entries(k) as [KuerzelId, string][]) {

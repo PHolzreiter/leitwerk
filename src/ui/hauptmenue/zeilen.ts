@@ -46,7 +46,13 @@ import { DATEI_REGELN, EREIGNIS_LABEL, STANDARD_SOUND, VORLAGEN as TON_VORLAGEN,
 import { anrufKiModus, livePrefs, liveTesten, prefsHoerer, schluesselDa, schluesselGeprueft } from "../../abfrage/liveKi";
 import { MODELLE as KI_MODELLE, STUFE_LABEL, empfohleneStufe, kiBeenden, kiChat, kiInstallieren, kiModellLaden, kiModellLoeschen, kiPrefs, kiStarten, kiStatus, rechnerRam, setKiPrefs, type KiStatus } from "../../abfrage/ki";
 import { MODELLE as SPRACH_MODELLE, PIPER_STIMMEN, funkSagt, mikroTesten, modellLaden, modellLoeschen, piperLaden, piperLoeschen, piperStatus, probe, setzeSprache, sprachPrefs, sprachStatus, tastenName } from "../sprache";
-import { einrichtenSetzen, hoerenOk, mikroOk, probeOk, tastenOk } from "../einrichtenStand";
+import { einrichtenSetzen, hoerenBestaetigen, hoerenBestaetigt, hoerenNeu, hoerenOk, mikroOk, probeOk, tastenOk, tastenPilotOk } from "../einrichtenStand";
+import { einrichtungBeobachten } from "../pilot/einrichtung";
+import { hangarPruefen, hangarStand, hangarZeile } from "../pilot/hangar";
+import { belegung } from "../pilot/tasten";
+import { joyCode } from "../joystick";
+import { einfSprung, type EinfArt, type Fehlt } from "../einfuehrung/schritte";
+import { invoke } from "@tauri-apps/api/core";
 import { audioArt } from "./bindung";
 import { LAYOUT_KEY, anordnungAnwenden, anordnungen, anordnungImportieren, anordnungLoeschen, dock, onPanelsGeaendert } from "../ws/arbeitsplatz";
 import { alleFaelle, brauchtVon, eingebauterFall, faelleGeaendert, fallpaketExport, fallpaketImport, istFallAktiv, istGeaendert, kompetenzRang, type FallVorlage } from "../../abfrage/faelle";
@@ -115,7 +121,7 @@ async function dateiText(f: File): Promise<string> {
 
 // ------------------------------------------------------------------ Quelle
 
-export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; laden(): void; beenden(): void } {
+export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; laden(): void; beenden(): void; fehlt(art: EinfArt, schritt: string): Fehlt | null } {
   // ---------------- Zwischenspeicher
   const c: {
     dateien?: EigeneDatei[];
@@ -224,6 +230,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     );
     aus.push(onPers(() => bald()));
     aus.push(faelleGeaendert(() => bald()));
+    aus.push(einrichtungBeobachten(() => bald()));
     aus.push(onPanelsGeaendert(() => bald()));
     aus.push(
       onUpdate(() => {
@@ -443,25 +450,26 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   function gemini(b: Bausteine): Zeile[] {
     return [
       b.B(
-        "1. Schlüssel holen",
+        "1. Seite von Google öffnen",
         [
-          knopf("Seite von Google öffnen", async () => {
+          knopf("Seite öffnen", async () => {
             if (!tauri) {
               window.open(AI_STUDIO, "_blank", "noopener");
               return "Im Browser geöffnet";
             }
-            // Das Programm kann keine Webseiten öffnen: Adresse zum Einfügen in den Browser kopieren
+            await navigator.clipboard.writeText(AI_STUDIO).catch(() => undefined);
             try {
-              await navigator.clipboard.writeText(AI_STUDIO);
-              return "Adresse kopiert – im Browser einfügen: aistudio.google.com/apikey";
+              await invoke("link_oeffnen", { url: AI_STUDIO });
+              return "Im Browser geöffnet";
             } catch {
-              return "Im Browser öffnen: aistudio.google.com/apikey";
+              return "Adresse kopiert – im Browser einfügen: aistudio.google.com/apikey";
             }
           }),
         ],
-        "Mit deinem Google-Konto anmelden, „API-Schlüssel erstellen“, kopieren",
+        "Die Seite heißt Google AI Studio. Melde dich mit deinem Google-Konto an (z. B. dem von Gmail oder YouTube). Eine Kreditkarte brauchst du nicht",
       ),
-      b.F("2. Schlüssel einfügen", "gkey", "Schlüssel einfügen …", schluesselGeprueft() ? "✓ geprüft – Gemini ist bereit" : schluesselDa() ? "Noch nicht geprüft" : "", {
+      b.B("2. Schlüssel erstellen und kopieren", [], "Klick auf „API-Schlüssel erstellen“ (Create API key), vergib einen Namen, z. B. LeitWerk, und kopiere den langen Text, der dann erscheint. Das ist dein Schlüssel. Zeig ihn niemandem"),
+      b.F("3. Hier einfügen und prüfen", "gkey", "Schlüssel einfügen …", schluesselGeprueft() ? "✓ geprüft – Gemini ist bereit" : schluesselDa() ? "Noch nicht geprüft – klick auf „Prüfen“" : "Er bleibt nur auf diesem Rechner", {
         pw: true,
         btns: [
           knopf("Prüfen", async () => {
@@ -470,7 +478,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
           }),
         ],
       }),
-      b.B("3. Ausprobieren", [knopf("Testanruf mit Gemini", geminiTest)]),
+      b.B("Ausprobieren", [knopf("Testanruf mit Gemini", geminiTest)]),
     ];
   }
 
@@ -482,7 +490,8 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     await mitStand(`ki:${name}`, "Download startet …", (setz) => kiModellLaden(name, (f) => setz(f.total ? `wird geladen … ${prozent(f.done, f.total)}` : f.text || "wird geladen …")));
     return `${name} geladen`;
   }
-  function modelle(b: Bausteine): Zeile[] {
+  /** kurz (Einführung): nur eine Handvoll Modelle, die auf diesen Rechner passen; Laden wählt sie gleich aus */
+  function modelle(b: Bausteine, kurz = false): Zeile[] {
     const out: Zeile[] = [];
     if (!tauri) {
       out.push(b.I("Dieser Rechner", NUR_PROGRAMM, "Die lokale KI gibt es nur im installierten Programm", GRAU));
@@ -517,9 +526,13 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
         if (!da) {
           const zuGross = ram > 0 && braucht > ram;
           btns.push(
-            knopf(zuGross ? "Trotzdem laden" : "Laden", () => kiModellHolen(name), zuGross ? { cfm: `${name} braucht etwa ${braucht} GB, dieser Rechner hat ${ram} GB. Es kann sein, dass Ollama sehr langsam wird oder das Modell gar nicht lädt. Kaputt geht nichts – du kannst es wieder löschen. Trotzdem laden?` } : {}, kiLaden),
+            knopf(zuGross ? "Trotzdem laden" : "Laden", async () => {
+              const t = await kiModellHolen(name);
+              if (kurz) setKiPrefs({ modell: name, aktiv: true });
+              return t;
+            }, zuGross ? { cfm: `${name} braucht etwa ${braucht} GB, dieser Rechner hat ${ram} GB. Es kann sein, dass Ollama sehr langsam wird oder das Modell gar nicht lädt. Kaputt geht nichts – du kannst es wieder löschen. Trotzdem laden?` } : {}, kiLaden),
           );
-          if (!istAktiv) btns.push(knopf("Verwenden", () => (setKiPrefs({ modell: name }), "Gewählt – noch laden"), {}, kiLaden));
+          if (!istAktiv && !kurz) btns.push(knopf("Verwenden", () => (setKiPrefs({ modell: name }), "Gewählt – noch laden"), {}, kiLaden));
         }
         if (da)
           btns.push(
@@ -528,7 +541,9 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       }
       out.push(b.IT(label, hint, chip, dot, { btns }));
     };
-    for (const m of KI_MODELLE) zeile(m.name, `${STUFE_LABEL[m.stufe]} · ${m.name}`, `${komma(m.gb)} GB · ab ${m.ram} GB Arbeitsspeicher · ${m.info}${m.stufe === empf ? " · empfohlen" : ""}`, m.ram);
+    const liste = kurz ? KI_MODELLE.filter((m) => (m.name.startsWith("gemma4") || m.name === "gemma3:4b") && (m.stufe === "leicht" || !ram || m.ram <= ram)) : KI_MODELLE;
+    for (const m of liste) zeile(m.name, `${STUFE_LABEL[m.stufe]} · ${m.name}`, `${komma(m.gb)} GB · ab ${m.ram} GB Arbeitsspeicher · ${m.info}${m.stufe === empf ? " · empfohlen" : ""}`, m.ram);
+    if (kurz) return out;
     // geladene Modelle, die nicht in der Liste stehen
     for (const x of s?.modelle ?? []) if (!KI_MODELLE.some((m) => x === m.name || x.startsWith(m.name))) zeile(x, `Eigenes · ${x}`, "aus der Ollama-Bibliothek", 0);
     if (gewaehlt2 && !KI_MODELLE.some((m) => m.name === gewaehlt2) && !(s?.modelle ?? []).some((x) => x === gewaehlt2 || x.startsWith(gewaehlt2))) zeile(gewaehlt2, `Eigenes · ${gewaehlt2}`, "aus der Ollama-Bibliothek", 0);
@@ -657,10 +672,18 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     return "▶ Funkspruch – kommt er aus dem richtigen Gerät?";
   };
   /** Sprechtaste drücken: wartet bis zu 8 Sekunden auf die Telefon- oder Funktaste */
-  const tastenProbe = () =>
+  const tastenProbe = (pilot = false) =>
     new Promise<string>((ok, fehler) => {
       const p = sprachPrefs();
-      const namen: Record<string, string> = { [p.taste]: "Telefon", [p.funkTaste]: "Funk" };
+      const namen: Record<string, string> = {};
+      if (pilot) {
+        const bel = belegung();
+        for (const [a, n] of [["funk", "Funk"], ["funkRtw", "Zweite"]] as const) {
+          if (bel.taste[a]) namen[bel.taste[a]!] = n;
+          const j = bel.joy[a];
+          if (j) namen[joyCode(j.geraet, j.taste)] = n;
+        }
+      } else Object.assign(namen, { [p.taste]: "Telefon", [p.funkTaste]: "Funk" });
       const weg = () => {
         window.removeEventListener("keydown", h, true);
         window.removeEventListener("mousedown", m, true);
@@ -669,7 +692,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       const treffer = (code: string) => {
         if (!namen[code]) return false;
         weg();
-        einrichtenSetzen({ tasten: true });
+        einrichtenSetzen(pilot ? { tastenPilot: true } : { tasten: true });
         ok(`✓ ${namen[code]}-Sprechtaste (${tastenName(code)}) erkannt`);
         return true;
       };
@@ -679,7 +702,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       const m = (e: MouseEvent) => void treffer(`Mouse${e.button}`);
       const t = window.setTimeout(() => {
         weg();
-        fehler(new Error(`Keine Sprechtaste gedrückt – Telefon: ${tastenName(p.taste)}, Funk: ${tastenName(p.funkTaste)}`));
+        fehler(new Error(`Keine Sprechtaste gedrückt – ${Object.entries(namen).map(([code, n]) => `${n}: ${tastenName(code)}`).join(", ")}`));
       }, 8000);
       window.addEventListener("keydown", h, true);
       window.addEventListener("mousedown", m, true);
@@ -714,27 +737,30 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   };
   const erkennungBereit = (): boolean | null => (!sprachPrefs().eingabe || !tauri ? null : !!c.whisper?.includes(sprachPrefs().modell));
 
-  // ---------------- Einrichten: Schritt für Schritt
+  // ---------------- Einrichten: Schritt für Schritt (dieselben Zeilen zeigt die Einführung beim ersten Start)
+  const tastenZeile = (b: Bausteine, pilot: boolean) =>
+    b.B("Ausprobieren", [knopf("Jetzt eine Sprechtaste drücken", () => tastenProbe(pilot))], "Klicken, dann innerhalb von 8 Sekunden eine Sprechtaste drücken. Im Menü wird dabei nichts gesendet", schritt(pilot ? tastenPilotOk() : tastenOk(), "noch nicht probiert"));
   function einrichten(b: Bausteine): Zeile[] {
     const p = sprachPrefs();
-    const s1 = hoerenOk();
     const s2 = erkennungBereit();
     const s3 = !p.eingabe ? null : mikroOk();
     const s4 = !p.eingabe ? null : tastenOk();
     const s5 = kiBereit();
-    const s6 = probeOk();
-    const alle = [s1, s2, s3, s4, s5, s6];
+    const alle = [hoerenOk() && s2 !== false && s3 !== false, s4, s5];
     const fertig = alle.filter((x) => x !== false).length;
+    const gehoert = hoerenBestaetigt();
     const out: Zeile[] = [
       b.I("So weit bist du", `${fertig} von ${alle.length} Schritten`, "Geh die Schritte von oben nach unten durch. Dauert etwa 5 Minuten. Alles lässt sich später ändern.", fertig === alle.length ? OK : GELB),
-      // 1 Hören
-      b.H("Schritt 1 · Hören"),
-      b.S("Wie hörst und sprichst du?", "auArt", ["Headset (Kopfhörer mit Mikrofon)", "Lautsprecher und Mikrofon", "Telefon und Funk auf getrennten Geräten"], "Headset (Kopfhörer mit Mikrofon)", "Ein Headset ist am besten: Du hörst die Anrufer gut, und sie hören sich nicht selbst"),
-      b.L("Kopfhörer bzw. Lautsprecher", "sdev", ["Wie das System"], "Wie das System", "Hier kommen die Anrufer, der Funk und die Töne heraus"),
-      b.B("Probeton", [knopf("▶ Abspielen", hoerProbe), knopf("Ich habe beides gehört", () => (einrichtenSetzen({ hoeren: sprachPrefs().geraetStimmen }), "✓ Gemerkt"))], "Zuerst klingelt es, dann spricht eine Stimme. Nichts gehört? Oben ein anderes Gerät wählen und noch einmal", schritt(s1, "noch nicht gehört")),
-      // 2 Spracherkennung
-      b.H("Schritt 2 · Sprechen statt tippen"),
-      b.T("Mit der Stimme sprechen", "eingabe", true, "Du sprichst mit Anrufern und Fahrzeugen. Aus: Du tippst alles"),
+      // 1 Hören und Sprechen
+      b.H("Schritt 1 · Hören und Sprechen"),
+      b.L("Kopfhörer bzw. Lautsprecher", "sdev", ["Wie das System"], "Wie das System", "Hier kommen die Anrufer, der Funk und die Töne heraus. Ein Headset ist am besten"),
+      b.B(
+        "Probeton",
+        [knopf("▶ Abspielen", hoerProbe), ...(gehoert ? [] : [knopf("Ich habe beides gehört", () => (hoerenBestaetigen(), "✓ Gemerkt"))])],
+        "Zuerst klingelt es, dann spricht eine Stimme. Nichts gehört? Oben ein anderes Gerät wählen und noch einmal",
+        schritt(hoerenOk(), "noch nicht gehört"),
+      ),
+      b.T("Mit der Stimme sprechen", "eingabe", true, "Empfohlen: an. Du sprichst mit Anrufern und Fahrzeugen. Aus: Du tippst alles"),
     ];
     if (p.eingabe) {
       const empf = SPRACH_MODELLE.find((m) => /ausgewogen/i.test(m.label)) ?? SPRACH_MODELLE[0];
@@ -756,36 +782,142 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
           : [];
       btns.push({ l: "Andere Größe …", sub: "whisper" });
       out.push(b.B("Spracherkennung", btns, "Damit LeitWerk versteht, was du sagst. Läuft nur auf deinem PC, ohne Internet", lade ? { chip: lade, dot: BLAU } : s2 === null ? { chip: NUR_PROGRAMM, dot: GRAU } : schritt(s2, "noch nicht geladen")));
-      // 3 Mikrofon
-      out.push(b.H("Schritt 3 · Mikrofon"));
       if (audioArt() === "getrennt") out.push(b.L("Mikrofon fürs Telefon", "mic", ["Wie das System"], "Wie das System"));
       else out.push(b.L("Mikrofon", "mic", ["Wie das System"], "Wie das System", "Beim Headset: das Mikrofon des Headsets"));
       out.push(b.B("Mikrofon testen", [knopf("Testen – 4 Sekunden sprechen", () => mikroProbe("telefon"))], "Klicken und z. B. sagen: „Notruf 144, wo genau ist der Notfallort?“ – danach steht da, was verstanden wurde", schritt(s3, "noch nicht getestet")));
       out.push(...pegelZeile(b, "telefon"));
-      // 4 Sprechtasten
-      out.push(b.H("Schritt 4 · Sprechtasten"));
+    }
+    // 2 Sprechtasten
+    out.push(b.H("Schritt 2 · Sprechtasten"));
+    if (p.eingabe) {
       out.push(b.K("Sprechtaste fürs Telefon (gedrückt halten)", "kSprech", "F9", "Solange du sie hältst, hört dich der Anrufer"));
       out.push(b.K("Sprechtaste für den Funk (gedrückt halten)", "kFunk", "F10", "Solange du sie hältst, sendest du im Funk"));
-      out.push(b.B("Ausprobieren", [knopf("Jetzt eine Sprechtaste drücken", tastenProbe)], "Klicken, dann innerhalb von 8 Sekunden eine der beiden Tasten drücken", schritt(s4, "noch nicht probiert")));
-    } else {
-      out.push(b.I("Mikrofon und Sprechtasten", "nicht nötig", "Die Spracheingabe ist aus – du tippst deine Fragen und Funksprüche", GRAU));
-    }
-    // 5 KI
-    out.push(b.H("Schritt 5 · Wer spielt die Anrufer?"));
-    out.push(b.S("Anrufer-KI", "kimodus", ["Gemini (Cloud)", "Lokal (Ollama)"], "Lokal (Ollama)", "Gemini: am natürlichsten, braucht Internet und einen kostenlosen Schlüssel. Lokal: läuft auf deinem PC, braucht einen kräftigen Rechner"));
+      out.push(tastenZeile(b, false));
+    } else out.push(b.I("Sprechtasten", "nicht nötig", "Die Spracheingabe ist aus – du tippst deine Fragen und Funksprüche", GRAU));
+    // 3 KI
+    out.push(b.H("Schritt 3 · Wer spielt die Anrufer?"));
+    out.push(kiWahl(b));
     out.push(
       b.B(
         "Einrichten",
-        anrufKiModus() === "gemini" ? [{ l: "Gemini-Schlüssel …", sub: "gemini" }] : [{ l: "Lokale KI …", sub: "modelle" }],
-        anrufKiModus() === "gemini" ? "Schlüssel holen und einfügen – Schritt für Schritt erklärt" : "Ein Sprachmodell laden – LeitWerk schlägt die passende Größe für deinen PC vor",
+        [...(anrufKiModus() === "gemini" ? [{ l: "Gemini-Schlüssel …", sub: "gemini" }] : []), { l: "Lokale KI …", sub: "modelle" }],
+        anrufKiModus() === "gemini" ? "Schlüssel holen und einfügen. Dazu am besten ein kleines lokales Modell als Rückfall" : "Ein Sprachmodell laden – LeitWerk schlägt die passende Größe für deinen PC vor",
         schritt(s5, "noch nicht bereit"),
       ),
     );
-    // 6 Probeanruf
-    out.push(b.H("Schritt 6 · Probeanruf"));
-    out.push(b.B("Probeanruf", [knopf("Starten", probeAnruf)], p.eingabe ? "Es klingelt, ein Anrufer spricht, dann antwortest du – so wie im Spiel" : "Es klingelt und ein Anrufer spricht – so wie im Spiel", ladeStand.probeanruf ? { chip: ladeStand.probeanruf, dot: BLAU } : schritt(s6, "noch nicht gemacht")));
+    out.push(b.H("Zum Ausprobieren"));
+    out.push(b.B("Probeanruf", [knopf("Starten", probeAnruf)], p.eingabe ? "Es klingelt, ein Anrufer spricht, dann antwortest du" : "Es klingelt und ein Anrufer spricht", ladeStand.probeanruf ? { chip: ladeStand.probeanruf, dot: BLAU } : probeOk() ? { chip: "✓ gemacht", dot: OK } : { chip: "freiwillig", dot: GRAU }));
     out.push(b.B("Mehr einstellen", [{ l: "Kopfhörer & Mikrofon", go: ["platz", "audio"] }, { l: "Telefon, Funk & KI", go: ["platz", "gespraech"] }], "Lautstärken, Funk, Stimmen und alles Weitere"));
     return out;
+  }
+
+  // ---------------- Einführung (1.0.4): eigene Seiten, die nur dort vorkommen
+  const kiWahl = (b: Bausteine) =>
+    b.S("Anrufer-KI", "kimodus", ["Gemini (Cloud)", "Lokal (Ollama)"], "Lokal (Ollama)", "Gemini: klingt am natürlichsten, braucht Internet und einen kostenlosen Schlüssel. Lokal: läuft auf deinem PC, braucht einen kräftigen Rechner");
+  const lokalDa = () => !!c.ki?.laeuft && hatModell(kiPrefs().modell);
+  function einfKi(b: Bausteine): Zeile[] {
+    const gem = anrufKiModus() === "gemini";
+    const out: Zeile[] = [kiWahl(b)];
+    if (gem) out.push(b.H("Gemini einrichten – 3 Schritte, etwa 2 Minuten"), ...gemini(b).slice(0, 3));
+    out.push(b.H(gem ? "Lokale KI als Rückfall – bitte zumindest ein kleines Modell" : "Lokale KI einrichten"));
+    if (tauri)
+      out.push(
+        b.I(
+          gem ? "Warum auch lokal?" : "Welches Modell?",
+          lokalDa() ? "✓ bereit" : "empfohlen",
+          gem ? "Fällt Gemini aus (kein Internet, Tageslimit erreicht), übernimmt die lokale KI. Ohne Modell kann es dann zu Problemen kommen: Anrufer antworten nur noch sehr einfach" : "Nimm im Zweifel das mit „empfohlen“. Ohne Modell antworten die Anrufer nur sehr einfach",
+          lokalDa() ? OK : GELB,
+        ),
+      );
+    out.push(ollamaZeile(b));
+    if (tauri && c.ki?.laeuft) out.push(...modelle(b, true));
+    return out;
+  }
+
+  /** Eigene Dateien in der Einführung: je Datei eine Zeile, alles Weitere hinter „Mehr …“ */
+  function einfDateien(b: Bausteine): Zeile[] {
+    const teil = (t: Teil, name: string, was: string) => {
+      const a = aktivDatei(t);
+      return b.B(name, [teilHochladenKnopf(t), teilBeispielKnopf(t), { l: "Mehr …", sub: t }], was, a ? { chip: basisName(a), dot: OK } : { chip: "eingebaut", dot: GRAU });
+    };
+    return [
+      teil("notruf", "Notruf (RD)", "Deine Fragen und Einsatzcodes für Notrufe. Ohne Datei: das eingebaute LeitWerk-Codesystem"),
+      teil("ktsek", "Krankentransport & Überstellung (KT/SEK)", "Deine Codes für Krankentransporte und Überstellungen. Ohne Datei: die eingebauten Transportcodes"),
+      b.B("Namen und Kennungen", [namenHochladenKnopf(), namenBeispielKnopf(), { l: "Mehr …", sub: "namen" }], "Fahrzeugkennungen, Dienststellen, Organisationen und Hubschrauber so, wie sie bei dir heißen. Ohne Datei: neutrale Namen", store.namen.length ? { chip: `${zahl(store.namen.length)} Namen aktiv`, dot: OK } : { chip: "neutral", dot: GRAU }),
+      b.B("So geht’s am einfachsten", [], "Beispieldatei herunterladen, ausfüllen und wieder hochladen. In jeder Beispieldatei steht oben eine Anleitung, mit der dir auch eine KI die Datei ausfüllen kann"),
+    ];
+  }
+
+  const einfTastenPilot = (b: Bausteine): Zeile[] => (sprachPrefs().eingabe ? [tastenZeile(b, true)] : [b.I("Ausprobieren", "nicht nötig", "Die Spracheingabe ist aus – du schreibst deine Funksprüche", GRAU)]);
+
+  /** Was im Schritt noch fehlt (Text für die Fußzeile der Einführung); null = fertig */
+  function fehlt(art: EinfArt, id: string): Fehlt | null {
+    const p = sprachPrefs();
+    if (id === "hoeren") {
+      if (!hoerenOk()) return { t: "Spiel den Probeton ab und klick auf „Ich habe beides gehört“." };
+      if (!p.eingabe) return null;
+      if (erkennungBereit() === false) return { t: Object.keys(ladeStand).some((k) => k.startsWith("wh:")) ? "Die Spracherkennung wird noch geladen." : tauri && !c.whisper ? "Die Spracherkennung wird geprüft …" : "Lade noch die Spracherkennung." };
+      if (!mikroOk()) return { t: "Teste noch dein Mikrofon." };
+      return null;
+    }
+    if (id === "tasten") return p.eingabe && !(art === "pilot" ? tastenPilotOk() : tastenOk()) ? { t: "Probier noch eine Sprechtaste aus." } : null;
+    if (id === "ki") {
+      if (anrufKiModus() === "gemini") {
+        if (!schluesselDa()) return { t: "Füge noch deinen Gemini-Schlüssel ein – oder wähle „Lokal“." };
+        if (!schluesselGeprueft()) return { t: "Klick beim Schlüssel noch auf „Prüfen“." };
+        return tauri && !lokalDa() ? { t: "Tipp: Lade bitte zumindest ein kleines lokales Modell. Ohne Rückfall kann es zu Problemen kommen, wenn Gemini ausfällt.", nurTipp: true } : null;
+      }
+      return kiBereit() === false ? { t: "Lade noch ein lokales Modell. Ohne antworten die Anrufer nur sehr einfach.", trotzdem: "Ohne lokale KI weiter" } : null;
+    }
+    if (id === "hangar") {
+      if (!tauri) return null;
+      const h = hangarStand();
+      if (!h.bereit || h.sucht) return { t: "Deine Hubschrauber werden gesucht …", trotzdem: "Ohne Suche weiter" };
+      if (h.laeuft) return { t: "Wird gerade eingebaut …" };
+      if (h.offen) return { t: `${h.offen} ${h.offen === 1 ? "Teil fehlt" : "Teile fehlen"} noch. Klick auf „Alles einrichten“.`, trotzdem: "Später machen" };
+      return null;
+    }
+    return null;
+  }
+
+  /** Übersicht am Ende der Einführung: was eingerichtet ist, was fehlt, mit Sprung zum Schritt */
+  function einfStand(b: Bausteine, art: EinfArt): Zeile[] {
+    const p = sprachPrefs();
+    const zu = (id: string): Knopf[] => [{ l: "Ansehen", act: () => void einfSprung.f?.(id) }];
+    const z = (name: string, id: string, ok: boolean | null, text: string, offen = "fehlt noch") => b.B(name, zu(id), "", ok === null ? { chip: text, dot: GRAU } : ok ? { chip: `✓ ${text}`, dot: OK } : { chip: offen, dot: GELB });
+    const out = [
+      z("Hören", "hoeren", hoerenOk(), "Probeton gehört"),
+      z("Mikrofon und Spracherkennung", "hoeren", !p.eingabe ? null : mikroOk() && erkennungBereit() !== false, p.eingabe ? "bereit" : "aus – du schreibst"),
+      z("Sprechtaste", "tasten", !p.eingabe ? null : art === "pilot" ? tastenPilotOk() : tastenOk(), p.eingabe ? "erkannt" : "nicht nötig"),
+    ];
+    if (art === "dispo") {
+      const gem = anrufKiModus() === "gemini";
+      out.push(z("Anrufer-KI", "ki", kiBereit(), kiBereit() === null ? NUR_PROGRAMM : gem ? "Gemini bereit" : "lokale KI bereit"));
+      if (gem && tauri) out.push(z("Lokale KI als Rückfall", "ki", lokalDa(), "bereit", "empfohlen – noch kein Modell"));
+      const eigene = [aktivDatei("notruf") && "Notruf", aktivDatei("ktsek") && "KT/SEK", store.namen.length > 0 && "Namen"].filter(Boolean).join(", ");
+      out.push(z("Eigene Dateien", "dateien", eigene ? true : null, eigene || "keine – eingebaute Daten"));
+    } else {
+      const h = hangarStand();
+      out.push(z("Hangar", "hangar", !tauri || !h.simDa ? null : h.offen === 0, !tauri ? NUR_PROGRAMM : !h.simDa ? "kein Simulator" : `alles eingebaut${h.neustart ? " – Simulator neu starten" : ""}`, `${h.offen} offen`));
+    }
+    return out;
+  }
+
+  // ---------------- Mein Hangar
+  let hgMeldung = { t: "", fehler: false };
+  function hangarSeite(b: Bausteine): Zeile[] {
+    if (!tauri) return [b.I("Mein Hangar", NUR_PROGRAMM, "Hubschrauber erkennen und Cockpit-Teile einbauen geht nur im installierten Programm", GRAU)];
+    const s = hangarStand();
+    if (!s.bereit && !s.sucht && !s.fehler) queueMicrotask(() => void hangarPruefen());
+    const melde = (f: () => unknown) => {
+      hgMeldung = { t: "", fehler: false };
+      void Promise.resolve()
+        .then(f)
+        .then((r) => (hgMeldung = { t: typeof r === "string" && r !== "Alles eingebaut" ? r : "", fehler: false }))
+        .catch((e) => (hgMeldung = { t: fehlerText(e), fehler: true }))
+        .finally(neu);
+    };
+    return [{ ...hangarZeile(melde), t: "hangar", meldung: hgMeldung.t, meldCls: hgMeldung.fehler ? "hg-meld hg-rot" : "hg-meld" }];
   }
 
   // ---------------- Kopfhörer & Mikrofon
@@ -1605,6 +1737,25 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   const ordnerZeile = (b: Bausteine, o: AblageOrdner) =>
     tauri ? b.B("Ordner", [knopf("Ordner öffnen", () => ablageZeigen(o))], `Dokumente/LeitWerk/${o}`) : b.B("Ordner", [], `Dokumente/LeitWerk/${o}`, { chip: NUR_PROGRAMM, dot: GRAU });
 
+  const teilHochladenKnopf = (t: Teil): Knopf => dateiKnopf("Datei wählen …", ".json,application/json", async (x) => teilHochladen(t, x.name, await dateiText(x)), teileLaden);
+  const teilBeispielKnopf = (t: Teil): Knopf => knopf("Beispieldatei herunterladen …", async () => ((await saveTextFile(BEISPIEL[t].datei, BEISPIEL[t].text(), { name: "JSON-Datei", extensions: ["json"] })) ? `Gespeichert: ${BEISPIEL[t].datei}` : "Abgebrochen"));
+  const namenBeispielKnopf = (): Knopf => knopf("Beispieldatei herunterladen …", async () => ((await saveTextFile(NAMEN_VORLAGE, namenVorlage(standardRecords()))) ? `Gespeichert: ${NAMEN_VORLAGE}` : "Abgebrochen"));
+  const namenHochladenKnopf = (): Knopf =>
+    dateiKnopf(
+      "Datei wählen …",
+      ".csv,.txt,text/csv,text/plain",
+      async (f) => {
+        const text = await dateiText(f);
+        const r = ersetzungenLesen(text);
+        if (!r.length) throw new Error("Keine Ersetzungen gefunden (Zeilen „neutral;eigen“, rechts ausgefüllt)");
+        const name = ablageName(f.name, "csv");
+        await ablageSpeichern("Namen", name, text);
+        store.setNamen(r, name);
+        return `${zahl(r.length)} Ersetzungen aktiv – „${name}“ in Dokumente/LeitWerk/Namen`;
+      },
+      namenLaden,
+    );
+
   /** Reiter Notruf (RD) bzw. KT/SEK: eine Datei */
   function teilSeite(b: Bausteine, t: Teil): Zeile[] {
     const d = TEILE[t];
@@ -1641,8 +1792,8 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     }
     const bsp = BEISPIEL[t];
     out.push(b.H("Eigene Datei hinzufügen"));
-    out.push(b.B("Datei hochladen", [dateiKnopf("Datei wählen …", ".json,application/json", async (x) => teilHochladen(t, x.name, await dateiText(x)), teileLaden)], `${FORMAT[t]} · wird in den Ordner kopiert und gleich verwendet`));
-    const bKnoepfe: Knopf[] = [knopf("Beispieldatei herunterladen …", async () => ((await saveTextFile(bsp.datei, bsp.text(), { name: "JSON-Datei", extensions: ["json"] })) ? `Gespeichert: ${bsp.datei}` : "Abgebrochen"))];
+    out.push(b.B("Datei hochladen", [teilHochladenKnopf(t)], `${FORMAT[t]} · wird in den Ordner kopiert und gleich verwendet`));
+    const bKnoepfe: Knopf[] = [teilBeispielKnopf(t)];
     if (t === "notruf") bKnoepfe.push(knopf("Eingebautes System herunterladen …", async () => ((await saveTextFile("LeitWerk-Codesystem.json", STANDARD_CODESYSTEM_TEXT, { name: "JSON-Datei", extensions: ["json"] })) ? "Gespeichert: LeitWerk-Codesystem.json" : "Abgebrochen")));
     out.push(b.B("Beispieldatei", bKnoepfe, bsp.hint));
     out.push(b.B("Mit einer KI erstellen", [kiKnopf(bsp.ki, bsp.text, "JSON")], "Kopiert die Anleitung samt Beispieldatei – in eine KI einfügen und nur noch Region und Wünsche dazuschreiben"));
@@ -1690,25 +1841,11 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       b.I("Ersetzungen", aktivD === null ? "Rettungsdienst, Rettungswache, Krankentransport, Luftrettung, NAH 2 …" : `${zahl(store.namen.length)} Ersetzungen aus „${aktivD}“`, "Gilt für Dienststellen, Organisationen, Hubschrauber-Namen und Orte – auch für Krankentransport und Überstellungen", OK),
       b.H("Eigene Datei hinzufügen"),
     ];
-    const laden = dateiKnopf(
-      "Datei wählen …",
-      ".csv,.txt,text/csv,text/plain",
-      async (f) => {
-        const text = await dateiText(f);
-        const r = ersetzungenLesen(text);
-        if (!r.length) throw new Error("Keine Ersetzungen gefunden (Zeilen „neutral;eigen“, rechts ausgefüllt)");
-        const name = ablageName(f.name, "csv");
-        await ablageSpeichern("Namen", name, text);
-        store.setNamen(r, name);
-        return `${zahl(r.length)} Ersetzungen aktiv – „${name}“ in Dokumente/LeitWerk/Namen`;
-      },
-      namenLaden,
-    );
-    out.push(b.B("Datei hochladen", [laden], "CSV „neutral;eigen“ – links der neutrale Name aus der Vorlage, rechts dein Name · wird in den Ordner kopiert und gleich verwendet"));
+    out.push(b.B("Datei hochladen", [namenHochladenKnopf()], "CSV „neutral;eigen“ – links der neutrale Name aus der Vorlage, rechts dein Name · wird in den Ordner kopiert und gleich verwendet"));
     out.push(
       b.B(
         "Beispieldatei",
-        [knopf("Beispieldatei herunterladen …", async () => ((await saveTextFile(NAMEN_VORLAGE, namenVorlage(standardRecords()))) ? `Gespeichert: ${NAMEN_VORLAGE}` : "Abgebrochen"))],
+        [namenBeispielKnopf()],
         "Alle neutralen Namen: Organisationen, Hubschrauber, Stützpunkte für Krankentransport & Überstellung (KT/SEK), Dienststellen – rechts eintragen. Oben steht eine Anleitung für eine KI. Liegt auch im Ordner.",
       ),
     );
@@ -1878,6 +2015,12 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     notruf: (b) => teilSeite(b, "notruf"),
     ktsek: (b) => teilSeite(b, "ktsek"),
     namen: namenSeite,
+    hangar: hangarSeite,
+    einfki: einfKi,
+    einfdateien: einfDateien,
+    einftasten: einfTastenPilot,
+    einfstanddispo: (b) => einfStand(b, "dispo"),
+    einfstandpilot: (b) => einfStand(b, "pilot"),
     karten,
     programm,
   };
@@ -1896,9 +2039,11 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   let geladen = false;
   return {
     zeilen,
+    fehlt,
     laden() {
       if (geladen) return;
       geladen = true;
+      hoerenNeu();
       beobachten();
       void dateienLaden();
       void kiLaden();

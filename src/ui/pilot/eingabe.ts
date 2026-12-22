@@ -3,7 +3,8 @@
  * Flugsimulator vorne ist) und Joystick-Tasten (Gamepad-Schnittstelle des Fensters).
  */
 import { inTauri } from "../../platform";
-import { joystickPads } from "../joystick";
+import { JOY, joystickPads } from "../joystick";
+import { menueOffen, schreibtGerade } from "../tastenSperre";
 import { openDialog } from "../dialog";
 import { el, esc, toast } from "../dom";
 import { AKTIONEN, belegung, belegungSpeichern, HALTEN as NUR_FUNK, STATUS_HALTEN, kuerzelAus, kuerzelName, standardBelegung, tastenName, type Belegung, type PilotAktion } from "./tasten";
@@ -43,15 +44,16 @@ function allesLoslassen(quelle?: string): void {
 // ------------------------------------------------------------------ Tasten im Fenster
 
 function onKey(ev: KeyboardEvent): void {
-  if (!ausloesen || lernt) return;
-  if (ev.repeat) {
+  if (!ausloesen || lernt || menueOffen()) return;
+  if (ev.repeat && !schreibtGerade(ev.target)) {
     // gehaltene Sprechtaste: Wiederholungen nicht weitergeben (Leertaste würde sonst Knöpfe drücken)
     const b0 = belegung();
     if ((Object.keys(b0.taste) as PilotAktion[]).some((k) => b0.taste[k] === ev.code && HALTEN.includes(k))) ev.preventDefault();
     return;
   }
-  const t = ev.target as HTMLElement | null;
-  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+  if (ev.repeat) return;
+  // in Feldern gehört die Tastatur dem Schreiben; Joystick-Tasten wirken weiter
+  if (!ev.code.startsWith(JOY) && (schreibtGerade(ev.target) || (ev.target as HTMLElement | null)?.tagName === "SELECT")) return;
   if (document.querySelector(".dlg-overlay")) return;
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const b = belegung();
@@ -98,7 +100,7 @@ async function globalAnmelden(): Promise<void> {
       if (!k) continue;
       try {
         await gs.register(k, (ev) => {
-          if (lernt) return;
+          if (lernt || (ev.state === "Pressed" && menueOffen())) return;
           if (HALTEN.includes(a)) halten(a, "global", ev.state === "Pressed");
           else if (ev.state === "Pressed") ausloesen?.(a);
         });
@@ -127,7 +129,7 @@ function joyAbfragen(): void {
       const k = `${p.id}#${i}`;
       const war = gedrueckt.get(k) ?? false;
       gedrueckt.set(k, btn.pressed);
-      if (btn.pressed === war || lernt || !ausloesen) return;
+      if (btn.pressed === war || lernt || !ausloesen || (btn.pressed && menueOffen())) return;
       const a = (Object.keys(b.joy) as PilotAktion[]).find((x) => b.joy[x]?.geraet === p.id && b.joy[x]?.taste === i);
       if (!a) return;
       if (HALTEN.includes(a)) halten(a, `joy:${k}`, btn.pressed);

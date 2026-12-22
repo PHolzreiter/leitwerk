@@ -1275,7 +1275,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
           <span class="ez-nr">{{ezNr}}</span>
         </div>
         <div class="ez-leiste">
-          <sc-for list="{{ezPunkte}}" as="p" hint-placeholder-count="9"><button class="{{p.cls}}" title="{{p.title}}" aria-label="{{p.title}}" onClick="{{p.go}}"><i></i><span>{{p.kurz}}</span></button></sc-for>
+          <sc-for list="{{ezPunkte}}" as="p" hint-placeholder-count="9"><button class="{{p.cls}}" title="{{p.title}}" aria-label="{{p.title}}" aria-disabled="{{p.zu}}" onClick="{{p.go}}"><i></i><span>{{p.kurz}}</span></button></sc-for>
         </div>
         <div class="ez-inhalt">
           <div class="ez-teil">{{ezTeil}}</div>
@@ -1283,6 +1283,9 @@ select.l-select.dd-auf{border-color:#3B8BFF}
           <sc-for list="{{ezText}}" as="t" hint-placeholder-count="2"><p class="ez-text">{{t.t}}</p></sc-for>
           <sc-if value="{{ezHatBild}}" hint-placeholder-val="{{false}}">
             <figure class="ez-bild"><img src="{{ezBild}}" alt="{{ezBildText}}"><figcaption>{{ezBildText}}</figcaption></figure>
+          </sc-if>
+          <sc-if value="{{ezHatPunkte}}" hint-placeholder-val="{{false}}">
+            <ol class="ez-punkte"><sc-for list="{{ezKarten}}" as="k" hint-placeholder-count="3"><li><i aria-hidden="true">{{k.n}}</i><div><b>{{k.t}}</b><span>{{k.d}}</span></div></li></sc-for></ol>
           </sc-if>
           <sc-if value="{{ezSubDa}}" hint-placeholder-val="{{false}}">
             <button class="l-back ez-subzurueck" onClick="{{ezSubZurueck}}"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>Zurück zu „{{ezTitel}}“</button>
@@ -1297,9 +1300,11 @@ select.l-select.dd-auf{border-color:#3B8BFF}
         </div>
         <div class="ez-fuss">
           <button class="l-link ez-beenden" onClick="{{ezBeenden}}">Einführung beenden</button>
+          <sc-if value="{{ezFehlt}}" hint-placeholder-val="{{false}}"><span class="{{ezFehltCls}}" role="status">{{ezFehltText}}</span></sc-if>
           <span class="ez-fknoepfe">
+            <sc-if value="{{ezTrotzdemDa}}" hint-placeholder-val="{{false}}"><button class="l-link ez-trotzdem" onClick="{{ezTrotzdem}}">{{ezTrotzdemText}}</button></sc-if>
             <sc-if value="{{ezHatZurueck}}" hint-placeholder-val="{{false}}"><button class="l-ghost" onClick="{{ezZurueck}}">Zurück</button></sc-if>
-            <button class="l-btn ez-weiter" onClick="{{ezWeiter}}">{{ezWeiterText}}</button>
+            <button class="{{ezWeiterCls}}" aria-disabled="{{ezWeiterZu}}" onClick="{{ezWeiter}}">{{ezWeiterText}}</button>
           </span>
         </div>
       </div>

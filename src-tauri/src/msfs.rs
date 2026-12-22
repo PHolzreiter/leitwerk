@@ -720,10 +720,11 @@ pub fn msfs_props_ordner(community: Option<String>) -> Vec<String> {
     l
 }
 
-/// Seite im Browser öffnen – nur Download-Seiten auf flightsim.to (Fahrzeuge für MSFS)
+/// Seite im Browser öffnen – nur Download-Seiten auf flightsim.to (Fahrzeuge für MSFS) und die Schlüssel-Seite für Gemini
 #[tauri::command]
 pub fn link_oeffnen(url: String) -> Result<(), String> {
-    if !url.starts_with("https://flightsim.to/") || url.contains(['"', ' ', '&', '|', '^', '<', '>']) {
+    let erlaubt = url.starts_with("https://flightsim.to/") || url == "https://aistudio.google.com/apikey";
+    if !erlaubt || url.contains(['"', ' ', '&', '|', '^', '<', '>']) {
         return Err("Diese Adresse öffnet LeitWerk nicht".into());
     }
     #[cfg(target_os = "windows")]

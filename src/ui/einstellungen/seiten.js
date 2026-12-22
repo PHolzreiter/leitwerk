@@ -321,27 +321,24 @@ export class SeitenBasis {
     const imp = [B('Import & Export', [{ l: 'CSV importieren …', imp: true }, 'Exportieren …'], 'CSV-Dateien · Vorlage und Beispiel liegen in Dokumente/LeitWerk')];
     const daten = [
       { id: 'platz', label: 'Mein Platz', scope: 'Nur für diesen Rechner · gilt sofort', pages: [
-        { id: 'einrichten', label: 'Einrichten', info: 'Schritt für Schritt: hören, sprechen, Probeanruf', kw: 'einrichten erste schritte assistent hilfe kopfhörer headset lautsprecher mikrofon test probeanruf sprechtaste neu anfänger', note: 'Neu hier? Geh diese Schritte einmal von oben nach unten durch – danach hörst du die Anrufer und sie hören dich.', rows: [
-          I('So weit bist du', '2 von 6 Schritten', 'Geh die Schritte von oben nach unten durch. Dauert etwa 5 Minuten.', gelb),
-          H('Schritt 1 · Hören'),
-          S('Wie hörst und sprichst du?', 'auArt', ['Headset (Kopfhörer mit Mikrofon)', 'Lautsprecher und Mikrofon', 'Telefon und Funk auf getrennten Geräten'], 'Headset (Kopfhörer mit Mikrofon)', 'Ein Headset ist am besten'),
+        { id: 'einrichten', label: 'Einrichten', info: 'Schritt für Schritt: hören, sprechen, KI', kw: 'einrichten erste schritte assistent hilfe kopfhörer headset lautsprecher mikrofon test probeanruf sprechtaste neu anfänger', note: 'Neu hier? Geh diese Schritte einmal von oben nach unten durch – danach hörst du die Anrufer und sie hören dich.', rows: [
+          I('So weit bist du', '2 von 3 Schritten', 'Geh die Schritte von oben nach unten durch. Dauert etwa 5 Minuten.', gelb),
+          H('Schritt 1 · Hören und Sprechen'),
           L('Kopfhörer bzw. Lautsprecher', 'sdev', ['Wie das System', 'Headset'], 'Wie das System', 'Hier kommen die Anrufer, der Funk und die Töne heraus'),
           B('Probeton', [{ l: '▶ Abspielen', ok: '▶ Klingeln, dann eine Stimme' }, { l: 'Ich habe beides gehört', ok: '✓ Gemerkt' }], 'Zuerst klingelt es, dann spricht eine Stimme', { chip: '✓ erledigt', dot: ok }),
-          H('Schritt 2 · Sprechen statt tippen'),
-          T('Mit der Stimme sprechen', 'eingabe', true, 'Du sprichst mit Anrufern und Fahrzeugen'),
+          T('Mit der Stimme sprechen', 'eingabe', true, 'Empfohlen: an. Du sprichst mit Anrufern und Fahrzeugen'),
           B('Spracherkennung', [{ l: 'Laden (460 MB)', ok: 'wird geladen …' }], 'Damit LeitWerk versteht, was du sagst', { chip: '✓ erledigt', dot: ok }),
-          H('Schritt 3 · Mikrofon'),
           L('Mikrofon', 'mic', ['Wie das System', 'Headset-Mikrofon'], 'Wie das System'),
           B('Mikrofon testen', [{ l: 'Testen – 4 Sekunden sprechen', ok: 'Erkannt: „Wo genau ist der Notfallort?“' }], 'Danach steht da, was verstanden wurde', { chip: 'noch nicht getestet', dot: gelb }),
-          H('Schritt 4 · Sprechtasten'),
+          H('Schritt 2 · Sprechtasten'),
           K('Sprechtaste fürs Telefon (gedrückt halten)', 'kSprech', 'F9'),
           K('Sprechtaste für den Funk (gedrückt halten)', 'kFunk', 'F10'),
           B('Ausprobieren', [{ l: 'Jetzt eine Sprechtaste drücken', ok: '✓ Telefon-Sprechtaste erkannt' }], '', { chip: 'noch nicht probiert', dot: gelb }),
-          H('Schritt 5 · Wer spielt die Anrufer?'),
+          H('Schritt 3 · Wer spielt die Anrufer?'),
           S('Anrufer-KI', 'kimodus', ['Gemini (Cloud)', 'Lokal (Ollama)'], 'Lokal (Ollama)'),
           B('Einrichten', [{ l: 'Lokale KI …', sub: 'modelle' }], '', { chip: 'noch nicht bereit', dot: gelb }),
-          H('Schritt 6 · Probeanruf'),
-          B('Probeanruf', [{ l: 'Starten', ok: 'Es klingelt …' }], 'Es klingelt, ein Anrufer spricht, dann antwortest du', { chip: 'noch nicht gemacht', dot: gelb })
+          H('Zum Ausprobieren'),
+          B('Probeanruf', [{ l: 'Starten', ok: 'Es klingelt …' }], 'Es klingelt, ein Anrufer spricht, dann antwortest du', { chip: 'freiwillig', dot: grau })
         ]},
         { id: 'statistik', label: 'Meine Statistik', info: 'Spielzeit, Einsätze', kw: 'statistik spielzeit stunden gespielt disponiert geflogen einsätze notfälle kt sek überstellungen anonym senden', rows: [
           H('Spielzeit'),
@@ -497,6 +494,11 @@ export class SeitenBasis {
           T('Status-Tasten am Funkgerät der H145', 'pcarls', true, 'Ziffer kurz drücken: Status nach 1 s, roter Hörer bricht ab'),
           T('App „LeitWerk“ im Tablet der H145', 'ptabletapp', false, 'Eigenes Symbol auf dem Startbildschirm des Tablets – vor dem Start von MSFS einschalten')
         ]},
+        { id: 'hangar', label: 'Mein Hangar', info: 'Hubschrauber und Cockpit-Teile', kw: 'hangar hubschrauber heli h145 ec135 efb tablet plugin msfs x-plane xplane carls tetra mfd installieren einbauen cockpit simconnect', note: 'LeitWerk sucht deine Hubschrauber und zeigt zu jedem, was es dafür gibt und was noch fehlt.', rows: [
+          I('Mein Hangar', 'nur im Programm', 'Hubschrauber erkennen und Cockpit-Teile einbauen', grau)
+        ]},
+        // Seiten, die nur in der Einführung vorkommen (Zeilen aus zeilen.ts)
+        ...['einfki', 'einfdateien', 'einftasten', 'einfstanddispo', 'einfstandpilot'].map(id => ({ id, sub: true, einf: true, parent: 'einrichten', label: 'Einführung', info: '', kw: '', rows: [] })),
         { id: 'bedienung', label: 'Bedienung', info: 'Tastenkürzel, Anordnung', kw: 'tastatur shortcut hotkey taste fenster layout anordnung debug einführung', rows: [
           H('Tastenkürzel'),
           K('Anruf annehmen', 'k1', 'F1'),
@@ -756,8 +758,8 @@ export class SeitenBasis {
     const treffer = [];
     if (q) {
       const pfad = p => p.glabel + ' › ' + (p.sub ? (all.find(x => x.id === p.parent) || {}).label + ' › ' : '') + p.label;
-      all.forEach(p => { if (norm(p.label + ' ' + p.info + ' ' + (p.kw || '')).includes(q)) treffer.push({ label: p.label, hint: p.info, wo: p.glabel, p, rk: null }); });
-      all.forEach(p => p.rows.forEach((r, idx) => {
+      all.filter(p => !p.einf).forEach(p => { if (norm(p.label + ' ' + p.info + ' ' + (p.kw || '')).includes(q)) treffer.push({ label: p.label, hint: p.info, wo: p.glabel, p, rk: null }); });
+      all.filter(p => !p.einf).forEach(p => p.rows.forEach((r, idx) => {
         if (r.t === 'head') return;
         if (r.t === 'table') { r.rows.forEach(z => { if (norm(z.join(' ')).includes(q)) treffer.push({ label: z[0], hint: z.slice(1).join(' · '), wo: pfad(p), p, rk: p.id + ':' + idx, tq: z[0] }); }); return; }
         if (r.label && norm(r.label + ' ' + (r.hint || '') + ' ' + (r.chip || '')).includes(q)) treffer.push({ label: r.label, hint: r.hint || '', wo: pfad(p), p, rk: p.id + ':' + (r.key || idx) });

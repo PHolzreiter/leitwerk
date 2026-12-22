@@ -170,13 +170,44 @@ function abgleichen(alt: E, neu: E): void {
   wertSetzen(alt);
 }
 
+/**
+ * Schreibt man gerade in ein Feld und davor kommt oder geht ein Knoten (z. B. ein Hinweistext), würde das Feld sonst
+ * ersetzt: Der Fokus ist weg und die nächsten Buchstaben lösen Tasten im Spiel aus. Deshalb die Reihen so ausrichten,
+ * dass der alte Knoten mit dem Feld auf dem neuen Knoten mit demselben Feld liegt.
+ */
+function fokusAusrichten(alt: Node, neu: Node, eigene: K[], neue: K[]): void {
+  const feld = document.activeElement as E | null;
+  if (!feld?.__lw || !/^(INPUT|TEXTAREA)$/.test(feld.tagName) || !alt.contains(feld)) return;
+  const kenn = (x: Element) => [x.tagName, x.getAttribute("type"), (x as E).__a?.placeholder, (x as E).__a?.["aria-label"], (x as E).__a?.class?.split(" ")[0]].join("|");
+  const k = kenn(feld);
+  const io = eigene.findIndex((n) => n.contains(feld));
+  if (io < 0) return;
+  const hat = (n: Node) => n.nodeType === 1 && [n as Element, ...Array.from((n as Element).querySelectorAll(feld.tagName))].some((x) => kenn(x) === k);
+  // gibt es mehrere gleiche Felder, ist die Zuordnung nicht eindeutig: dann wie bisher
+  const kand = neue.map((n, i) => (gleich(eigene[io], n) && hat(n) ? i : -1)).filter((i) => i >= 0);
+  if (kand.length !== 1 || kand[0] === io) return;
+  const ziel = kand[0];
+  if (ziel < io) for (const weg of eigene.splice(ziel, io - ziel)) weg.parentNode?.removeChild(weg);
+  else {
+    const dazu = neue.slice(io, ziel);
+    for (const n of dazu) {
+      neu.removeChild(n);
+      alt.insertBefore(n, eigene[io + dazu.indexOf(n)] ?? null);
+      eigene.splice(io + dazu.indexOf(n), 0, n);
+      einhaengen(n);
+    }
+  }
+}
+
 function kinder(alt: Node, neu: Node): void {
   const eigene = Array.from(alt.childNodes).filter((n) => (n as K).__lw) as K[];
   const neue = Array.from(neu.childNodes) as K[];
+  fokusAusrichten(alt, neu, eigene, neue);
   let i = 0;
   for (; i < neue.length; i++) {
     const n = neue[i];
     const a = eigene[i];
+    if (a === n) continue;
     if (a && gleich(a, n)) {
       if (n.nodeType === 3) {
         if (a.nodeValue !== n.nodeValue) a.nodeValue = n.nodeValue;

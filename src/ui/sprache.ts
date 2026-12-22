@@ -5,6 +5,7 @@
  */
 import { protokoll } from "../protokoll";
 import { JOY, joyName } from "./joystick";
+import { tasteGesperrt } from "./tastenSperre";
 import { funkTextGlaetten, zahlenAlsZiffern } from "../sim/funkErkennung";
 import { invoke, Channel } from "@tauri-apps/api/core";
 import { inTauri } from "../platform";
@@ -1359,7 +1360,7 @@ window.addEventListener(
   "keydown",
   (ev) => {
     const p = sprachPrefs();
-    if (tastenBelegung.aktiv || !p.eingabe || ev.code !== p.taste) return;
+    if (tastenBelegung.aktiv || !p.eingabe || ev.code !== p.taste || tasteGesperrt(ev.code)) return;
     ev.preventDefault();
     if (ev.repeat || tasteUnten) return;
     tasteUnten = true;

@@ -2,6 +2,7 @@ mod spielstaende;
 mod beta;
 mod addresses;
 mod gtn;
+mod hangar;
 mod handy;
 mod hpg;
 mod msfs;
@@ -723,6 +724,7 @@ pub fn run() {
             hpg::hpg_tablet_stand,
             einrichtung::efb_app,
             einrichtung::flugzeug_lesen,
+            hangar::hangar_suchen,
             app_version
         ])
         .build(kontext)

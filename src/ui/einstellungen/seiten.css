@@ -226,3 +226,43 @@
 .ei-sname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ei-ztab{grid-template-columns:minmax(120px,1.6fr) minmax(110px,170px) minmax(120px,1.6fr) minmax(0,130px)}
 .ei-frage{grid-template-columns:minmax(0,1fr) minmax(120px,230px) minmax(140px,280px)}
+/* Mein Hangar (1.0.4): je Simulator die Grundlage und eine Karte je Hubschrauber */
+.hg{display:flex;flex-direction:column;gap:14px;padding:8px 0}
+.hg-kopf{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.hg-summe{font-size:17px;font-weight:600;color:#F5F7FA}
+.hg-gut{color:#4CC38A}
+.hg-offen{color:#FFC72C}
+.hg-text,.hg-khin,.hg-teil p{margin:2px 0 0;font-size:13px;line-height:1.45;color:#9AA3B5}
+.hg-kn{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.hg-alles{padding:9px 16px;font-size:14px}
+.hg-sim{display:flex;flex-direction:column;gap:10px}
+.hg-weg{opacity:.7}
+.hg-simk{display:flex;align-items:baseline;gap:12px;font-size:15px;color:#F5F7FA;padding-bottom:6px;border-bottom:1px solid #23262F}
+.hg-pfad{flex:1;min-width:0;font-size:12px;color:#6B7385;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hg-verbz{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px}
+.hg-verb{color:#9AA3B5}
+.hg-verb.hg-gut{color:#4CC38A}
+.hg-karte{border:1px solid #2A2F3A;border-radius:12px;background:#1A1D24;overflow:hidden}
+.hg-kk{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px}
+.hg-kk b{display:block;font-size:15px;font-weight:600;color:#F5F7FA}
+.hg-kk span{font-size:12px;color:#9AA3B5}
+.hg-kk .hg-stand{font-weight:600;white-space:nowrap}
+.hg-kk .hg-stand.hg-gut{color:#4CC38A}
+.hg-kk .hg-stand.hg-offen{color:#FFC72C}
+.hg-teil{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 14px;border-top:1px solid #23262F;font-size:14px}
+.hg-teil > i{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:700;background:#2A2F3A;color:#9AA3B5}
+.hg-teil b{font-weight:500;color:#F5F7FA}
+.hg-teil em{font-style:normal;font-size:12px;color:#9AA3B5;margin-left:4px}
+.hg-teil p{overflow-wrap:anywhere}
+.hg-ok > i{background:rgba(76,195,138,.16);color:#4CC38A}.hg-ok em{color:#4CC38A}
+.hg-fehlt > i,.hg-update > i{background:rgba(255,199,44,.16);color:#FFC72C}.hg-fehlt em,.hg-update em{color:#FFC72C}
+.hg-fehler > i{background:rgba(229,72,77,.18);color:#FF8A8D}.hg-fehler em{color:#FF8A8D}
+.hg-neustart > i{background:rgba(59,139,255,.18);color:#6AA6FF}.hg-neustart em{color:#6AA6FF}
+.hg-prim{background:#3B8BFF;border-color:#3B8BFF;color:#111216;font-weight:600}
+.hg-karte > .hg-khin{padding:10px 14px;margin:0;border-top:1px solid #23262F}
+.hg-khin .l-link{font-size:13px}
+.hg-mehr{display:flex;flex-direction:column;gap:3px;font-size:13px;color:#9AA3B5}
+.hg-mehr b{font-weight:600;color:#C9D0DC}
+@media (max-width:760px){.hg-teil{grid-template-columns:22px minmax(0,1fr)}.hg-teil .hg-kn{grid-column:2;justify-content:flex-start}}
+.hg-meld{margin-top:4px;font-size:13px;color:#4CC38A}
+.hg-meld.hg-rot{color:#FF8A8D}

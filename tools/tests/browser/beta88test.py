@@ -3,12 +3,13 @@
 # Pilot: eigenes Fenster beim ersten Klick auf „Als Pilot beitreten“. Zuerst die Einstellungen (echte Zeilen aus
 # Einstellungen › Einrichten / Pilot), dann das Spiel mit Bildern. Weiter / Zurück / Einführung beenden; Esc schließt.
 # Wieder ansehen: Einstellungen › Mein Platz › Bedienung › Einführung. Startseite zeigt die installierte Version.
+# Seit 1.0.4-beta ist „Weiter“ gesperrt, bis ein Schritt fertig ist (prüft beta89test) – hier gilt alles als eingerichtet.
 # Aufruf: python3 beta88test.py <arbeitsordner> <web-build>
 import os, re, subprocess, sys, time
 from playwright.sync_api import sync_playwright
 DIST = sys.argv[2]
 HIER = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.abspath(os.path.join(HIER, "..", "..", ".."))
-srv = subprocess.Popen([sys.executable, "-m", "http.server", "8988", "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = subprocess.Popen([sys.executable, "-m", "http.server", "8996", "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1); fails = 0; logs = []
 def check(ok, w):
     global fails
@@ -38,8 +39,8 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(); A = b.new_page(viewport={"width": 1500, "height": 950})
         A.on("pageerror", lambda e: logs.append(f"PAGEERROR {e}"))
-        A.add_init_script("if (!sessionStorage.getItem('b88')) { sessionStorage.setItem('b88', '1'); localStorage.setItem('leitwerk.persoenlich', JSON.stringify({thema: 'dunkel', einfuehrung: true, statistikHinweis: true})); }")
-        A.goto("http://localhost:8988/?debug&seed=8988&einf"); A.wait_for_timeout(2500)
+        A.add_init_script("if (!sessionStorage.getItem('b88')) { sessionStorage.setItem('b88', '1'); localStorage.setItem('lw.einrichten', JSON.stringify({hoeren: '', mikro: '', tasten: true, tastenPilot: true})); localStorage.setItem('leitwerk.persoenlich', JSON.stringify({thema: 'dunkel', einfuehrung: true, statistikHinweis: true})); }")
+        A.goto("http://localhost:8996/?debug&seed=8988&einf"); A.wait_for_timeout(2500)
         A.evaluate("() => window.__lw.hauptmenue.zeigen(undefined, { splash: false })"); A.wait_for_timeout(1500)
         check(A.evaluate(ZUSTAND) is None, "Einführung nicht schon beim Öffnen des Menüs")
 
@@ -47,36 +48,35 @@ try:
         A.locator("button.l-nav").nth(0).click(); A.wait_for_timeout(1200)
         z = A.evaluate(ZUSTAND)
         print("   ", z and {k: z[k] for k in ("kopf", "titel", "bild", "weiter")})
-        check(z and "disponent" in z["kopf"].lower() and "1 von 12" in z["kopf"], "„Spiel starten“ öffnet die Einführung für Disponenten (12 Schritte)")
+        check(z and "disponent" in z["kopf"].lower() and "1 von 10" in z["kopf"], "„Spiel starten“ öffnet die Einführung für Disponenten (10 Schritte)")
         check(z and z["bildOk"], "Willkommen-Bild wird geladen")
         check(z and z["weiter"].startswith("Los"), "erster Knopf heißt „Los geht’s“")
 
         # 2) Einrichten-Schritte zeigen die echten Einstellungszeilen
         gesehen = []
-        for n in range(1, 7):
+        for n in range(1, 5):
             A.click(".ez-weiter"); A.wait_for_timeout(900)
-            z = A.evaluate(ZUSTAND); gesehen.append((z["titel"], z["zeilen"][:3]))
+            z = A.evaluate(ZUSTAND); gesehen.append((z["titel"], z["zeilen"]))
             check(len(z["zeilen"]) > 0, f"Schritt {n + 1} „{z['titel']}“ hat Einstellungszeilen ({z['zeilen'][:4]})")
         alle = " ".join(" ".join(x[1]) for x in gesehen)
         check("Probeton" in alle and "Anrufer-KI" in alle, "Hören (Probeton) und Anrufer-KI sind dabei")
         ki = dict(gesehen).get("Wer spielt die Anrufer?", [])
-        check("Einrichten" in ki and not any("Schlüssel" in r for r in ki), f"lokale KI: Zeile zum Einrichten der lokalen KI, keine Gemini-Zeilen ({ki})")
+        check(any("Lokale KI" in r for r in ki) and not any("Google" in r for r in ki), f"lokale KI: Zeile zum Einrichten der lokalen KI, keine Gemini-Zeilen ({ki})")
         # KI auf Gemini → Schlüssel-Zeilen erscheinen im selben Schritt
-        A.click(".ez-zurueck, .ez-fuss button:has-text('Zurück')"); A.wait_for_timeout(900)
+        A.click(".ez-fuss button:has-text('Zurück')"); A.wait_for_timeout(900)
+        A.click(".ez-zeilen .l-srow:has-text('Anrufer-KI') button:has-text('Gemini')"); A.wait_for_timeout(1500)
         z = A.evaluate(ZUSTAND)
-        if "Anrufer" in z["titel"]:
-            A.click(".ez-zeilen .l-srow:has-text('Anrufer-KI') button:has-text('Gemini')"); A.wait_for_timeout(1500)
-            z = A.evaluate(ZUSTAND)
-            check(any("Schlüssel" in r for r in z["zeilen"]), f"Gemini gewählt: Schlüssel holen/einfügen direkt im Schritt ({z['zeilen']})")
-        else:
-            check(False, f"Zurück führt zum KI-Schritt ({z['titel']})")
+        check(any("Schlüssel" in r for r in z["zeilen"]) and any("Lokale KI" in r for r in z["zeilen"]), f"Gemini gewählt: Schlüssel holen/einfügen und lokaler Rückfall direkt im Schritt ({z['zeilen']})")
+        A.click(".ez-zeilen .l-srow:has-text('Anrufer-KI') button:has-text('Lokal')"); A.wait_for_timeout(800)
 
-        # 3) Erklärseiten: Bilder laden, letzter Knopf schließt
-        A.locator(".ez-leiste button").nth(7).click(); A.wait_for_timeout(900)
-        for n in range(8, 13):
-            z = A.evaluate(ZUSTAND); A.wait_for_timeout(300); z = A.evaluate(ZUSTAND)
+        # 3) Erklärseiten: Bilder laden, am Ende die Übersicht, letzter Knopf schließt
+        A.locator(".ez-leiste button").nth(5).click(); A.wait_for_timeout(900)
+        for n in range(6, 10):
+            A.wait_for_timeout(300); z = A.evaluate(ZUSTAND)
             check(z["bild"] and z["bildOk"], f"Schritt {n} „{z['titel']}“: Bild {z['bild']} geladen")
-            if n < 12: A.click(".ez-weiter"); A.wait_for_timeout(700)
+            A.click(".ez-weiter"); A.wait_for_timeout(700)
+        z = A.evaluate(ZUSTAND)
+        check("Hören" in z["zeilen"] and "Eigene Dateien" in z["zeilen"], f"Übersicht am Ende ({z['zeilen']})")
         check(z["weiter"].startswith("Fertig"), f"letzter Schritt: „{z['weiter']}“")
         A.click(".ez-weiter"); A.wait_for_timeout(800)
         check(A.evaluate(ZUSTAND) is None and A.evaluate(PERS).get("einfDispo") is True, "Fertig schließt und merkt „Disponent gesehen“")
@@ -88,11 +88,11 @@ try:
         # 5) Pilot: eigene Einführung, Esc schließt und merkt
         A.locator("button.l-nav").nth(2).click(); A.wait_for_timeout(1200)
         z = A.evaluate(ZUSTAND)
-        check(z and "pilot" in z["kopf"].lower() and "1 von 10" in z["kopf"], f"„Als Pilot beitreten“ öffnet die Piloten-Einführung ({z and z['kopf']})")
-        A.locator(".ez-leiste button").nth(4).click(); A.wait_for_timeout(1000)
-        z = A.evaluate(ZUSTAND)
-        check("Flugsimulator" in z["titel"] and len(z["zeilen"]) >= 2, f"Pilot: Flugsimulator-Schritt mit Zeilen ({z['zeilen'][:4]})")
+        check(z and "pilot" in z["kopf"].lower() and "1 von 9" in z["kopf"], f"„Als Pilot beitreten“ öffnet die Piloten-Einführung ({z and z['kopf']})")
         A.locator(".ez-leiste button").nth(3).click(); A.wait_for_timeout(1000)
+        z = A.evaluate(ZUSTAND)
+        check(z["titel"] == "Mein Hangar" and len(z["zeilen"]) >= 1, f"Pilot: Hangar-Schritt ({z['zeilen'][:4]})")
+        A.locator(".ez-leiste button").nth(2).click(); A.wait_for_timeout(1000)
         z = A.evaluate(ZUSTAND)
         check(any("Sprechtaste" in r for r in z["zeilen"]), f"Pilot: Tasten-Schritt mit Sprechtaste ({z['zeilen'][-3:]})")
         A.keyboard.press("Escape"); A.wait_for_timeout(800)
@@ -125,7 +125,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(); A = b.new_page(viewport={"width": 1500, "height": 950})
         A.add_init_script("localStorage.setItem('leitwerk.persoenlich', JSON.stringify({einfuehrung: true, statistikHinweis: true}))")
-        A.goto("http://localhost:8988/?debug&seed=8988"); A.wait_for_timeout(2500)
+        A.goto("http://localhost:8996/?debug&seed=8988"); A.wait_for_timeout(2500)
         A.evaluate("() => window.__lw.hauptmenue.zeigen(undefined, { splash: false })"); A.wait_for_timeout(1200)
         A.locator("button.l-nav").nth(0).click(); A.wait_for_timeout(1000)
         check(A.evaluate(ZUSTAND) is None, "Tests ohne ?einf: keine Einführung")

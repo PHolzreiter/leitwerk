@@ -108,3 +108,30 @@
                         </sc-if>
                       </div>
                     </sc-if>
+                    <sc-if value="{{r.isHangar}}" hint-placeholder-val="{{false}}">
+                      <div class="hg">
+                        <div class="hg-kopf">
+                          <div><div class="{{r.summeCls}}">{{r.summe}}</div><div class="hg-text">{{r.summeText}}</div><sc-if value="{{r.meldung}}"><div class="{{r.meldCls}}">{{r.meldung}}</div></sc-if></div>
+                          <div class="hg-kn"><button class="l-ghost sm" onClick="{{r.neu}}">Neu suchen</button><sc-if value="{{r.allesDa}}"><button class="l-btn hg-alles" onClick="{{r.alles}}">Alles einrichten</button></sc-if></div>
+                        </div>
+                        <sc-for list="{{r.sims}}" as="s">
+                          <section class="{{s.cls}}">
+                            <div class="hg-simk"><b>{{s.titel}}</b><span class="hg-pfad">{{s.pfad}}</span><sc-if value="{{s.ordnerDa}}"><button class="l-ghost sm" onClick="{{s.ordner}}">Community-Ordner wählen …</button></sc-if></div>
+                            <sc-if value="{{s.da}}">
+                              <div class="hg-verbz"><span class="{{s.verbCls}}">Verbindung: {{s.verbindung}}</span><button class="l-ghost sm" onClick="{{s.pruefen}}">Verbindung prüfen</button></div>
+                              <sc-for list="{{s.karten}}" as="k">
+                                <div class="{{k.cls}}">
+                                  <div class="hg-kk"><div><b>{{k.titel}}</b><span>{{k.unter}}</span></div><div class="hg-kn"><span class="{{k.standCls}}">{{k.stand}}</span><sc-if value="{{k.alleDa}}"><button class="l-ghost sm" onClick="{{k.alle}}">Alle einbauen</button></sc-if></div></div>
+                                  <sc-for list="{{k.teile}}" as="t">
+                                    <div class="{{t.cls}}"><i aria-hidden="true">{{t.zeichen}}</i><div><b>{{t.titel}}</b> <em>{{t.wort}}</em><p>{{t.text}}</p><sc-if value="{{t.hinw}}"><p class="hg-hinw">{{t.hinw}}</p></sc-if></div><div class="hg-kn"><sc-for list="{{t.knoepfe}}" as="b"><button class="{{b.cls}}" onClick="{{b.klick}}">{{b.t}}</button></sc-for></div></div>
+                                  </sc-for>
+                                  <sc-if value="{{k.hinweis}}"><p class="hg-khin">{{k.hinweis}} <sc-if value="{{k.wunschDa}}"><button class="l-link" onClick="{{k.wunsch}}">Cockpit-Teile wünschen …</button></sc-if></p></sc-if>
+                                </div>
+                              </sc-for>
+                              <sc-if value="{{s.mehrDa}}"><div class="hg-mehr"><b>Dafür hat LeitWerk eigene Cockpit-Teile</b><sc-for list="{{s.mehr}}" as="m"><span>{{m.m}}</span></sc-for></div></sc-if>
+                            </sc-if>
+                          </section>
+                        </sc-for>
+                        <p class="hg-khin">Dein Hubschrauber fehlt? <button class="l-link" onClick="{{r.wunsch}}">Hubschrauber wünschen …</button></p>
+                      </div>
+                    </sc-if>

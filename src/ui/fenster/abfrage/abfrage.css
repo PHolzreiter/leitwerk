@@ -259,6 +259,8 @@
 :where(.k-Abfrage) .opts.lang{max-height:300px;overflow:auto;scrollbar-width:thin}
 /* „.ap button{color:inherit}“ ist spezifischer als die Regeln oben – Schrift im grünen Abheben-Knopf wie im Entwurf */
 :where(.k-Abfrage) .kn.kl-ab{color:#0B1A12}
+/* „.kn“ (all:unset) ist gleich stark wie „.kl-ab“ – ohne diese Regel fehlt je nach Reihenfolge das Grün */
+:where(.k-Abfrage) .kl.klingelt .kn.kl-ab,:where(.k-Abfrage) .kl.klingelt .kn.kl-ab:hover{background:var(--ok);border-color:var(--ok)}
 :root:not([data-theme="dunkel"]) :where(.k-Abfrage) .kn.kl-ab{color:#fff}
 :where(.k-Abfrage) .kl.gehalten .kn.kl-ab,:where(.k-Abfrage) .kl.gehalten.fremd .kn.kl-ab{color:var(--text)}
 :where(.k-Abfrage) .vcode.sa,:where(.k-Abfrage) .vcode.s9,:where(.k-Abfrage) .vcode.s2,:where(.k-Abfrage) .vcode.s3,:where(.k-Abfrage) .vcode.s4,:where(.k-Abfrage) .vcode.s5{color:#111216}

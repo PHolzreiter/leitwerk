@@ -65,7 +65,7 @@ export function einrichtungBeobachten(f: () => void): () => void {
   hoerer.add(f);
   return () => hoerer.delete(f);
 }
-function melden(): void {
+export function melden(): void {
   for (const f of hoerer) {
     try {
       f();
@@ -74,6 +74,8 @@ function melden(): void {
     }
   }
 }
+
+export const einrichtungStand = (): { geprueft: boolean; laeuft: boolean } => ({ geprueft: st.geprueft, laeuft: st.laeuft || ec135.laeuft });
 
 const fehlerText = (e: unknown) => String((e as Error)?.message ?? e);
 

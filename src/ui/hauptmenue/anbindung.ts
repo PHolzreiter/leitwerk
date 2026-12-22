@@ -18,8 +18,8 @@ import type { ZeilenQuelle } from "./vertrag";
 import { zusatzBauen } from "../einstellungen/zusatz";
 import { mp } from "../../net/mehrspieler";
 import { pers, setzePers } from "../ws/persoenlich";
-import { anrufKiModus } from "../../abfrage/liveKi";
-import { einfSchritte, type EinfArt } from "../einfuehrung/schritte";
+import { hoerenNeu } from "../einrichtenStand";
+import { einfSchritte, einfSprung, type EinfArt } from "../einfuehrung/schritte";
 
 export interface Rahmen {
   neuZeichnen(): void;
@@ -36,7 +36,7 @@ export function anbindungBauen(r: Rahmen) {
   // Seiten mit echten Daten (zeilen.ts) – wird nachgeladen, damit das Menü sofort steht
   let zeilen: ZeilenQuelle | undefined;
   let feldWert: ((k: string, v: unknown) => void) | undefined;
-  let zq: { laden(): void; beenden(): void } | undefined;
+  let zq: ReturnType<typeof import("./zeilen").zeilenQuelle> | undefined;
   return {
     ablauf,
     einst,
@@ -53,7 +53,11 @@ export function anbindungBauen(r: Rahmen) {
       gesehen: (art: EinfArt) => !!(art === "pilot" ? pers().einfPilot : pers().einfDispo),
       merken: (art: EinfArt, gesehen = true) => setzePers(art === "pilot" ? { einfPilot: gesehen } : { einfDispo: gesehen }),
       bild: (datei: string) => `/einfuehrung/${datei}`,
-      kiModus: () => anrufKiModus(),
+      /** was im Schritt noch fehlt (null = fertig, „Weiter“ ist frei) */
+      fehlt: (art: EinfArt, schritt: string) => zq?.fehlt(art, schritt) ?? null,
+      /** Einführung wird geöffnet: „Ich habe beides gehört“ wieder anbieten */
+      neu: () => hoerenNeu(),
+      sprung: einfSprung,
     },
     bilder: {
       "21x9-morgen": b21m, "21x9-mittag": b21t, "21x9-abend": b21a, "21x9-nacht": b21n,

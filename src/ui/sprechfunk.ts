@@ -15,6 +15,7 @@ import { sim, SPRECHGRUPPEN, type Sprechgruppe } from "../sim/engine";
 import { toast } from "./dom";
 import { FUNK_RATE, FunkKodierer, funkDekodieren, funkVerstaerken } from "./funkCodec";
 import { istPilot } from "./pilot/modus";
+import { tasteGesperrt } from "./tastenSperre";
 import { tonBeginn, tonEinsatzRein, tonEnde, tonStatusDruck, tonStatusGesendet } from "./funkToene";
 import { aufnahmeIds, aufnahmeLaeuftJetzt, kanalFuer, aufnahmeSperre, funkHaken, funkHoerHaken, funkTonHaken, sprachPrefs, sprachStatus, sprachTest, sprechTasteAnFunk, tastenBelegung, verstummen } from "./sprache";
 import { aufnahmeSichern, protokoll } from "../protokoll";
@@ -805,7 +806,7 @@ window.addEventListener(
   (ev) => {
     if (istPilot() || tastenBelegung.aktiv) return;
     const gr = tastenGruppe(ev.code);
-    if (gr === false) return;
+    if (gr === false || tasteGesperrt(ev.code)) return;
     ev.preventDefault();
     if (ev.repeat || tasteUnten) return;
     // eigene Taste einer Gruppe, die es gerade nicht gibt (kein Großeinsatz): nichts tun

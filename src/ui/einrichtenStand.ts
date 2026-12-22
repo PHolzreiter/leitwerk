@@ -13,6 +13,8 @@ interface Stand {
   mikro?: string;
   /** Sprechtaste ausprobiert */
   tasten?: boolean;
+  /** Sprechtaste des Piloten ausprobiert */
+  tastenPilot?: boolean;
   /** Probeanruf gemacht */
   probe?: boolean;
 }
@@ -43,6 +45,20 @@ export function hoerenOk(): boolean {
   return s.hoeren !== undefined && s.hoeren === sprachPrefs().geraetStimmen;
 }
 
+/**
+ * „Ich habe beides gehört“ verschwindet nach dem Klick und kommt erst wieder, wenn man die Einführung bzw. das Menü
+ * neu öffnet oder ein anderes Gerät wählt (Paul 22.12.2026).
+ */
+let bestaetigt: string | null = null;
+export const hoerenBestaetigt = (): boolean => bestaetigt !== null && bestaetigt === sprachPrefs().geraetStimmen;
+export function hoerenBestaetigen(): void {
+  bestaetigt = sprachPrefs().geraetStimmen;
+  einrichtenSetzen({ hoeren: bestaetigt });
+}
+export function hoerenNeu(): void {
+  bestaetigt = null;
+}
+
 /** Mikrofon-Test mit dem jetzigen Mikrofon geklappt? */
 export function mikroOk(): boolean {
   const s = lesen();
@@ -50,4 +66,5 @@ export function mikroOk(): boolean {
 }
 
 export const tastenOk = (): boolean => !!lesen().tasten;
+export const tastenPilotOk = (): boolean => !!lesen().tastenPilot;
 export const probeOk = (): boolean => !!lesen().probe;

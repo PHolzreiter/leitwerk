@@ -213,10 +213,21 @@ export class Komponente {
     if (!E || E.gesehen(art) || (this.state || {}).ez) return;
     // automatische Tests: nur mit ?einf (sonst stünde das Fenster vor jedem Menü-Klick)
     if (navigator.webdriver && !/[?&]einf\b/.test(location.search)) return;
-    this.setState({ ez: art, ezI: 0, ezSub: null });
+    this.einfOeffnen(art);
   }
   einfOeffnen(art) {
-    this.setState({ ez: art, ezI: 0, ezSub: null });
+    const E = this.app.einfuehrung;
+    if (E && E.neu) E.neu();
+    if (E && E.sprung) E.sprung.f = id => { const i = E.schritte((this.state || {}).ez || art).findIndex(x => x.id === id); if (i >= 0) this.einfGehe(i); };
+    // alte Rückmeldungen (Chips) nicht in die neue Einführung mitnehmen
+    const leer = {}; Object.keys(this.state || {}).forEach(k => { if (k.startsWith('ok_')) leer[k] = undefined; });
+    this.setState({ ...leer, ez: art, ezI: 0, ezSub: null, ezOhne: {} });
+  }
+  /** Was im Schritt noch fehlt; null = fertig, nur ein Tipp oder bewusst übersprungen */
+  einfSperre(liste, k) {
+    const st = this.state || {};
+    const f = this.app.einfuehrung.fehlt(st.ez, liste[k].id);
+    return f && !f.nurTipp && !(st.ezOhne || {})[liste[k].id] ? f : null;
   }
   einfZu() {
     const st = this.state || {};
@@ -268,12 +279,22 @@ export class Komponente {
     rows = rows.map((r, k) => ({ ...r, i: Math.min(k, 14), rowCls: r.rowCls ? r.rowCls.replace(/ first\b/g, '') + (k === 0 ? ' first' : '') : r.rowCls }));
     const einr = liste.filter(x => x.teil === 'einrichten').length;
     const letzter = i === liste.length - 1;
+    const fehlt = E.fehlt(st.ez, s.id);
+    const sperre = this.einfSperre(liste, i);
+    // bis wohin man in der Leiste springen darf: zum ersten Schritt, der noch nicht fertig ist
+    let bis = liste.findIndex((x, k) => this.einfSperre(liste, k));
+    if (bis < 0) bis = liste.length - 1;
     return {
       ezOffen: true,
+      ezFehlt: !!fehlt && (!!sperre || !!fehlt.nurTipp), ezFehltText: fehlt ? fehlt.t : '', ezFehltCls: 'ez-fehlt' + (sperre ? '' : ' ez-tipp'),
+      ezTrotzdemDa: !!(sperre && sperre.trotzdem), ezTrotzdemText: sperre ? sperre.trotzdem || '' : '',
+      ezTrotzdem: () => { this.setState({ ezOhne: { ...((this.state || {}).ezOhne || {}), [s.id]: true } }); this.einfGehe(i + 1); },
+      ezWeiterCls: 'l-btn ez-weiter' + (sperre ? ' ez-zu' : ''), ezWeiterZu: sperre ? 'true' : 'false',
+      ezHatPunkte: !!s.punkte && !st.ezSub, ezKarten: (s.punkte || []).map((x, k) => ({ ...x, n: k + 1 })),
       ezKopf: st.ez === 'pilot' ? 'Einführung · Pilot' : 'Einführung · Disponent',
       ezNr: 'Schritt ' + (i + 1) + ' von ' + liste.length,
       ezTeil: s.teil === 'einrichten' ? (i === 0 ? '' : 'Einrichten · ' + i + ' von ' + (einr - 1)) : 'So funktioniert LeitWerk',
-      ezPunkte: liste.map((x, k) => ({ kurz: x.kurz, title: (k + 1) + '. ' + x.titel, cls: 'ez-punkt' + (k === i ? ' ez-an' : k < i ? ' ez-fertig' : '') + (x.teil === 'spiel' ? ' ez-sp' : ''), go: () => this.einfGehe(k) })),
+      ezPunkte: liste.map((x, k) => ({ kurz: x.kurz, title: (k + 1) + '. ' + x.titel, cls: 'ez-punkt' + (k === i ? ' ez-an' : k < i ? (this.einfSperre(liste, k) ? ' ez-offen' : ' ez-fertig') : '') + (x.teil === 'spiel' ? ' ez-sp' : '') + (k > bis && k > i ? ' ez-zu' : ''), zu: k > bis && k > i ? 'true' : 'false', go: () => { if (k <= bis || k <= i) this.einfGehe(k); } })),
       ezTitel: s.titel,
       ezText: s.text.map(t => ({ t })),
       ezHatBild: !!s.bild && !st.ezSub, ezBild: s.bild ? E.bild(s.bild) : '', ezBildText: s.bildText || '',
@@ -281,7 +302,7 @@ export class Komponente {
       ezHatRows: rows.length > 0, ezRows: rows, ezRowsCls: 'ez-rows ' + ((st.ezW || 0) % 2 ? 'l-swapA' : 'l-swapB'),
       ezHatWo: !!s.wo, ezWo: s.wo || '',
       ezHatZurueck: i > 0, ezZurueck: () => this.einfGehe(i - 1),
-      ezWeiter: () => letzter ? this.einfZu() : this.einfGehe(i + 1),
+      ezWeiter: () => { if (sperre) return; if (letzter) this.einfZu(); else this.einfGehe(i + 1); },
       ezWeiterText: letzter ? (st.ez === 'pilot' ? 'Fertig – guten Flug' : 'Fertig – los geht’s') : i === 0 ? 'Los geht’s' : 'Weiter',
       ezBeenden: () => this.einfZu(),
     };
