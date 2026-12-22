@@ -1,6 +1,6 @@
 ### npm install
 
-added 52 packages, and audited 53 packages in 6s
+added 52 packages, and audited 53 packages in 8s
 
 9 packages are looking for funding
   run `npm fund` for details
@@ -13,7 +13,7 @@ found 0 vulnerabilities
 
 [36mvite v6.4.6 [32mbuilding for production...[36m[39m
 transforming...
-[32m✓[39m 341 modules transformed.
+[32m✓[39m 344 modules transformed.
 rendering chunks...
 [33m[plugin vite:reporter] 
 (!) /home/runner/work/leitwerk/leitwerk/node_modules/@tauri-apps/plugin-dialog/dist-js/index.js is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/ui/mithelfen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/flugsim.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/flugsim.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/src/net/spielstandOrdner.ts, /home/runner/work/leitwerk/leitwerk/src/platform.ts, dynamic import will not move module into another chunk.
@@ -49,7 +49,7 @@ rendering chunks...
 (!) /home/runner/work/leitwerk/leitwerk/src/ui/panels/telefon.ts is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/ui/fenster/einsatzmaske/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ktView.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/src/main.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/abfrage/daten.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/abfrage/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/telefon/index.ts, dynamic import will not move module into another chunk.
 [39m
 computing gzip size...
-[2mdist/[22m[32mindex.html                                  [39m[1m[2m    1.09 kB[22m[1m[22m[2m │ gzip:     0.56 kB[22m
+[2mdist/[22m[32mindex.html                                  [39m[1m[2m    1.09 kB[22m[1m[22m[2m │ gzip:     0.55 kB[22m
 [2mdist/[22m[2massets/[22m[32mfunk_over-51cEWi2b.wav               [39m[1m[2m   16.56 kB[22m[1m[22m
 [2mdist/[22m[2massets/[22m[32mfunk_start-DfuaaOpC.wav              [39m[1m[2m   23.49 kB[22m[1m[22m
 [2mdist/[22m[2massets/[22m[32mInter-Regular-DKYVkXqZ.woff          [39m[1m[2m   35.99 kB[22m[1m[22m
@@ -80,21 +80,21 @@ computing gzip size...
 [2mdist/[22m[2massets/[22m[32mbg-32x9-abend-DLJpcJQK.jpg           [39m[1m[2m1,159.39 kB[22m[1m[22m
 [2mdist/[22m[2massets/[22m[32meinsatzstellen-BKMVXWRH.csv          [39m[1m[2m2,885.41 kB[22m[1m[22m
 [2mdist/[22m[2massets/[22m[35mindex-CM7jFnLC.css                   [39m[1m[2m  481.21 kB[22m[1m[22m[2m │ gzip:    76.10 kB[22m
-[2mdist/[22m[2massets/[22m[36mdist-js-DLY9JAqD.js                  [39m[1m[2m    0.54 kB[22m[1m[22m[2m │ gzip:     0.26 kB[22m
-[2mdist/[22m[2massets/[22m[36mwebviewWindow-Be21cs0f.js            [39m[1m[2m    1.78 kB[22m[1m[22m[2m │ gzip:     0.80 kB[22m
-[2mdist/[22m[2massets/[22m[36mfussleiste-VZmSpIpQ.js               [39m[1m[2m    2.37 kB[22m[1m[22m[2m │ gzip:     1.19 kB[22m
-[2mdist/[22m[2massets/[22m[36mwebview-DLV6ApC8.js                  [39m[1m[2m    3.34 kB[22m[1m[22m[2m │ gzip:     1.14 kB[22m
-[2mdist/[22m[2massets/[22m[36mpath-x_jEwnVG.js                     [39m[1m[2m    3.76 kB[22m[1m[22m[2m │ gzip:     0.92 kB[22m
-[2mdist/[22m[2massets/[22m[36mwindow-X3vURf_m.js                   [39m[1m[2m   14.37 kB[22m[1m[22m[2m │ gzip:     3.57 kB[22m
-[2mdist/[22m[2massets/[22m[36mmithelfen-CJ4M2oE8.js                [39m[1m[2m   21.36 kB[22m[1m[22m[2m │ gzip:     8.43 kB[22m
-[2mdist/[22m[2massets/[22m[36mzeilen-B_4nXtvt.js                   [39m[1m[2m   92.68 kB[22m[1m[22m[2m │ gzip:    32.43 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-PaSyO807.js                    [39m[1m[33m6,968.88 kB[39m[22m[2m │ gzip: 1,943.27 kB[22m
+[2mdist/[22m[2massets/[22m[36mdist-js-MFZ5kOKy.js                  [39m[1m[2m    0.54 kB[22m[1m[22m[2m │ gzip:     0.26 kB[22m
+[2mdist/[22m[2massets/[22m[36mwebviewWindow-DAj5TXPD.js            [39m[1m[2m    1.78 kB[22m[1m[22m[2m │ gzip:     0.80 kB[22m
+[2mdist/[22m[2massets/[22m[36mfussleiste-Cv9_Fgye.js               [39m[1m[2m    2.37 kB[22m[1m[22m[2m │ gzip:     1.19 kB[22m
+[2mdist/[22m[2massets/[22m[36mwebview-DjHyjgrj.js                  [39m[1m[2m    3.34 kB[22m[1m[22m[2m │ gzip:     1.14 kB[22m
+[2mdist/[22m[2massets/[22m[36mpath-wyhgILAV.js                     [39m[1m[2m    3.76 kB[22m[1m[22m[2m │ gzip:     0.91 kB[22m
+[2mdist/[22m[2massets/[22m[36mwindow-9H45GzhF.js                   [39m[1m[2m   14.37 kB[22m[1m[22m[2m │ gzip:     3.57 kB[22m
+[2mdist/[22m[2massets/[22m[36mmithelfen-DIstoOIJ.js                [39m[1m[2m   21.36 kB[22m[1m[22m[2m │ gzip:     8.43 kB[22m
+[2mdist/[22m[2massets/[22m[36mzeilen-wPf66T3r.js                   [39m[1m[2m   95.00 kB[22m[1m[22m[2m │ gzip:    33.44 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-Bv73mDrp.js                    [39m[1m[33m7,047.03 kB[39m[22m[2m │ gzip: 1,967.82 kB[22m
 [33m
 (!) Some chunks are larger than 2000 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
-[32m✓ built in 5.91s[39m
+[32m✓ built in 8.27s[39m
 ### npx tauri icon app-icon.png
         Appx Creating StoreLogo.png
         Appx Creating Square30x30Logo.png
@@ -201,7 +201,7 @@ Kleinversion in src-tauri/icons/Square30x30Logo.png
   [1m[94m|[0m            [1m[33m^^^^^^^^[0m
 
 [1m[33mwarning[0m: `leitwerk` (lib) generated 7 warnings (run `cargo fix --lib -p leitwerk` to apply 2 suggestions)
-[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 20.26s
+[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 10.79s
 ### cmake -S tools/xplane-plugin -B xpbau -DCMAKE_BUILD_TYPE=Release
 -- The CXX compiler identification is GNU 13.3.0
 -- Detecting CXX compiler ABI info
@@ -213,7 +213,7 @@ Kleinversion in src-tauri/icons/Square30x30Logo.png
 -- Performing Test CMAKE_HAVE_LIBC_PTHREAD
 -- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
 -- Found Threads: TRUE
--- Configuring done (2.8s)
+-- Configuring done (0.4s)
 -- Generating done (0.0s)
 -- Build files have been written to: /home/runner/work/leitwerk/leitwerk/xpbau
 ### cmake --build xpbau -j4
