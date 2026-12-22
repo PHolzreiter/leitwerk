@@ -848,6 +848,13 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     ];
   }
 
+  /** Töne in der Einführung: Lautstärke, Ton je Ereignis, eigene Töne hinter „Mehr …“ */
+  const einfToene = (b: Bausteine): Zeile[] => [
+    b.R("Lautstärke aller Töne", "tlaut", 0, 100, 5, 80, (v) => `${v} %`),
+    ...toene(b),
+    b.B("Eigene Töne", [{ l: "Hochladen …", sub: "toene" }], "Eigene Klingeltöne und kurze Töne (MP3, WAV) hochladen und danach oben auswählen"),
+  ];
+
   const einfTastenPilot = (b: Bausteine): Zeile[] => (sprachPrefs().eingabe ? [tastenZeile(b, true)] : [b.I("Ausprobieren", "nicht nötig", "Die Spracheingabe ist aus – du schreibst deine Funksprüche", GRAU)]);
 
   /** Was im Schritt noch fehlt (Text für die Fußzeile der Einführung); null = fertig */
@@ -2018,6 +2025,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     hangar: hangarSeite,
     einfki: einfKi,
     einfdateien: einfDateien,
+    einftoene: einfToene,
     einftasten: einfTastenPilot,
     einfstanddispo: (b) => einfStand(b, "dispo"),
     einfstandpilot: (b) => einfStand(b, "pilot"),

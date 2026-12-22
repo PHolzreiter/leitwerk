@@ -48,13 +48,13 @@ try:
         A.locator("button.l-nav").nth(0).click(); A.wait_for_timeout(1200)
         z = A.evaluate(ZUSTAND)
         print("   ", z and {k: z[k] for k in ("kopf", "titel", "bild", "weiter")})
-        check(z and "disponent" in z["kopf"].lower() and "1 von 10" in z["kopf"], "„Spiel starten“ öffnet die Einführung für Disponenten (10 Schritte)")
+        check(z and "disponent" in z["kopf"].lower() and "1 von 11" in z["kopf"], "„Spiel starten“ öffnet die Einführung für Disponenten (11 Schritte)")
         check(z and z["bildOk"], "Willkommen-Bild wird geladen")
         check(z and z["weiter"].startswith("Los"), "erster Knopf heißt „Los geht’s“")
 
         # 2) Einrichten-Schritte zeigen die echten Einstellungszeilen
         gesehen = []
-        for n in range(1, 5):
+        for n in range(1, 6):
             A.click(".ez-weiter"); A.wait_for_timeout(900)
             z = A.evaluate(ZUSTAND); gesehen.append((z["titel"], z["zeilen"]))
             check(len(z["zeilen"]) > 0, f"Schritt {n + 1} „{z['titel']}“ hat Einstellungszeilen ({z['zeilen'][:4]})")
@@ -70,8 +70,8 @@ try:
         A.click(".ez-zeilen .l-srow:has-text('Anrufer-KI') button:has-text('Lokal')"); A.wait_for_timeout(800)
 
         # 3) Erklärseiten: Bilder laden, am Ende die Übersicht, letzter Knopf schließt
-        A.locator(".ez-leiste button").nth(5).click(); A.wait_for_timeout(900)
-        for n in range(6, 10):
+        A.locator(".ez-leiste button").nth(6).click(); A.wait_for_timeout(900)
+        for n in range(7, 11):
             A.wait_for_timeout(300); z = A.evaluate(ZUSTAND)
             check(z["bild"] and z["bildOk"], f"Schritt {n} „{z['titel']}“: Bild {z['bild']} geladen")
             A.click(".ez-weiter"); A.wait_for_timeout(700)
@@ -88,11 +88,11 @@ try:
         # 5) Pilot: eigene Einführung, Esc schließt und merkt
         A.locator("button.l-nav").nth(2).click(); A.wait_for_timeout(1200)
         z = A.evaluate(ZUSTAND)
-        check(z and "pilot" in z["kopf"].lower() and "1 von 9" in z["kopf"], f"„Als Pilot beitreten“ öffnet die Piloten-Einführung ({z and z['kopf']})")
-        A.locator(".ez-leiste button").nth(3).click(); A.wait_for_timeout(1000)
+        check(z and "pilot" in z["kopf"].lower() and "1 von 10" in z["kopf"], f"„Als Pilot beitreten“ öffnet die Piloten-Einführung ({z and z['kopf']})")
+        A.locator(".ez-leiste button").nth(4).click(); A.wait_for_timeout(1000)
         z = A.evaluate(ZUSTAND)
         check(z["titel"] == "Mein Hangar" and len(z["zeilen"]) >= 1, f"Pilot: Hangar-Schritt ({z['zeilen'][:4]})")
-        A.locator(".ez-leiste button").nth(2).click(); A.wait_for_timeout(1000)
+        A.locator(".ez-leiste button").nth(3).click(); A.wait_for_timeout(1000)
         z = A.evaluate(ZUSTAND)
         check(any("Sprechtaste" in r for r in z["zeilen"]), f"Pilot: Tasten-Schritt mit Sprechtaste ({z['zeilen'][-3:]})")
         A.keyboard.press("Escape"); A.wait_for_timeout(800)

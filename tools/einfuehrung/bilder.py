@@ -111,10 +111,6 @@ def leitstelle(b):
     A.wait_for_timeout(3500)
     speichern(A.screenshot(), "dispo-ueberblick.webp")
 
-    # Einsatzmaske mit Fahrzeugen
-    maske = A.get_by_role("region", name="RD-Übersicht", exact=True).first
-    speichern(maske.screenshot(), "dispo-einsatz.webp", 1100)
-
     # Funk: auf „Text“ gestellt, mit den Nummern aus schritte.ts
     funk = A.get_by_role("region", name="Funk", exact=True).first
     A.locator(".steuer button:visible", has_text="Text").first.click()
@@ -155,7 +151,69 @@ def leitstelle(b):
     w.paste(rechts, (links.width + 2 * rand, rand))
     puffer = BytesIO(); w.save(puffer, "PNG")
     speichern(puffer.getvalue(), "dispo-notruf.webp", 1100)
+    alarmieren(A)
     A.close()
+
+
+def alarmieren(A):
+    """Fahrzeuge alarmieren: links Einsatz + Fahrzeugliste (vor dem Alarm), rechts die Karte danach – ein breites Bild"""
+    A.set_viewport_size({"width": 1600, "height": 1130})
+    A.evaluate("""async () => { const s = window.__lw.sim; s.pause && s.pause(); let e;
+      for (let i = 0; i < 60; i++) { e = await s.generiere('kritisch'); if (e.anruf && e.anruf.status === 'klingelt' && /-(6|9|10|19|28)[DE]/.test(e.wahr.code)) break; e.zustand = 'abgeschlossen'; }
+      s.anrufAnnehmen(e.id); s.anrufBeenden(e.id); window.__e = e.id;
+      // Einsatzort in die Nähe einer Wache legen, damit die Anfahrt auf der Karte gut zu sehen ist
+      const w = Object.values(s.state.fahrzeuge).find((f) => f.kategorie === 'NEF' && f.phase === 'frei' && /^57/.test(f.funkrufname)); e.wahr.lat = w.lat + 0.022; e.wahr.lon = w.lon + 0.03;
+      s.aktualisiere(e.id, { adresse: { lat: e.wahr.lat, lon: e.wahr.lon, label: 'Testgasse 6, Testort' }, code: e.wahr.code }); window.__lw.sel.waehle('einsatz', e.id); }""")
+    A.wait_for_timeout(4000)
+    maske = A.get_by_role("region", name="RD-Übersicht", exact=True).first
+    # Der Inhalt liegt nicht im Fensterrahmen, sondern darüber: auf der ganzen Seite suchen
+    knopf = A.locator("button:visible", has_text=re.compile("alarmieren$")).first
+    A.evaluate("() => document.querySelector(`.ez[data-id='${window.__e}']`).setAttribute('data-nr', 'a1')")
+    # Fahrzeugzeile: vom Text hinauf bis zur vollen Breite
+    A.evaluate("""(m) => { const t = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n, r;
+      while ((n = t.nextNode())) { r = n.parentElement.getBoundingClientRect(); if (/^Frei auf/.test(n.textContent.trim()) && r.width && r.x > m.x && r.x < m.x + m.width) break; }
+      let x = n.parentElement; while (x.getBoundingClientRect().width < 400) x = x.parentElement; x.setAttribute('data-nr', 'a2'); x.nextElementSibling.setAttribute('data-nr', 'a2n');
+      for (const b of document.querySelectorAll('button')) if (/^(Zusammenlegen|Einsatz schließen|Vormerken)$/.test(b.textContent.trim())) b.style.visibility = 'hidden'; }""", maske.bounding_box())
+    knopf.evaluate("(b) => b.setAttribute('data-nr', 'a3')")
+    nummern(A, [("[data-nr='a1']", 1, 1), ("[data-nr='a2n']", 2, 1), ("[data-nr='a3']", 3, 1)])
+    A.wait_for_timeout(200)
+    foto = Image.open(BytesIO(A.screenshot())).convert("RGB")
+    kasten = lambda n: A.locator(f"[data-nr='{n}']").first.bounding_box()
+    m, z1, z2, k = maske.bounding_box(), kasten("a1"), kasten("a2"), kasten("a3")
+    aus = lambda x, y, b, h: foto.crop((round(x), round(y), round(x + b), round(y + h)))
+    liste = aus(z1["x"] - 14, z1["y"] - 34, z1["width"] + 28, z1["height"] + 34)
+    liste = liste.resize((round(m["width"]), round(liste.height * m["width"] / liste.width)), Image.LANCZOS)
+    zeilen = aus(m["x"], z2["y"] - 36, m["width"], 36 + 5 * z2["height"])
+    alarm = aus(m["x"], k["y"] - 14, m["width"], k["height"] + 26)
+    nummern(A, [])
+    knopf.click()
+    A.evaluate("() => { const s = window.__lw.sim; s.start(); s.setTempo(10); }")
+    A.wait_for_timeout(int(os.environ.get("FAHRT", "14000")))
+    A.evaluate("() => { const s = window.__lw.sim; s.setTempo(1); s.pause && s.pause(); }")
+    auf = A.get_by_role("button", name="Auf Karte")
+    if auf.count():
+        auf.first.click()
+    A.wait_for_timeout(3500)
+    # weiter weg, damit Fahrzeuge und Einsatzort zusammen zu sehen sind
+    for _ in range(int(os.environ.get("ZOOM", "3"))):
+        A.locator(".maplibregl-canvas:visible").first.press("-")
+        A.wait_for_timeout(500)
+    A.wait_for_timeout(1500)
+    nummern(A, [(".km.pinm.maplibregl-marker[data-id='" + A.evaluate("() => window.__e") + "']", 4)])
+    A.evaluate("() => document.activeElement && document.activeElement.blur()")
+    karte = A.get_by_role("region", name="Karte", exact=True).first.bounding_box()
+    if os.environ.get("AUS"):
+        A.screenshot(path=os.environ["AUS"])
+    rand, luft = 24, 14
+    hoehe = liste.height + zeilen.height + alarm.height + 2 * luft
+    rechts = Image.open(BytesIO(A.screenshot(clip={"x": karte["x"], "y": karte["y"] + 204, "width": karte["width"], "height": min(hoehe, karte["height"] - 204)}))).convert("RGB")
+    w = Image.new("RGB", (liste.width + rechts.width + 3 * rand, hoehe + 2 * rand), "#0b0d11")
+    y = rand
+    for teil in (liste, zeilen, alarm):
+        w.paste(teil, (rand, y)); y += teil.height + luft
+    w.paste(rechts, (liste.width + 2 * rand, rand + (hoehe - rechts.height) // 2))
+    puffer = BytesIO(); w.save(puffer, "PNG")
+    speichern(puffer.getvalue(), "dispo-alarm.webp", 1100)
 
 
 PILOT = "async () => { " + WARTE + r"""

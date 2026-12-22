@@ -75,6 +75,12 @@ try:
             z = A.evaluate(Z); check(z["zu"] and "Mikrofon" in z["fehlt"], f"dann fehlt das Mikrofon ({z['fehlt']})")
             druck(A, "Testen – 4 Sekunden", 6000)
             check(not A.evaluate(Z)["zu"], "Mikrofon erkannt → „Weiter“ frei")
+            z = weiter(A); zt = A.locator(".ez-fenster .l-srow:has-text('Notruf klingelt')")
+            check(z["titel"] == "Klingeln und Alarmtöne" and not z["zu"] and A.locator(".ez-fenster select").count() == 7, "Töne: sieben Ereignisse wählbar, nicht gesperrt"); bild(A, "dispo-toene")
+            alt = zt.locator("select").input_value(); neu = [o for o in zt.locator("option").all_inner_texts() if o != alt and "aus" not in o][0]
+            zt.locator("select").select_option(neu); A.wait_for_timeout(400); zt.locator("button[aria-label='Probehören']").click(); A.wait_for_timeout(400)
+            check(zt.locator("select").input_value() == neu and A.evaluate("() => window.__lw.hauptmenue.offen()"), f"Ton umgestellt und probegehört ({alt} → {neu})")
+            weiter(A); A.click(".ez-fuss button:has-text('Zurück')"); A.wait_for_timeout(500); check(zt.locator("select").input_value() == neu, "Ton bleibt gemerkt")
             z = weiter(A); check(z["titel"] == "Sprechtasten" and z["zu"], "Sprechtasten: gesperrt, bis eine erkannt ist")
             vor = A.evaluate("() => window.__auf")
             A.keyboard.down("F9"); A.wait_for_timeout(700); A.keyboard.up("F9"); A.keyboard.down("F4"); A.wait_for_timeout(700); A.keyboard.up("F4"); A.wait_for_timeout(300)
@@ -91,6 +97,9 @@ try:
             for n in range(5):
                 z = weiter(A); A.wait_for_timeout(300); bild(A, f"dispo-{n + 6}")
                 if z["titel"] in ("Einen Notruf annehmen", "Mit den Fahrzeugen funken"): check("Oder schreiben" in z["text"], f"„{z['titel']}“: sprechen oder schreiben erklärt")
+                if z["titel"] == "Fahrzeuge alarmieren":
+                    r = A.evaluate("() => { const i = document.querySelector('.ez-bild img'); return [i.naturalWidth, i.naturalHeight, document.querySelectorAll('.ez-punkte li').length]; }")
+                    check(r[0] > 1.8 * r[1] > 0 and r[2] == 4, f"Alarmieren: breites Bild mit vier Nummern ({r})")
             check(z["titel"].startswith("Fertig") and "Probeton gehört" in z["text"] and "Eigene Dateien" in z["text"], "Übersicht am Ende")
             check("probeanruf" not in " ".join(A.locator(".ez-leiste").all_inner_texts()).lower(), "kein Probeanruf mehr")
             druck(A, "Ansehen", 500); check(A.evaluate(Z)["titel"] == "Hören und Sprechen", "Übersicht: Ansehen springt zum Schritt")
@@ -101,7 +110,7 @@ try:
             # Stimme aus: Mikrofon und Tasten nicht nötig
             A.evaluate("() => localStorage.removeItem('lw.einrichten')"); A.click(".ez-fenster .l-srow:has-text('Mit der Stimme sprechen') .l-tog"); A.wait_for_timeout(500)
             druck(A, "Ich habe beides gehört"); check(not A.evaluate(Z)["zu"], "Stimme aus: kein Mikrofontest nötig")
-            check(not weiter(A)["zu"], "Stimme aus: keine Sprechtaste nötig")
+            weiter(A); check(not weiter(A)["zu"], "Stimme aus: keine Sprechtaste nötig")
             A.context.close()
 
         # ---------------- 2) Pilot mit Hangar (Programm nachgestellt)
@@ -110,7 +119,8 @@ try:
             A.evaluate("() => localStorage.setItem('lw.einrichten', JSON.stringify({ hoeren: window.__lw.funkTest.sprachPrefs().geraetStimmen, mikro: window.__lw.funkTest.sprachPrefs().mikro, tastenPilot: true }))")
             A.locator("button.l-nav").nth(2).click(); A.wait_for_timeout(900)
             z = weiter(A); check(z["zu"] and "Spracherkennung" in z["fehlt"], f"Pilot, im Programm: Spracherkennung muss geladen sein ({z['fehlt']})")
-            A.click(".ez-fenster .l-srow:has-text('Mit der Stimme sprechen') .l-tog"); A.wait_for_timeout(500); weiter(A)
+            A.click(".ez-fenster .l-srow:has-text('Mit der Stimme sprechen') .l-tog"); A.wait_for_timeout(500)
+            z = weiter(A); check(z["titel"] == "Dein Alarmton" and A.locator(".ez-fenster select").count() == 2 and "Hinzufügen" in z["text"], "Pilot: Alarmton wählbar, eigener Ton möglich"); bild(A, "pilot-toene"); weiter(A)
             z = weiter(A); A.wait_for_timeout(1500); z = A.evaluate(Z)
             check(z["titel"] == "Mein Hangar" and all(x in z["text"] for x in ("Airbus H145", "Testhubschrauber", "EC135 V5")), "Hangar erkennt drei Hubschrauber")
             karte = lambda n: A.locator(f".hg-karte:has(.hg-kk b:text-is('{n}'))").inner_text()
@@ -127,7 +137,7 @@ try:
             check(z["titel"].startswith("Fertig") and "alles eingebaut" in z["text"], "Pilot: Übersicht mit Hangar")
             A.click(".ez-weiter"); A.wait_for_timeout(500)
             # Anrufer-KI im Programm: lokales Modell empfohlen, nicht Pflicht
-            A.evaluate("() => window.__lw.setzePers({ einfDispo: false })"); A.locator("button.l-nav").nth(0).click(); A.wait_for_timeout(900); weiter(A); weiter(A); z = weiter(A); A.wait_for_timeout(600); z = A.evaluate(Z)
+            A.evaluate("() => window.__lw.setzePers({ einfDispo: false })"); A.locator("button.l-nav").nth(0).click(); A.wait_for_timeout(900); weiter(A); weiter(A); weiter(A); z = weiter(A); A.wait_for_timeout(600); z = A.evaluate(Z)
             check(z["zu"] and z["trotzdem"] == "Ohne lokale KI weiter", f"lokale KI: Hinweis, aber keine Pflicht ({z['fehlt']})"); bild(A, "dispo-ki-lokal")
             A.click(".ez-trotzdem"); A.wait_for_timeout(500); check(A.evaluate(Z)["titel"] == "Eigene Dateien", "ohne lokale KI weiter")
             A.context.close()

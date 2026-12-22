@@ -498,7 +498,7 @@ export class SeitenBasis {
           I('Mein Hangar', 'nur im Programm', 'Hubschrauber erkennen und Cockpit-Teile einbauen', grau)
         ]},
         // Seiten, die nur in der Einführung vorkommen (Zeilen aus zeilen.ts)
-        ...['einfki', 'einfdateien', 'einftasten', 'einfstanddispo', 'einfstandpilot'].map(id => ({ id, sub: true, einf: true, parent: 'einrichten', label: 'Einführung', info: '', kw: '', rows: [] })),
+        ...['einfki', 'einfdateien', 'einftoene', 'einftasten', 'einfstanddispo', 'einfstandpilot'].map(id => ({ id, sub: true, einf: true, parent: 'einrichten', label: 'Einführung', info: '', kw: '', rows: [] })),
         { id: 'bedienung', label: 'Bedienung', info: 'Tastenkürzel, Anordnung', kw: 'tastatur shortcut hotkey taste fenster layout anordnung debug einführung', rows: [
           H('Tastenkürzel'),
           K('Anruf annehmen', 'k1', 'F1'),
