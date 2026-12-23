@@ -7,7 +7,7 @@
  * window.LWMonitor.bauen(optionen) → { el, setzen(daten), ekg(kurven), uhr(text), zu() }
  *   optionen: ton {pumpe, drucker} = Adressen der Geräusche · laut() = Faktor 0–1 · bilder = höchste Bildrate ·
  *             druck = Bildpunkte je mm auf dem Ausdruck · eben = Element, über das sich der Ausdruck legt (sonst die Seite)
- *   daten:    { id (Zustand), pid (Patient), w (Messwerte aus patientWerte.ts), wer, datum, uhr }
+ *   daten:    { id (Zustand), pid (Patient), w (Messwerte aus patientWerte.ts), wer, datum, uhr, ausw (Systemauswertung auf den Ausdruck?) }
  *   kurven:   { id, fs, ii, lead {I…V6}, qrs [s], meta } – ii und lead als Int16 (µV) in Base64
  */
 (function () {
@@ -371,9 +371,9 @@
       T("RUHE-EKG  12 Kanal", x0, 9, 1, 4.4); T(D.wer + "   ·   " + uhrEl.textContent, x0, 15);
       zeilen = [["Herzfrequenz", D.w.still ? "–" : (m.hr || D.w.hf) + " /min"], ["PQ-Intervall", ms(m.pr)], ["QRS-Dauer", ms(m.qrs)], ["QT / QTc", m.qt ? Math.round(m.qt) + " / " + Math.round(m.qtc) + " ms" : "–"], ["Achse QRS", m.ax == null ? "–" : Math.round(m.ax) + "°"]];
       for (j = 0; j < zeilen.length; j++) { T(zeilen[j][0], x0, 21 + j * 4.6, 1); T(zeilen[j][1], x0 + 31, 21 + j * 4.6); }
-      T("Systemauswertung", 92, 9, 1);
-      for (j = 0; j < m.device.length && j < 5; j++) T(m.device[j], 92, 14.6 + j * 5, /\*\*\*/.test(m.device[j]));
-      T("Unbestätigter Befund", 92, 40, 0, 2.7);
+      if (D.ausw) T("Systemauswertung", 92, 9, 1);
+      for (j = 0; D.ausw && j < m.device.length && j < 5; j++) T(m.device[j], 92, 14.6 + j * 5, /\*\*\*/.test(m.device[j]));
+      if (D.ausw) T("Unbestätigter Befund", 92, 40, 0, 2.7);
       function zug(name, X, Y, von, sek) {
         var a = K.lead[name], k, n = sek * K.fs, o = von * K.fs, xx, yy;
         g.strokeStyle = "#111"; g.lineWidth = 0.27; g.lineJoin = "round"; g.beginPath();
@@ -435,7 +435,7 @@
       setzen: function (d) {
         var alt = D, gleich = alt && alt.id === d.id, person, k;
         uhrEl.textContent = d.uhr || ""; txt(q(".lwm-dat"), d.datum || "");
-        if (gleich) { D.uhr = d.uhr; return; }
+        if (gleich) { D.uhr = d.uhr; D.ausw = d.ausw; return; }
         person = alt && alt.pid === d.pid;
         D = d;
         var w = d.w;

@@ -32,12 +32,14 @@ AMORT = f"async () => {{ const s = {SIM}; await s.call('pilotStatus', window.__h
 
 FELD = "(id) => (document.querySelector('.pvb-mon [data-lwf=\"' + id + '\"] .lwm-w') || {}).innerText"
 PLAN = "() => window.__pilot.daten().planT || ''"
+MIT = "(() => { const f = CanvasRenderingContext2D.prototype.fillText; window.__texte = []; CanvasRenderingContext2D.prototype.fillText = function (t) { window.__texte.push(String(t)); return f.apply(this, arguments); }; })()"
 PERS = "() => JSON.parse(localStorage.getItem('leitwerk.persoenlich') || '{}')"
 
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(); A = b.new_page(viewport={"width": 1700, "height": 1000}); A.on("pageerror", lambda e: logs.append(f"PAGEERROR {e}"))
         A.add_init_script("localStorage.setItem('leitwerk.persoenlich', JSON.stringify({thema: 'hell', einfuehrung: true, statistikHinweis: true}))")
+        A.add_init_script(MIT)
         A.goto("http://localhost:8990/?debug&seed=8987"); A.wait_for_timeout(2500)
         A.evaluate("() => { const s = window.__lw.sim; s.settings.generatorAktiv = false; s.settings.ktAktiv = false; window.__lw.kiPrefsSetzen({ aktiv: false }); }")
         print("    Heli", A.evaluate(START), A.evaluate(EINSATZ)); A.wait_for_timeout(1500); A.evaluate(AMORT); A.wait_for_timeout(3500)
@@ -65,6 +67,9 @@ try:
         A.wait_for_timeout(3000); rr = A.evaluate(FELD, "rr") or ""
         check(re.search(r"\d{2,3}\s*/\s*\d{2,3}", rr) is not None, f"Blutdruck nach der Messung ({rr!r})")
 
+        texte = lambda s: s.evaluate("() => { const t = window.__texte.join('|'); window.__texte = []; return t; }")
+        check("Systemauswertung" in texte(A), "„Mit Vorschlag“: Ausdruck mit Systemauswertung")
+
         # Buchen mit Vorschlag (Standard)
         A.click(".pvn-buchk"); A.wait_for_timeout(800)
         v = A.locator(".pvb-vor").inner_text() if A.locator(".pvb-vor").count() else ""
@@ -88,12 +93,18 @@ try:
         i = alles.find(dg)
         if i >= 0: print("    steht noch da:", alles[max(0, i - 160):i + 60])
         check(dg not in kopf and "Jahre" in kopf and dg not in alles, f"„Selbst entscheiden“: Verdachtsdiagnose steht nirgends ({dg!r}, Kopf {kopf[:40]!r})")
-        A.locator(".pvn-bk button", has_text="Abbrechen").click(); A.evaluate("() => window.__lw.setzePers({ buchenSelbst: false })"); A.wait_for_timeout(1200)
+        A.locator(".pvn-bk button", has_text="Abbrechen").click(); A.wait_for_timeout(400)
+        def druck(s, wo):
+            texte(s); s.click('[data-lwt="ekg"]'); s.wait_for_timeout(1200); t = texte(s)
+            check("RUHE-EKG" in t and "Herzfrequenz" in t and "Systemauswertung" not in t and "Befund" not in t, f"{wo}, „Selbst entscheiden“: Ausdruck ohne Auswertung")
+        druck(A, "PC"); A.wait_for_selector(".lwm-weg", timeout=20000); A.wait_for_timeout(300); A.screenshot(path=f"{S}/b90_ohne.png"); A.keyboard.press("Escape")
+        A.evaluate("() => window.__lw.setzePers({ buchenSelbst: false })"); A.wait_for_timeout(1200)
         check(dg in A.inner_text(".pvb-kopf"), "„Mit Vorschlag“: Verdachtsdiagnose steht im Kopf")
 
         # 3) Handy und Tablet (vor dem Verändern des Patienten)
         for name, datei, url, gr, auf, buch in [("Handy", HANDY, "http://geraet.test/?t=x", (390, 844), "#buchen-auf", "#v-buchen"), ("EFB", EFB, "http://geraet.test/efb", (1024, 700), "#buchenAuf", "#vBuchen")]:
             html = open(datei, encoding="utf-8").read(); mon = open(MONITOR, encoding="utf-8").read()
+            A.evaluate("() => window.__lw.setzePers({ buchenSelbst: true })")
             ctx = b.new_context(viewport={"width": gr[0], "height": gr[1]}); h = ctx.new_page(); h.set_default_timeout(8000); h.on("pageerror", lambda e, n=name: logs.append(f"{n} PAGEERROR {e}"))
             def route(rq, req=None, html=html, mon=mon):
                 u = rq.request.url
@@ -103,7 +114,9 @@ try:
                 if "/stand" in u: return rq.fulfill(status=200, content_type="application/json", body=json.dumps(A.evaluate("() => JSON.parse(JSON.stringify(window.__pilot.handy()))")))
                 if "/befehl" in u: A.evaluate("(b) => window.__pilot.handyBefehl(b)", rq.request.post_data); return rq.fulfill(status=200, body="ok")
                 return rq.fulfill(status=200, content_type="text/html", body=html)
-            h.route("**/*", route); h.goto(url); h.wait_for_timeout(3500)
+            h.add_init_script(MIT); h.route("**/*", route); h.goto(url); h.wait_for_timeout(3500)
+            druck(h, name); h.wait_for_selector(".lwm-weg", timeout=20000); h.keyboard.press("Escape")
+            A.evaluate("() => window.__lw.setzePers({ buchenSelbst: false })"); h.wait_for_timeout(1500)
             vor = A.evaluate(PLAN)
             h.click(auf); h.wait_for_timeout(1500)
             check(h.locator("#vSelbst").count() == 1, f"{name}: Buchen beginnt mit dem Vorschlag")

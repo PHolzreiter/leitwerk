@@ -2337,13 +2337,13 @@ function peilung(a: { lat: number; lon: number }, b: { lat: number; lon: number 
 
 /** Beantwortete Fragen der Notrufabfrage (Frage + Antwort, in der Reihenfolge der Abfrage) */
 /** Patientenblatt für PC, Handy und Tablet; stößt nebenbei das Berechnen der EKG-Kurven an */
-function blattAnzeige(e: Einsatz): (PatientBlatt & { pid: string; datum: string; ekg: string }) | null {
+function blattAnzeige(e: Einsatz): (PatientBlatt & { pid: string; datum: string; ekg: string; ausw: boolean }) | null {
   const b = patientBlatt(e);
   if (!b) return null;
   if (b.w) ekgHolen(b.w);
-  // Verdachtsdiagnose nur mit „Mit Vorschlag“ (Paul 23.12.2026): wer selbst entscheidet, schaut sich den Patienten an
+  // Verdachtsdiagnose und Auswertung am EKG-Ausdruck nur mit „Mit Vorschlag“ (Paul 23.12.2026): wer selbst entscheidet, schaut sich den Patienten an
   if (pers().buchenSelbst) b.verdacht = "";
-  return { ...b, pid: e.id, datum: new Date(sim.state.zeit).toLocaleDateString("de-AT", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }), ekg: b.w ? ekgId(b.w) : "" };
+  return { ...b, pid: e.id, datum: new Date(sim.state.zeit).toLocaleDateString("de-AT", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }), ekg: b.w ? ekgId(b.w) : "", ausw: !pers().buchenSelbst };
 }
 
 /** Kurven zum gerade gezeigten Patienten (PC, Handy und Tablet zeigen dieselben) */
@@ -2378,7 +2378,7 @@ function monitorZeichnen(): void {
   if (!b?.w) return;
   monitor ??= monitorBauen(() => Math.max(0, Math.min(1, pers().lautstaerke / 100)));
   if (monitor.el.parentElement !== platz) platz.appendChild(monitor.el);
-  monitor.setzen({ id: b.id, pid: b.pid, w: b.w, wer: b.wer, datum: b.datum, uhr: uhrzeit(sim.state.zeit) });
+  monitor.setzen({ id: b.id, pid: b.pid, w: b.w, wer: b.wer, datum: b.datum, ausw: b.ausw, uhr: uhrzeit(sim.state.zeit) });
   if (ekgJetzt?.id === b.ekg && monitor.ekgId() !== b.ekg) monitor.ekg(ekgJetzt);
   // Zustand hat sich geändert: Texte kurz hervorheben
   if (blattKey && blattKey !== b.id && blattKey.split("|")[0] === b.pid)

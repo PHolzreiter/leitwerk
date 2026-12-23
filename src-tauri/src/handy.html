@@ -374,7 +374,7 @@ const N = () => stand.neu || {};
     if (!platz || !b || !b.w) { if (mon) mon.zu(); return; }
     if (!mon) mon = window.LWMonitor.bauen({ ton: { pumpe: "/ton/pumpe.wav", drucker: "/ton/drucker.wav" } });
     if (mon.el.parentNode !== platz) platz.appendChild(mon.el);
-    mon.setzen({ id: b.id, pid: b.pid, w: b.w, wer: b.wer, datum: b.datum, uhr: String(N().uhr || "").slice(0, 5) });
+    mon.setzen({ id: b.id, pid: b.pid, w: b.w, wer: b.wer, datum: b.datum, ausw: b.ausw, uhr: String(N().uhr || "").slice(0, 5) });
     if (b.ekg && mon.ekgId() !== b.ekg && ekgLaedt !== b.ekg) {
       ekgLaedt = b.ekg;
       var x = new XMLHttpRequest();

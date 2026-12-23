@@ -10,7 +10,7 @@ export interface MonitorDaten {
   pid: string;
   w: PatientWerte;
   wer: string;
-  datum: string;
+  datum: string; ausw: boolean;
   uhr: string;
 }
 export interface Monitor {
