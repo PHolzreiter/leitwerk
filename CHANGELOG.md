@@ -1,5 +1,19 @@
 # Änderungen
 
+## 1.0.5-beta – Patientenblatt mit Monitor und EKG · Zielort mit Vorschlag · „Mit Freunden spielen“
+- **Patientenblatt:** In der Pilotenansicht (Fenster, Handy und Tablet im Flugsimulator) steht der Patient jetzt auf einem Blatt statt unter „Dein Team berichtet“: oben, wie dringend es ist (Rot, Gelb, Grün), dann Monitor, Anamnese, Untersuchung mit GCS und Vorgeschichte. Alles ist da, sobald du am Einsatzort bist (Status 3).
+- **Patientenmonitor:** Ein Monitor mit laufenden Kurven, Werten und Tönen, passend zum Fall. Mit dem Knopf „EKG“ druckst du ein EKG aus und kannst es vergrößern.
+- **Zielort buchen – du entscheidest wie:** „Mit Vorschlag“ schlägt dir Transport, Grund und Dringlichkeit vor, sagt warum und zeigt die Verdachtsdiagnose. Das Krankenhaus wählst immer du. Bei „Selbst entscheiden“ siehst du nur Mann, Frau oder Kind und das Alter; Verdachtsdiagnose und EKG-Auswertung fehlen, die Messwerte bleiben. Umstellen: Einstellungen › Mein Platz › Pilot & Flugsimulator.
+- **„Mit Freunden spielen“:** Beim ersten Klick auf „Multiplayer“ oder „Beitreten“ erklärt ein kleines Fenster auf drei Seiten, wie ihr zusammen spielt. Wieder ansehen: Einstellungen › Mein Platz › Bedienung › Einführung.
+- **Testmodus für Piloten:** „Einsatz senden“ bringt jetzt Einsätze, zu denen wirklich ein Hubschrauber fliegt – mit Zusatztext, ausgefüllter Abfrage und weiteren alarmierten Kräften wie Feuerwehr oder Polizei.
+
+## 1.0.4-beta – Einführung überarbeitet · Mein Hangar · Alarmtöne wählen
+- **Einführung:** „Weiter“ geht erst, wenn der Schritt fertig ist, und das Fenster sagt, was noch fehlt. Hören und Sprechen sind ein Schritt, eigene Dateien haben einen eigenen, am Ende kommt eine Übersicht. Die lokale KI ist keine Pflicht, du bekommst aber einen Hinweis dazu.
+- **Klingeln und Alarmtöne:** Klingelton und Alarmtöne wählst du jetzt schon in der Einführung aus, als Pilot deinen Alarmton.
+- **Mein Hangar:** Unter Einstellungen › Mein Platz › Mein Hangar sucht LeitWerk deine Hubschrauber in MSFS und X-Plane und baut die passenden Teile je Modell ein. Verschlüsselte Hubschrauber aus dem Marketplace werden nicht erkannt.
+- **Sprech-, Funk- und Statustasten:** Sie wirken nicht mehr im Hauptmenü und nicht, während du in ein Feld tippst.
+- **Zielort buchen:** Das Feld „Leitsymptom“ verliert beim ersten Buchstaben nicht mehr den Cursor.
+
 ## 1.0.3-beta – Einführung beim ersten Start · richtige Version auf der Startseite
 - **Einführung für Disponenten:** Beim ersten Klick auf „Spiel starten“ oder „Als Disponent beitreten“ öffnet sich ein großes Fenster, das dich Schritt für Schritt einrichtet: Kopfhörer und Probeton, Spracherkennung, Mikrofon, Sprechtasten, wer die Anrufer spricht (Gemini mit Schlüssel oder lokale KI) und ein Probeanruf. Du stellst alles direkt im Fenster ein. Danach zeigt es mit Bildern, wie das Spiel funktioniert: Fenster, Notruf und Abfrage, Fahrzeuge alarmieren, Funk und wo du später etwas umstellst. Die Einführung kommt nur einmal – egal, welchen der beiden Knöpfe du zuerst drückst.
 - **Einführung für Piloten:** Beim ersten Klick auf „Als Pilot beitreten“ gibt es eine eigene Einführung: Ton, Sprechen, Sprech- und Statustasten (auch am Joystick), Flugsimulator, Handy als Statusgerät, dann Alarm und Status, Funk mit Leitstelle und RTW und der Bericht deines Teams zum Patienten.

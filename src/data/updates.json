@@ -1,5 +1,29 @@
 [
  {
+  "version": "1.0.5-beta",
+  "datum": "2026-12-23",
+  "titel": "Patientenblatt mit Monitor und EKG · Zielort mit Vorschlag · „Mit Freunden spielen“",
+  "punkte": [
+   "Pilotenansicht: ein Patientenblatt mit Dringlichkeit, Monitor, Anamnese, Untersuchung und Vorgeschichte – am PC, Handy und Tablet",
+   "Patientenmonitor mit laufenden Kurven und Tönen; EKG ausdrucken und vergrößern",
+   "Zielort buchen „Mit Vorschlag“ oder „Selbst entscheiden“ (dann ohne Verdachtsdiagnose und EKG-Auswertung)",
+   "Kleines Fenster „Mit Freunden spielen“ beim ersten „Multiplayer“ oder „Beitreten“",
+   "Testmodus für Piloten: „Einsatz senden“ bringt typische Hubschrauber-Einsätze mit Zusatztext und ausgefüllter Abfrage"
+  ]
+ },
+ {
+  "version": "1.0.4-beta",
+  "datum": "2026-12-22",
+  "titel": "Einführung überarbeitet · Mein Hangar · Alarmtöne wählen",
+  "punkte": [
+   "Einführung: „Weiter“ erst, wenn der Schritt fertig ist; eigene Dateien und Übersicht am Ende",
+   "Klingelton und Alarmtöne schon in der Einführung wählen",
+   "Mein Hangar: Hubschrauber in MSFS und X-Plane finden und passende Teile einbauen",
+   "Sprech-, Funk- und Statustasten wirken nicht mehr im Menü und beim Tippen",
+   "Zielort buchen: Feld „Leitsymptom“ behält den Cursor"
+  ]
+ },
+ {
   "version": "1.0.3-beta",
   "datum": "2026-12-22",
   "titel": "Einführung beim ersten Start · richtige Version auf der Startseite",
