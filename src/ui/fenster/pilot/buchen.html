@@ -1,0 +1,25 @@
+<section class="pv-k pvn-buchen">
+  <div class="pvn-bk"><button class="kn sm" onClick="{{bZurueck}}">‹ Zurück</button><span class="pv-hint">{{bSchrittT}}</span><button class="kn sm leise" onClick="{{bAbbrechen}}">Abbrechen</button></div>
+  <sc-if value="{{bBalken}}"><div class="pvn-balken" aria-hidden="true"><sc-for list="{{bBalken}}" as="x"><i class="{{x}}"></i></sc-for></div></sc-if>
+  <sc-if value="{{bAuswahl}}"><div class="pvn-chipsel"><sc-for list="{{bAuswahl}}" as="x"><span>{{x}}</span></sc-for></div></sc-if>
+  <sc-if value="{{bVor}}"><div class="pvb-vor">
+    <div class="pvb-vz"><sc-for list="{{bVor.teile}}" as="x"><span><small>{{x.k}}</small>{{x.w}}</span></sc-for></div>
+    <p>{{bVor.warum}}</p>
+    <button class="kn sm leise pvb-selbst" onClick="{{bSelbst}}">Selbst entscheiden</button>
+  </div></sc-if>
+  <h3 class="pvn-frage">{{bFrage}}</h3>
+  <sc-if value="{{bHinweis}}"><p class="pvn-bh">{{bHinweis}}</p></sc-if>
+  <sc-if value="{{bSuche}}">
+    <div class="{{bSucheCls}}">
+      <input class="feld" value="{{bQ}}" onInput="{{bTippen}}" onKeyDown="{{bTaste}}" placeholder="{{bPh}}" aria-label="{{bPh}}" autocomplete="off" spellcheck="false">
+      <sc-if value="{{bTreffer}}"><div class="pvn-dd" role="listbox"><sc-for list="{{bTreffer}}" as="x"><button role="option" onClick="{{x.klick}}"><b>{{x.t}}</b><span>{{x.d}}</span></button></sc-for></div></sc-if>
+    </div>
+  </sc-if>
+  <sc-if value="{{bOpt}}"><div class="pvn-opt"><sc-for list="{{bOpt}}" as="o">
+    <button class="{{o.cls}}" style="{{o.st}}" onClick="{{o.klick}}" onMouseEnter="{{o.rein}}" onMouseLeave="{{o.raus}}"><span class="pvn-ot"><b>{{o.t}}</b><sc-if value="{{o.d}}"><small>{{o.d}}</small></sc-if><sc-if value="{{o.merk}}"><span class="pk-merk"><sc-for list="{{o.merk}}" as="m"><span class="{{m.c}}">{{m.t}}</span></sc-for></span></sc-if></span><sc-if value="{{o.r}}"><span class="pvn-or">{{o.r}}</span></sc-if></button>
+  </sc-for></div></sc-if>
+  <sc-if value="{{bLeer}}"><div class="pv-hint">{{bLeer}}</div></sc-if>
+  <sc-if value="{{bManuell}}"><button class="pvn-manuell" onClick="{{bManuell}}">Alle Krankenhäuser zeigen</button></sc-if>
+  <sc-if value="{{bAbschluss}}"><button class="{{bAbCls}}" onClick="{{bAbschluss}}">{{bAbText}}</button></sc-if>
+  <sc-if value="{{bFuss}}"><div class="pv-hint pvn-mitte-t">{{bFuss}}</div></sc-if>
+</section>

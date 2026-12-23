@@ -819,3 +819,21 @@ select.l-select.dd-auf{border-color:#3B8BFF}
 .ez-punkte b{display:block;font-size:14px;font-weight:600;color:#F5F7FA}
 .ez-punkte span{display:block;margin-top:2px;font-size:13px;line-height:1.45;color:#C9D0DC}
 .ez-zeilen .l-head:first-child{margin-top:8px}
+/* 1.0.5-beta: Auswahl als Karten, kleines Fenster „Mit Freunden spielen“ */
+.ez-wahlen{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:18px}
+.ez-wahl{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:18px 20px;border:1px solid #2A2F3A;border-radius:12px;background:#13151a;transition:border-color .15s,background-color .15s}
+.ez-wahl:hover{background:#1B1F28}
+.ez-wahl.an{border-color:#3B8BFF;box-shadow:0 0 0 1px #3B8BFF;background:#15203a}
+.ez-wahl:focus-visible{outline:2px solid #6AA6FF;outline-offset:2px}
+.ez-wahl b{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:650;color:#F5F7FA}
+.ez-wahl b i{width:18px;height:18px;box-sizing:border-box;border-radius:50%;border:2px solid #6B7385;flex:none}
+.ez-wahl.an b i{border:6px solid #3B8BFF;background:#fff}
+.ez-wahl>span{font-size:14px;line-height:1.5;color:#C9D0DC;margin-bottom:auto}
+.ez-wahl small{display:flex;justify-content:space-between;gap:12px;padding-top:8px;border-top:1px solid #2A2F3A;font-size:13.5px;color:#C9D0DC}
+.ez-wahl small em{font-style:normal;font-weight:650;color:#6AA6FF}
+.ez-wahl small em.du{color:#F5F7FA}
+.ez-fenster.ez-klein{width:min(760px,100%);height:auto;max-height:100%}
+.ez-klein .ez-inhalt{min-height:290px}
+.ez-klein .ez-teil{display:none}
+.ez-klein .ez-beenden+*{margin-left:auto}
+.ez-klein .ez-fknoepfe{margin-left:auto}

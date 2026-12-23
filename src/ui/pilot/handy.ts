@@ -220,6 +220,12 @@ export function handyStand(fz: SimFahrzeug | undefined, e: Einsatz | undefined, 
   });
 }
 
+/** EKG-Kurven des Patienten für Handy und Tablet (eigene Adresse /ekg – sie ändern sich selten) */
+export function handyEkg(k: unknown): void {
+  if (!inTauri()) return;
+  void invoke("handy_ekg", { json: JSON.stringify(k) }).catch((err) => console.warn("EKG fürs Handy", err));
+}
+
 /** Stand fürs Handy als Objekt (auch für Tests) */
 export function handyStandBauen(fz: SimFahrzeug | undefined, e: Einsatz | undefined, funk?: { knoepfe: { aktion: string; name: string }[]; kanal: string; sendet: boolean }, mehr?: () => Record<string, unknown>): Record<string, unknown> {
   const st = fz ? sim.statusDef(fz.status) : null;

@@ -50,8 +50,8 @@ export function anbindungBauen(r: Rahmen) {
     /** Einführung beim ersten Start (1.0.3): Schritte, gesehen?, merken */
     einfuehrung: {
       schritte: (art: EinfArt) => einfSchritte(art),
-      gesehen: (art: EinfArt) => !!(art === "pilot" ? pers().einfPilot : pers().einfDispo),
-      merken: (art: EinfArt, gesehen = true) => setzePers(art === "pilot" ? { einfPilot: gesehen } : { einfDispo: gesehen }),
+      gesehen: (art: EinfArt) => !!(art === "pilot" ? pers().einfPilot : art === "freunde" ? pers().einfFreunde : pers().einfDispo),
+      merken: (art: EinfArt, gesehen = true) => setzePers(art === "pilot" ? { einfPilot: gesehen } : art === "freunde" ? { einfFreunde: gesehen } : { einfDispo: gesehen }),
       bild: (datei: string) => `/einfuehrung/${datei}`,
       /** was im Schritt noch fehlt (null = fertig, „Weiter“ ist frei) */
       fehlt: (art: EinfArt, schritt: string) => zq?.fehlt(art, schritt) ?? null,

@@ -155,6 +155,7 @@ import { bedarf, ereignisseEinplanen, istStillstand, lageAusFall, lageErzeugen, 
 import { gruppeVon, THEMA_ANTEIL_JE } from "../abfrage/themaAnteil";
 import { alleFaelle, anleitungAus, brauchtAusNa, brauchtVon, fallPaare, fallVariante, fallUndVariante, fallVorlage, kompetenzRang, varianteWaehlen, type FallVariante, type FallVorlage, type Kompetenz } from "../abfrage/faelle";
 import { nachrichtArt } from "../abfrage/runde";
+import { nahFallZiehen, nahStufe, nahZusatz } from "./nahTest";
 
 export const MIN = 60_000;
 /** was die Besatzung funkt, wenn die Maßnahmen ihrer Stufe nicht reichen */
@@ -9793,26 +9794,48 @@ export class Simulation extends GsKern {
     const boden = (ids: string[]) => ids.filter((id) => { const f = this.state.fahrzeuge[id]; return !!f && !fliegt(f); });
     if (art === "normal") {
       let e: Einsatz | null = null;
-      // Paul 18.11.2026: Testeinsätze nah (5–20 km, wenige Minuten Flug) und nur ALS orange, ALS rot oder BLS/ALS aufwertbar
-      const STUFEN = ["ALS orange", "ALS rot", "BLS/ALS aufwertbar"];
+      // Paul 18.11.2026: nah (5–20 km, wenige Minuten Flug). 23.12.2026: nur Einsätze, zu denen wirklich ein Hubschrauber
+      // fliegt (nahTest.ts), Code ALS orange/rot, mit Zusatztext der Leitstelle und ausgefüllter Abfrage
+      const lage = lageVon(this.state.wetter.lage);
+      const temp = this.temperatur();
+      const glatt = lage === "eisregen" || (temp < 1 && ["schnee", "regen", "nebel"].includes(lageArt(lage)));
+      const wx = this.settings.wetterAktiv;
+      const ctx = { jahreszeit: jahreszeitVon(this.state.zeit, this.wetterOpt()), stunde: new Date(this.state.zeit).getHours(), temp: wx ? temp : 15, glatt: wx && glatt };
+      const zuletzt = new Set(this.letzteFaelle);
+      // Freibad, See, Ordination …: nur, wo es so einen Ort im Gebiet gibt
+      const moeglich = (f: FallVorlage, v: FallVariante) =>
+        (!f.kategorien?.length || f.orte.some((o) => this.poisFuer(o, null, f.kategorien, f.auchGeschlossen).length > 0)) &&
+        (f.orte.some((o) => !ORT_NUR_MIT_POI.includes(o)) || f.orte.some((o) => this.poisFuer(o, null, undefined, f.auchGeschlossen).length > 0)) &&
+        (!v.partner?.some((x) => x.art === "wasser") || this.partnerStationenImGebiet("wasser").length > 0);
       for (let i = 0; i < 120 && !e; i++) {
-        const x = await this.generiere("kritisch");
-        if (!x) continue;
-        const km = distanceM(x.wahr, fz) / 1000;
-        const wc = findCode(x.wahr.code);
-        const stufe = wc?.stufe ?? "";
-        const passt = STUFEN.some((st) => stufe === st || stufe.startsWith(st));
-        // nach sehr vielen Versuchen etwas weiter (bis 25 km), die Stufe bleibt
-        if (passt && km >= 5 && km <= (i < 100 ? 20 : 25)) e = x;
-        else {
-          if (x.anruf) x.anruf.status = "beendet";
-          x.zustand = "abgeschlossen";
-          x.khAnfrage = null;
+        const w = store.schema ? nahFallZiehen(ctx, zuletzt, moeglich, Math.random) : null;
+        // derselbe Fall mehrmals: oft liegt nur der Ort zu weit weg
+        for (let j = 0; j < (w ? 6 : 1) && !e; j++) {
+          const x = w ? await this.generiereFall(w.f.id, w.v.id) : await this.generiere("kritisch");
+          if (!x) continue;
+          const km = distanceM(x.wahr, fz) / 1000;
+          const stufe = findCode(x.wahr.code)?.stufe ?? "";
+          if (nahStufe(stufe, x.wahr.code) && km >= 5 && km <= (i < 30 ? 20 : 25)) e = x;
+          else {
+            if (x.anruf) x.anruf.status = "beendet";
+            x.zustand = "abgeschlossen";
+            x.khAnfrage = null;
+            // die Stufe liegt am Fall, nicht am Ort: gleich einen anderen nehmen
+            if (!nahStufe(stufe, x.wahr.code)) break;
+          }
         }
       }
       if (!e) throw new Error("Kein passender Notfall gefunden – bitte noch einmal");
-      ohneAnruf(e);
+      // Abfrage so ausgefüllt, wie sie der Kollege am Telefon aufgenommen hat (Anrufer zuerst: er bestimmt das Kapitel)
+      const wa = e.wahr.abfrage;
+      const { anrufer, ...rest } = wa?.antworten ?? {};
+      ohneAnruf(e, Object.fromEntries([["anrufer", anrufer], ["kapitel", wa?.kapitel], ...Object.entries(rest)].filter(([, x]) => x !== undefined && x !== null && x !== "")) as Record<string, string>);
       this.aktualisiere(e.id, { adresse: ziel(e), code: e.wahr.code });
+      const partner = this.partnerBedarf(e).map((x) => x.art).filter((x) => x !== "ki");
+      for (const art of partner) this.partnerAnfordern(e.id, art);
+      const lf = e.wahr.lage?.fall;
+      const text = [nahZusatz(lf?.id ?? "", lf?.variante, wa?.szenario?.seitMin), partner.length ? `${partner.map((x) => PARTNER[x].name).join(" und ")} alarmiert` : ""].filter(Boolean).join(" · ");
+      if (text) this.aktualisiere(e.id, { infoRtw: e.infoAuto ? `${e.infoAuto} // ${text}` : text });
       const v = await this.vorschlaege(e.id);
       const emp = boden(this.empfehlung(e.id, v).ids).filter((id) => this.state.fahrzeuge[id]?.kategorie !== "NEF");
       this.log(e, "Testmodus: Einsatz für den Piloten");

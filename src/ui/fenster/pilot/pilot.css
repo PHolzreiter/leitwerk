@@ -641,16 +641,48 @@
 .ap .pv-haupt.pvn.eins{grid-template-columns:80px minmax(0,1fr)}
 .ap .pv-haupt.pvn.eins .pvn-r{font-size:10px;padding:9px 0 7px}
 
-/* 1.0.2-beta: Patientenakte „Dein Team berichtet“ */
-.ap .pva{display:flex;flex-direction:column;gap:2px;margin-top:6px}
-.ap .pva-satz{font-size:14px;line-height:1.45;color:var(--text);padding:8px 10px;border-radius:9px;background:var(--flaeche-2,rgba(255,255,255,.04))}
-.ap .pv-vit .pva-tr{font-weight:700}
-.ap .pv-vit .pva-tr.schlecht{background:var(--rot-flaeche);color:var(--rot-text)}
-.ap .pv-vit .pva-tr.gut{background:var(--ok-flaeche);color:var(--ok)}
-.ap .pva-nae{font-style:normal;text-transform:none;letter-spacing:0;color:var(--dim);font-weight:400}
-.ap .pva-b{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:6px 0;border-top:1px solid var(--trenner);font-size:13px;line-height:1.4}
-.ap .pvn-pl .lbl+.pva-b{border-top:0}
-.ap .pva-z{color:var(--dim);font-variant-numeric:tabular-nums}
-.ap .pva-t small{display:block;margin-top:2px;font-size:11.5px;color:var(--dim)}
-.ap .pva-b.schlechter .pva-t{color:var(--rot-text)}
-.ap .pva-b.neu{background:var(--gelb-flaeche);border-radius:6px;padding-left:6px;padding-right:6px}
+/* 1.0.5-beta: Patientenblatt – ein durchgehendes Blatt mit Kopf, Monitor, Befund und Zielort */
+.ap .pvb{padding:0;overflow:hidden;flex:none}
+.ap .pvb-in{container:blatt/inline-size}
+.ap .pvb-kopf{display:flex;align-items:center;gap:16px;padding:12px 18px 12px 0;min-height:62px;box-sizing:border-box;border-bottom:1px solid var(--trenner)}
+.ap .pvb-str{align-self:stretch;width:6px;margin:-12px 0;background:var(--a);flex:none}
+.ap .pvb-ver{flex:1;min-width:0}
+.ap .pvb-ver b{display:block;font-size:19px;font-weight:650;line-height:1.25;text-wrap:balance;overflow-wrap:anywhere}
+.ap .pvb-ver span{font-size:14px;color:var(--text-2)}
+.ap .pvb-stufe{flex:none;text-align:right;line-height:1.25}
+.ap .pvb-stufe b{display:block;font-size:15px;font-weight:700;color:color-mix(in srgb,var(--a) 72%,var(--text))}
+.ap .pvb-stufe span{font-size:12.5px;color:var(--text-2)}
+.ap .pvb-seite{display:flex;flex-direction:column;min-width:0}
+.ap .pvb-bef{padding:4px 18px 6px}
+.ap .pvb-bef section{display:grid;grid-template-columns:128px minmax(0,1fr);gap:4px 18px;padding:12px 0;border-bottom:1px solid var(--trenner)}
+.ap .pvb-bef section:last-child{border-bottom:0}
+.ap .pvb-bef h4{margin:0;font-size:13.5px;font-weight:600;line-height:1.6;color:var(--text-2)}
+.ap .pvb-bef p{margin:0;font-size:14.5px;line-height:1.5;max-width:70ch}
+.ap .pvb-gcs{margin-top:4px !important}
+.ap .pvb-bef small{font-size:13.5px;color:var(--text-2)}
+.ap .pvb-vgl{display:flex;flex-direction:column;gap:3px;font-size:14.5px;line-height:1.5}
+.ap .pvb-vgl>div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:baseline}
+.ap .pvb-vgl .warn,.ap .pvb-acht p{color:var(--gelb-text);font-weight:600}
+.ap .pvb-ziel{display:flex;align-items:center;gap:14px;padding:12px 18px;background:var(--flaeche-2);border-top:1px solid var(--trenner);margin-top:auto}
+.ap .pvb-ziel>div{flex:1;min-width:0}
+.ap .pvb-ziel small{display:block;font-size:12.5px;color:var(--text-2)}
+.ap .pvb-ziel b{font-size:15px;font-weight:600}
+.ap .pvb-ziel .pvn-buchk{width:auto;flex:none;margin:0;padding:0 16px;height:38px}
+.ap .pvb .pvn-bereit{margin:0 18px 12px}
+.ap .pvb .pvn-buchen{border:0;border-radius:0;box-shadow:none;background:none}
+.ap .pvb-vor{padding:12px 14px;border-radius:9px;background:var(--akzent-flaeche);display:flex;flex-direction:column;gap:8px}
+.ap .pvb-vz{display:flex;flex-wrap:wrap;gap:6px 22px}
+.ap .pvb-vz span{font-size:14.5px;font-weight:600}
+.ap .pvb-vz small{display:block;font-size:12px;font-weight:400;color:var(--text-2)}
+.ap .pvb-vor p{margin:0;font-size:13.5px;line-height:1.45;color:var(--text)}
+.ap .pvb-selbst{align-self:flex-start;margin-left:-8px}
+@container blatt (min-width:1000px){
+.ap .pvb-rumpf:not(.ohne){display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.ap .pvb-mon{align-self:start}
+.ap .pvb-rumpf:not(.ohne) .pvb-seite{border-left:1px solid var(--trenner)}
+.ap .pvb-rumpf:not(.ohne) .pvb-bef section{grid-template-columns:minmax(0,1fr)}}
+@container blatt (max-width:479px){
+.ap .pvb-bef section{grid-template-columns:minmax(0,1fr)}
+.ap .pvb-bef,.ap .pvb-ziel{padding-left:14px;padding-right:14px}
+.ap .pvb-kopf{gap:12px;padding-right:14px}
+.ap .pvb-ver b{font-size:17px}}

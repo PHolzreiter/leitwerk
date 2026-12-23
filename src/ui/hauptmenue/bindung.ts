@@ -504,6 +504,7 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
         return v ? (vorgabeSetzen({ wetter: v }), true) : false;
       },
     },
+    pbuchen: { l: () => (pers().buchenSelbst ? "Selbst entscheiden" : "Mit Vorschlag"), s: (w) => (setzePers({ buchenSelbst: w === "Selbst entscheiden" }), true) },
     gtn: { l: () => gtnAn(), s: (w) => (gtnUmschalten(w === undefined ? true : !!w), true) },
     pcarls: { l: () => carlsAn(), s: (w) => (carlsUmschalten(w === undefined ? true : !!w), true) },
     ptabletapp: { l: () => !!vorgabe().tabletApp, s: (w) => (void tabletAppSetzen(!!w), true) },

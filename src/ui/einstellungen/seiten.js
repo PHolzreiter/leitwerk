@@ -473,6 +473,8 @@ export class SeitenBasis {
           S('Wetter im Flugsimulator', 'simwx', ['Wie LeitWerk', 'Selbst'], 'Wie LeitWerk', 'Wie LeitWerk: MSFS und X-Plane übernehmen Wetter und Uhrzeit von LeitWerk'),
           T('Flugplan für das GTN750', 'gtn', true, 'Route zum Einsatzort bzw. Krankenhaus zum Importieren im GTN'),
           B('H145-Tablet', [{ l: 'Neu eintragen', ok: 'Eingetragen – wirkt nach dem nächsten MSFS-Start' }], 'Alarm, Route und Patient in der Missions-App des Tablets', { chip: 'eingetragen', dot: ok }),
+          H('Am Einsatzort'),
+          S('Zielort buchen', 'pbuchen', ['Mit Vorschlag', 'Selbst entscheiden'], 'Mit Vorschlag', 'Mit Vorschlag: LeitWerk schlägt Transport, Grund und Dringlichkeit vor und sagt dir, warum; die Verdachtsdiagnose steht beim Patienten. Selbst entscheiden: ohne Diagnose. Das Krankenhaus wählst immer du'),
           H('Alarmtöne'),
           { ...TON('Alarmierung', 'pt_alarm', 'Melder RD Prio 1'), options: ['Melder RD Prio 1', 'Melder RD Prio 2', 'Melder FW Prio 1', 'Martinshorn', 'Fünftonfolge', 'Pager', 'Doppelpiep', 'TETRA-Alarm', 'Gong', 'Dringend'] },
           { ...TON('Abruf aus dem Bereitstellungsraum', 'pt_abruf', 'Pager'), options: ['Pager', 'Doppelpiep', 'Triller', 'Gong', 'Dringend'] },
@@ -517,7 +519,8 @@ export class SeitenBasis {
           H('Sonstiges'),
           B('Einführung', [
             { l: 'Disponent', act: () => this.einfOeffnen ? (this.einfOeffnen('dispo'), 'Geöffnet') : (setzePers({ einfDispo: false }), 'Kommt im Hauptmenü bei „Spiel starten“') },
-            { l: 'Pilot', act: () => this.einfOeffnen ? (this.einfOeffnen('pilot'), 'Geöffnet') : (setzePers({ einfPilot: false }), 'Kommt im Hauptmenü bei „Als Pilot beitreten“') }
+            { l: 'Pilot', act: () => this.einfOeffnen ? (this.einfOeffnen('pilot'), 'Geöffnet') : (setzePers({ einfPilot: false }), 'Kommt im Hauptmenü bei „Als Pilot beitreten“') },
+            { l: 'Mit Freunden', act: () => this.einfOeffnen ? (this.einfOeffnen('freunde'), 'Geöffnet') : (setzePers({ einfFreunde: false }), 'Kommt im Hauptmenü bei „Multiplayer“ oder „Beitreten“') }
           ], 'Einrichten und kurze Erklärung des Spiels – wie beim ersten Start'),
           T('Entwicklerfunktionen', 'dev', false, 'Nur zum Prüfen der Daten')
         ]},

@@ -182,13 +182,33 @@
           <div class="pvn-ez pvn-fuss"><span>Versorgungsstufe <b>{{d.stufe}}</b></span><sc-if value="{{d.gruppe}}"><span>Sprechgruppe <b class="pvn-gr">{{d.gruppe}}</b></span></sc-if></div>
         </section>
 
-        <section class="{{d.zielCls}}">
+        <sc-if value="{{d.blatt}}"><section class="pv-k pvb"><div class="pvb-in">
+          <div class="pvb-kopf" style="--a: {{d.blatt.farbe}};"><i class="pvb-str"></i><div class="pvb-ver"><b>{{d.blatt.kopf}}</b><span>{{d.blatt.unter}}</span></div><div class="pvb-stufe"><b>{{d.blatt.ampel}}</b><span>{{d.blatt.stufe}}</span></div></div>
+          <div class="{{d.blatt.cls}}">
+            <sc-if value="{{d.blatt.w}}"><div class="pvb-mon"></div></sc-if>
+            <div class="pvb-seite">
+              <sc-if value="{{inBuchen}}"><!--BUCHEN--></sc-if>
+              <sc-if value="{{d.blatt.lesen}}">
+                <div class="pvb-bef">
+                  <sc-if value="{{d.blatt.achtung}}"><section class="pvb-acht"><h4>Achtung</h4><p>{{d.blatt.achtung}}</p></section></sc-if>
+                  <sc-if value="{{d.blatt.ana}}"><section class="pvb-ana"><h4>Anamnese</h4><p>{{d.blatt.ana}}</p></section></sc-if>
+                  <section class="pvb-unt"><h4>Untersuchung</h4><div><p>{{d.blatt.unt}}</p><sc-if value="{{d.blatt.gcs}}"><p class="pvb-gcs"><small>GCS</small> {{d.blatt.gcs}} von 15</p></sc-if></div></section>
+                  <sc-if value="{{d.blatt.vg}}"><section class="pvb-vg"><h4>Vorgeschichte</h4><div class="pvb-vgl"><sc-for list="{{d.blatt.vg}}" as="g"><div><small>{{g.k}}</small><span class="{{g.cls}}">{{g.w}}</span></div></sc-for></div></section></sc-if>
+                </div>
+                <sc-if value="{{d.bereit}}"><div class="pvn-bereit" role="status"><span>Patient transportbereit in</span><b>{{d.bereit}}</b></div></sc-if>
+                <div class="pvb-ziel"><div><small>{{d.zielK}}</small><b>{{d.zielN}}</b></div><sc-if value="{{d.buchbar}}"><button class="{{d.buchCls}}" onClick="{{buchenAuf}}">{{d.buchT}}</button></sc-if></div>
+              </sc-if>
+            </div>
+          </div>
+        </div></section></sc-if>
+
+        <sc-if value="{{d.zielEigen}}"><section class="{{d.zielCls}}">
           <div class="pvn-ez"><span class="lbl">Zielort</span><span class="{{d.zielTagCls}}">{{d.zielTag}}</span></div>
           <sc-if value="{{d.zielT}}"><div class="pvn-zt"><b>{{d.zielT}}</b><sc-if value="{{d.zielArt}}"><span>{{d.zielArt}}</span></sc-if></div></sc-if>
           <sc-if value="{{d.bereit}}"><div class="pvn-bereit" role="status"><span>Patient transportbereit in</span><b>{{d.bereit}}</b></div></sc-if>
           <sc-if value="{{d.buchbar}}"><button class="kn prim pvn-buchk" onClick="{{buchenAuf}}">{{d.buchT}}</button></sc-if>
           <sc-if value="{{d.buchHinweis}}"><div class="pv-hint">{{d.buchHinweis}}</div></sc-if>
-        </section>
+        </section></sc-if>
 
         <div class="pvn-zwei">
           <section class="pv-k pvn-ortk"><div class="pv-kk"><span class="lbl">{{d.ortT}}</span><sc-if value="{{d.fl}}"><span class="pv-hint">{{d.fl}}</span></sc-if></div><div class="pv-ki">
@@ -196,20 +216,12 @@
             <sc-if value="{{d.zusatz}}"><div class="pv-hint">{{d.zusatz}}</div></sc-if>
             <sc-for list="{{d.nav}}" as="n"><div class="pv-nav"><span>{{n.t}}</span><code>{{n.k}}</code><span class="pv-nk"><button class="kn sm" onClick="{{n.kopie}}">Kopieren</button><button class="kn sm" onClick="{{n.pln}}">.pln</button></span></div></sc-for>
           </div></section>
-          <section class="pv-k pvn-patk"><div class="pv-kk"><span class="lbl">Patient</span></div><div class="pv-ki">
+          <sc-if value="{{d.zielEigen}}"><section class="pv-k pvn-patk"><div class="pv-kk"><span class="lbl">Patient</span></div><div class="pv-ki">
             <sc-if value="{{d.patZu}}"><span class="pv-hint">{{d.patZu}}</span></sc-if>
             <sc-for list="{{d.pats}}" as="pat"><div class="pv-pat">
               <span class="pv-sicht" style="background: {{pat.sf}}; color: {{pat.sc}};">{{pat.s}}</span>
               <div class="pv-pz"><b>{{pat.t}}</b><sc-if value="{{pat.l}}"><span>{{pat.l}}</span></sc-if>
-                <div class="pv-vit"><sc-for list="{{pat.v}}" as="v"><span class="{{v.c}}">{{v.t}}</span></sc-for><sc-if value="{{pat.ak}}"><span class="{{pat.ak.trCls}}">{{pat.ak.trP}} {{pat.ak.trT}}</span></sc-if></div>
-                <sc-if value="{{pat.ak}}"><div class="pva">
-                  <div class="pva-satz">{{pat.ak.satz}}</div>
-                  <div class="pvn-empf"><span class="lbl">Was jetzt wichtig ist</span><b>{{pat.ak.wichtig}}</b></div>
-                  <div class="pvn-pl"><span class="lbl">Dein Team berichtet<sc-if value="{{pat.ak.nae}}"><em class="pva-nae"> · {{pat.ak.nae}}</em></sc-if></span>
-                    <sc-for list="{{pat.ak.ber}}" as="b"><div class="{{b.cls}}"><span class="pva-z">{{b.z}}</span><span class="pva-t">{{b.t}}<sc-if value="{{b.f}}"><small>{{b.f}}</small></sc-if></span></div></sc-for>
-                  </div>
-                  <sc-if value="{{pat.ak.vg}}"><div class="pvn-pl"><span class="lbl">Vorgeschichte</span><sc-for list="{{pat.ak.vg}}" as="g"><div class="pvn-fw"><small>{{g.k}}</small><b>{{g.w}}</b></div></sc-for></div></sc-if>
-                </div></sc-if>
+                <div class="pv-vit"><sc-for list="{{pat.v}}" as="v"><span class="{{v.c}}">{{v.t}}</span></sc-for></div>
                 <sc-if value="{{pat.bef}}"><div class="pvn-pl"><span class="lbl">Befund</span><sc-for list="{{pat.bef}}" as="b"><div class="pvn-bef">{{b}}</div></sc-for></div></sc-if>
                 <sc-if value="{{pat.empf}}"><div class="pvn-empf"><span class="lbl">Empfehlung</span><b>{{pat.empf}}</b></div></sc-if>
                 <sc-if value="{{pat.fakt}}"><div class="pvn-pl"><span class="lbl">Vor Ort festgestellt</span><sc-for list="{{pat.fakt}}" as="f"><div class="{{f.cls}}"><small>{{f.k}}</small><b>{{f.w}}</b></div></sc-for></div></sc-if>
@@ -221,11 +233,12 @@
             <sc-if value="{{d.notruf}}"><div class="pvn-pl"><span class="lbl">Notruf</span><div class="pvn-zitat">{{d.notruf}}</div></div></sc-if>
             <sc-if value="{{d.patVerlauf}}"><div class="pv-ver"><sc-for list="{{d.patVerlauf}}" as="v"><div class="pv-vz"><span>{{v.z}}</span>{{v.t}}</div></sc-for></div></sc-if>
             <sc-if value="{{d.keinPat}}"><span class="pv-hint">Keine Angaben.</span></sc-if>
-          </div></section>
+          </div></section></sc-if>
           <sc-if value="{{d.einh}}"><section class="pv-k pvn-einhk"><div class="pv-kk"><span class="lbl">Einheiten</span><span class="pv-hint">{{d.einhN}}</span></div><div class="pv-ki pvn-ehl">
             <sc-for list="{{d.einh}}" as="x"><div class="{{x.cls}}" style="background: {{x.f}};"><b class="pvn-ehs">{{x.s}}</b><span class="pvn-eht"><b>{{x.ruf}}</b><small>{{x.typ}}</small><span>{{x.txt}}</span></span><sc-if value="{{x.eta}}"><span class="pvn-ehe">{{x.eta}}</span></sc-if></div></sc-for>
           </div></section></sc-if>
           <sc-if value="{{d.abfDa}}"><section class="pv-k pvn-abfk2"><div class="pv-kk"><span class="lbl">Abfrage</span><span class="pv-hint">{{d.abfN}}</span></div><div class="pv-ki">
+            <sc-if value="{{d.notrufB}}"><div class="pvn-zitat">{{d.notrufB}}</div></sc-if>
             <sc-if value="{{d.abf}}"><div class="pvn-abfl"><sc-for list="{{d.abf}}" as="a"><div><sc-if value="{{a.f}}"><small>{{a.f}}</small></sc-if><b>{{a.a}}</b></div></sc-for></div></sc-if>
             <sc-if value="{{d.abfLeer}}"><span class="pv-hint">Keine Notrufabfrage zu diesem Einsatz.</span></sc-if>
           </div></section></sc-if>
@@ -240,26 +253,7 @@
 
       <!-- Zielort buchen: Schritt für Schritt -->
       <sc-if value="{{zeigeBuchen}}">
-        <section class="pv-k pvn-buchen">
-          <div class="pvn-bk"><button class="kn sm" onClick="{{bZurueck}}">‹ Zurück</button><span class="pv-hint">{{bSchrittT}}</span><button class="kn sm leise" onClick="{{bAbbrechen}}">Abbrechen</button></div>
-          <div class="pvn-balken" aria-hidden="true"><sc-for list="{{bBalken}}" as="x"><i class="{{x}}"></i></sc-for></div>
-          <sc-if value="{{bAuswahl}}"><div class="pvn-chipsel"><sc-for list="{{bAuswahl}}" as="x"><span>{{x}}</span></sc-for></div></sc-if>
-          <h3 class="pvn-frage">{{bFrage}}</h3>
-          <sc-if value="{{bHinweis}}"><p class="pvn-bh">{{bHinweis}}</p></sc-if>
-          <sc-if value="{{bSuche}}">
-            <div class="{{bSucheCls}}">
-              <input class="feld" value="{{bQ}}" onInput="{{bTippen}}" onKeyDown="{{bTaste}}" placeholder="{{bPh}}" aria-label="{{bPh}}" autocomplete="off" spellcheck="false">
-              <sc-if value="{{bTreffer}}"><div class="pvn-dd" role="listbox"><sc-for list="{{bTreffer}}" as="x"><button role="option" onClick="{{x.klick}}"><b>{{x.t}}</b><span>{{x.d}}</span></button></sc-for></div></sc-if>
-            </div>
-          </sc-if>
-          <sc-if value="{{bOpt}}"><div class="pvn-opt"><sc-for list="{{bOpt}}" as="o">
-            <button class="{{o.cls}}" style="{{o.st}}" onClick="{{o.klick}}" onMouseEnter="{{o.rein}}" onMouseLeave="{{o.raus}}"><span class="pvn-ot"><b>{{o.t}}</b><sc-if value="{{o.d}}"><small>{{o.d}}</small></sc-if><sc-if value="{{o.merk}}"><span class="pk-merk"><sc-for list="{{o.merk}}" as="m"><span class="{{m.c}}">{{m.t}}</span></sc-for></span></sc-if></span><sc-if value="{{o.r}}"><span class="pvn-or">{{o.r}}</span></sc-if></button>
-          </sc-for></div></sc-if>
-          <sc-if value="{{bLeer}}"><div class="pv-hint">{{bLeer}}</div></sc-if>
-          <sc-if value="{{bManuell}}"><button class="pvn-manuell" onClick="{{bManuell}}">Manuell buchen – alle Krankenhäuser</button></sc-if>
-          <sc-if value="{{bAbschluss}}"><button class="{{bAbCls}}" onClick="{{bAbschluss}}">{{bAbText}}</button></sc-if>
-          <sc-if value="{{bFuss}}"><div class="pv-hint pvn-mitte-t">{{bFuss}}</div></sc-if>
-        </section>
+        <!--BUCHEN-->
       </sc-if>
 
       <!-- Status und Funk -->

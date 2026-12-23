@@ -1991,6 +1991,10 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       out.push(b.I("Herkunft", `${KLANG_DATEIEN.length} Aufnahmen von freesound.org`, `${KLANG_DATEIEN.length - by.length} frei (CC0), ${by.length} mit Namensnennung (CC BY)`, GRAU));
       for (const d of by) out.push(b.I(d.titel || d.tag, `${d.urheber} · ${d.lizenz}`, d.quelle, GRAU));
     }
+    // Patientenmonitor (1.0.5-beta)
+    out.push(b.H("Patientenmonitor"));
+    out.push(b.I("Geräusche", "Pumpe: ottoojala · Drucker: digital.arts.MA", "freesound.org/s/876190 und freesound.org/s/729049 (CC0)", GRAU));
+    out.push(b.I("EKG-Grundformen", "PTB-XL+ · CC BY 4.0", "Strodthoff u. a. 2023, physionet.org/content/ptb-xl-plus – Grundlage: PTB-XL, Wagner u. a. 2020. Verändert und neu berechnet", GRAU));
     return out;
   }
 

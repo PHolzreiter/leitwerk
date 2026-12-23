@@ -39,7 +39,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(); A = b.new_page(viewport={"width": 1500, "height": 950})
         A.on("pageerror", lambda e: logs.append(f"PAGEERROR {e}"))
-        A.add_init_script("if (!sessionStorage.getItem('b88')) { sessionStorage.setItem('b88', '1'); localStorage.setItem('lw.einrichten', JSON.stringify({hoeren: '', mikro: '', tasten: true, tastenPilot: true})); localStorage.setItem('leitwerk.persoenlich', JSON.stringify({thema: 'dunkel', einfuehrung: true, statistikHinweis: true})); }")
+        A.add_init_script("if (!sessionStorage.getItem('b88')) { sessionStorage.setItem('b88', '1'); localStorage.setItem('lw.einrichten', JSON.stringify({hoeren: '', mikro: '', tasten: true, tastenPilot: true})); localStorage.setItem('leitwerk.persoenlich', JSON.stringify({thema: 'dunkel', einfuehrung: true, statistikHinweis: true, einfFreunde: true})); }")
         A.goto("http://localhost:8996/?debug&seed=8988&einf"); A.wait_for_timeout(2500)
         A.evaluate("() => window.__lw.hauptmenue.zeigen(undefined, { splash: false })"); A.wait_for_timeout(1500)
         check(A.evaluate(ZUSTAND) is None, "Einführung nicht schon beim Öffnen des Menüs")
@@ -88,7 +88,7 @@ try:
         # 5) Pilot: eigene Einführung, Esc schließt und merkt
         A.locator("button.l-nav").nth(2).click(); A.wait_for_timeout(1200)
         z = A.evaluate(ZUSTAND)
-        check(z and "pilot" in z["kopf"].lower() and "1 von 10" in z["kopf"], f"„Als Pilot beitreten“ öffnet die Piloten-Einführung ({z and z['kopf']})")
+        check(z and "pilot" in z["kopf"].lower() and "1 von 11" in z["kopf"], f"„Als Pilot beitreten“ öffnet die Piloten-Einführung ({z and z['kopf']})")
         A.locator(".ez-leiste button").nth(4).click(); A.wait_for_timeout(1000)
         z = A.evaluate(ZUSTAND)
         check(z["titel"] == "Mein Hangar" and len(z["zeilen"]) >= 1, f"Pilot: Hangar-Schritt ({z['zeilen'][:4]})")

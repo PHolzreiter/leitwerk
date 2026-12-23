@@ -133,7 +133,7 @@ try:
             st = A.evaluate("() => { const f = window.__fake; return [f.efb, f.mission, f.app, f.xp, f.ec]; }")
             check(st == ["0.5.0", True, True, True, True], f"„Alles einrichten“ baut alle Teile ein ({st})")
             check(not z["zu"] and "Alles eingebaut" in z["text"], "danach ist „Weiter“ frei"); bild(A, "pilot-hangar-fertig")
-            for n in range(5): z = weiter(A); bild(A, f"pilot-{n + 5}")
+            for n in range(6): z = weiter(A); bild(A, f"pilot-{n + 5}")
             check(z["titel"].startswith("Fertig") and "alles eingebaut" in z["text"], "Pilot: Übersicht mit Hangar")
             A.click(".ez-weiter"); A.wait_for_timeout(500)
             # Anrufer-KI im Programm: lokales Modell empfohlen, nicht Pflicht
@@ -151,6 +151,7 @@ try:
               const h = Object.values(s.state.fahrzeuge).find(f => f.funkrufname === '99/002') || Object.values(s.state.fahrzeuge).find(f => f.kategorie === 'NAH'); await s.call('pilotUebernehmen', h.id); s.pilotTestGebiet(h.id); if (L.hauptmenue.offen()) L.hauptmenue.schliessen(false);
               await L.pilotUi.oeffnen(); window.__heli = h.id; await s.call('pilotTestEinsatz', h.id, 'normal'); await s.call('pilotStatus', h.id, 'alarmiert'); await s.call('pilotStatus', h.id, 'zumBO');
               const f = s.state.fahrzeuge[h.id], e = s.einsatz(f.einsatzId); f.lat = e.adresse.lat; f.lon = e.adresse.lon; await s.call('pilotStatus', h.id, 'amBO'); }""")
+            A.evaluate("() => window.__lw.setzePers({ buchenSelbst: true })")
             A.wait_for_timeout(2500); A.evaluate(ZAEHLER)
             feld = "input[placeholder^='Symptom']:visible"
             A.locator("button:visible", has_text="Zielort buchen").first.click(); A.wait_for_timeout(600)

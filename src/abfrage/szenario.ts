@@ -170,6 +170,8 @@ export interface Szenario {
   hergangIch?: string;
   /** Fakten zum Hergang (gefüllt) */
   geschehen?: string[];
+  /** dieselben Fakten aus Sicht des Rettungsteams („Der Patient …“) – für die Pilotenansicht (1.0.5-beta) */
+  anamnese?: string[];
   /** Stilbeispiele (gefüllt) */
   stil?: string[];
   /** „vor etwa 10 Minuten“ */
@@ -254,6 +256,22 @@ export function fuellen(t: string, v: { w: boolean; bezug: string; ort: string; 
     return m;
   });
   return s;
+}
+
+/** Fälle richtigstellen, wenn {P} im Satz nicht im ersten Fall steht („Bei der Patient“ → „Beim Patienten“) */
+export function patientSatz(t: string, w: boolean): string {
+  if (w)
+    return t
+      .replace(/\b(Bei|bei|Von|von|Mit|mit|Zu|zu) die Patientin\b/g, "$1 der Patientin")
+      .replace(/Die Bewohnerin die Patientin/g, "Die Patientin");
+  return t
+    .replace(/\bBei der Patient\b/g, "Beim Patienten")
+    .replace(/\bbei der Patient\b/g, "beim Patienten")
+    .replace(/\bvon der Patient\b/gi, "vom Patienten")
+    .replace(/\b(mit|zu) der Patient\b/g, "$1 dem Patienten")
+    .replace(/Die Bewohnerin der Patient/g, "Der Patient")
+    // „Ein Auto hat … der Patient … übersehen“, „und hat der Patient am Bein eingeklemmt“: vierter Fall
+    .replace(/((?:^|[.!?] |und )[^.!?]*?\b(?:hat|haben)\b[^.!?,]*?) der Patient\b/g, (m, v: string) => (/\bder Patient\b/i.test(v) ? m : `${v} den Patienten`));
 }
 
 // ------------------------------------------------------------------ Vorerkrankungen und Medikamente
@@ -524,6 +542,20 @@ export function szenarioBauen(
   const f = (t: string) => fuellen(t, { w, bezug: opt.bezug, ort: opt.ort, name: opt.name, seite }, rnd);
   // Fakten und Details stehen in der 3. Person – ruft der Patient selbst an, heißt {P} dort „er“/„sie“
   const f3 = opt.selbst ? (t: string) => fuellen(t, { w, bezug: w ? "sie" : "er", ort: opt.ort, name: opt.name, seite }, rnd) : f;
+  // Anamnese: dieselben Sätze mit denselben Zufallswahlen, nur heißt {P} „der Patient“ (verbraucht keinen neuen Zufall)
+  const anamnese: string[] = [];
+  const f3Ana = (t: string) => {
+    const gezogen: number[] = [];
+    const r2 = () => {
+      const x = rnd();
+      gezogen.push(x);
+      return x;
+    };
+    const satz = fuellen(t, { w, bezug: opt.selbst ? (w ? "sie" : "er") : opt.bezug, ort: opt.ort, name: opt.name, seite }, r2);
+    let i = 0;
+    anamnese.push(patientSatz(fuellen(t, { w, bezug: w ? "die Patientin" : "der Patient", ort: opt.ort, name: opt.name, seite }, () => gezogen[i++] ?? 0), w));
+    return satz;
+  };
   const ortArt = opt.ortArt ?? (v.ortModus && v.ortModus !== "nur" ? "wohnung" : pick(v.orte, rnd));
   // Zeit passend zu den Antworten (liegt am Boden < 1 h, > 6 h her, < 4,5 h …)
   let [smin, smax] = v.seitMin ?? [3, 20];
@@ -631,7 +663,8 @@ export function szenarioBauen(
     wo: v.wo?.length ? f(pick(v.wo, rnd)) : undefined,
     hergang: (opt.selbst ? ichFix : (t: string) => t)(f(passend(v.hergang.length ? v.hergang : v.geschehen?.length ? [v.geschehen[0]] : [""]))),
     hergangIch: opt.selbst && v.hergangIch?.length ? f(passend(v.hergangIch)) : undefined,
-    geschehen: v.geschehen?.length ? v.geschehen.filter((d) => passtBedingung(d, alle)).map((d) => f3(ohneBedingung(d))) : undefined,
+    geschehen: v.geschehen?.length ? v.geschehen.filter((d) => passtBedingung(d, alle)).map((d) => f3Ana(ohneBedingung(d))) : undefined,
+    anamnese: anamnese.length ? anamnese : undefined,
     stil: (opt.selbst && v.hergangIch?.length ? v.hergangIch : v.hergang).filter((d) => d.trim() && passtBedingung(d, alle)).map((d) => f(ohneBedingung(d))),
     seit: SEIT_TEXT(seitMin),
     seitMin,

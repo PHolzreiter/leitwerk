@@ -7,7 +7,9 @@
  * Aussehen nach dem Entwurf „Pilot“ (LeitWerk Arbeitsplatz, 09.11.): Vorlage, CSS und Logik liegen in
  * src/ui/fenster/pilot; hier entstehen die Daten (ansichtDaten) und Aktionen dazu.
  */
-import { ankunft, patientAkte, type Trend } from "./patientAkte";
+import { ekgId, ekgKurven, type EkgKurven } from "./ekg/ekgKurven";
+import { monitorBauen, type Monitor } from "./monitor";
+import { buchVorschlag, patientBlatt, type BuchVorschlag, type PatientBlatt } from "./patientBlatt";
 import { statusFarbeNr } from "../statusFarben";
 import "./pilot.css";
 import type maplibregl from "maplibre-gl";
@@ -28,7 +30,7 @@ import { el, esc, toast } from "../dom";
 import { logoMarke } from "../logo";
 import { einstellungenSeite, spielmenue } from "../spielmenue/oeffnen";
 import { stufeFarbe } from "../panels/teile";
-import { istDunkel } from "../ws/persoenlich";
+import { istDunkel, pers } from "../ws/persoenlich";
 import { pilotModusSetzen } from "./modus";
 import { AKTIONEN, belegung, type PilotAktion } from "./tasten";
 import { eingabeStarten, eingabeStoppen, handyHalten, tastenDialog } from "./eingabe";
@@ -41,7 +43,7 @@ import { dateiLoeschen } from "../sounds";
 import { ablageZeigen } from "../../net/ablage";
 import { flugEingeschraenkt, flugverbot, lageVon, type WetterLage } from "../../sim/weather";
 import { einrichtungAuto, einrichtungBeobachten, einrichtungDialog, einrichtungOffen } from "./einrichtung";
-import { efbStarten, handyAktionen, handyBuchung, handyDialog, handyLaeuft, handyStand, handyStandBauen } from "./handy";
+import { efbStarten, handyAktionen, handyBuchung, handyDialog, handyEkg, handyLaeuft, handyStand, handyStandBauen } from "./handy";
 import { carlsStand, hpg, hpgAktualisieren, hpgCarlsTest, hpgEinrichten, hpgMissionFuer, hpgStarten, hpgTestNachricht } from "./hpg";
 import { letzterCarls } from "./eingabe";
 import { carlsAn, carlsUmschalten, communityWaehlen, gtn, gtnAn, gtnBereitlegen, gtnSuchen, gtnUmschalten } from "./flugsim";
@@ -531,10 +533,17 @@ export function pilotOeffnen(): void {
           const e = einsatzVon(f);
           return handyStandBauen(f, e, funkPlatzAktualisieren(f, e), () => handyMehr(f, e));
         },
+        monitor: () => monitor,
+        ekg: () => ekgJetzt,
         handyBefehl: (b: string) => (b.startsWith("bu:") || b.startsWith("gr:") || b.startsWith("ka:") ? handyBuchen(b) : pilotAktion(b as PilotAktion, true)),
       },
     });
   aus.push(() => eingabeStoppen());
+  aus.push(() => {
+    monitor?.ende();
+    monitor = null;
+    blattKey = "";
+  });
   zeichneAlles();
   // noch kein Hubschrauber: wählen (sobald der Stand vom Host da ist)
   if (!meinFz()) {
@@ -560,6 +569,7 @@ function nachZeichnen(): void {
   }
   const fp = root.querySelector<HTMLElement>(".pv-funk");
   if (fp && funkEl && funkEl.parentElement !== fp) fp.appendChild(funkEl);
+  monitorZeichnen();
   // Wetter: dasselbe Fenster wie in der Kopfleiste (Inhalt aus kopfleisteInhalt.ts)
   const wp = root.querySelector<HTMLElement>(".pv-wxpop");
   if (wp) {
@@ -716,7 +726,7 @@ function testMenue(): void {
     });
     body.appendChild(b);
   };
-  knopf("Einsatz senden", "ein Notfall in deinem Gebiet (Notarzt nötig), mit RTW", "normal");
+  knopf("Einsatz senden", "typischer Hubschrauber-Einsatz in deiner Nähe, mit Code, Zusatztext und RTW", "normal");
   knopf("Großeinsatz senden", "Großschadensfall mit Bereitstellungsraum – du kommst als Notarztmittel in den BR (vorerst nur TETRA NÖ-03)", "gross");
   // Wetter zum Ausprobieren (Übernahme in MSFS/X-Plane testen)
   const wx = el("div", { class: "plt-test-wetter" });
@@ -1582,7 +1592,8 @@ function ansichtDaten(): Record<string, unknown> {
     else if (e.gs && !e.gs.aufgehoben) patZu = "Großeinsatz – die Einsatzleitung teilt dir einen Patienten zu.";
     else {
       const l = e.wahr.lage;
-      const verdacht = e.wahr.verdacht ? buchungName(e.wahr.verdacht) : "";
+      const selbst = !!pers().buchenSelbst;
+      const verdacht = e.wahr.verdacht && !selbst ? buchungName(e.wahr.verdacht) : "";
       const BW: Record<string, string> = { ja: "wach", getruebt: "eingetrübt", nein: "bewusstlos" };
       const AT: Record<string, string> = { normal: "normal", abnorm: "auffällig", agonal: "Schnappatmung", keine: "keine Atmung" };
       const kind = e.gsKind && gsE ? (gsE.wahr.gs?.patienten ?? []).find((x) => x.nr === e.gsKind!.nr) : undefined;
@@ -1596,12 +1607,12 @@ function ansichtDaten(): Record<string, unknown> {
           sf,
           sc,
           t: `${kind ? `P-${String(kind.nr).padStart(2, "0")} · ` : ""}${wer}${verdacht ? ` · Verdacht: ${verdacht}` : kind ? ` · ${kind.muster}` : ""}`,
-          l: kind ? `${e.meldung.text}` : l?.fall?.kern ? `Lagebild: ${l.fall.kern}` : "",
+          l: kind ? `${e.meldung.text}` : l?.fall?.kern && !selbst ? `Lagebild: ${l.fall.kern}` : "",
           // für das Tablet einzeln (Patienten-Reiter)
           nr: kind ? `P-${String(kind.nr).padStart(2, "0")}` : "",
           wer: `${x.alter < 14 ? "Kind" : x.geschlecht === "w" ? "Frau" : "Mann"}, ${kind ? "ca. " : ""}${x.alter} Jahre`,
           vd: verdacht || kind?.muster || "",
-          lage: kind ? "" : (l?.fall?.kern ?? ""),
+          lage: kind ? "" : selbst ? (patientBlatt(e)?.unt ?? "") : (l?.fall?.kern ?? ""),
           vit: [
             { k: "Bewusstsein", w: BW[x.bw] ?? x.bw, g: x.bw === "ja" ? 0 : x.bw === "getruebt" ? 1 : 2 },
             { k: "Atmung", w: AT[x.at] ?? x.at, g: x.at === "normal" ? 0 : x.at === "abnorm" ? 1 : 2 },
@@ -1612,8 +1623,8 @@ function ansichtDaten(): Record<string, unknown> {
           fw: !!kind?.fw && (gsE?.gs?.erreichbar[kind.nr] ?? 0) > sim.state.zeit,
           versorgt: kind ? (sim.pilotGsHinweis(fz)?.text ?? "").replace(/^.*?\. (?=Patient wird|Versorgt)/, "") : "",
           fakt: kind ? [] : wahreFakten(e),
-          // „Dein Team berichtet“ (1.0.2-beta) – nur bei Fällen aus dem Katalog, nicht im Großeinsatz
-          akte: kind ? null : akteAnzeige(e, fz),
+          // Patientenblatt mit Monitor (1.0.5-beta) – nur bei Fällen aus dem Katalog, nicht im Großeinsatz
+          blatt: !kind && x === liste[0] ? blattAnzeige(e) : null,
           v: [
             { t: `Bewusstsein: ${BW[x.bw] ?? x.bw}`, c: x.bw === "ja" ? "" : "w" },
             { t: `Atmung: ${AT[x.at] ?? x.at}`, c: x.at === "normal" ? "" : "w" },
@@ -1830,11 +1841,8 @@ function entscheidungDaten(fz: SimFahrzeug, e: Einsatz): Record<string, unknown>
   // Großeinsatz ohne zugeteilten Patienten: noch nichts zu entscheiden
   if (fz.status !== "amBO" || (e.gs && !e.gs.aufgehoben)) return null;
   const p = fz.pilot?.plan ?? null;
-  zwVorbelegen(e, p);
-  const rtw = e.fahrzeuge.some((id) => {
-    const x = sim.state.fahrzeuge[id];
-    return !!x && x.einsatzId === e.id && sim.transportfaehig(x);
-  });
+  zwVorbelegen(fz, e, p);
+  const rtw = rtwDa(e);
   const setzen = (pl: PilotPlan) => void befehl(sim.call("pilotPlan", fz.id, pl));
   const neu = () => planen();
   const grund = zw.sym ? zuweisungId(zw.sym.id, zw.dring, zw.alter) : "";
@@ -1849,6 +1857,7 @@ function entscheidungDaten(fz: SimFahrzeug, e: Einsatz): Record<string, unknown>
     zw.sym = s;
     zw.q = "";
     zw.dring = dringlichkeitFuer(s, zw.dring);
+    zw.dringWahl = false;
     zw.schritt = 3;
     neu();
   };
@@ -1872,15 +1881,15 @@ function entscheidungDaten(fz: SimFahrzeug, e: Einsatz): Record<string, unknown>
   }
   // „Manuell buchen“: Namenssuche über alle Häuser (eigene Liste unter den Vorschlägen)
   const khAndere: Record<string, unknown>[] = [];
-  if (khSuche.trim()) {
+  if (khSuche.trim() || zw.mehr) {
     const qq = khSuche.trim().toLowerCase();
     for (const h of store
       .list("hospitals")
-      .filter((h) => `${h.name} ${h.kurzname ?? ""} ${h.ort ?? ""}`.toLowerCase().includes(qq) && !khs.some((x) => x.id === h.id))
+      .filter((h) => `${h.name} ${h.kurzname ?? ""} ${h.ort ?? ""}`.toLowerCase().includes(qq) && (qq || !khs.some((x) => x.id === h.id)))
       .map((h) => ({ h, km: distanceM(fz, h) / 1000 }))
       .sort((a, b) => a.km - b.km)
-      .slice(0, 8))
-      khAndere.push({ id: h.h.id, n: h.h.kurzname || h.h.name, km: `${h.km.toFixed(0)} km`, min: planSeite === "nah" ? ` · ${minuten(flugSek(h.km * 1000))} Flug` : "", merk: [{ t: "von Hand gewählt", c: "" }], frei: "", freiCls: "" });
+      .slice(0, qq ? 12 : 30))
+      khAndere.push({ id: h.h.id, n: h.h.kurzname || h.h.name, km: `${h.km.toFixed(0)} km`, min: planSeite === "nah" ? ` · ${minuten(flugSek(h.km * 1000))} Flug` : "", merk: planSeite === "nah" ? [khLandung(h.h) ? { t: "Landeplatz", c: "" } : { t: "kein Landeplatz", c: "gelb" }] : [], frei: "", freiCls: "" });
   }
   const KT = ["Altersgruppe", "Symptom", "Dringlichkeit", "Vorschlag"];
   const KF = ["Wie alt ist der Patient?", "Was hat der Patient?", "Wie dringend?", "Passende Krankenhäuser"];
@@ -1888,6 +1897,20 @@ function entscheidungDaten(fz: SimFahrzeug, e: Einsatz): Record<string, unknown>
   const schritt = Math.min(4, Math.max(1, zw.schritt));
   return {
     fuer: e.id,
+    // „Mit Vorschlag“ oder „Selbst entscheiden“ (Einstellung in der Einführung) und der Vorschlag dazu
+    modus: zw.modus,
+    std: pers().buchenSelbst ? "s" : "v",
+    vor: zw.vor
+      ? {
+          art: SEITEN.find((s) => s.id === planSeite)?.titel ?? "",
+          kein: zw.vor.kein ?? "",
+          grund: zw.vor.kein ? (PILOT_KEIN.find((x) => x.id === zw.vor!.kein)?.t ?? "") : (zw.sym?.name ?? "unklar"),
+          alter: ALT[zw.alter][0],
+          dring: zw.vor.kein ? "" : DR[zw.dring][0],
+          warum: zw.vor.warum,
+          rtw: planSeite === "rtw" || planSeite === "naMit",
+        }
+      : null,
     wahl: SEITEN.map((s) => ({ id: s.id, t: s.titel, d: s.text, on: planSeite === s.id, klick: () => ((planSeite = s.id), neu()) })),
     keinWahl:
       planSeite === "kein"
@@ -1915,7 +1938,7 @@ function entscheidungDaten(fz: SimFahrzeug, e: Einsatz): Record<string, unknown>
     })),
     altW: ALTERSGRUPPEN.map((a) => ({ id: a.id, t: ALT[a.id][0], s: ALT[a.id][1], on: zw.alter === a.id, klick: () => ((zw.alter = a.id), (zw.schritt = zw.sym ? 3 : 2), neu()) })),
     // nur die Dringlichkeiten, die es für das Symptom gibt (Paul 17.11.2026: nicht passende gar nicht zeigen)
-    drW: DRINGLICHKEITEN.filter((d) => !zw.sym || zw.sym.dringlichkeiten.includes(d.id)).map((d) => ({ id: d.id, t: DR[d.id][0], s: DR[d.id][1], on: zw.dring === d.id, aus: !!zw.sym && !zw.sym.dringlichkeiten.includes(d.id), klick: () => ((zw.dring = d.id), (zw.schritt = 4), neu()) })),
+    drW: DRINGLICHKEITEN.filter((d) => !zw.sym || zw.sym.dringlichkeiten.includes(d.id)).map((d) => ({ id: d.id, t: DR[d.id][0], s: DR[d.id][1], on: zw.dringWahl && zw.dring === d.id, aus: !!zw.sym && !zw.sym.dringlichkeiten.includes(d.id), klick: () => ((zw.dring = d.id), (zw.dringWahl = true), (zw.schritt = 4), neu()) })),
     symQ: zw.q,
     symHinweis: q ? (treffer.length ? "" : "Kein Symptom gefunden.") : "Symptom eintippen – passende erscheinen darunter.",
     symW: treffer.map((s) => ({ id: s.id, t: s.name, kat: s.kategorie, klick: () => waehleSym(s) })),
@@ -2003,6 +2026,8 @@ function ansichtAktionen(): Record<string, (...x: never[]) => unknown> {
       planen();
     },
     khBuchen: (id: string) => buchen(id),
+    /** Buchen geöffnet / auf „Selbst entscheiden“ gewechselt / alle Krankenhäuser zeigen – gleiche Befehle wie am Handy */
+    buch: (b: string) => handyBuchen(`bu:${b}`),
     /** Fehlerbericht als Ticket: Nummer oder Fehlertext */
     fehlerSenden: async (text: string, bilder: { name: string; inhalt: string }[]): Promise<{ nr?: number; fehler?: string }> => {
       try {
@@ -2112,7 +2137,7 @@ let planSeite: PlanSeite = "nah";
 let khSuche = "";
 /** Buchung wie in der Leitstelle: Stichwort → Alter → Dringlichkeit → Vorschläge */
 /** Schritt im Assistenten: 1 Altersgruppe · 2 Symptom · 3 Dringlichkeit · 4 Vorschlag (wie in der Einsatzmaske) */
-const zw: { fuer: string; sym?: Symptom; alter: Altersgruppe; dring: Dringlichkeit; q: string; mehr: boolean; schritt: number } = { fuer: "", alter: "erwachsener", dring: 20, q: "", mehr: false, schritt: 1 };
+const zw: { fuer: string; sym?: Symptom; alter: Altersgruppe; dring: Dringlichkeit; q: string; mehr: boolean; schritt: number; modus: "v" | "s"; vor: BuchVorschlag | null; dringWahl: boolean } = { fuer: "", alter: "erwachsener", dring: 20, q: "", mehr: false, schritt: 1, modus: "v", vor: null, dringWahl: false };
 const SEITEN: { id: PlanSeite; titel: string; text: string }[] = [
   { id: "nah", titel: "NAH transportiert", text: "Patient fliegt mit uns" },
   { id: "rtw", titel: "RTW fährt allein", text: "Übergabe an den RTW, Notarzt bleibt beim NAH" },
@@ -2122,29 +2147,60 @@ const SEITEN: { id: PlanSeite; titel: string; text: string }[] = [
 const FARBE_DRING: Record<"rot" | "gelb" | "gruen", Dringlichkeit> = { rot: 30, gelb: 20, gruen: 10 };
 
 /** Buchungs-Auswahl für diesen Einsatz vorbelegen (Verdacht, Alter, Sichtung) */
-function zwVorbelegen(e: Einsatz, pl: PilotPlan | null): void {
+function zwVorbelegen(fz: SimFahrzeug, e: Einsatz, pl: PilotPlan | null): void {
   if (zw.fuer === e.id) return;
+  zw.fuer = e.id;
+  zw.modus = pers().buchenSelbst ? "s" : "v";
+  zwFuellen(fz, e, pl);
+}
+
+/** Buchen geöffnet: Vorschlag neu berechnen (der Zustand kann sich geändert haben) bzw. von vorn anfangen */
+function zwAuf(fz: SimFahrzeug, e: Einsatz): void {
+  zw.fuer = e.id;
+  zw.modus = pers().buchenSelbst ? "s" : "v";
+  if (zw.modus === "v" || !fz.pilot?.plan) zwFuellen(fz, e, zw.modus === "v" ? null : (fz.pilot?.plan ?? null));
+}
+
+function zwFuellen(fz: SimFahrzeug, e: Einsatz, pl: PilotPlan | null): void {
   planSeite = !pl ? "nah" : pl.art === "transport" ? "nah" : pl.art === "uebergabe" ? (pl.naMit ? "naMit" : "rtw") : "kein";
   khSuche = "";
   const p0 = e.wahr.lage?.patienten[0];
-  zw.fuer = e.id;
   zw.q = "";
   zw.mehr = false;
   zw.alter = altersgruppeVon(p0?.alter ?? e.wahr.patientAlter);
-  zw.dring = FARBE_DRING[p0?.sichtung ?? "gelb"] ?? 20;
+  zw.dring = 20;
+  zw.dringWahl = false;
   zw.sym = undefined;
-  const v = e.kh?.grund ?? e.verdacht ?? e.wahr.verdacht ?? "";
+  zw.vor = null;
+  // „Mit Vorschlag“: aus dem Verdacht des Teams. „Selbst entscheiden“ (Paul 17.11.2026): nichts vorgeben,
+  // nur eine schon gemachte Buchung oder die Leitstelle zählt.
+  const v = (zw.modus === "v" ? (e.wahr.verdacht ?? e.verdacht) : (e.kh?.grund ?? e.verdacht)) ?? "";
+  if (zw.modus === "v") zw.dring = FARBE_DRING[p0?.sichtung ?? "gelb"] ?? 20;
   const z = zuweisungLesen(v);
   if (z) {
     zw.sym = z.s;
     zw.alter = z.a;
     zw.dring = z.d;
+    zw.dringWahl = true;
   } else if (v.startsWith("bu_")) {
     zw.sym = symptom(symptomAusDiagnose(v));
     if (zw.sym) zw.dring = dringlichkeitFuer(zw.sym, zw.dring);
   }
+  if (zw.modus === "v") {
+    const grund = zw.sym ? zuweisungId(zw.sym.id, zw.dring, zw.alter) : "";
+    zw.vor = buchVorschlag(e, rtwDa(e), khListe(fz, e, grund)[0]?.km ?? null);
+    planSeite = zw.vor.art;
+  }
   // Symptom schon bekannt (Verdacht, Buchung): gleich bei den Vorschlägen beginnen
   zw.schritt = zw.sym ? 4 : 1;
+}
+
+/** Ist ein RTW beim Einsatz, der den Patienten übernehmen kann? */
+function rtwDa(e: Einsatz): boolean {
+  return e.fahrzeuge.some((id) => {
+    const x = sim.state.fahrzeuge[id];
+    return !!x && x.einsatzId === e.id && sim.transportfaehig(x);
+  });
 }
 
 // ------------------------------------------------------------------ Handy: Einsatz und Buchen
@@ -2280,34 +2336,60 @@ function peilung(a: { lat: number; lon: number }, b: { lat: number; lon: number 
 }
 
 /** Beantwortete Fragen der Notrufabfrage (Frage + Antwort, in der Reihenfolge der Abfrage) */
-/**
- * Was der Notarzt vor Ort sieht: die wahren Antworten zur Notrufabfrage (nicht die des Anrufers).
- * Ohne Bewusstsein/Atmung, Alter, Geschlecht und Anzahl (stehen schon oben).
- */
-const TREND_TEXT: Record<Trend, [string, string]> = { besser: ["wird besser", "▲"], gleich: ["unverändert", "▶"], schlechter: ["wird schlechter", "▼"] };
-/** Patientenakte für PC, Handy und Tablet (gleiche Felder, kurze Namen wegen ES5-Tablet) */
-function akteAnzeige(e: Einsatz, fz: SimFahrzeug): Record<string, unknown> | null {
-  const jetzt = sim.state.zeit;
-  const ab = ankunft(sim.state.statusLog, fz.id, e) ?? jetzt;
-  const a = patientAkte(e, ab, jetzt);
-  if (!a) return null;
-  const [tt, tp] = TREND_TEXT[a.trend];
-  return {
-    tr: a.trend,
-    trT: tt,
-    trP: tp,
-    satz: a.satz,
-    wichtig: a.wichtig,
-    // neueste oben, neue Meldungen (weniger als 90 s Spielzeit) markiert
-    ber: a.bericht
-      .slice()
-      .reverse()
-      .map((b) => ({ z: uhrzeit(b.um), t: b.t, f: b.fach ?? "", a: b.art, neu: jetzt - b.um < 90_000 && b.art !== "eindruck" })),
-    nae: a.naechste ? `Nächste Meldung des Teams in ca. ${Math.max(1, Math.ceil((a.naechste - jetzt) / 60_000))} min` : "",
-    vg: a.vorgeschichte,
-  };
+/** Patientenblatt für PC, Handy und Tablet; stößt nebenbei das Berechnen der EKG-Kurven an */
+function blattAnzeige(e: Einsatz): (PatientBlatt & { pid: string; datum: string; ekg: string }) | null {
+  const b = patientBlatt(e);
+  if (!b) return null;
+  if (b.w) ekgHolen(b.w);
+  // Verdachtsdiagnose nur mit „Mit Vorschlag“ (Paul 23.12.2026): wer selbst entscheidet, schaut sich den Patienten an
+  if (pers().buchenSelbst) b.verdacht = "";
+  return { ...b, pid: e.id, datum: new Date(sim.state.zeit).toLocaleDateString("de-AT", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }), ekg: b.w ? ekgId(b.w) : "" };
 }
 
+/** Kurven zum gerade gezeigten Patienten (PC, Handy und Tablet zeigen dieselben) */
+let ekgJetzt: EkgKurven | null = null;
+let ekgWunsch = "";
+function ekgHolen(w: NonNullable<PatientBlatt["w"]>): void {
+  const id = ekgId(w);
+  if (ekgWunsch === id) return;
+  ekgWunsch = id;
+  void ekgKurven(w)
+    .then((k) => {
+      if (ekgWunsch !== id) return;
+      ekgJetzt = k;
+      handyEkg(k);
+      planen();
+    })
+    .catch((x) => {
+      ekgWunsch = "";
+      console.warn("EKG", x);
+    });
+}
+
+/** Monitor am PC: ein bleibendes Element, das nach jedem Zeichnen an seinen Platz kommt */
+let monitor: Monitor | null = null;
+let blattKey = "";
+function monitorZeichnen(): void {
+  const platz = root?.querySelector<HTMLElement>(".pvb-mon");
+  if (!platz) return monitor?.zu();
+  const fz = meinFz();
+  const e = einsatzVon(fz);
+  const b = e ? blattAnzeige(e) : null;
+  if (!b?.w) return;
+  monitor ??= monitorBauen(() => Math.max(0, Math.min(1, pers().lautstaerke / 100)));
+  if (monitor.el.parentElement !== platz) platz.appendChild(monitor.el);
+  monitor.setzen({ id: b.id, pid: b.pid, w: b.w, wer: b.wer, datum: b.datum, uhr: uhrzeit(sim.state.zeit) });
+  if (ekgJetzt?.id === b.ekg && monitor.ekgId() !== b.ekg) monitor.ekg(ekgJetzt);
+  // Zustand hat sich geändert: Texte kurz hervorheben
+  if (blattKey && blattKey !== b.id && blattKey.split("|")[0] === b.pid)
+    for (const x of root!.querySelectorAll<HTMLElement>(".pvb-kopf, .pvb-unt")) x.animate?.([{ backgroundColor: "rgba(255,199,44,.35)" }, { backgroundColor: "rgba(255,199,44,0)" }], { duration: 2600, easing: "ease-out" });
+  blattKey = b.id;
+}
+
+/**
+ * Was der Notarzt vor Ort sieht: die wahren Antworten zur Notrufabfrage (nicht die des Anrufers).
+ * Ohne Bewusstsein/Atmung, Alter, Geschlecht und Anzahl (stehen schon oben). Nur noch ohne Patientenblatt und im X-Plane-Plugin.
+ */
 function wahreFakten(e: Einsatz): { k: string; w: string; c: string }[] {
   const w = e.wahr.abfrage;
   const schema = store.schema;
@@ -2541,10 +2623,10 @@ function tabletDaten(fz: SimFahrzeug | undefined, e: Einsatz | undefined, D: Rec
     plan: D.planT ?? "",
     pat: buchung.da
       ? {
-          liste: D.pats,
+          liste: (D.pats as Record<string, unknown>[]).map(({ blatt: _b, ...x }) => x),
           verlauf: D.patVerlauf,
           meldung: e.meldung?.text ?? "",
-          verdacht: e.wahr.verdacht ? buchungName(e.wahr.verdacht) : "",
+          verdacht: e.wahr.verdacht && !pers().buchenSelbst ? buchungName(e.wahr.verdacht) : "",
           ziel: kh ? kh.kurzname || kh.name : "",
         }
       : null,
@@ -2556,8 +2638,8 @@ function handyBuchungStand(fz: SimFahrzeug, e: Einsatz): Record<string, unknown>
   const da = fz.status === "amBO" && !(e.gs && !e.gs.aufgehoben);
   const p = fz.pilot?.plan ?? null;
   if (!da) return { da: false, plan: planText(p), text: e.gs && !e.gs.aufgehoben && fz.status === "amBO" ? "Großeinsatz – die Einsatzleitung teilt dir einen Patienten zu." : "Buchen geht am Berufungsort (Status 3)." };
-  zwVorbelegen(e, p);
-  const rtw = e.fahrzeuge.some((id) => { const x = sim.state.fahrzeuge[id]; return !!x && x.einsatzId === e.id && sim.transportfaehig(x); });
+  zwVorbelegen(fz, e, p);
+  const rtw = rtwDa(e);
   const grund = zw.sym ? zuweisungId(zw.sym.id, zw.dring, zw.alter) : "";
   const gewaehlt = p && p.art !== "kein" ? p.hospitalId : undefined;
   return {
@@ -2618,11 +2700,16 @@ function handyBuchen(b: string): void {
   const fz = meinFz();
   const e = einsatzVon(fz);
   if (!fz || !e || fz.status !== "amBO") return;
-  zwVorbelegen(e, fz.pilot?.plan ?? null);
+  zwVorbelegen(fz, e, fz.pilot?.plan ?? null);
   const [, art, ...rest] = b.split(":");
   const wert = rest.join(":");
   const setzen = (pl: PilotPlan) => void befehl(sim.call("pilotPlan", fz.id, pl));
-  if (art === "seite" && SEITEN.some((x) => x.id === wert)) planSeite = wert as PlanSeite;
+  if (art === "auf") zwAuf(fz, e);
+  else if (art === "selbst") zw.modus = "s";
+  else if (art === "alle") {
+    zw.mehr = true;
+    khSuche = "";
+  } else if (art === "seite" && SEITEN.some((x) => x.id === wert)) planSeite = wert as PlanSeite;
   else if (art === "q") zw.q = wert.slice(0, 60);
   else if (art === "mq") khSuche = wert.slice(0, 60);
   else if (art === "schritt" && /^[1-4]$/.test(wert)) zw.schritt = Number(wert);
@@ -2632,6 +2719,7 @@ function handyBuchen(b: string): void {
       zw.sym = x;
       zw.q = "";
       zw.dring = dringlichkeitFuer(x, zw.dring);
+      zw.dringWahl = false;
       zw.schritt = 3;
     }
   } else if (art === "symweg") {
@@ -2642,6 +2730,7 @@ function handyBuchen(b: string): void {
     zw.schritt = zw.sym ? 3 : 2;
   } else if (art === "dring" && DRINGLICHKEITEN.some((d) => String(d.id) === wert)) {
     zw.dring = Number(wert) as Dringlichkeit;
+    zw.dringWahl = true;
     zw.schritt = 4;
   }
   else if (art === "kein" && PILOT_KEIN.some((x) => x.id === wert)) setzen({ art: "kein", grund: wert as PilotKeinGrund });

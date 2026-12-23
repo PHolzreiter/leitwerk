@@ -1269,7 +1269,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
   <!-- Einführung beim ersten Start (1.0.3): Einrichten mit den Zeilen der Einstellungen, danach Erklärseiten mit Bild -->
   <sc-if value="{{ezOffen}}" hint-placeholder-val="{{false}}">
     <div class="ez-schirm">
-      <div class="ez-fenster" role="dialog" aria-modal="true" aria-labelledby="ez-titel">
+      <div class="{{ezFensterCls}}" role="dialog" aria-modal="true" aria-labelledby="ez-titel">
         <div class="ez-kopf">
           <span class="ez-art">{{ezKopf}}</span>
           <span class="ez-nr">{{ezNr}}</span>
@@ -1287,6 +1287,9 @@ select.l-select.dd-auf{border-color:#3B8BFF}
           <sc-if value="{{ezHatPunkte}}" hint-placeholder-val="{{false}}">
             <ol class="ez-punkte"><sc-for list="{{ezKarten}}" as="k" hint-placeholder-count="3"><li><i aria-hidden="true">{{k.n}}</i><div><b>{{k.t}}</b><span>{{k.d}}</span></div></li></sc-for></ol>
           </sc-if>
+          <sc-if value="{{ezHatWahl}}" hint-placeholder-val="{{false}}">
+            <div class="ez-wahlen"><sc-for list="{{ezWahl}}" as="o" hint-placeholder-count="2"><button class="{{o.cls}}" type="button" aria-pressed="{{o.an}}" onClick="{{o.pick}}"><b><i aria-hidden="true"></i>{{o.t}}</b><span>{{o.d}}</span><sc-for list="{{o.l}}" as="z" hint-placeholder-count="2"><small><span>{{z.k}}</span><em class="{{z.cls}}">{{z.w}}</em></small></sc-for></button></sc-for></div>
+          </sc-if>
           <sc-if value="{{ezSubDa}}" hint-placeholder-val="{{false}}">
             <button class="l-back ez-subzurueck" onClick="{{ezSubZurueck}}"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>Zurück zu „{{ezTitel}}“</button>
             <div class="ez-subtitel">{{ezSubTitel}}</div>
@@ -1299,7 +1302,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
           <sc-if value="{{ezHatWo}}" hint-placeholder-val="{{false}}"><p class="ez-wo">Später ändern: {{ezWo}}</p></sc-if>
         </div>
         <div class="ez-fuss">
-          <button class="l-link ez-beenden" onClick="{{ezBeenden}}">Einführung beenden</button>
+          <sc-if value="{{ezBeendenDa}}" hint-placeholder-val="{{true}}"><button class="l-link ez-beenden" onClick="{{ezBeenden}}">{{ezBeendenText}}</button></sc-if>
           <sc-if value="{{ezFehlt}}" hint-placeholder-val="{{false}}"><span class="{{ezFehltCls}}" role="status">{{ezFehltText}}</span></sc-if>
           <span class="ez-fknoepfe">
             <sc-if value="{{ezTrotzdemDa}}" hint-placeholder-val="{{false}}"><button class="l-link ez-trotzdem" onClick="{{ezTrotzdem}}">{{ezTrotzdemText}}</button></sc-if>

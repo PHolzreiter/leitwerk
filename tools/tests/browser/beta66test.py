@@ -58,6 +58,9 @@ def efb_seite(b, g, eingebettet=False):
     def route(r):
         u = r.request.url
         if "mapsneu" in u or "/schrift/" in u: return r.fulfill(status=404, body="")
+        if "/monitor.js" in u: return r.fulfill(status=200, content_type="text/javascript", body=open(os.path.join(HIER, "../../../src/ui/pilot/monitor/monitor.js"), encoding="utf-8").read())
+        if "/ekg" in u: return r.fulfill(status=200, content_type="application/json", body="{}")
+        if "/ton/" in u: return r.fulfill(status=404, body="")
         if "/stand" in u:
             d = g.evaluate("() => JSON.parse(JSON.stringify(window.__pilot.handy()))")
             return r.fulfill(status=200, content_type="application/json", body=json.dumps(d))
@@ -134,7 +137,7 @@ try:
         T = g.evaluate("() => window.__pilot.handy().neu.tab")
         pc = g.evaluate("""() => ({ einh: [...document.querySelectorAll('.pvn-einhk .pvn-eh')].map((x) => x.innerText),
           abf: !!document.querySelector('.pvn-abfk2'), abfZ: document.querySelectorAll('.pvn-abfl > div').length,
-          pat: (document.querySelector('.pvn-patk') || {}).innerText || '' })""")
+          pat: (document.querySelector('.pvb') || {}).innerText || '' })""")
         check(len(pc["einh"]) == len(T.get("fz") or []) and len(pc["einh"]) >= 2, f"PC: Einheiten als Liste wie im Tablet ({len(pc['einh'])})")
         stn = [x["txt"] for x in T["fz"] if not x.get("ich")]
         check(all(any(s.split(" · ")[0] in e for e in pc["einh"]) for s in stn) and any(" · " in s for s in stn), "PC: Einheiten mit Statustext und Wache")
@@ -142,8 +145,7 @@ try:
         tp = T.get("pat") or {}
         check(not tp.get("meldung") or "Notruf" in pc["pat"], "PC: Notruf-Meldung beim Patienten")
         pl = (T.get("pat") or {}).get("liste") or []
-        fakt = sum(len(x.get("fakt") or []) for x in pl)
-        check(fakt == 0 or "Vor Ort festgestellt" in pc["pat"].replace("VOR ORT FESTGESTELLT", "Vor Ort festgestellt"), f"PC: „Vor Ort festgestellt“ ({fakt})")
+        check(len(pl) == 0 or "ANAMNESE" in pc["pat"].upper(), "PC: Patientenblatt mit Anamnese")
         g.screenshot(path=os.path.join(ARB, "b66-pc-einsatz.png"))
         # MSFS-Fahrzeuge: welche Modelle wo stehen sollen
         TIT = ["DRK Ambulance parked", "DRK Ambulance emergency lights", "Emergency Doctor Vehicle lights on", "Gurney red", "Police Audi lights", "H145 Rescue Helicopter"]

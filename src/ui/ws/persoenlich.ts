@@ -39,6 +39,10 @@ export interface Persoenlich {
   statistikSenden?: boolean;
   /** Hinweis auf die anonyme Statistik schon gezeigt */
   statistikHinweis?: boolean;
+  /** Pilot: Zielort ohne Vorschlag buchen („Selbst entscheiden“); sonst mit Vorschlag von LeitWerk (1.0.5-beta) */
+  buchenSelbst?: boolean;
+  /** Einführung „Mit Freunden spielen“ schon gezeigt */
+  einfFreunde?: boolean;
   thema: Thema;
   /** Kartenstil: „auto“ folgt dem Thema, „hell“ bleibt immer hell */
   karte: "auto" | "hell";

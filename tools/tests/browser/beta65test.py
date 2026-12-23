@@ -91,7 +91,7 @@ try:
             if pt:
                 g.mouse.move(pt["x"] + 1, pt["y"] + 1); g.wait_for_timeout(400)
                 tiptext = g.evaluate("() => { const t = document.querySelector('.pv-ktip'); return t && !t.hidden ? t.textContent : ''; }")
-            check(any(v in tiptext for v in verlegt) and "·" in tiptext, f"[{thema}] Maus über Fahrzeug zeigt Rufname und Status ({tiptext})")
+            check(any(v in tiptext for v in verlegt + mit) and "·" in tiptext, f"[{thema}] Maus über Fahrzeug zeigt Rufname und Status ({tiptext})")
             ctx.close()
         print("    LOGS", json.dumps([l for l in logs][:6], ensure_ascii=False))
         check(not logs, "keine Seitenfehler")

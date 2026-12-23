@@ -56,7 +56,8 @@ import { autosaveStarten } from "./net/spielstand";
 import { kiBeimStart } from "./abfrage/ki";
 import { mp, umgebungPruefen, umgebungSetzen } from "./net/mehrspieler";
 import { istPilot } from "./ui/pilot/modus";
-import { inAlltag, patientAkte, wichtigText } from "./ui/pilot/patientAkte";
+import { inAlltag } from "./ui/pilot/patientAkte";
+import { buchVorschlag, patientBlatt } from "./ui/pilot/patientBlatt";
 import { aktivitaetBeobachten, statistikStarten, statistik as statistikWerte, _test as statistikTest, vorschau as statistikVorschau, zaehleTakt, summe as statistikSumme } from "./ui/statistik";
 import { datenFrisch, flugsim } from "./ui/pilot/flugsim";
 import { appVersion, onPacksChanged } from "./updates";
@@ -117,7 +118,7 @@ protokollBeobachterStarten();
 void joystickStarten();
 
 // Für automatische Tests im Browser (…/?debug): Zugriff auf Simulation und Daten
-if (location.search.includes("debug")) Object.assign(window, { __lw: { sim, store, mp, statistik: { werte: statistikWerte, test: statistikTest, vorschau: statistikVorschau, zaehleTakt, summe: statistikSumme }, akte: { patientAkte, inAlltag, wichtigText }, endegrund: { einsatzAusgang, ENDEGRUND_TEXT, AUSGANG_TEXT }, discord: { aktivitaet: discordAktivitaet, lage: discordLage, link: beitrittPerLink }, sprachTest, testStimme, sprechfunk: { statistik: funkStatistik, start: sprechStart, stopp: sprechStopp }, codesystemLaden: (s: Schema & { kt?: { codes?: unknown[]; abfrage?: unknown[] } }) => {
+if (location.search.includes("debug")) Object.assign(window, { __lw: { sim, store, mp, statistik: { werte: statistikWerte, test: statistikTest, vorschau: statistikVorschau, zaehleTakt, summe: statistikSumme }, akte: { inAlltag, patientBlatt, buchVorschlag }, endegrund: { einsatzAusgang, ENDEGRUND_TEXT, AUSGANG_TEXT }, discord: { aktivitaet: discordAktivitaet, lage: discordLage, link: beitrittPerLink }, sprachTest, testStimme, sprechfunk: { statistik: funkStatistik, start: sprechStart, stopp: sprechStopp }, codesystemLaden: (s: Schema & { kt?: { codes?: unknown[]; abfrage?: unknown[] } }) => {
         // Test: ein Satz mit KT-Teil wird wie zwei getrennte Sätze geladen (RD + KT/SEK)
         const { kt, ...rd } = structuredClone(s);
         store.setKtSatz(kt?.codes?.length ? { name: "Test", ...kt } : null);

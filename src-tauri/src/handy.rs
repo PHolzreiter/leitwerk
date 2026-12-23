@@ -23,6 +23,10 @@ const EFB_SEITE: &str = include_str!("efb.html");
 pub(crate) const SCHRIFT_400: &[u8] = include_bytes!("schrift/inter-400.ttf");
 pub(crate) const SCHRIFT_600: &[u8] = include_bytes!("schrift/inter-600.ttf");
 pub(crate) const SCHRIFT_700: &[u8] = include_bytes!("schrift/inter-700.ttf");
+// Patientenmonitor (1.0.5-beta): derselbe Baustein wie am PC, dazu Pumpe und Drucker als Geräusch
+const MONITOR_JS: &str = include_str!("../../src/ui/pilot/monitor/monitor.js");
+const TON_PUMPE: &[u8] = include_bytes!("../../public/klang/monitor_pumpe.wav");
+const TON_DRUCKER: &[u8] = include_bytes!("../../public/klang/monitor_drucker.wav");
 /// Kartenkacheln für das X-Plane-Plugin (das selbst kein HTTPS kann): basemap.at, wie in der Einsatz-App
 const KACHEL_URL: &str = "https://mapsneu.wien.gv.at/basemap/geolandbasemap/normal/google3857/";
 const PORTS: std::ops::RangeInclusive<u16> = 47_890..=47_899;
@@ -43,6 +47,8 @@ struct Server {
 static SERVER: Mutex<Option<Server>> = Mutex::new(None);
 static EFB_SERVER: Mutex<Option<u16>> = Mutex::new(None);
 static STAND: Mutex<String> = Mutex::new(String::new());
+/// EKG-Kurven zum Patienten (JSON, ca. 120 KB) – getrennt vom Stand, weil sie sich selten ändern
+static EKG: Mutex<String> = Mutex::new(String::new());
 static KACHELN: Mutex<Option<std::collections::HashMap<String, Vec<u8>>>> = Mutex::new(None);
 
 /// „/kachel/z/y/x.png“ → Kachel (nur Zahlen, Zoom 5–19); zwischengespeichert, höchstens ~800 Stück
@@ -149,6 +155,12 @@ fn bearbeiten(mut s: TcpStream, token: Option<&str>, app: &AppHandle) {
     if let Some(b) = schrift {
         return antwort(&mut s, "200 OK", "font/ttf", b);
     }
+    match pfad {
+        "/monitor.js" => return antwort(&mut s, "200 OK", "text/javascript; charset=utf-8", MONITOR_JS.as_bytes()),
+        "/ton/pumpe.wav" => return antwort(&mut s, "200 OK", "audio/wav", TON_PUMPE),
+        "/ton/drucker.wav" => return antwort(&mut s, "200 OK", "audio/wav", TON_DRUCKER),
+        _ => {}
+    }
     if pfad == "/favicon.ico" {
         return antwort(&mut s, "404 Not Found", "text/plain", b"");
     }
@@ -168,6 +180,11 @@ fn bearbeiten(mut s: TcpStream, token: Option<&str>, app: &AppHandle) {
             let st = STAND.lock().map(|x| x.clone()).unwrap_or_default();
             let st = if st.is_empty() { "{}".to_string() } else { st };
             antwort(&mut s, "200 OK", "application/json; charset=utf-8", st.as_bytes())
+        }
+        ("GET", "/ekg") => {
+            let k = EKG.lock().map(|x| x.clone()).unwrap_or_default();
+            let k = if k.is_empty() { "{}".to_string() } else { k };
+            antwort(&mut s, "200 OK", "application/json; charset=utf-8", k.as_bytes())
         }
         ("POST", "/befehl") => {
             let mut body = vec![0u8; laenge];
@@ -258,6 +275,14 @@ pub fn efb_starten(app: AppHandle) -> Result<u16, String> {
 #[tauri::command]
 pub fn handy_stand(json: String) {
     if let Ok(mut s) = STAND.lock() {
+        *s = json;
+    }
+}
+
+/// EKG-Kurven des Patienten für Handy und Tablet (JSON aus dem Piloten-Interface)
+#[tauri::command]
+pub fn handy_ekg(json: String) {
+    if let Ok(mut s) = EKG.lock() {
         *s = json;
     }
 }

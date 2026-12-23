@@ -1,50 +1,10 @@
 /**
- * Patientenakte für die Pilotenansicht (1.0.2-beta): „Dein Team berichtet“.
- *
- * Der Pilot untersucht nicht selbst – er erfährt alles vom eigenen Team. Darum zeigt LeitWerk den Patienten als
- * Bericht des Teams, der nach und nach kommt, in Alltagssprache (für alle verständlich) und mit dem Fachtext
- * daneben (für Erfahrene).
- *
- * Tiefe 1 „Auf einen Blick“: Ampel mit Trend, ein Satz „was das Team sieht“, „was jetzt wichtig ist“.
- * Tiefe 2 „Teambericht“: Ersteindruck bei der Landung, Messungen nach ca. 2 min, Verdacht und Plan nach ca. 5 min,
- *         danach jede Veränderung aus dem Fall.
- * Dazu die Vorgeschichte aus dem Szenario (Vorerkrankungen, Medikamente, Allergien, Gewicht).
- *
- * Alles wird aus den vorhandenen Falldaten berechnet – so passt es für jeden Patienten (jung/alt, m/w, krank/gesund).
+ * Falldaten für das Patientenblatt der Pilotenansicht: Fachsprache → Alltagssprache, Bild zum Lagebild, Platzhalter.
+ * (Bis 1.0.4-beta stand hier auch der zeitlich gestaffelte Teambericht – seit 1.0.5-beta ersetzt durch patientBlatt.ts.)
  */
 import type { Einsatz } from "../../sim/engine";
 import { fallVariante, fallVorlage, type FallVariante } from "../../abfrage/faelle";
 import { fuellen } from "../../abfrage/szenario";
-import { zuweisungBuchung, zuweisungLesen } from "../../data/zuweisung";
-import { buchungName } from "../../data/klinik";
-
-const MIN = 60_000;
-/** Messungen und Plan kommen so viele Minuten nach der Landung */
-export const BERICHT_MIN = { messung: 2, plan: 5 };
-
-export type Trend = "besser" | "gleich" | "schlechter";
-
-export interface BerichtZeile {
-  /** Spielzeit (ms) */
-  um: number;
-  art: "eindruck" | "messung" | "plan" | "besser" | "schlechter" | "info";
-  /** für alle verständlich */
-  t: string;
-  /** Fachsprache (wie es die Besatzung meldet) */
-  fach?: string;
-}
-
-export interface PatientAkte {
-  trend: Trend;
-  /** Was das Team sieht – Alltagssprache */
-  satz: string;
-  /** Was jetzt wichtig ist (Ziel, Eile, Notarzt) */
-  wichtig: string;
-  bericht: BerichtZeile[];
-  /** wann die nächste Meldung kommt (Spielzeit) oder null */
-  naechste: number | null;
-  vorgeschichte: { k: string; w: string }[];
-}
 
 // ------------------------------------------------------------------ Fachsprache → Alltagssprache
 
@@ -187,22 +147,22 @@ export function inAlltag(kern: string, alter: Alter): string[] {
   return out;
 }
 
-function satzAnfang(s: string): string {
+export function satzAnfang(s: string): string {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }
-function satzEnde(s: string): string {
+export function satzEnde(s: string): string {
   return /[.!?]$/.test(s) ? s : `${s}.`;
 }
 
 // ------------------------------------------------------------------ aus dem Fall
 
-interface FallTeile {
+export interface FallTeile {
   v: FallVariante | undefined;
   bildZuKern: (kern: string) => string | undefined;
   artZuKern: (kern: string) => "verschlechterung" | "besserung" | undefined;
 }
 
-function fallTeile(e: Einsatz): FallTeile {
+export function fallTeile(e: Einsatz): FallTeile {
   const lf = e.wahr.lage?.fall;
   const f = lf ? fallVorlage(lf.id) : undefined;
   const v = f && lf ? fallVariante(f, lf.variante) : undefined;
@@ -228,120 +188,6 @@ function fallTeile(e: Einsatz): FallTeile {
 }
 
 /** Platzhalter ({Er}, {sein} …) für den Patienten füllen */
-function fuer(t: string, w: boolean, name: string): string {
+export function fuer(t: string, w: boolean, name: string): string {
   return fuellen(t, { w, bezug: w ? "die Patientin" : "der Patient", ort: "", name }, () => 0);
-}
-
-/** Was jetzt wichtig ist: Eile, passendes Krankenhaus, Notarzt */
-export function wichtigText(e: Einsatz, v?: FallVariante): string {
-  const p0 = e.wahr.lage?.patienten[0];
-  if (v?.tot || p0?.sichtung === ("tot" as string)) return "Der Notarzt stellt den Tod fest – kein Transport.";
-  if (v?.fehleinsatz) return "Kein Notfall – kein Transport nötig.";
-  if (e.wahr.transport === false) return "Versorgung vor Ort – ein Transport ist wohl nicht nötig.";
-  const z = zuweisungLesen(e.wahr.verdacht);
-  const b = e.wahr.verdacht ? zuweisungBuchung(e.wahr.verdacht) : undefined;
-  const d = z?.d ?? v?.dringlichkeit ?? (p0?.sichtung === "rot" ? 30 : p0?.sichtung === "gruen" ? 10 : 20);
-  const eile = d === 30 ? "Rasch" : d === 20 ? "Zügig" : "Ohne Eile";
-  let wohin = "in eine Notaufnahme";
-  if (b?.platz === "herzkatheter") wohin = "in ein Spital mit Herzkatheter";
-  else if (b?.platz === "stroke_unit") wohin = "in ein Spital mit Schlaganfall-Station (Stroke Unit)";
-  else if (b?.platz === "kreisssaal") wohin = "in ein Spital mit Kreißsaal";
-  else if (b?.platz === "druckkammer") wohin = "in ein Spital mit Druckkammer";
-  else if (b?.optionen.some((alt) => alt.includes("ak_cardiac_arrest_center"))) wohin = "in ein Spital für Patienten nach Herzstillstand";
-  else if (b?.kind) wohin = b.art === "trauma" ? "in ein Spital mit Kinder-Unfallchirurgie" : "in ein Spital mit Kinderabteilung";
-  else if (b?.schock === "trauma") wohin = "in ein Unfallzentrum mit Schockraum";
-  else if (b?.schock === "intern") wohin = "in ein Spital mit Schockraum";
-  else if (b?.art === "trauma") wohin = "in ein Spital mit Unfallchirurgie";
-  const lf = e.wahr.lage?.fall;
-  const na = lf?.naMit === true || lf?.braucht === "NA" || (lf?.naMit === undefined && d === 30);
-  return `${eile} ${wohin}${na ? " – der Notarzt begleitet den Transport" : ""}.`;
-}
-
-/** Ankunft des Teams beim Patienten (Status 3 dieses Fahrzeugs bei diesem Einsatz) */
-export function ankunft(log: { zeit: number; fzId: string; nach: string; einsatz?: string }[] | undefined, fzId: string, e: Einsatz): number | null {
-  const x = (log ?? []).filter((l) => l.fzId === fzId && l.nach === "amBO" && l.einsatz === e.nummer);
-  return x.length ? x[x.length - 1].zeit : null;
-}
-
-/**
- * Die Akte zu einem Einsatz zum Zeitpunkt „jetzt“ (Spielzeit). ab = Landung/Ankunft des Teams beim Patienten.
- * Gibt null zurück, wenn der Einsatz keinen Fall aus dem Katalog hat (dann bleibt die bisherige Anzeige).
- */
-export function patientAkte(e: Einsatz, ab: number, jetzt: number): PatientAkte | null {
-  const l = e.wahr.lage;
-  const p0 = l?.patienten[0];
-  const lf = l?.fall;
-  if (!l || !p0 || !lf) return null;
-  const sz = e.wahr.abfrage?.szenario;
-  const w = p0.geschlecht === "w";
-  const name = sz?.patient.name ?? "";
-  const alter = p0.alter;
-  const teile = fallTeile(e);
-  const v = teile.v;
-
-  // Veränderungen seit dem Notruf (nur, was wirklich eingetreten ist)
-  const veraenderungen = l.verlauf
-    .map((x) => {
-      const m = /^(Verschlechterung|Veränderung|Besserung): (.+)$/.exec(x.text);
-      if (!m) return null;
-      const kern = m[2];
-      const art = m[1] === "Verschlechterung" ? "verschlechterung" : (teile.artZuKern(kern) ?? "besserung");
-      return { um: x.zeit, kern, art };
-    })
-    .filter((x): x is { um: number; kern: string; art: "verschlechterung" | "besserung" } => !!x);
-
-  // Bild beim Eintreffen: der Stand bei der Ankunft (letzte Veränderung davor, sonst die Variante)
-  const vorAnkunft = veraenderungen.filter((x) => x.um <= ab);
-  const kernBeiAnkunft = vorAnkunft.length ? vorAnkunft[vorAnkunft.length - 1].kern : (v?.lage ?? lf.kern);
-  const bildRoh = teile.bildZuKern(kernBeiAnkunft) ?? (kernBeiAnkunft === lf.kern && v?.bild ? v.bild : undefined);
-  const wer = alter < 14 ? (w ? "Das Mädchen" : "Der Bub") : w ? "Die Patientin" : "Der Patient";
-  const bewusst = { ja: "ist wach", getruebt: "ist benommen", nein: "reagiert nicht" }[p0.bw];
-  const satz = bildRoh
-    ? satzEnde(satzAnfang(fuer(bildRoh, w, name)))
-    : satzEnde(`${wer} ${bewusst}: ${inAlltag(kernBeiAnkunft, alter).slice(0, 3).join(", ")}`);
-
-  const wichtig = wichtigText(e, v);
-
-  // Teambericht
-  const bericht: BerichtZeile[] = [];
-  bericht.push({ um: ab, art: "eindruck", t: `Sind beim Patienten. ${satz}` });
-  const tMess = ab + BERICHT_MIN.messung * MIN;
-  const tPlan = ab + BERICHT_MIN.plan * MIN;
-  if (jetzt >= tMess) {
-    const alltag = inAlltag(kernBeiAnkunft, alter);
-    bericht.push({ um: tMess, art: "messung", t: `Erste Untersuchung: ${satzEnde(alltag.join(", "))}`, fach: kernBeiAnkunft });
-  }
-  if (jetzt >= tPlan) {
-    const vd = e.wahr.verdacht ? buchungName(e.wahr.verdacht) : "";
-    bericht.push({ um: tPlan, art: "plan", t: `${vd ? `Verdacht: ${vd}. ` : ""}${wichtig}` });
-  }
-  for (const x of veraenderungen) {
-    if (x.um <= ab || x.um > jetzt) continue;
-    const bild = teile.bildZuKern(x.kern);
-    const schlechter = x.art === "verschlechterung";
-    bericht.push({
-      um: x.um,
-      art: schlechter ? "schlechter" : "besser",
-      t: `${schlechter ? "Zustand wird schlechter" : "Zustand ändert sich"}: ${bild ? satzEnde(fuer(bild, w, name)) : satzEnde(inAlltag(x.kern, alter).join(", "))}`,
-      fach: x.kern,
-    });
-  }
-  bericht.sort((a, b) => a.um - b.um);
-  const naechste = jetzt < tMess ? tMess : jetzt < tPlan ? tPlan : null;
-
-  const letzte = veraenderungen.filter((x) => x.um <= jetzt).pop();
-  const trend: Trend = !letzte ? "gleich" : letzte.art === "verschlechterung" ? "schlechter" : "besser";
-
-  // Vorgeschichte (nur, was das Szenario kennt)
-  const vorgeschichte: { k: string; w: string }[] = [];
-  if (sz) {
-    const pa = sz.patient;
-    if (pa.name) vorgeschichte.push({ k: "Name", w: pa.name });
-    vorgeschichte.push({ k: "Alter", w: `${alter} Jahre` });
-    if (pa.gewicht) vorgeschichte.push({ k: "Gewicht", w: pa.gewicht });
-    vorgeschichte.push({ k: "Vorerkrankungen", w: pa.vorerkrankungen.length ? pa.vorerkrankungen.join(", ") : "keine bekannt" });
-    vorgeschichte.push({ k: "Medikamente", w: pa.medikamente.length ? pa.medikamente.join(", ") : "keine" });
-    if (pa.allergien) vorgeschichte.push({ k: "Allergien", w: pa.allergien });
-  }
-  return { trend, satz, wichtig, bericht, naechste, vorgeschichte };
 }

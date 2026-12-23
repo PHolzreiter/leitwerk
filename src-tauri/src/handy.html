@@ -93,18 +93,25 @@
   .vit { display:flex; flex-wrap:wrap; gap:5px; margin-top:4px; }
   .vit span { border-radius:6px; padding:2px 8px; font-size:12px; font-weight:600; background:var(--flaeche-2); color:var(--text-2); }
   .vit span.w { background:var(--gelb-flaeche); color:var(--gelb-text); }
-  .vit span.tr.schlecht { background:var(--rot-flaeche); color:var(--rot-text); }
-  .vit span.tr.gut { background:var(--ok-flaeche); color:var(--ok); }
-  .akte { margin-top:8px; display:flex; flex-direction:column; gap:4px; }
-  .akte .satz { font-size:15px; line-height:1.45; padding:9px 11px; border-radius:10px; background:var(--flaeche-2); }
-  .akte .wichtig { padding:8px 11px; border-radius:10px; background:var(--akzent-flaeche); }
-  .akte .wichtig b { display:block; font-size:14px; margin-top:2px; }
-  .akte .ber small { display:block; font-size:12px; color:var(--text-2); margin-top:2px; }
-  .akte .ber .schlechter span { color:var(--rot-text); }
-  .akte .ber .neu { background:var(--gelb-flaeche); border-radius:6px; }
-  .akte .vg div { padding:5px 0; border-top:1px solid var(--trenner); }
-  .akte .vg div:first-child { border-top:0; }
-  .akte .vg small { display:block; font-size:12px; color:var(--text-2); }
+  /* Patientenblatt (1.0.5-beta) */
+  .blatt { background:var(--flaeche); border-radius:14px; overflow:hidden; border:1px solid var(--trenner); flex:none; }
+  .bl-k { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; border-left:6px solid; padding:11px 14px 11px 12px; }
+  .bl-v { -webkit-flex:1; flex:1; min-width:0; } .bl-v b { display:block; font-size:17px; font-weight:700; line-height:1.25; } .bl-v span, .bl-s span { font-size:12.5px; color:var(--text-2); }
+  .bl-s { text-align:right; margin-left:12px; line-height:1.25; } .bl-s b { display:block; font-size:15px; color:color-mix(in srgb,var(--a) 62%,var(--text)); }
+  .bl-t { min-width:0; }
+  .bl-bef { padding:2px 14px 4px; }
+  .bl-a { padding:11px 0; border-top:1px solid var(--trenner); } .bl-a:first-child { border-top:0; }
+  .bl-a h4 { margin:0 0 2px; font-size:13px; font-weight:600; color:var(--text-2); } .bl-a p { margin:0; font-size:14.5px; line-height:1.5; }
+  .bl-a small { font-size:13px; color:var(--text-2); }
+  .bl-g { display:-webkit-flex; display:flex; font-size:14.5px; line-height:1.5; } .bl-g small { width:102px; -webkit-flex:none; flex:none; line-height:1.65; } .bl-g span { min-width:0; }
+  .blatt .warnt, .blatt .warnt p { color:var(--gelb-text); font-weight:600; }
+  .bl-w { margin:0 14px 12px; padding:9px 11px; border-radius:9px; background:var(--flaeche-2); font-size:13.5px; } .bl-w b { font-size:16px; margin-left:4px; }
+  .bl-z { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; padding:11px 14px; background:var(--flaeche-2); border-top:1px solid var(--trenner); }
+  .bl-z > div { -webkit-flex:1; flex:1; min-width:0; } .bl-z small { display:block; font-size:12px; color:var(--text-2); } .bl-z b { font-size:14.5px; font-weight:600; line-height:1.3; }
+  .bl-z button { -webkit-flex:none; flex:none; margin-left:12px; height:44px; padding:0 16px; border:0; border-radius:10px; background:var(--akzent); color:var(--auf-akzent); font-size:14.5px; font-weight:700; cursor:pointer; }
+  .bl-z button.zweitk { background:transparent; color:inherit; border:1px solid var(--linie); }
+  .vor { padding:12px 14px; border-radius:10px; background:var(--akzent-flaeche); margin-bottom:10px; } .vz { margin:-4px -9px 4px; } .vz span { display:inline-block; vertical-align:top; margin:4px 9px; font-size:14.5px; font-weight:600; } .vz small { display:block; font-size:12px; font-weight:400; color:var(--text-2); }
+  .vor p { margin:0; font-size:13.5px; line-height:1.45; } .vself { border:0; background:transparent; color:var(--akzent-text); font-size:13.5px; font-weight:600; padding:9px 0 3px; cursor:pointer; }
   .zi { background:var(--gelb-flaeche); color:var(--gelb-text); border-radius:8px; padding:6px 10px; font-size:13px; font-weight:600; }
   .plan { background:var(--ok-flaeche); color:var(--ok); border-radius:10px; padding:8px 10px; font-size:13px; font-weight:600; }
   /* Zielort: Zustand nur als Marke, kein farbiger Rahmen (Paul 18.11.2026) */
@@ -201,6 +208,7 @@
   #toast span { background:#15181c; color:#fff; border-radius:999px; padding:9px 16px; font-size:13px; font-weight:600; box-shadow:0 6px 20px rgba(0,0,0,.3); animation:auf .2s ease-out both; }
   #toast[hidden] { display:none; }
 </style>
+<script src="/monitor.js"></script>
 </head>
 <body>
 <header class="k">
@@ -226,15 +234,7 @@ const t = new URLSearchParams(location.search).get("t") || "";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" })[c]);
 
-/** Patientenakte „Dein Team berichtet“ (1.0.2-beta) – gleich wie am PC und im Tablet */
-function akteHtml(a) {
-  return `<div class="akte"><div class="satz">${esc(a.satz)}</div>
-    <div class="wichtig"><span class="lbl">Was jetzt wichtig ist</span><b>${esc(a.wichtig)}</b></div>
-    <span class="lbl" style="margin-top:8px">Dein Team berichtet${a.nae ? ` <span>· ${esc(a.nae)}</span>` : ""}</span>
-    <div class="ver ber">${(a.ber || []).map((b) => `<div class="${esc(b.a)}${b.neu ? " neu" : ""}"><code>${esc(b.z)}</code><span>${esc(b.t)}${b.f ? `<small>${esc(b.f)}</small>` : ""}</span></div>`).join("")}</div>
-    ${(a.vg || []).length ? `<span class="lbl" style="margin-top:8px">Vorgeschichte</span><div class="vg">${a.vg.map((g) => `<div><small>${esc(g.k)}</small><b>${esc(g.w)}</b></div>`).join("")}</div>` : ""}
-  </div>`;
-}const IC = { zur: '<svg class="ic" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>', senden: '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M3 20.5 21 12 3 3.5l2.5 7L15 12l-9.5 1.5z"/></svg>' };
+const IC = { zur: '<svg class="ic" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>', senden: '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M3 20.5 21 12 3 3.5l2.5 7L15 12l-9.5 1.5z"/></svg>' };
 
 // ---------------- Einstellungen am Gerät (nur hier gespeichert)
 const PREF = (() => { try { return JSON.parse(localStorage.getItem("lw-handy") || "{}"); } catch { return {}; } })();
@@ -298,6 +298,9 @@ function zurueck() {
   if (A.buchen) {
     const f = folge();
     if (A.bs === "manuell") return geh({ bs: "vorschlag" }, "zur");
+    if (A.bs === "v") return geh({ buchen: false }, "zur");
+    if (A.bs === "vAlle") return geh({ bs: "v", khWahl: "" }, "zur");
+    if (A.bs === "art" && N().ent?.std === "v") return buchenAuf();
     const i = f.indexOf(A.bs);
     return i > 0 ? geh({ bs: f[i - 1] }, "zur") : geh({ buchen: false }, "zur");
   }
@@ -308,6 +311,86 @@ function folge() {
   return s === "kein" ? ["art", "kein"] : s === "rtw" || s === "naMit" ? ["art", "wer", "alter", "symptom", "dring", "vorschlag"] : ["art", "alter", "symptom", "dring", "vorschlag"];
 }
 
+const N = () => stand.neu || {};
+  // Patientenblatt (1.0.5-beta) – gleiche Daten wie am PC: Kopf, Monitor, Befund, Zielort. rechts = Buchen statt Befund
+  function blattHtml(b, z, rechts, breit) {
+    var h = '<div class="blatt' + (breit && b.w ? " breit" : "") + '"><div class="bl-k" style="border-left-color:' + esc(b.farbe) + '"><div class="bl-v"><b>' + esc(b.verdacht || b.wer) + "</b><span>" + (b.verdacht ? esc(b.wer) : "") + '</span></div><div class="bl-s"><b style="--a:' + esc(b.farbe) + '">' + esc(b.ampel) + "</b><span>" + esc(b.stufe) + "</span></div></div>";
+    h += '<div class="bl-r">' + (b.w ? '<div class="bl-m" id="monPlatz"></div>' : "") + '<div class="bl-t">';
+    if (rechts) return h + '<div class="bl-b">' + rechts + "</div></div></div></div>";
+    h += '<div class="bl-bef">';
+    if (b.achtung) h += '<div class="bl-a warnt"><h4>Achtung</h4><p>' + esc(b.achtung) + "</p></div>";
+    if (b.ana) h += '<div class="bl-a"><h4>Anamnese</h4><p>' + esc(b.ana) + "</p></div>";
+    h += '<div class="bl-a"><h4>Untersuchung</h4><p>' + esc(b.unt) + "</p>" + (b.gcs ? "<p><small>GCS</small> " + esc(b.gcs) + " von 15</p>" : "") + "</div>";
+    if (b.vg && b.vg.length) {
+      h += '<div class="bl-a"><h4>Vorgeschichte</h4>';
+      for (var i = 0; i < b.vg.length; i++) h += '<div class="bl-g"><small>' + esc(b.vg[i].k) + "</small><span" + (b.vg[i].a ? ' class="warnt"' : "") + ">" + esc(b.vg[i].w) + "</span></div>";
+      h += "</div>";
+    }
+    h += "</div>" + (z.bereit ? '<div class="bl-w">Patient transportbereit in <b>' + esc(z.bereit) + "</b></div>" : "");
+    return h + '<div class="bl-z"><div><small>Zielort</small><b>' + esc(z.t || "noch offen") + "</b></div>" + (z.knopf ? '<button id="buchen-auf" class="' + (z.t ? "zweitk" : "") + '">' + esc(z.knopf) + "</button>" : "") + "</div></div></div></div>";
+  }
+  // „Mit Vorschlag“: Transport, Grund und Dringlichkeit von LeitWerk, das Krankenhaus wählt der Pilot
+  function vorschlagDaten(E) {
+    var alle = A.bs === "vAlle", V = E.vor || {}, kein = E.seite === "kein", o = [], i, x, m, such = alle && String(E.andereQ || "").replace(/\s/g, "");
+    var r = { alle: alle, kein: kein, V: V, o: o, frage: "Wohin?", hinw: "Du kannst jedes Krankenhaus aus der Liste nehmen.", leer: "", knopf: "", an: false };
+    if (kein) { r.frage = r.hinw = ""; r.knopf = "Ohne Transport beenden"; r.an = true; return r; }
+    if (E.rtwFehlt) { r.frage = ""; r.hinw = "Noch kein RTW im Einsatz – bitte bei der Leitstelle anfordern (Funk)."; return r; }
+    var L = such ? E.khAndere || [] : alle || !(E.khs || []).length ? (E.khs || []).concat(E.khAndere || []) : E.khs.slice(0, 3);
+    var rtw = !!E.rtwWahl && !alle, wahl = A.khWahl || (alle ? "" : rtw ? "rtw" : L.length ? L[0].id : "");
+    r.wahl = wahl;
+    if (rtw) o.push({ t: "Der RTW sucht aus", d: "Ihr müsst nichts wählen und meldet euch danach frei (6)", on: wahl === "rtw", attr: 'data-kh="rtw"' });
+    for (i = 0; i < L.length; i++) {
+      x = L[i]; m = (x.merk || []).slice(0);
+      if (x.frei) m.push({ t: x.frei, c: /rot/.test(x.freiCls || "") ? "rot" : /gelb/.test(x.freiCls || "") ? "gelb" : "ok" });
+      o.push({ t: x.n, d: x.km + (x.min || ""), on: x.id === wahl, r: E.gebuchtId === x.id ? "gebucht " + (E.gebuchtT || "") : "", merk: m, attr: 'data-kh="' + esc(x.id) + '"' });
+      if (x.id === wahl) { r.an = E.gebuchtId !== x.id; r.knopf = x.n + (r.an ? " buchen" : " ist gebucht"); }
+    }
+    if (wahl === "rtw") { r.an = true; r.knopf = "An den RTW übergeben"; }
+    if (!r.knopf) r.knopf = "Krankenhaus wählen";
+    if (such && !L.length) r.leer = "Nichts gefunden – anders eintippen.";
+    return r;
+  }
+  function vorBox(V, kein) {
+    var t = [["Transport", V.art], ["Grund", V.grund]], h = '<div class="vor"><div class="vz">', i;
+    if (!kein) { t.push(["Alter", V.alter]); t.push(["Dringlichkeit", V.dring]); }
+    for (i = 0; i < t.length; i++) h += "<span><small>" + esc(t[i][0]) + "</small>" + esc(t[i][1] || "–") + "</span>";
+    return h + "</div><p>" + esc(V.warum || "") + '</p><button class="vself" id="vSelbst">Selbst entscheiden</button></div>';
+  }
+  function vBuchen() {
+    var E = N().ent; if (!E) return;
+    var r = vorschlagDaten(E);
+    if (!r.an) return;
+    if (r.kein) { senden("bu:kein:" + r.V.kein); return fertig("Gebucht – danach frei über Funk (6)"); }
+    if (r.wahl === "rtw") { senden("bu:rtwbucht"); return fertig("Übergabe gebucht – der RTW bucht selbst"); }
+    senden("bu:kh:" + r.wahl); fertig(r.knopf.replace(/ buchen$/, "") + " gebucht – Platz belegt");
+  }
+  function buchenAuf() { var E = N().ent || {}; senden("bu:auf"); geh({ buchen: true, bs: E.std === "v" && E.vor ? "v" : "art", khWahl: "" }, "vor"); }
+
+  // Monitor: ein bleibendes Element, das nach jedem Zeichnen an seinen Platz kommt; die EKG-Kurven haben eine eigene Adresse
+  var mon = null, ekgLaedt = "";
+  function monitorZeichnen() {
+    var platz = $("monPlatz"), p = (N().pats || [])[0], b = p && p.blatt;
+    if (!window.LWMonitor) return;
+    if (!platz || !b || !b.w) { if (mon) mon.zu(); return; }
+    if (!mon) mon = window.LWMonitor.bauen({ ton: { pumpe: "/ton/pumpe.wav", drucker: "/ton/drucker.wav" } });
+    if (mon.el.parentNode !== platz) platz.appendChild(mon.el);
+    mon.setzen({ id: b.id, pid: b.pid, w: b.w, wer: b.wer, datum: b.datum, uhr: String(N().uhr || "").slice(0, 5) });
+    if (b.ekg && mon.ekgId() !== b.ekg && ekgLaedt !== b.ekg) {
+      ekgLaedt = b.ekg;
+      var x = new XMLHttpRequest();
+      x.open("GET", "/ekg?t=" + encodeURIComponent(t) + "");
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) return;
+        var k = null;
+        try { k = JSON.parse(x.responseText); } catch (e) {}
+        if (k && k.id) mon.ekg(k);
+        // noch nicht berechnet: gleich noch einmal
+        setTimeout(function () { ekgLaedt = ""; }, 700);
+      };
+      x.send();
+    }
+  }
+
 // ---------------- Kopf (immer gleich hoch)
 function kopf() {
   const n = stand.neu || {};
@@ -317,7 +400,7 @@ function kopf() {
   $("k-zur")?.addEventListener("click", zurueck);
   $("k-klein").textContent = det ? `${it.code} · ${it.sw}` : stand.heli || "LeitWerk Pilot";
   $("k-punkt").className = online ? "" : "aus";
-  $("k-unter").textContent = !online ? "keine Verbindung zum PC" : A.buchen ? `Schritt ${schrittNr()} von ${folge().length}` : stand.unter || stand.hinweis || "verbunden";
+  $("k-unter").textContent = !online ? "keine Verbindung zum PC" : A.buchen ? (A.bs === "v" ? "Vorschlag von LeitWerk" : A.bs === "vAlle" ? "Alle Krankenhäuser" : `Schritt ${schrittNr()} von ${folge().length}`) : stand.unter || stand.hinweis || "verbunden";
   const st = n.st;
   const ks = $("k-st");
   ks.hidden = !st;
@@ -325,7 +408,7 @@ function kopf() {
   $("k-titel").textContent = A.tab === "status" ? "Status" : A.tab === "einst" ? "Einstellungen" : A.buchen ? "Zielort buchen" : det ? (it.kt ? "Überstellung " : "Einsatz ") + String(it.nr || "").split("-").pop() : "Einsätze";
   const bal = $("k-bal");
   const f = folge(), idx = A.bs === "manuell" ? f.indexOf("vorschlag") : f.indexOf(A.bs);
-  bal.style.opacity = A.buchen ? 1 : 0;
+  bal.style.opacity = A.buchen && A.bs[0] !== "v" || A.bs === "vorschlag" && A.buchen ? 1 : 0;
   bal.innerHTML = f.map((x, i) => `<i class="${i <= idx ? "an" : ""}"></i>`).join("");
   document.querySelectorAll("#tabs .tab").forEach((b) => b.classList.toggle("an", b.dataset.tab === A.tab));
   const pkt = (!!n.alarm || !!n.abrufPunkt) && A.tab !== "einsaetze";
@@ -390,7 +473,10 @@ function detailsHtml(it) {
   const zielArt = akt ? (n.kt ? "Überstellung – das Ziel steht fest" : "") : it.zielArt || "";
   const tag = akt ? (gebucht ? ["gebucht", "ok"] : n.kt ? ["Ziel fest", "ok"] : ["offen", "gelb"]) : ["beendet", ""];
   const hinweis = !akt ? "" : ent ? (gebucht ? "Ändern geht, solange ihr am Einsatzort seid." : "") : n.kt ? "" : n.gs && n.st?.n === "3" ? "Buchen geht, sobald euch die Einsatzleitung einen Patienten zugeteilt hat." : gebucht ? "Ändern geht nur am Einsatzort (Status 3)." : "Buchen geht am Einsatzort (Status 3).";
-  h += `<section class="karte ziel ${tag[1]}"><div class="z"><span class="lbl">Zielort</span><span class="tag ${tag[1]}">${esc(tag[0])}</span></div>
+  const bl = akt ? (n.pats || [])[0]?.blatt : null;
+  const bereit = akt && n.bereitIn > 0 ? Math.floor(n.bereitIn / 60) + ":" + String(n.bereitIn % 60).padStart(2, "0") : "";
+  if (bl) h += blattHtml(bl, { t: n.planT, bereit, knopf: ent ? (gebucht ? "Ändern" : "Zielort buchen") : "" });
+  else h += `<section class="karte ziel ${tag[1]}"><div class="z"><span class="lbl">Zielort</span><span class="tag ${tag[1]}">${esc(tag[0])}</span></div>
     ${zielT ? `<div><div style="font-weight:700;font-size:15px">${esc(zielT)}</div>${zielArt ? `<div class="leise">${esc(zielArt)}</div>` : ""}</div>` : ""}
     ${ent ? `<button class="knopf" id="buchen-auf">${gebucht ? "Ändern" : "Zielort buchen"}</button>` : ""}
     ${hinweis ? `<div class="leise">${esc(hinweis)}</div>` : ""}
@@ -404,10 +490,10 @@ function detailsHtml(it) {
   // Patient
   const pats = akt ? n.pats || [] : [];
   const patZu = akt ? n.patZu : [it.patient ? "Patient " + it.patient : "", it.patText || ""].filter(Boolean).join(" · ");
-  h += `<section class="karte"><span class="lbl">Patient</span>
+  if (!bl) h += `<section class="karte"><span class="lbl">Patient</span>
     ${patZu ? `<div class="leise">${esc(patZu)}</div>` : ""}
-    ${pats.map((p) => `<div class="pat"><span class="sicht" style="background:${esc(p.sf)};color:${esc(p.sc)}">${esc(p.s)}</span><div style="min-width:0"><b style="font-size:14px">${esc(p.t)}</b>${p.l && !p.akte ? `<div style="font-size:13px;color:var(--text-2)">${esc(p.l)}</div>` : ""}<div class="vit">${(p.v || []).map((v) => `<span class="${esc(v.c)}">${esc(v.t)}</span>`).join("")}${p.akte ? `<span class="tr ${p.akte.tr === "schlechter" ? "schlecht" : p.akte.tr === "besser" ? "gut" : ""}">${esc(p.akte.trP + " " + p.akte.trT)}</span>` : ""}</div></div></div>${p.akte ? akteHtml(p.akte) : ""}`).join("")}
-    ${akt && (n.patVerlauf || []).length && !pats.some((p) => p.akte) ? `<div class="ver" style="border-top:1px solid var(--trenner);padding-top:6px">${n.patVerlauf.map((v) => `<div><code>${esc(v.z)}</code><span>${esc(v.t)}</span></div>`).join("")}</div>` : ""}
+    ${pats.map((p) => `<div class="pat"><span class="sicht" style="background:${esc(p.sf)};color:${esc(p.sc)}">${esc(p.s)}</span><div style="min-width:0"><b style="font-size:14px">${esc(p.t)}</b>${p.l ? `<div style="font-size:13px;color:var(--text-2)">${esc(p.l)}</div>` : ""}<div class="vit">${(p.v || []).map((v) => `<span class="${esc(v.c)}">${esc(v.t)}</span>`).join("")}</div></div></div>`).join("")}
+    ${akt && (n.patVerlauf || []).length ? `<div class="ver" style="border-top:1px solid var(--trenner);padding-top:6px">${n.patVerlauf.map((v) => `<div><code>${esc(v.z)}</code><span>${esc(v.t)}</span></div>`).join("")}</div>` : ""}
     ${!patZu && !pats.length ? `<div class="leise">Keine Angaben.</div>` : ""}
   </section>`;
   // Zeiten und Verlauf
@@ -428,6 +514,11 @@ function buchenHtml() {
   const E = stand.neu?.ent;
   if (!E) return `<section class="karte leer-k"><b>Buchen geht gerade nicht</b><span class="leise">${esc(stand.neu?.amOrtText || "Buchen geht am Einsatzort (Status 3).")}</span></section>`;
   const f = folge(), bs = A.bs;
+  if (bs === "v" || bs === "vAlle") {
+    const r = vorschlagDaten(E);
+    return (r.alle ? "" : vorBox(r.V, r.kein)) + (r.frage ? `<h2 class="frage">${r.frage}</h2>` : "") + (r.hinw ? `<p class="bh">${esc(r.hinw)}</p>` : "") + (r.alle ? `<div class="such"><div id="suchplatz"></div></div>` : "") + r.o.map(wahlHtml).join("") +
+      (r.leer ? `<div class="leise">${esc(r.leer)}</div>` : "") + (r.o.length && !r.alle ? `<button class="knopf zweit" id="manuell">Alle Krankenhäuser zeigen</button>` : "") + (r.knopf ? `<div class="fest"><button class="knopf${r.an ? "" : " aus"}" id="v-buchen">${esc(r.knopf)}</button></div>` : "");
+  }
   const aus = [];
   const w = (E.wahl || []).find((x) => x.on);
   const idx = bs === "manuell" ? f.indexOf("vorschlag") : f.indexOf(bs);
@@ -457,14 +548,14 @@ function buchenHtml() {
     const man = bs === "manuell";
     const liste = man ? E.khAndere || [] : E.khs || [];
     if (!liste.some((x) => x.id === A.khWahl)) A.khWahl = !man && E.gebuchtId && liste.some((x) => x.id === E.gebuchtId) ? E.gebuchtId : "";
-    frage = man ? "Manuell buchen" : "Vorschläge";
-    hinw = man ? "Krankenhaus eintippen – alle Häuser, ohne Vorschlag" : "passend zu Alter, Symptom und Dringlichkeit, nach Entfernung";
+    frage = man ? "Alle Krankenhäuser" : "Vorschläge";
+    hinw = man ? "nach Entfernung – oder den Namen eintippen" : "passend zu Alter, Symptom und Dringlichkeit, nach Entfernung";
     if (man) suche = `<div class="such"><div id="suchplatz"></div></div>`;
     opts = liste.map((x, i) => ({ t: (man ? "" : i + 1 + " · ") + x.n, d: x.km + (x.min || ""), on: x.id === A.khWahl, r: E.gebuchtId === x.id ? "gebucht " + (E.gebuchtT || "") : "", attr: `data-kh="${esc(x.id)}"`,
       merk: [...(x.merk || []), ...(x.frei ? [{ t: x.frei, c: /rot/.test(x.freiCls || "") ? "rot" : /gelb/.test(x.freiCls || "") ? "gelb" : "ok" }] : [])] }));
     const leer = man ? ((E.andereQ || "").trim() && !liste.length ? "Nichts gefunden – anders eintippen." : "") : E.khLeer || "";
     if (leer) unten += `<div class="leise">${esc(leer)}</div>`;
-    if (!man) unten += `<button class="knopf zweit" id="manuell">Manuell buchen – alle Krankenhäuser</button>`;
+    if (!man) unten += `<button class="knopf zweit" id="manuell">Alle Krankenhäuser zeigen</button>`;
     const gw = liste.find((x) => x.id === A.khWahl);
     unten += `<div class="fest"><button class="knopf${gw && E.gebuchtId !== gw.id ? "" : " aus"}" id="kh-buchen">${gw ? (E.gebuchtId === gw.id ? esc(gw.n) + " ist gebucht" : esc(gw.n) + " buchen") : "Krankenhaus wählen"}</button><div class="leise" style="text-align:center;font-size:12px">Die Buchung belegt einen Platz im Krankenhaus – wie in der Leitstelle.</div></div>`;
   }
@@ -473,7 +564,7 @@ function buchenHtml() {
 }
 function sucheEinhaengen() {
   const platz = $("suchplatz");
-  const art = A.bs === "manuell" ? "mq" : "q";
+  const art = A.bs === "manuell" || A.bs === "vAlle" ? "mq" : "q";
   if (!platz) { suchFeld = null; return; }
   const E = stand.neu?.ent || {};
   if (!suchFeld || suchArt !== art) {
@@ -597,6 +688,7 @@ function zeichnen(ansichtWechsel) {
   }
   $("ptt-leiste").hidden = A.tab !== "status" || !(stand.funk?.knoepfe || []).length;
   $("ptt-t").textContent = `gedrückt halten – „LEO von ${stand.heli || "…"}“ · ${n.gruppe || ""}`;
+  monitorZeichnen();
   zeichnen.k = schluessel;
 }
 function verdrahten() {
@@ -604,7 +696,9 @@ function verdrahten() {
   s.querySelectorAll("[data-e]").forEach((b) => b.addEventListener("click", () => { vib(10); geh({ sel: b.dataset.e }, "vor"); }));
   s.querySelectorAll("[data-kc]").forEach((b) => b.addEventListener("click", () => { navigator.clipboard?.writeText(b.dataset.kc).then(() => { vib(20); toast("Koordinaten kopiert"); }).catch(() => toast(b.dataset.kc)); }));
   s.querySelectorAll("[data-abf]").forEach((b) => b.addEventListener("click", () => { A.abf[b.dataset.abf] = !A.abf[b.dataset.abf]; zeichnen(false); }));
-  $("buchen-auf")?.addEventListener("click", () => { vib(15); geh({ buchen: true, bs: "art", khWahl: "" }, "vor"); });
+  $("buchen-auf")?.addEventListener("click", () => { vib(15); buchenAuf(); });
+  $("vSelbst")?.addEventListener("click", () => { vib(10); senden("bu:selbst"); geh({ bs: "art", khWahl: "" }, "vor"); });
+  $("v-buchen")?.addEventListener("click", () => { vib(15); vBuchen(); });
   // Buchen
   s.querySelectorAll("[data-seite]").forEach((b) => b.addEventListener("click", () => { vib(15); const id = b.dataset.seite; senden("bu:seite:" + id); stand.neu.ent.seite = id; geh({ bs: id === "kein" ? "kein" : id === "rtw" || id === "naMit" ? "wer" : "alter" }, "vor"); }));
   s.querySelectorAll("[data-kein]").forEach((b) => b.addEventListener("click", () => { senden("bu:kein:" + b.dataset.kein); fertig("Endegrund gebucht – danach frei über Funk (6)"); }));
@@ -615,7 +709,7 @@ function verdrahten() {
   s.querySelector("[data-weiter]")?.addEventListener("click", () => geh({ bs: "dring" }, "vor"));
   s.querySelectorAll("[data-dring]").forEach((b) => b.addEventListener("click", () => { vib(15); senden("bu:dring:" + b.dataset.dring); geh({ bs: "vorschlag" }, "vor"); }));
   s.querySelectorAll("[data-kh]").forEach((b) => b.addEventListener("click", () => { vib(10); A.khWahl = b.dataset.kh; zeichnen(false); }));
-  $("manuell")?.addEventListener("click", () => { vib(10); geh({ bs: "manuell", khWahl: "" }, "vor"); });
+  $("manuell")?.addEventListener("click", () => { vib(10); senden("bu:alle"); geh({ bs: A.bs === "v" ? "vAlle" : "manuell", khWahl: "" }, "vor"); });
   $("kh-buchen")?.addEventListener("click", () => {
     const E = stand.neu?.ent; if (!E) return;
     const gw = [...(E.khs || []), ...(E.khAndere || [])].find((x) => x.id === A.khWahl);

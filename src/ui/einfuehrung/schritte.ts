@@ -13,7 +13,8 @@
  * tools/einfuehrung/bilder.py (Testbuild ohne eigene Dateien, neutrale Namen).
  */
 
-export type EinfArt = "dispo" | "pilot";
+/** freunde: kleines Fenster „Mit Freunden spielen“ (1.0.5-beta), beim ersten Klick auf „Multiplayer“ oder „Beitreten“ */
+export type EinfArt = "dispo" | "pilot" | "freunde";
 
 /** Zeilen aus einer Einstellungsseite: Gruppe, Seite, optional nur ein Abschnitt (Überschrift) und Zeilen ohne */
 export interface Quelle {
@@ -52,6 +53,8 @@ export interface Schritt {
   quellen?: Quelle[];
   /** Erklärung zu den Nummern im Bild (1, 2, 3 …) */
   punkte?: Karte[];
+  /** Auswahl als große Karten: Einstellung (key) mit ihren Werten, l = wer entscheidet was */
+  wahl?: { key: string; opts: { w: string; d: string; l: [string, string][] }[] };
   /** „Hier änderst du das später“ */
   wo?: string;
   /** Teil: einrichten oder erklären (für die Kopfzeile) */
@@ -267,13 +270,44 @@ const PILOT: Schritt[] = [
     id: "patient",
     kurz: "Patient",
     teil: "spiel",
-    titel: "Patient: „Dein Team berichtet“",
+    titel: "Dein Patient",
     text: [
-      "Nach der Landung berichtet dein Team, wie es dem Patienten geht – zuerst der Eindruck, dann Messwerte, Verdacht und Plan. So weißt du, wie eilig es ist und welches Krankenhaus passt.",
-      "Danach entscheidest du: Transport mit dem Hubschrauber, Patient an den RTW übergeben oder kein Transport.",
+      "Am Einsatzort siehst du auf einen Blick, was der Patient hat und wie dringend es ist: Rot ist lebensbedrohlich, Gelb dringend, Grün stabil. Darunter läuft der Monitor mit seinen Werten, daneben steht, was passiert ist und welche Vorerkrankungen es gibt.",
+      "Ist ein Wert auffällig, wird sein Name am Monitor gelb. Du musst die Werte nicht selbst deuten können.",
     ],
     bild: "pilot-patient.webp",
-    bildText: "Teambericht zum Patienten",
+    bildText: "Patient mit Monitor in der Pilotenansicht",
+  },
+  {
+    id: "buchen",
+    kurz: "Zielort",
+    teil: "spiel",
+    titel: "Wie willst du den Zielort buchen?",
+    text: ["Am Einsatzort legst du fest, wohin der Patient kommt. LeitWerk kann dir dafür einen Vorschlag machen."],
+    wahl: {
+      key: "pbuchen",
+      opts: [
+        {
+          w: "Mit Vorschlag",
+          d: "Gut, wenn du dich medizinisch nicht auskennst. Du siehst auch, warum LeitWerk das vorschlägt.",
+          l: [
+            ["Verdachtsdiagnose beim Patienten", "wird angezeigt"],
+            ["Transport, Grund, Dringlichkeit", "LeitWerk"],
+            ["Krankenhaus aus der Liste", "du"],
+          ],
+        },
+        {
+          w: "Selbst entscheiden",
+          d: "Du schaust dir den Patienten an und triffst jede Entscheidung selbst.",
+          l: [
+            ["Verdachtsdiagnose beim Patienten", "wird nicht angezeigt"],
+            ["Transport, Grund, Dringlichkeit", "du"],
+            ["Krankenhaus aus der Liste", "du"],
+          ],
+        },
+      ],
+    },
+    wo: "Einstellungen › Mein Platz › Pilot & Flugsimulator",
   },
   {
     id: "wo",
@@ -288,6 +322,44 @@ const PILOT: Schritt[] = [
   },
 ];
 
+const FREUNDE: Schritt[] = [
+  {
+    id: "hosten",
+    kurz: "Spiel öffnen",
+    teil: "spiel",
+    titel: "Einer öffnet das Spiel",
+    text: ["Einer von euch ist der Host. Bei ihm läuft das Spiel, und seine Einstellungen gelten für alle. Insgesamt könnt ihr bis zu sechs sein."],
+    punkte: [
+      { t: "Lobby erstellen", d: "„Spiel starten“ öffnen, „Multiplayer“ wählen, Namen eintragen und auf „Lobby erstellen“ klicken." },
+      { t: "Code weitergeben", d: "Du bekommst einen Code mit 6 Ziffern. Schick ihn deinen Freunden." },
+      { t: "Oder über Discord", d: "Stell in der Lobby „Beitreten“ auf „Auch Discord“. Dann sehen deine Freunde in Discord den Knopf „Mitspielen“." },
+    ],
+  },
+  {
+    id: "beitreten",
+    kurz: "Beitreten",
+    teil: "spiel",
+    titel: "Die anderen treten bei",
+    text: ["Im Hauptmenü suchst du dir aus, was du spielen willst, und gibst den Code vom Host ein. Beitreten geht vor dem Start und auch, wenn das Spiel schon läuft."],
+    punkte: [
+      { t: "Als Disponent", d: "Du sitzt mit in der Leitstelle: Notrufe annehmen, Fahrzeuge schicken, funken." },
+      { t: "Als Pilot", d: "Du fliegst einen Notarzthubschrauber und wirst von der Leitstelle alarmiert. Mit oder ohne Flugsimulator." },
+    ],
+  },
+  {
+    id: "zusammen",
+    kurz: "Zusammen spielen",
+    teil: "spiel",
+    titel: "So teilt ihr euch die Arbeit auf",
+    text: ["Alle sehen dieselben Einsätze und dieselben Fahrzeuge. Macht euch am besten vorher aus, wer was übernimmt."],
+    punkte: [
+      { t: "Zum Beispiel so", d: "Einer nimmt die Notrufe an, einer schickt die Fahrzeuge, einer kümmert sich um die Krankentransporte." },
+      { t: "Funken", d: "Halte die Sprechtaste. Deine Mitspieler hören dich mit deiner echten Stimme. Es spricht immer nur einer." },
+      { t: "Wer was darf", d: "Der Host legt in der Lobby mit Häkchen fest, wer Fahrzeuge schicken, das Tempo ändern oder Einstellungen ändern darf." },
+    ],
+  },
+];
+
 export function einfSchritte(art: EinfArt): Schritt[] {
-  return art === "pilot" ? PILOT : DISPO;
+  return art === "pilot" ? PILOT : art === "freunde" ? FREUNDE : DISPO;
 }

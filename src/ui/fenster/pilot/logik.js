@@ -57,16 +57,17 @@ export class PilotLogik extends DCLogic {
   /** Zielort buchen, Schritt für Schritt (Entwurf Beta 64): füllt b mit den Werten für die Vorlage */
   buchen(b, E, A, S) {
     const bs = S.bs || "art";
+    if (bs === "v" || bs === "vAlle") return this.buchVorschlag(b, E, A, S);
     const seite = E.seite;
     const folge = seite === "kein" ? ["art", "kein"] : seite === "rtw" || seite === "naMit" ? ["art", "wer", "alter", "symptom", "dring", "vorschlag"] : ["art", "alter", "symptom", "dring", "vorschlag"];
     const idx = bs === "manuell" ? folge.indexOf("vorschlag") : Math.max(0, folge.indexOf(bs));
     const geh = (x) => this.setState({ bs: x, khHov: "" });
     const fertig = (t) => { this.setState({ buchen: false, bs: "art", khWahl: "", khHov: "" }); if (t) this.toast(t); };
-    const NAME = { art: "Transportart", kein: "Endegrund", wer: "Wer bucht", alter: "Alter", symptom: "Symptom", dring: "Dringlichkeit", vorschlag: "Vorschläge", manuell: "Manuell buchen" };
+    const NAME = { art: "Transportart", kein: "Endegrund", wer: "Wer bucht", alter: "Alter", symptom: "Symptom", dring: "Dringlichkeit", vorschlag: "Vorschläge", manuell: "Alle Krankenhäuser" };
     const opt = (o) => ({ d: "", r: "", st: "", merk: null, rein: null, raus: null, ...o, cls: "pvn-o" + (o.on ? " an" : "") + (o.extra || "") });
-    Object.assign(b, { bSchrittT: "Schritt " + (idx + 1) + " von " + folge.length + " · " + NAME[bs], bBalken: folge.map((x, i) => (i <= idx ? "an" : "")), bFrage: "", bHinweis: "", bSuche: false, bOpt: null, bLeer: "", bManuell: null, bAbschluss: null, bAbText: "", bAbCls: "kn prim pvn-ab", bFuss: "", bTreffer: null, bQ: "", bPh: "", bSucheCls: "pvn-such" });
+    Object.assign(b, { bVor: null, bSelbst: null, bSchrittT: "Schritt " + (idx + 1) + " von " + folge.length + " · " + NAME[bs], bBalken: folge.map((x, i) => (i <= idx ? "an" : "")), bFrage: "", bHinweis: "", bSuche: false, bOpt: null, bLeer: "", bManuell: null, bAbschluss: null, bAbText: "", bAbCls: "kn prim pvn-ab", bFuss: "", bTreffer: null, bQ: "", bPh: "", bSucheCls: "pvn-such" });
     b.bAbbrechen = () => fertig("");
-    b.bZurueck = () => { if (bs === "manuell") return geh("vorschlag"); const i = folge.indexOf(bs); if (i > 0) geh(folge[i - 1]); else fertig(""); };
+    b.bZurueck = () => { if (bs === "manuell") return geh("vorschlag"); const i = folge.indexOf(bs); if (i > 0) geh(folge[i - 1]); else if (E.std === "v") { A.buch("auf"); geh("v"); } else fertig(""); };
     // Auswahl bisher (als Chips)
     const aus = [];
     const w = E.wahl.find((x) => x.on);
@@ -111,15 +112,15 @@ export class PilotLogik extends DCLogic {
       const man = bs === "manuell";
       const liste = man ? E.khAndere || [] : E.khs;
       const wahl = liste.find((h) => h.id === S.khWahl) || (!man && E.gebuchtId ? liste.find((h) => h.id === E.gebuchtId) : null) || null;
-      b.bFrage = man ? "Manuell buchen" : "Vorschläge";
-      b.bHinweis = man ? "Krankenhaus eintippen – alle Häuser, ohne Vorschlag" : "passend zu Alter, Symptom und Dringlichkeit, nach Entfernung";
+      b.bFrage = man ? "Alle Krankenhäuser" : "Vorschläge";
+      b.bHinweis = man ? "nach Entfernung – oder den Namen eintippen" : "passend zu Alter, Symptom und Dringlichkeit, nach Entfernung";
       if (man) { b.bSuche = true; b.bQ = E.andereQ; b.bPh = "Krankenhaus suchen, z. B. Tulln, AKH, Horn"; b.bTippen = (ev) => A.andereSuche(ev.target.value); b.bTaste = () => {}; }
       b.bOpt = liste.length ? liste.map((h, i) => opt({ t: (man ? "" : i + 1 + " · ") + h.n, d: h.km + h.min, on: wahl && wahl.id === h.id,
-        merk: [...(h.merk || []).map((m) => ({ t: m.t, c: m.c || "" })), ...(h.frei ? [{ t: h.frei, c: h.freiCls && /rot/.test(h.freiCls) ? "rot" : h.freiCls && /gelb/.test(h.freiCls) ? "gelb" : "ok" }] : [])],
+        merk: this.hausMerk(h),
         r: E.gebuchtId === h.id ? "gebucht " + (E.gebuchtT || "") : "",
         klick: () => this.setState({ khWahl: h.id }), rein: () => this.setState({ khHov: h.id }), raus: () => { if (this.state.khHov === h.id) this.setState({ khHov: "" }); } })) : null;
       b.bLeer = man ? (E.andereQ.trim() && !liste.length ? "Nichts gefunden – anders eintippen." : "") : E.khLeer;
-      if (!man) b.bManuell = () => geh("manuell");
+      if (!man) b.bManuell = () => { A.buch("alle"); geh("manuell"); };
       b.bAbText = wahl ? (E.gebuchtId === wahl.id ? wahl.n + " ist gebucht" : wahl.n + " buchen") : "Krankenhaus wählen";
       b.bAbCls = "kn prim pvn-ab" + (wahl && E.gebuchtId !== wahl.id ? "" : " aus");
       b.bAbschluss = () => { if (!wahl || E.gebuchtId === wahl.id) return; A.khBuchen(wahl.id); fertig(wahl.n + " gebucht – Platz belegt"); };
@@ -127,6 +128,55 @@ export class PilotLogik extends DCLogic {
       if (!man) { this.karteZeigt = true; A.karteVorschlag(E.khs.map((h) => h.id), S.khHov || (wahl ? wahl.id : "")); }
     }
     if (bs !== "vorschlag" && this.karteZeigt) { this.karteZeigt = false; A.karteVorschlag([], ""); }
+  }
+
+  /** „Mit Vorschlag“ (1.0.5-beta): LeitWerk schlägt Transport, Grund und Dringlichkeit vor, das Krankenhaus wählt der Pilot */
+  buchVorschlag(b, E, A, S) {
+    const V = E.vor || {};
+    const alle = S.bs === "vAlle";
+    const fertig = (t) => { this.setState({ buchen: false, bs: "art", khWahl: "", khHov: "" }); if (t) this.toast(t); };
+    const opt = (o) => ({ d: "", r: "", st: "", merk: null, rein: null, raus: null, ...o, cls: "pvn-o" + (o.on ? " an" : "") });
+    const kein = E.seite === "kein";
+    const teile = [{ k: "Transport", w: V.art }, { k: "Grund", w: V.grund }];
+    if (!kein) teile.push({ k: "Alter", w: V.alter }, { k: "Dringlichkeit", w: V.dring });
+    Object.assign(b, { bSchrittT: alle ? "Alle Krankenhäuser" : "Vorschlag", bBalken: null, bAuswahl: null, bVor: alle ? null : { teile, warum: V.warum }, bFrage: "", bHinweis: "", bSuche: false, bOpt: null, bLeer: "", bManuell: null, bAbschluss: null, bAbText: "", bAbCls: "kn prim pvn-ab", bFuss: "", bTreffer: null, bQ: "", bPh: "", bSucheCls: "pvn-such" });
+    b.bAbbrechen = () => fertig("");
+    b.bZurueck = () => (alle ? this.setState({ bs: "v", khWahl: "" }) : fertig(""));
+    b.bSelbst = () => { A.buch("selbst"); this.setState({ bs: "art", khWahl: "", khHov: "" }); };
+    if (kein) {
+      const g = (E.keinWahl || []).find((x) => x.id === V.kein);
+      b.bAbText = "Ohne Transport beenden";
+      b.bAbschluss = () => { if (g) g.klick(); fertig("Gebucht – danach frei über Funk (6)"); };
+      return;
+    }
+    if (E.rtwFehlt) { b.bHinweis = "Noch kein RTW im Einsatz – bitte bei der Leitstelle anfordern (Funk oder Chat)."; return; }
+    const such = alle && E.andereQ.trim();
+    const liste = such ? E.khAndere : alle || !E.khs.length ? [...E.khs, ...(E.khAndere || [])] : E.khs.slice(0, 3);
+    const rtwOpt = E.rtwWahl && !alle;
+    const wahlId = S.khWahl || (alle ? "" : rtwOpt ? "rtw" : liste.length ? liste[0].id : "");
+    const wahl = liste.find((h) => h.id === wahlId) || null;
+    b.bFrage = "Wohin?";
+    b.bHinweis = "Du kannst jedes Krankenhaus aus der Liste nehmen.";
+    if (alle) { b.bSuche = true; b.bQ = E.andereQ; b.bPh = "Krankenhaus suchen, z. B. Tulln, AKH, Horn"; b.bTippen = (ev) => A.andereSuche(ev.target.value); b.bTaste = () => {}; }
+    b.bOpt = [
+      ...(rtwOpt ? [opt({ t: "Der RTW sucht aus", d: "Ihr müsst nichts wählen und meldet euch danach frei (6)", on: wahlId === "rtw", klick: () => this.setState({ khWahl: "rtw" }) })] : []),
+      ...liste.map((h) => opt({ t: h.n, d: h.km + h.min, on: h.id === wahlId, merk: this.hausMerk(h), r: E.gebuchtId === h.id ? "gebucht " + (E.gebuchtT || "") : "", klick: () => this.setState({ khWahl: h.id }), rein: () => this.setState({ khHov: h.id }), raus: () => { if (this.state.khHov === h.id) this.setState({ khHov: "" }); } })),
+    ];
+    if (such && !liste.length) b.bLeer = "Nichts gefunden – anders eintippen.";
+    if (!alle) b.bManuell = () => { A.buch("alle"); this.setState({ bs: "vAlle", khWahl: "" }); };
+    const da = wahl && E.gebuchtId === wahl.id;
+    b.bAbText = wahlId === "rtw" ? "An den RTW übergeben" : wahl ? (da ? wahl.n + " ist gebucht" : wahl.n + " buchen") : "Krankenhaus wählen";
+    b.bAbCls = "kn prim pvn-ab" + ((wahl && !da) || wahlId === "rtw" ? "" : " aus");
+    b.bAbschluss = () => {
+      if (wahlId === "rtw") { A.rtwBucht(); fertig("Übergabe gebucht – der RTW bucht selbst"); }
+      else if (wahl && !da) { A.khBuchen(wahl.id); fertig(wahl.n + " gebucht – Platz belegt"); }
+    };
+    this.karteZeigt = true;
+    A.karteVorschlag(liste.slice(0, 6).map((h) => h.id), S.khHov || (wahl ? wahl.id : ""));
+  }
+
+  hausMerk(h) {
+    return [...(h.merk || []).map((m) => ({ t: m.t, c: m.c || "" })), ...(h.frei ? [{ t: h.frei, c: h.freiCls && /rot/.test(h.freiCls) ? "rot" : h.freiCls && /gelb/.test(h.freiCls) ? "gelb" : "ok" }] : [])];
   }
 
   renderVals() {
@@ -209,22 +259,19 @@ export class PilotLogik extends DCLogic {
         const t = x.charAt(0).toUpperCase() + x.slice(1);
         (EMPF.test(t) ? empf : bef).push(t);
       });
-      // „Dein Team berichtet“ (1.0.2-beta): ersetzt Befund/Empfehlung aus dem Lagebild (steht im Teambericht)
-      const A = p.akte;
-      const ak = A
-        ? { ...A, trCls: A.tr === "schlechter" ? "w pva-tr schlecht" : A.tr === "besser" ? "pva-tr gut" : "pva-tr", ber: (A.ber || []).map((b) => ({ ...b, cls: "pva-b " + b.a + (b.neu ? " neu" : "") })), vg: A.vg && A.vg.length ? A.vg : null, nae: A.nae || "" }
-        : null;
-      if (ak) return { ...p, l: "", bef: null, empf: "", ak, fakt: p.fakt && p.fakt.length ? p.fakt.map((f) => ({ ...f, cls: "pvn-fw" + (f.c === "w" ? " w" : "") })) : null, fwT: "", versorgt: "" };
-      return { ...p, ak: null, l: p.lage ? "" : p.l, bef: bef.length ? bef : null, empf: empf.length ? empf.join(" · ") : "", fakt: p.fakt && p.fakt.length ? p.fakt.map((f) => ({ ...f, cls: "pvn-fw" + (f.c === "w" ? " w" : "") })) : null, fwT: p.fw ? "Erst nach Befreiung bzw. Rettung durch die Feuerwehr erreichbar" : "", versorgt: p.versorgt || "" };
+      return { ...p, l: p.lage ? "" : p.l, bef: bef.length ? bef : null, empf: empf.length ? empf.join(" · ") : "", fakt: p.fakt && p.fakt.length ? p.fakt.map((f) => ({ ...f, cls: "pvn-fw" + (f.c === "w" ? " w" : "") })) : null, fwT: p.fw ? "Erst nach Befreiung bzw. Rettung durch die Feuerwehr erreichbar" : "", versorgt: p.versorgt || "" };
     };
+    const B0 = (D.pats || []).length ? D.pats[0].blatt : null;
+    const BL = B0 && { ...B0, kopf: B0.verdacht || B0.wer, unter: B0.verdacht ? B0.wer : "", w: !!B0.w, cls: "pvb-rumpf" + (B0.w ? "" : " ohne"), vg: B0.vg && B0.vg.length ? B0.vg.map((g) => ({ ...g, cls: g.a ? "warn" : "" })) : null, lesen: !(tab === "einsaetze" && S.buchen && E) };
     const bereitIn = Number(T.bereitIn) || 0;
     let d = null;
     if (it && istAkt) {
       d = { mk: marke(ein.stufe || it.stufe), code: ein.code || it.code, sw: ein.sw || it.sw, meta: ein.nr || "Nr. " + it.nr, zustand: "LÄUFT", zcls: "pvn-zu l", meldebild: it.meldebild,
         zi: !!ein.zi, ziB: ein.ziB || "", ziS: ein.ziS || "", ziT: ein.ziT || "", gsText: T.gs ? "" : ein.gsText || "", fzs: null, stufe: ein.stufe || "–", gruppe: D.gruppe || "",
         adr: ein.adr || it.adr, zusatz: ein.zusatz || "", fl: D.fl ? D.fl.km + " · " + D.fl.t : "", nav: D.nav && D.nav.length ? D.nav : null, ortT: D.gs ? "Einsatzort und Bereitstellungsraum" : D.kt ? "Abholort und Ziel" : "Berufungsort",
-        patZu: D.patZu || "", pats: D.pats && D.pats.length ? D.pats.map(patMehr) : null, patVerlauf: D.patVerlauf && D.patVerlauf.length && !(D.pats || []).some((p) => p.akte) ? D.patVerlauf : null, keinPat: !D.patZu && !(D.pats && D.pats.length) && !(T.pat && T.pat.verdacht),
-        patVd: !(D.pats && D.pats.length) && T.pat && T.pat.verdacht ? "Verdacht: " + T.pat.verdacht : "", notruf: T.pat && T.pat.meldung ? "„" + T.pat.meldung + "“" : "",
+        patZu: D.patZu || "", pats: D.pats && D.pats.length ? D.pats.map(patMehr) : null, patVerlauf: D.patVerlauf && D.patVerlauf.length && !(D.pats || []).some((p) => p.blatt) ? D.patVerlauf : null, keinPat: !D.patZu && !(D.pats && D.pats.length) && !(T.pat && T.pat.verdacht),
+        patVd: !(D.pats && D.pats.length) && T.pat && T.pat.verdacht ? "Verdacht: " + T.pat.verdacht : "", notruf: T.pat && T.pat.meldung ? "„" + T.pat.meldung + "“" : "", notrufB: BL && T.pat && T.pat.meldung ? "„" + T.pat.meldung + "“" : "",
+        blatt: BL, zielEigen: !BL, zielK: "Zielort", zielN: D.planT || "noch offen", buchCls: "kn pvn-buchk" + (gebucht ? "" : " prim"),
         // Einheiten wie im Tablet: Status, Rufname, Typ, Statustext mit Wache, Ankunft
         einh: (T.fz || []).length ? T.fz.map((x, i) => ({ ...x, i, cls: "pvn-eh" + (x.ich ? " ich" : "") + (x.funk ? " funk" : "") })) : null, einhN: String((T.fz || []).length),
         abfDa: !T.gs, abf: (T.abf || []).length ? T.abf : null, abfN: (T.abf || []).length ? T.abf.length + " beantwortet" : "", abfLeer: !(T.abf || []).length,
@@ -237,7 +284,7 @@ export class PilotLogik extends DCLogic {
     } else if (it) {
       d = { mk: marke(it.stufe), code: it.code, sw: it.sw, meta: "Nr. " + it.nr + " · " + it.datum + " " + it.zeit, zustand: "BEENDET", zcls: "pvn-zu", meldebild: it.meldebild, zi: false, ziB: "", ziS: "", ziT: "", gsText: "", fzs: null,
         stufe: it.stufe || "–", gruppe: "", adr: it.adr, zusatz: it.zusatz, fl: "", nav: null, ortT: "Berufungsort", patZu: [it.patient ? "Patient " + it.patient : "", it.patText || ""].filter(Boolean).join(" · "), pats: null, patVerlauf: null, keinPat: !it.patient && !it.patText,
-        zeiten: zeitenL(it.zeiten), verlauf: vl(it.verlauf), zielT: it.ziel || "–", zielArt: it.zielArt || "", zielTag: "beendet", zielTagCls: "pvn-tag", zielCls: "pv-k pvn-ziel", buchbar: false, buchT: "", buchHinweis: "" };
+        zeiten: zeitenL(it.zeiten), verlauf: vl(it.verlauf), zielT: it.ziel || "–", zielArt: it.zielArt || "", zielTag: "beendet", zielTagCls: "pvn-tag", zielCls: "pv-k pvn-ziel", blatt: null, zielEigen: true, notrufB: "", buchbar: false, buchT: "", buchHinweis: "" };
     }
 
     // ---- Zielort buchen, Schritt für Schritt (Transportart oder Endegrund → Alter → Symptom → Dringlichkeit → Vorschläge)
@@ -289,8 +336,8 @@ export class PilotLogik extends DCLogic {
       zeigeListe: !ohneListe, zeigeStreifen: ohneListe && tab === "einsaetze" && L.length > 0, zeigeKarte: !eins || tab === "karte",
       zeigeLeer: tab === "einsaetze" && !it, leerT: kein ? "Kein Hubschrauber" : "Kein Alarm", leerU: kein ? "Wähle deinen Hubschrauber – dann kommen die Einsätze hierher." : D.warte || "Bereitschaft. Neue Einsätze erscheinen hier von selbst, der Melder klingelt.",
       leerKnopf: kein, leerKlick: () => A.hubschrauberWechseln(),
-      zeigeEinsatz: tab === "einsaetze" && !!it && !buchenAn, zeigeBuchen: buchenAn, zeigeStatus: tab === "status", zeigeEinst: tab === "einst", einst,
-      buchenAuf: () => this.setState({ buchen: true, bs: "art", khWahl: "", khHov: "" }),
+      zeigeEinsatz: tab === "einsaetze" && !!it && (!buchenAn || !!(d && d.blatt)), zeigeBuchen: buchenAn && !(d && d.blatt), inBuchen: buchenAn, zeigeStatus: tab === "status", zeigeEinst: tab === "einst", einst,
+      buchenAuf: () => { A.buch("auf"); this.setState({ buchen: true, bs: E && E.std === "v" ? "v" : "art", khWahl: "", khHov: "" }); },
     };
     // ---- Kopf: Wetter, Update, Fehler, Spiel (Schubladen) – Platz in der Kopfzeile
     const wxAuf = !!S.wx;

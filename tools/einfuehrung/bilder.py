@@ -244,15 +244,19 @@ def pilot(b):
     speichern(A.screenshot(clip={"x": 0, "y": 0, "width": 965, "height": 830}), "pilot-alarm.webp", 1000)
     A.evaluate(AMBO)
     A.evaluate("() => { window.__lw.sim.state.zeit += 6 * 60000; }")
-    A.wait_for_timeout(3000)
-    # Patient (Teambericht) und daneben die Karte mit dem Einsatzort
-    pat = A.locator(".pvn-patk").first
+    # breit, damit Monitor und Befund nebeneinander stehen
+    A.set_viewport_size({"width": 2100, "height": 1150})
+    A.wait_for_timeout(9500)
+    # Patientenblatt mit Monitor
+    pat = A.locator(".pvb").first
     bx = pat.bounding_box() if pat.count() else None
     if bx:
         x = max(0, bx["x"] - 6); y = max(0, bx["y"] - 6)
-        speichern(A.screenshot(clip={"x": x, "y": y, "width": 1600 - x, "height": min(640, 950 - y)}), "pilot-patient.webp", 1000)
+        speichern(A.screenshot(clip={"x": x, "y": y, "width": bx["width"] + 12, "height": min(bx["height"] + 12, 1150 - y)}), "pilot-patient.webp", 1000)
     else:
         speichern(A.screenshot(), "pilot-patient.webp")
+    A.set_viewport_size({"width": 1600, "height": 950})
+    A.wait_for_timeout(800)
     A.locator(".pvn-leiste button", has_text="Status").first.click(force=True)
     A.wait_for_timeout(1500)
     nummern(A, [(".pv-funk .steuer button[title^='Gedrückt halten']", 1), (".pv-funk .segs.modus button:last-child", 2, 1)])

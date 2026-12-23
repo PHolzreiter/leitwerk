@@ -3,11 +3,15 @@
  * Die Daten und Aktionen kommen aus pilotView.ts (ansichtDaten / ansichtAktionen); nach jedem Zeichnen hängt
  * pilotView die Teile ein, die nicht aus der Vorlage kommen (Karte, Funk, Logo, Wetter-Inhalt).
  */
-import vorlage from "./vorlage.html?raw";
+import vorlage0 from "./vorlage.html?raw";
+import buchen from "./buchen.html?raw";
 import css from "./pilot.css?raw";
 import "../../ws/kopfleiste.css";
 import { entwurfEinbinden, type EntwurfFenster } from "../../entwurf/einbinden";
 import { PilotLogik } from "./logik.js";
+
+/** Buchen steht an zwei Stellen: im Patientenblatt neben dem Monitor und (Großeinsatz) als eigener Kasten */
+const vorlage = vorlage0.replaceAll("<!--BUCHEN-->", buchen);
 
 export type { PilotLogik };
 

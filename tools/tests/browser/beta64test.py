@@ -1,6 +1,7 @@
 # Beta 64 (Paul 17.11.2026): Pilotenansicht neu – PC-Fenster (Liste links, Einsatz, Buchen Schritt für Schritt, Status),
 # Handy (handy.html) und Tablet/EFB (efb.html) nach dem Entwurf. Kein „Nächster Schritt“ mehr.
 # Handy und EFB laufen hier gegen das Spiel: /stand und /befehl werden an window.__pilot durchgereicht (wie handy.rs).
+# Seit 1.0.5-beta mit „Selbst entscheiden“ (Schritt für Schritt); „Mit Vorschlag“ prüft beta90test.
 # Aufruf: python3 beta64test.py <arbeitsordner> <web-build> [handy.html] [efb.html]
 import subprocess, sys, time, json, os
 from playwright.sync_api import sync_playwright
@@ -45,6 +46,9 @@ def geraet(b, g, name):
     def route(r):
         u = r.request.url
         if "mapsneu" in u or "/schrift/" in u: return r.fulfill(status=404, body="")
+        if "/monitor.js" in u: return r.fulfill(status=200, content_type="text/javascript", body=open(os.path.join(HIER, "../../../src/ui/pilot/monitor/monitor.js"), encoding="utf-8").read())
+        if "/ekg" in u: return r.fulfill(status=200, content_type="application/json", body=json.dumps(g.evaluate("() => window.__pilot.ekg() || {}")))
+        if "/ton/" in u: return r.fulfill(status=404, body="")
         if "/stand" in u:
             d = g.evaluate("() => JSON.parse(JSON.stringify(window.__pilot.handy()))")
             return r.fulfill(status=200, content_type="application/json", body=json.dumps(d))
@@ -120,7 +124,7 @@ def geraet(b, g, name):
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 1500, "height": 950})
-        ctx.add_init_script("(() => { localStorage.setItem('leitwerk.persoenlich', JSON.stringify({thema:'hell', einfuehrung:true})); })()")
+        ctx.add_init_script("(() => { localStorage.setItem('leitwerk.persoenlich', JSON.stringify({thema:'hell', einfuehrung:true, buchenSelbst:true})); })()")
         g = ctx.new_page(); g.on("pageerror", lambda e: logs.append(f"SPIEL PAGEERROR {e}"))
         g.goto("http://localhost:8964/?debug&seed=64"); g.wait_for_timeout(2500)
         print("    Heli", g.evaluate(START)); g.wait_for_timeout(1500)
