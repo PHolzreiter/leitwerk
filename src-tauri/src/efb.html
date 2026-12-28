@@ -6,7 +6,7 @@
 <!--
   Einsatz-App im Tablet (EFB von MSFS 2024 und Cockpit-Tablet der HPG H145) – Beta 64, Entwurf „EFB“ (Paul 17.11.2026):
   links die Leiste Einsätze · Status · Einstellungen; Einsätze zuerst als Liste, ein Einsatz über die ganze Fläche,
-  „Zielort buchen“ Schritt für Schritt, Status antippen und senden, Navigation als große Karte.
+  „Zielort buchen“ als Pop-up (Schritt für Schritt), Status antippen und senden, Navigation als große Karte.
   Beide Tablets zeigen diese Seite gleich; nur die H145 antwortet auf {leitwerk:"stand"} (Einstellungen › Funkgerät & Tablet).
   Läuft im Simulator in einem alten Browser („Coherent GT“): kein CSS-Grid, keine CSS-Variablen, kein calc(), kein gap,
   JavaScript ohne neuere Schreibweisen (var, function, keine Pfeile, keine Vorlagen-Texte).
@@ -42,7 +42,6 @@
   .rail button i { position: absolute; top: 7px; right: 14px; width: 9px; height: 9px; border-radius: 5px; background: #E63946; border: 2px solid #13151A; }
   /* Inhalt (scrollt; ziehen mit der Maus geht auch) */
   .inh { position: absolute; left: 84px; right: 0; top: 56px; bottom: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
-  .inh.mitfuss { bottom: 78px; }
   #seite { padding: 14px 16px 18px; }
   #seite.an-vor { -webkit-animation: vor 0.24s ease-out both; animation: vor 0.24s ease-out both; }
   #seite.an-zur { -webkit-animation: zur 0.24s ease-out both; animation: zur 0.24s ease-out both; }
@@ -53,7 +52,6 @@
   @keyframes zur { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
   @-webkit-keyframes tab { from { opacity: 0; } to { opacity: 1; } }
   @keyframes tab { from { opacity: 0; } to { opacity: 1; } }
-  .fuss { position: absolute; left: 84px; right: 0; bottom: 0; height: 78px; padding: 10px 16px 0; background: #0E0F12; border-top: 1px solid #23262F; }
   .lbl { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: #9AA3B5; margin: 0 0 8px; }
   .lbl span { text-transform: none; letter-spacing: 0; font-weight: 600; }
   .ek { background: #1E2129; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
@@ -203,8 +201,17 @@
   .m-ich.rund div { left: -9px; top: -9px; width: 18px; height: 18px; border: 3px solid #111216; border-radius: 9px; }
   .m-linie { position: absolute; height: 0; border-top: 4px dashed #3B8BFF; -webkit-transform-origin: 0 0; transform-origin: 0 0; }
   /* Buchen */
-  .bkopf { display: flex; align-items: center; margin-bottom: 10px; }
-  .bkopf .leise { margin-left: 12px; }
+  /* Pop-up: feste Größe, darin wechseln nur Frage und Antworten; der Einsatz dahinter bleibt stehen */
+  #bp { position: absolute; left: 0; right: 0; top: 0; bottom: 0; z-index: 17; background: rgba(0,0,0,0.6); -webkit-animation: tab 0.16s ease-out both; animation: tab 0.16s ease-out both; }
+  .bp { position: absolute; left: 50%; top: 14px; bottom: 14px; width: 680px; max-width: 94%; max-height: 720px; -webkit-transform: translateX(-50%); transform: translateX(-50%); background: #16181E; border: 1px solid #2A2F3A; border-radius: 14px; overflow: hidden; }
+  .bkopf { position: absolute; left: 0; right: 0; top: 0; height: 58px; display: flex; align-items: center; padding: 0 14px; border-bottom: 1px solid #23262F; }
+  .bkopf .zur { min-width: 92px; } .bkopf .zur.weg { visibility: hidden; }
+  .bkopf .bt { flex: 1; min-width: 0; text-align: center; line-height: 1.3; } .bkopf .bt b { display: block; font-size: 15.5px; } .bkopf .bt span { font-size: 12px; color: #9AA3B5; }
+  .bkopf .bzu { width: 92px; border: 0; background: transparent; color: #C4CAD6; font-size: 13.5px; font-weight: 600; height: 40px; cursor: pointer; text-align: right; }
+  #bpInh { position: absolute; left: 0; right: 0; top: 58px; bottom: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; padding: 12px 16px 16px; }
+  #bpInh.mitfuss { bottom: 84px; }
+  #bpFuss { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; padding: 10px 16px 0; background: #16181E; border-top: 1px solid #23262F; }
+  .gross #bpInh { font-size: 15.5px; }
   .bal { height: 4px; margin-bottom: 12px; }
   .bal i { float: left; height: 4px; border-radius: 2px; background: #2A2F3A; margin-right: 1%; -webkit-transition: background-color 0.3s; transition: background-color 0.3s; }
   .bal i.an { background: #FFC72C; }
@@ -339,7 +346,7 @@
     <button data-tab="einst"><svg viewBox="0 0 24 24"><path d="M13.6 2.5h-3.2l-.5 2.6a7.5 7.5 0 0 0-1.9 1.1l-2.5-.9-1.6 2.8 2 1.7a7.6 7.6 0 0 0 0 2.2l-2 1.7 1.6 2.8 2.5-.9c.6.5 1.2.8 1.9 1.1l.5 2.6h3.2l.5-2.6a7.5 7.5 0 0 0 1.9-1.1l2.5.9 1.6-2.8-2-1.7a7.6 7.6 0 0 0 0-2.2l2-1.7-1.6-2.8-2.5.9a7.5 7.5 0 0 0-1.9-1.1zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg>Einstellungen</button>
   </div>
   <div class="inh" id="inh"><div id="seite"></div></div>
-  <div class="fuss versteckt" id="fuss"></div>
+  <div id="bp" class="versteckt"><div class="bp" role="dialog" aria-label="Zielort buchen"><div class="bkopf"><button class="zur" id="zurB">‹ Zurück</button><div class="bt"><b>Zielort buchen</b><span id="bpSchritt"></span></div><button class="bzu" id="bpZu">✕ Schließen</button></div><div id="bpInh"></div><div id="bpFuss" class="versteckt"></div></div></div>
   <div id="toast" class="versteckt"><span></span></div>
   <div id="nav" class="nav versteckt"><div class="bk"><button class="nk" id="navZu">‹ Zurück</button><b id="navT">Navigation</b><button class="nk" id="navAlle">Alle Fahrzeuge</button><button class="nk" id="navFolgen">Folgen</button></div><div class="karte" id="navK"></div><div class="zoom"><button id="zplus">+</button><button id="zminus">−</button></div></div>
   <div id="alarmMini" class="versteckt"></div>
@@ -369,7 +376,7 @@
   function zeige(el, an) { if (an) el.className = el.className.replace(/ ?versteckt/g, ""); else if (!/versteckt/.test(el.className)) el.className += " versteckt"; }
   function prefSetzen(k, v) { PREF[k] = v; try { localStorage.setItem("lw-efb", JSON.stringify(PREF)); } catch (e) {} }
   function finde(l, f) { for (var i = 0; i < (l || []).length; i++) if (f(l[i])) return l[i]; return null; }
-  function alle(sel, f) { var l = $("seite").querySelectorAll(sel); for (var i = 0; i < l.length; i++) f(l[i]); }
+  function alle(sel, f, wo) { var l = $(wo || "seite").querySelectorAll(sel); for (var i = 0; i < l.length; i++) f(l[i]); }
   function senden(cmd) {
     var x = new XMLHttpRequest();
     x.open("POST", "/befehl");
@@ -529,9 +536,9 @@
   // ------------------------------------------------------------ Kopf und Leiste
   function kopf() {
     var t = T(), n = N(), it = item();
-    var det = A.tab === "einsaetze" && it && !A.buchen;
-    $("heli").textContent = A.buchen ? "Zielort buchen" : det ? it.code + " · " + it.sw : (t.heli || stand.heli || "LeitWerk");
-    $("unter").textContent = !online ? "LeitWerk nicht erreichbar" : A.buchen ? (A.bs === "v" ? "Vorschlag von LeitWerk" : A.bs === "vAlle" ? "Alle Krankenhäuser" : "Schritt " + (schrittIdx() + 1) + " von " + folge().length) : det ? "Einsatz " + it.nr : (t.unter || stand.unter || stand.hinweis || "");
+    var det = A.tab === "einsaetze" && it;
+    $("heli").textContent = det ? it.code + " · " + it.sw : (t.heli || stand.heli || "LeitWerk");
+    $("unter").textContent = !online ? "LeitWerk nicht erreichbar" : det ? "Einsatz " + it.nr : (t.unter || stand.unter || stand.hinweis || "");
     $("uhr").textContent = t.uhr || "";
     var gr = t.gr;
     zeige($("gr"), !!gr);
@@ -660,7 +667,7 @@
     var bb = "";
     if (bl) {
       r = "";
-      bb = blattHtml(bl, { t: n.planT, bereit: n.bereitIn > 0 ? Math.floor(n.bereitIn / 60) + ":" + ("0" + (n.bereitIn % 60)).slice(-2) : "", knopf: n.ent ? (gebucht ? "Ändern" : "Zielort buchen") : "" }, "", !eng());
+      bb = blattHtml(bl, { t: n.planT, bereit: n.bereitIn > 0 ? Math.floor(n.bereitIn / 60) + ":" + ("0" + (n.bereitIn % 60)).slice(-2) : "", knopf: n.ent ? (gebucht ? "Ändern" : "Zielort buchen") : "" }, !eng());
       lKopf += bb;
     }
     if (akt && t.karte && t.karte.ich) r += '<div class="ek" style="padding:0;background:transparent"><div class="karte klein" id="kk"></div></div>';
@@ -678,11 +685,10 @@
   }
 
 
-  // Patientenblatt (1.0.5-beta) – gleiche Daten wie am PC: Kopf, Monitor, Befund, Zielort. rechts = Buchen statt Befund
-  function blattHtml(b, z, rechts, breit) {
+  // Patientenblatt (1.0.5-beta) – gleiche Daten wie am PC: Kopf, Monitor, Befund, Zielort
+  function blattHtml(b, z, breit) {
     var h = '<div class="blatt' + (breit && b.w ? " breit" : "") + '"><div class="bl-k" style="border-left-color:' + esc(b.farbe) + '"><div class="bl-v"><b>' + esc(b.verdacht || b.wer) + "</b><span>" + (b.verdacht ? esc(b.wer) : "") + '</span></div><div class="bl-s"><b style="color:' + esc(b.farbe) + '">' + esc(b.ampel) + "</b><span>" + esc(b.stufe) + "</span></div></div>";
     h += '<div class="bl-r">' + (b.w ? '<div class="bl-m" id="monPlatz"></div>' : "") + '<div class="bl-t">';
-    if (rechts) return h + '<div class="bl-b">' + rechts + "</div></div></div></div>";
     h += '<div class="bl-bef">';
     if (b.achtung) h += '<div class="bl-a warnt"><h4>Achtung</h4><p>' + esc(b.achtung) + "</p></div>";
     if (b.ana) h += '<div class="bl-a"><h4>Anamnese</h4><p>' + esc(b.ana) + "</p></div>";
@@ -730,7 +736,7 @@
     if (r.wahl === "rtw") { senden("bu:rtwbucht"); return fertig("Übergabe gebucht – der RTW bucht selbst"); }
     senden("bu:kh:" + r.wahl); fertig(r.knopf.replace(/ buchen$/, "") + " gebucht – Platz belegt");
   }
-  function buchenAuf() { var E = N().ent || {}; senden("bu:auf"); geh({ buchen: true, bs: E.std === "v" && E.vor ? "v" : "art", khWahl: "" }, "vor"); }
+  function buchenAuf() { var E = N().ent || {}; senden("bu:auf"); schritt({ buchen: true, bs: E.std === "v" && E.vor ? "v" : "art", khWahl: "" }); }
 
   // Monitor: ein bleibendes Element, das nach jedem Zeichnen an seinen Platz kommt; die EKG-Kurven haben eine eigene Adresse
   var mon = null, ekgLaedt = "";
@@ -768,21 +774,19 @@
   }
   function buchenHtml() {
     var E = N().ent, i;
-    var f = folge(), bs = A.bs, idx = schrittIdx(), b = ((N().pats || [])[0] || {}).blatt, neben = !!b && !!b.w && !eng();
-    // mit Patientenblatt: der Monitor bleibt links stehen, gebucht wird rechts daneben
+    var f = folge(), bs = A.bs, idx = schrittIdx(), h = "";
     if (E && (bs === "v" || bs === "vAlle")) {
-      var r = vorschlagDaten(E), vh = '<div class="bkopf"><button class="zur" id="zurB">‹ Zurück</button><span class="leise">' + (r.alle ? "Alle Krankenhäuser" : "Vorschlag von LeitWerk") + "</span></div>" + (r.alle ? "" : vorBox(r.V, r.kein));
+      var r = vorschlagDaten(E), vh = (r.alle ? "" : vorBox(r.V, r.kein));
       vh += (r.frage ? '<div class="frage">' + r.frage + "</div>" : "") + (r.hinw ? '<p class="bh">' + esc(r.hinw) + "</p>" : "") + (r.alle ? '<div class="such"><div id="suchplatz"></div></div>' : "") + '<div class="opts">';
       var vt = [];
       for (i = 0; i < r.o.length; i++) vt.push(ew(r.o[i]));
-      vh += (neben ? vt.join("") : reihen(vt)) + "</div>" + (r.leer ? '<div class="hinweis">' + esc(r.leer) + "</div>" : "") + (r.o.length && !r.alle ? '<button class="zweit" id="manuell">Alle Krankenhäuser zeigen</button>' : "");
+      vh += reihen(vt) + "</div>" + (r.leer ? '<div class="hinweis">' + esc(r.leer) + "</div>" : "") + (r.o.length && !r.alle ? '<button class="zweit" id="manuell">Alle Krankenhäuser zeigen</button>' : "");
       buchenFuss = r.knopf ? '<button class="prim' + (r.an ? "" : " aus") + '" id="vBuchen">' + esc(r.knopf) + "</button>" : "";
-      return neben ? blattHtml(b, {}, vh, true) : vh;
+      return vh;
     }
-    var h = '<div class="bkopf"><button class="zur" id="zurB">‹ Zurück</button><span class="leise">Schritt ' + (idx + 1) + " von " + f.length + "</span></div><div class=\"bal\">";
+    h = '<div class="bal">';
     for (i = 0; i < f.length; i++) h += '<i class="' + (i <= idx ? "an" : "") + '" style="width:' + (100 / f.length - 1).toFixed(2) + '%"></i>';
     h += "</div>";
-    if (!E) return h + '<div class="hinweis">' + esc(N().amOrtText || "Buchen geht am Einsatzort (Status 3).") + "</div>";
     var aus = [], w = finde(E.wahl, function (x) { return x.on; });
     if (w && idx > 0) aus.push(w.t);
     if (f.indexOf("alter") >= 0 && idx > f.indexOf("alter")) { var a = finde(E.altW, function (x) { return x.on; }); if (a) aus.push(a.t); }
@@ -828,9 +832,9 @@
     h += '<div class="frage">' + esc(frage) + "</div>" + (hinw ? '<p class="bh">' + esc(hinw) + "</p>" : "") + suche + '<div class="opts">';
     var teile = [];
     for (i = 0; i < o.length; i++) teile.push(ew(o[i]));
-    h += (neben ? teile.join("") : reihen(teile)) + "</div>" + unten;
+    h += reihen(teile) + "</div>" + unten;
     buchenFuss = fuss;
-    return neben ? blattHtml(b, {}, h, true) : h;
+    return h;
   }
   var buchenFuss = "";
   function sucheEinhaengen() {
@@ -845,23 +849,69 @@
       suchFeld.placeholder = art === "mq" ? "Krankenhaus suchen, z. B. Tulln, AKH, Horn" : "Symptom eintippen, z. B. Atemnot, Brust";
       suchFeld.value = art === "mq" ? E.andereQ || "" : E.symQ || "";
       suchFeld.oninput = function () { clearTimeout(suchTimer); var v = suchFeld.value; suchTimer = setTimeout(function () { senden("bu:" + art + ":" + v); }, 250); };
-      suchFeld.onkeydown = function (ev) { if ((ev.keyCode === 13) && art === "q") { var x = ((N().ent || {}).symW || [])[0]; if (x) { suchFeld.blur(); senden("bu:sym:" + x.id); geh({ bs: "dring" }, "vor"); } } };
+      suchFeld.onkeydown = function (ev) { if ((ev.keyCode === 13) && art === "q") { var x = ((N().ent || {}).symW || [])[0]; if (x) { suchFeld.blur(); danach("bu:sym:" + x.id, { bs: "dring" }); } } };
       suchArt = art;
     }
     platz.parentNode.replaceChild(suchFeld, platz);
   }
-  function fertig(text) { geh({ buchen: false, bs: "art", khWahl: "" }, "zur"); if (text) toast(text); }
-  function zurueck() {
-    if (A.buchen) {
-      if (A.bs === "manuell") return geh({ bs: "vorschlag" }, "zur");
-      if (A.bs === "v") return geh({ buchen: false }, "zur");
-      if (A.bs === "vAlle") return geh({ bs: "v", khWahl: "" }, "zur");
-      if (A.bs === "art" && (N().ent || {}).std === "v") return buchenAuf();
-      var f = folge(), i = f.indexOf(A.bs);
-      return i > 0 ? geh({ bs: f[i - 1] }, "zur") : geh({ buchen: false }, "zur");
-    }
-    geh({ sel: "" }, "zur");
+  // Pop-up: Rahmen bleibt, nur Frage und Antworten werden getauscht; die Seite dahinter wird nicht angefasst
+  var bpHtml = "", bpFussHtml = "", wartet = false;
+  function schritt(neu) { for (var k in neu) A[k] = neu[k]; bpZeichnen(true); }
+  // Befehl senden und erst weiterblättern, wenn der neue Stand da ist (sonst stünde kurz die alte Liste da)
+  function danach(cmd, neu, knopf) {
+    if (wartet) return;
+    wartet = true;
+    if (knopf) knopf.className += " an";
+    senden(cmd);
+    setTimeout(function () { wartet = false; if (A.buchen) schritt(neu); }, 380);
   }
+  function fertig(text) { A.buchen = false; bpZeichnen(false); if (text) toast(text); }
+  function bpZurueck() {
+    if (wartet) return;
+    if (A.bs === "manuell") return schritt({ bs: "vorschlag" });
+    if (A.bs === "vAlle") return schritt({ bs: "v", khWahl: "" });
+    if (A.bs === "art" && (N().ent || {}).std === "v") return buchenAuf();
+    var f = folge(), i = f.indexOf(A.bs);
+    if (i > 0) schritt({ bs: f[i - 1] }); else fertig("");
+  }
+  function bpZeichnen(wechsel) {
+    var E = N().ent;
+    if (!A.buchen || !E) {
+      A.buchen = false;
+      zeige($("bp"), false);
+      if (bpHtml) { bpHtml = ""; $("bpInh").innerHTML = ""; suchFeld = null; }
+      return;
+    }
+    zeige($("bp"), true);
+    $("bpSchritt").textContent = A.bs === "v" ? "Vorschlag von LeitWerk" : A.bs === "vAlle" ? "Alle Krankenhäuser" : "Schritt " + (schrittIdx() + 1) + " von " + folge().length;
+    $("zurB").className = "zur" + (A.bs === "v" || (A.bs === "art" && E.std !== "v") ? " weg" : "");
+    buchenFuss = "";
+    var h = buchenHtml(), box = $("bpInh"), fu = $("bpFuss");
+    if (h !== bpHtml) {
+      var oben = box.scrollTop, fokus = suchFeld && document.activeElement === suchFeld;
+      box.innerHTML = h; bpHtml = h;
+      sucheEinhaengen();
+      if (fokus && suchFeld) suchFeld.focus();
+      bpVerdrahten();
+      box.scrollTop = wechsel ? 0 : oben;
+    }
+    zeige(fu, !!buchenFuss);
+    box.className = buchenFuss ? "mitfuss" : "";
+    if (bpFussHtml !== buchenFuss) {
+      bpFussHtml = buchenFuss; fu.innerHTML = buchenFuss;
+      if ($("vBuchen")) $("vBuchen").onclick = vBuchen;
+      if ($("khBuchen")) $("khBuchen").onclick = function () {
+        var E = N().ent; if (!E) return;
+        var gw = finde((E.khs || []).concat(E.khAndere || []), function (x) { return x.id === A.khWahl; });
+        if (!gw || E.gebuchtId === gw.id) return;
+        senden("bu:kh:" + gw.id); fertig(gw.n + " gebucht – Platz belegt");
+      };
+    }
+  }
+  $("zurB").onclick = function () { bpZurueck(); };
+  $("bpZu").onclick = function () { fertig(""); };
+  $("bp").onclick = function (ev) { if (ev.target === $("bp")) fertig(""); };
+  function zurueck() { geh({ sel: "" }, "zur"); }
 
   // ------------------------------------------------------------ Status: antippen, dann „Senden“ (7 gesperrt)
   function statusHtml() {
@@ -909,7 +959,7 @@
     var klein = !!a && alarmKlein === key;
     zeige(box, !!a && !klein);
     zeige(mini, klein);
-    $("inh").className = "inh" + (buchenFuss ? " mitfuss" : "") + (klein ? " mitalarm" : "");
+    $("inh").className = "inh" + (klein ? " mitalarm" : "");
     if (!a) return;
     if (klein) {
       var mh = "<b>ALARM</b><span>" + esc((it.code ? it.code + " · " : "") + (it.sw || a.t)) + "</span><i>Öffnen</i>";
@@ -951,41 +1001,25 @@
     var n = N();
     if ((n.aktId || "") !== letzteAkt) { letzteAkt = n.aktId || ""; if (letzteAkt) { A.sel = letzteAkt; A.buchen = false; } }
     if (A.sel && !finde(n.liste, function (e) { return e.id === A.sel; })) A.sel = "";
-    if (A.buchen && !n.ent) A.buchen = false;
     kopf();
     var it = item(), html;
-    buchenFuss = "";
     if (A.tab === "status") html = statusHtml();
     else if (A.tab === "einst") html = einstHtml();
-    else if (A.buchen) html = buchenHtml();
     else if (it) html = detailsHtml(it);
     else html = listeHtml();
     var seite = $("seite");
     if (html !== letzteSeite || wechsel) {
-      var fokus = suchFeld && document.activeElement === suchFeld;
       var oben = $("inh").scrollTop;
       seite.innerHTML = html;
       letzteSeite = html;
-      sucheEinhaengen();
-      if (fokus && suchFeld) suchFeld.focus();
       verdrahten();
-      if (!wechsel) $("inh").scrollTop = oben;
+      // erst den Monitor wieder einhängen (Höhe), dann die Stelle halten
+      if (!wechsel) { monitorZeichnen(); $("inh").scrollTop = oben; }
     }
-    var fu = $("fuss");
-    zeige(fu, !!buchenFuss);
+    bpZeichnen(false);
     alarmZeichnen();
     meldungZeichnen();
     verbZeichnen();
-    if (fu.getAttribute("data-k") !== buchenFuss) {
-      fu.setAttribute("data-k", buchenFuss); fu.innerHTML = buchenFuss;
-      if ($("vBuchen")) $("vBuchen").onclick = vBuchen;
-      if ($("khBuchen")) $("khBuchen").onclick = function () {
-        var E = N().ent; if (!E) return;
-        var gw = finde((E.khs || []).concat(E.khAndere || []), function (x) { return x.id === A.khWahl; });
-        if (!gw || E.gebuchtId === gw.id) return;
-        senden("bu:kh:" + gw.id); fertig(gw.n + " gebucht – Platz belegt");
-      };
-    }
     if (wechsel) {
       seite.className = A.anim ? "an-" + A.anim : "";
       $("inh").scrollTop = 0;
@@ -1000,22 +1034,10 @@
   function verdrahten() {
     alle("[data-e]", function (b) { b.onclick = function () { geh({ sel: this.getAttribute("data-e") }, "vor"); }; });
     if ($("zurL")) $("zurL").onclick = function () { zurueck(); };
-    if ($("zurB")) $("zurB").onclick = function () { zurueck(); };
     if ($("tabvB")) $("tabvB").onclick = function () { try { window.parent.postMessage({ leitwerk: "mission" }, "*"); } catch (e) {} };
     alle("[data-akt]", function (b) { b.onclick = function () { senden(this.getAttribute("data-akt")); }; });
     alle("[data-abf]", function (b) { b.onclick = function () { var k = this.getAttribute("data-abf"); A.abf[k] = !A.abf[k]; zeichnen(false); }; });
     if ($("buchenAuf")) $("buchenAuf").onclick = buchenAuf;
-    if ($("vSelbst")) $("vSelbst").onclick = function () { senden("bu:selbst"); geh({ bs: "art", khWahl: "" }, "vor"); };
-    alle("[data-seite]", function (b) { b.onclick = function () { var id = this.getAttribute("data-seite"); senden("bu:seite:" + id); if (N().ent) N().ent.seite = id; geh({ bs: id === "kein" ? "kein" : id === "rtw" || id === "naMit" ? "wer" : "alter" }, "vor"); }; });
-    alle("[data-kein]", function (b) { b.onclick = function () { senden("bu:kein:" + this.getAttribute("data-kein")); fertig("Endegrund gebucht – danach frei über Funk (6)"); }; });
-    alle("[data-rtw]", function (b) { b.onclick = function () { senden("bu:rtwbucht"); fertig("Übergabe gebucht – der RTW bucht selbst"); }; });
-    alle("[data-selbst]", function (b) { b.onclick = function () { geh({ bs: "alter" }, "vor"); }; });
-    alle("[data-alter]", function (b) { b.onclick = function () { senden("bu:alter:" + this.getAttribute("data-alter")); geh({ bs: "symptom" }, "vor"); }; });
-    alle("[data-sym]", function (b) { b.onmousedown = function (ev) { ev.preventDefault(); }; b.onclick = function () { if (suchFeld) suchFeld.blur(); senden("bu:sym:" + this.getAttribute("data-sym")); geh({ bs: "dring" }, "vor"); }; });
-    alle("[data-weiter]", function (b) { b.onclick = function () { geh({ bs: "dring" }, "vor"); }; });
-    alle("[data-dring]", function (b) { b.onclick = function () { senden("bu:dring:" + this.getAttribute("data-dring")); geh({ bs: "vorschlag" }, "vor"); }; });
-    alle("[data-kh]", function (b) { b.onclick = function () { A.khWahl = this.getAttribute("data-kh"); zeichnen(false); }; });
-    if ($("manuell")) $("manuell").onclick = function () { senden("bu:alle"); geh({ bs: A.bs === "v" ? "vAlle" : "manuell", khWahl: "" }, "vor"); };
     alle("[data-st]", function (b) { b.onclick = function () { var nr = this.getAttribute("data-st"); A.wahl = A.wahl === nr ? "" : nr; A.gesendet = ""; zeichnen(false); }; });
     if ($("stSenden")) $("stSenden").onclick = function () {
       var k = finde(N().alleSt, function (x) { return x.nummer === A.wahl; });
@@ -1034,6 +1056,19 @@
       p.ontouchstart = an;
       if (pttLebt) { p.className = "ptt an"; p.firstChild.textContent = "DU SPRICHST"; }
     }
+  }
+  function bpVerdrahten() {
+    if ($("vSelbst")) $("vSelbst").onclick = function () { danach("bu:selbst", { bs: "art", khWahl: "" }); };
+    alle("[data-seite]", function (b) { b.onclick = function () { var id = this.getAttribute("data-seite"); senden("bu:seite:" + id); if (N().ent) N().ent.seite = id; schritt({ bs: id === "kein" ? "kein" : id === "rtw" || id === "naMit" ? "wer" : "alter" }); }; }, "bpInh");
+    alle("[data-kein]", function (b) { b.onclick = function () { senden("bu:kein:" + this.getAttribute("data-kein")); fertig("Endegrund gebucht – danach frei über Funk (6)"); }; }, "bpInh");
+    alle("[data-rtw]", function (b) { b.onclick = function () { senden("bu:rtwbucht"); fertig("Übergabe gebucht – der RTW bucht selbst"); }; }, "bpInh");
+    alle("[data-selbst]", function (b) { b.onclick = function () { schritt({ bs: "alter" }); }; }, "bpInh");
+    alle("[data-alter]", function (b) { b.onclick = function () { senden("bu:alter:" + this.getAttribute("data-alter")); schritt({ bs: "symptom" }); }; }, "bpInh");
+    alle("[data-sym]", function (b) { b.onmousedown = function (ev) { ev.preventDefault(); }; b.onclick = function () { if (suchFeld) suchFeld.blur(); danach("bu:sym:" + this.getAttribute("data-sym"), { bs: "dring" }, this); }; }, "bpInh");
+    alle("[data-weiter]", function (b) { b.onclick = function () { schritt({ bs: "dring" }); }; }, "bpInh");
+    alle("[data-dring]", function (b) { b.onclick = function () { danach("bu:dring:" + this.getAttribute("data-dring"), { bs: "vorschlag" }, this); }; }, "bpInh");
+    alle("[data-kh]", function (b) { b.onclick = function () { A.khWahl = this.getAttribute("data-kh"); bpZeichnen(false); }; }, "bpInh");
+    if ($("manuell")) $("manuell").onclick = function () { danach("bu:alle", { bs: A.bs === "v" ? "vAlle" : "manuell", khWahl: "" }); };
   }
   var pttLebt = null;
   function pttAus() { if (!pttLebt) return; clearInterval(pttLebt); pttLebt = null; senden("funk_aus"); var p = $("ptt"); if (p) { p.className = "ptt"; p.firstChild.textContent = "SPRECHEN"; } }
@@ -1057,13 +1092,14 @@
   $("navAlle").onclick = function () { var k = T().karte; senden("ka:alle:" + (k && k.alle ? "0" : "1")); };
 
   // Ziehen zum Scrollen (VR, Controller, Maus) – zusätzlich zum Mausrad
-  (function () {
-    var box = $("inh"), y0 = 0, s0 = 0, zieht = false, gedrueckt = false;
+  function ziehen(box) {
+    var y0 = 0, s0 = 0, zieht = false, gedrueckt = false;
     box.addEventListener("mousedown", function (ev) { var tg = ev.target.tagName; if (tg === "INPUT" || (ev.target.id === "ptt" || (ev.target.parentNode && ev.target.parentNode.id === "ptt"))) return; gedrueckt = true; zieht = false; y0 = ev.clientY; s0 = box.scrollTop; });
     window.addEventListener("mousemove", function (ev) { if (!gedrueckt) return; if (Math.abs(ev.clientY - y0) > 6) zieht = true; if (zieht) box.scrollTop = s0 - (ev.clientY - y0); });
     window.addEventListener("mouseup", function () { gedrueckt = false; setTimeout(function () { zieht = false; }, 0); });
     box.addEventListener("click", function (ev) { if (zieht) { ev.stopPropagation(); ev.preventDefault(); } }, true);
-  })();
+  }
+  ziehen($("inh")); ziehen($("bpInh"));
 
   // ------------------------------------------------------------ Stand holen
   function holen() {

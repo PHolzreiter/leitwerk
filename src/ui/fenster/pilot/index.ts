@@ -10,8 +10,8 @@ import "../../ws/kopfleiste.css";
 import { entwurfEinbinden, type EntwurfFenster } from "../../entwurf/einbinden";
 import { PilotLogik } from "./logik.js";
 
-/** Buchen steht an zwei Stellen: im Patientenblatt neben dem Monitor und (Großeinsatz) als eigener Kasten */
-const vorlage = vorlage0.replaceAll("<!--BUCHEN-->", buchen);
+/** Buchen ist ein Pop-up über der Mitte (eigene Datei, hier eingesetzt) */
+const vorlage = vorlage0.replace("<!--BUCHEN-->", buchen);
 
 export type { PilotLogik };
 

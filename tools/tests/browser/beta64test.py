@@ -95,10 +95,11 @@ def geraet(b, g, name):
     nach = g.evaluate("() => window.__pilot.handy().neu.gruppe")
     check(vor != nach, f"{name}: Sprechgruppe weiter ({vor} → {nach})")
     h.click('[data-gr="-1"]'); h.wait_for_timeout(800)
-    box = h.locator("#ptt").bounding_box()
+    box = h.locator("#ptt").bounding_box() if h.locator("#ptt").count() else None
     if box:
         h.mouse.move(box["x"] + 30, box["y"] + 20); h.mouse.down(); h.wait_for_timeout(1300); h.mouse.up(); h.wait_for_timeout(400)
-    check("funk_an" in befehle and "funk_halt" in befehle and "funk_aus" in befehle, f"{name}: Sprechtaste (an, halten, aus)")
+    if name == "Handy": check(not box and not [x for x in befehle if x.startswith("funk_")], "Handy: keine Sprechtaste mehr")
+    else: check("funk_an" in befehle and "funk_halt" in befehle and "funk_aus" in befehle, f"{name}: Sprechtaste (an, halten, aus)")
     g.evaluate(FREI); g.wait_for_timeout(800)
     tab("einsaetze"); h.wait_for_timeout(1500)
     if h.locator(G["zur"]).count(): h.click(G["zur"]); h.wait_for_timeout(800)

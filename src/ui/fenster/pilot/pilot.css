@@ -560,8 +560,27 @@
 .ap .pvn-abfz{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--text-2);padding-left:2px}
 
 /* Zielort buchen */
-.ap .pvn-buchen{padding:14px 18px 16px;display:flex;flex-direction:column;gap:12px}
-.ap .pvn-bk{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ap .pv-haupt.pvn{position:relative}
+/* Pop-up über der Mitte (gleiche Rasterspalte wie .pvn-mitte); feste Größe, damit beim Weiterklicken nichts springt. Die Karte bleibt frei. */
+.ap .pvn-bgrund{position:absolute;inset:0;grid-column:3/4;grid-row:1/2;z-index:12;display:flex;align-items:center;justify-content:center;padding:14px;border-radius:12px;background:rgba(10,16,26,.42);animation:pvn-ein-a .16s ease-out both}
+.ap .pv-haupt.pvn.ohne-liste .pvn-bgrund,.ap .pv-haupt.pvn.eins .pvn-bgrund{grid-column:2/3}
+.ap .pvn-buchen{box-sizing:border-box;width:100%;max-width:600px;height:100%;max-height:720px;display:flex;flex-direction:column;overflow:hidden;border-radius:14px;background:var(--pop);color:var(--text);box-shadow:var(--pop-schatten);animation:pvn-bauf .2s cubic-bezier(.2,.8,.2,1) both}
+.ap .pvn-bgrund.zu{animation:pvn-aus .16s ease-in both;pointer-events:none}
+@keyframes pvn-bauf{from{opacity:0;transform:translateY(12px) scale(.985)}}
+@keyframes pvn-aus{to{opacity:0}}
+@media (prefers-reduced-motion: reduce){.ap .pvn-bgrund,.ap .pvn-buchen,.ap .pvn-bgrund.zu{animation:none}}
+.ap .pvn-bk{flex:none;display:grid;grid-template-columns:92px minmax(0,1fr) 92px;align-items:center;gap:10px;padding:12px 16px}
+.ap .pvn-bk>button{justify-self:start}
+.ap .pvn-bk .pvn-weg{visibility:hidden}
+.ap .pvn-bk .pvn-bzu{justify-self:end;width:34px;padding:0;display:grid;place-items:center}
+.ap .pvn-bzu svg{width:18px;height:18px}
+.ap .pvn-bt{text-align:center;line-height:1.3;min-width:0}
+.ap .pvn-bt b{display:block;font-size:15px;font-weight:700}
+.ap .pvn-bt span{font-size:12px;color:var(--dim)}
+.ap .pvn-buchen .pvn-balken{flex:none;margin:0 16px}
+.ap .pvn-bin{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--linie) transparent;scrollbar-gutter:stable;padding:14px 10px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.ap .pvn-bin>*{flex:none}
+.ap .pvn-bfuss{flex:none;display:flex;flex-direction:column;gap:6px;padding:12px 16px 14px;border-top:1px solid var(--trenner)}
 .ap .pvn-balken{display:flex;gap:5px}
 .ap .pvn-balken i{flex:1;height:4px;border-radius:2px;background:var(--flaeche-2);transition:background-color .2s}
 .ap .pvn-balken i.an{background:var(--akzent)}
@@ -669,7 +688,6 @@
 .ap .pvb-ziel b{font-size:15px;font-weight:600}
 .ap .pvb-ziel .pvn-buchk{width:auto;flex:none;margin:0;padding:0 16px;height:38px}
 .ap .pvb .pvn-bereit{margin:0 18px 12px}
-.ap .pvb .pvn-buchen{border:0;border-radius:0;box-shadow:none;background:none}
 .ap .pvb-vor{padding:12px 14px;border-radius:9px;background:var(--akzent-flaeche);display:flex;flex-direction:column;gap:8px}
 .ap .pvb-vz{display:flex;flex-wrap:wrap;gap:6px 22px}
 .ap .pvb-vz span{font-size:14.5px;font-weight:600}

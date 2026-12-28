@@ -471,6 +471,16 @@ export function pilotOeffnen(): void {
     else if (karteIstGross()) karteGross(false);
   };
   document.addEventListener("keydown", esc);
+  // Esc schließt zuerst das Pop-up „Zielort buchen“ (vor dem Spielmenü)
+  const escBuchen = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || !fenster?.k.buchenOffen()) return;
+    if (document.querySelector(".lwm-weg, .dlg-overlay:not([style*='none'])")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    fenster.k.buchenZu("");
+  };
+  window.addEventListener("keydown", escBuchen, true);
+  aus.push(() => window.removeEventListener("keydown", escBuchen, true));
   aus.push(() => document.removeEventListener("keydown", esc));
   aus.push(onFunkEmpfang(() => planen()));
   aus.push(onFunkSenden(() => planen()));
@@ -620,7 +630,7 @@ export function einstellungenDialog(): void {
   };
   punkt("funk", "Sprechfunk", "Mikrofon, Spracherkennung, Lautstärken, Mithören", () => funkDialog());
   punkt("tasten", "Tasten & Joystick", "Statustasten, Sprechtaste, globale Kürzel, Joystick, Cockpit-Funkgerät", () => tastenDialog());
-  punkt("handy", "Handy als Statusgerät", "Status und Sprechtaste vom Handy (gleiches WLAN)", () => handyDialog());
+  punkt("handy", "Handy als Statusgerät", "Status geben, Einsatz ansehen und Zielort buchen (gleiches WLAN)", () => handyDialog());
   punkt("glocke", "Alarmtöne", "Ton für Alarmierung und Abruf, eigene Töne, Lautstärke", () => alarmDialog());
   punkt("wolke", "Wetter im Flugsimulator", "Wetter wie in LeitWerk oder selbst einstellen", () => wetterDialog());
 }

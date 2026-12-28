@@ -74,7 +74,7 @@ try:
         A.click(".pvn-buchk"); A.wait_for_timeout(800)
         v = A.locator(".pvb-vor").inner_text() if A.locator(".pvb-vor").count() else ""
         check("Transport" in v.title() and len(A.locator(".pvb-vor p").inner_text()) > 20, f"Vorschlag mit Begründung ({v[:160]!r})")
-        check(A.locator(".pvb-mon canvas").count() >= 1 and A.locator(".pvb-mon").is_visible(), "Monitor bleibt beim Buchen sichtbar")
+        check(A.locator(".pvb-mon canvas").count() >= 1 and A.locator(".pvb-bef").count() == 1, "Monitor und Befund bleiben hinter dem Pop-up stehen")
         A.click(".pvb-selbst"); A.wait_for_timeout(500)
         check(A.locator(".pvb-vor").count() == 0 and "Schritt 1" in A.inner_text(".pvn-buchen"), "„Selbst entscheiden“ führt Schritt für Schritt")
         A.click(".pvn-bk button >> nth=0"); A.wait_for_timeout(500)
@@ -93,7 +93,7 @@ try:
         i = alles.find(dg)
         if i >= 0: print("    steht noch da:", alles[max(0, i - 160):i + 60])
         check(dg not in kopf and "Jahre" in kopf and dg not in alles, f"„Selbst entscheiden“: Verdachtsdiagnose steht nirgends ({dg!r}, Kopf {kopf[:40]!r})")
-        A.locator(".pvn-bk button", has_text="Abbrechen").click(); A.wait_for_timeout(400)
+        A.locator(".pvn-bk button", has_text="Zurück").count(); A.click(".pvn-bzu"); A.wait_for_timeout(400)
         def druck(s, wo):
             texte(s); s.click('[data-lwt="ekg"]'); s.wait_for_timeout(1200); t = texte(s)
             check("RUHE-EKG" in t and "Herzfrequenz" in t and "Systemauswertung" not in t and "Befund" not in t, f"{wo}, „Selbst entscheiden“: Ausdruck ohne Auswertung")

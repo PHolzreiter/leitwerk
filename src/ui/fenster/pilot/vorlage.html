@@ -187,8 +187,6 @@
           <div class="{{d.blatt.cls}}">
             <sc-if value="{{d.blatt.w}}"><div class="pvb-mon"></div></sc-if>
             <div class="pvb-seite">
-              <sc-if value="{{inBuchen}}"><!--BUCHEN--></sc-if>
-              <sc-if value="{{d.blatt.lesen}}">
                 <div class="pvb-bef">
                   <sc-if value="{{d.blatt.achtung}}"><section class="pvb-acht"><h4>Achtung</h4><p>{{d.blatt.achtung}}</p></section></sc-if>
                   <sc-if value="{{d.blatt.ana}}"><section class="pvb-ana"><h4>Anamnese</h4><p>{{d.blatt.ana}}</p></section></sc-if>
@@ -197,7 +195,6 @@
                 </div>
                 <sc-if value="{{d.bereit}}"><div class="pvn-bereit" role="status"><span>Patient transportbereit in</span><b>{{d.bereit}}</b></div></sc-if>
                 <div class="pvb-ziel"><div><small>{{d.zielK}}</small><b>{{d.zielN}}</b></div><sc-if value="{{d.buchbar}}"><button class="{{d.buchCls}}" onClick="{{buchenAuf}}">{{d.buchT}}</button></sc-if></div>
-              </sc-if>
             </div>
           </div>
         </div></section></sc-if>
@@ -251,11 +248,6 @@
         </div>
       </sc-if>
 
-      <!-- Zielort buchen: Schritt für Schritt -->
-      <sc-if value="{{zeigeBuchen}}">
-        <!--BUCHEN-->
-      </sc-if>
-
       <!-- Status und Funk -->
       <sc-if value="{{zeigeStatus}}">
         <div class="pvn-status">
@@ -296,6 +288,8 @@
     </div>
   </div>
   </sc-if>
+  <!-- Zielort buchen: Pop-up über der Mitte (zuletzt, damit Mitte und Karte beim Öffnen unberührt bleiben) -->
+  <sc-if value="{{inBuchen}}"><div class="{{bGrundCls}}" onClick="{{bGrund}}"><!--BUCHEN--></div></sc-if>
 </main>
 <sc-if value="{{toast}}"><div class="pv-toast">{{toast}}</div></sc-if>
 </div>

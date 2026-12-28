@@ -1,6 +1,7 @@
-<section class="pv-k pvn-buchen">
-  <div class="pvn-bk"><button class="kn sm" onClick="{{bZurueck}}">‹ Zurück</button><span class="pv-hint">{{bSchrittT}}</span><button class="kn sm leise" onClick="{{bAbbrechen}}">Abbrechen</button></div>
+<section class="pvn-buchen" role="dialog" aria-modal="true" aria-label="Zielort buchen">
+  <div class="pvn-bk"><button class="{{bZurCls}}" onClick="{{bZurueck}}">‹ Zurück</button><div class="pvn-bt"><b>Zielort buchen</b><span>{{bSchrittT}}</span></div><button class="kn sm leise pvn-bzu" onClick="{{bAbbrechen}}" aria-label="Schließen, ohne zu buchen" title="Schließen, ohne zu buchen (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
   <sc-if value="{{bBalken}}"><div class="pvn-balken" aria-hidden="true"><sc-for list="{{bBalken}}" as="x"><i class="{{x}}"></i></sc-for></div></sc-if>
+  <div class="pvn-bin" ref="{{bRef}}">
   <sc-if value="{{bAuswahl}}"><div class="pvn-chipsel"><sc-for list="{{bAuswahl}}" as="x"><span>{{x}}</span></sc-for></div></sc-if>
   <sc-if value="{{bVor}}"><div class="pvb-vor">
     <div class="pvb-vz"><sc-for list="{{bVor.teile}}" as="x"><span><small>{{x.k}}</small>{{x.w}}</span></sc-for></div>
@@ -20,6 +21,6 @@
   </sc-for></div></sc-if>
   <sc-if value="{{bLeer}}"><div class="pv-hint">{{bLeer}}</div></sc-if>
   <sc-if value="{{bManuell}}"><button class="pvn-manuell" onClick="{{bManuell}}">Alle Krankenhäuser zeigen</button></sc-if>
-  <sc-if value="{{bAbschluss}}"><button class="{{bAbCls}}" onClick="{{bAbschluss}}">{{bAbText}}</button></sc-if>
-  <sc-if value="{{bFuss}}"><div class="pv-hint pvn-mitte-t">{{bFuss}}</div></sc-if>
+  </div>
+  <sc-if value="{{bAbschluss}}"><div class="pvn-bfuss"><button class="{{bAbCls}}" onClick="{{bAbschluss}}">{{bAbText}}</button><sc-if value="{{bFuss}}"><div class="pv-hint pvn-mitte-t">{{bFuss}}</div></sc-if></div></sc-if>
 </section>

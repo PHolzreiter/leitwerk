@@ -480,7 +480,7 @@ export class SeitenBasis {
           { ...TON('Abruf aus dem Bereitstellungsraum', 'pt_abruf', 'Pager'), options: ['Pager', 'Doppelpiep', 'Triller', 'Gong', 'Dringend'] },
           B('Eigener Alarmton', [{ l: 'Hinzufügen …', datei: { accept: '.mp3,.wav,.m4a,audio/*', f: d => this.app.zusatz ? this.app.zusatz.alarm.hinzu(d[0]) : 'nur im Programm' } }, { l: 'Ordner öffnen', act: () => this.app.zusatz ? this.app.zusatz.alarm.ordner() : undefined }], 'MP3, WAV oder M4A · höchstens 30 s und 5 MB'),
           H('Handy als Statusgerät'),
-          B('Handy koppeln', [{ l: 'Kopplung starten', ok: 'Im Handy-Browser öffnen: 192.168.1.24:8765 · Code 4821' }], 'Status und Sprechtaste vom Handy · gleiches WLAN', { chip: 'nicht gekoppelt', dot: grau }),
+          B('Handy koppeln', [{ l: 'Kopplung starten', ok: 'Im Handy-Browser öffnen: 192.168.1.24:8765 · Code 4821' }], 'Status, Einsatz und Zielort am Handy · gleiches WLAN', { chip: 'nicht gekoppelt', dot: grau }),
           H('Tasten und Joystick'),
           K('Status 1 – Frei Wache', 'pk_s1', '1'),
           K('Status 2 – zum Berufungsort', 'pk_s2', '2'),

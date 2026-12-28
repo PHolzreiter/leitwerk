@@ -237,7 +237,7 @@ const PILOT: Schritt[] = [
     kurz: "Handy",
     teil: "einrichten",
     titel: "Handy als Statusgerät",
-    text: ["Wenn du willst, wird dein Handy zum Statusgerät: Status drücken und funken direkt vom Handy. Es muss im selben WLAN sein. Das ist freiwillig und geht auch später."],
+    text: ["Wenn du willst, wird dein Handy zum Statusgerät: Status geben, Einsatz ansehen und Zielort buchen. Gesprochen wird am PC oder mit deiner Funktaste. Es muss im selben WLAN sein. Das ist freiwillig und geht auch später."],
     quellen: [{ g: "platz", p: "pilot", abschnitt: "Handy als Statusgerät" }],
     wo: "Einstellungen › Mein Platz › Pilot & Flugsimulator",
   },

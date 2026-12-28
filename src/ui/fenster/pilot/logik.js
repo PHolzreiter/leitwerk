@@ -13,6 +13,8 @@ export class PilotLogik extends DCLogic {
     super(p);
     this.state = {};
     this.mitteRef = { current: null };
+    this.bRef = { current: null };
+    this.bKey = "";
     this.ak = 0;
     this.akKey = "";
   }
@@ -43,6 +45,20 @@ export class PilotLogik extends DCLogic {
     }
   }
 
+  /** Pop-up „Zielort buchen“ offen? (Esc in pilotView.ts) */
+  buchenOffen() {
+    return !!this.state.buchen && !this.state.bZu;
+  }
+
+  /** Pop-up zu: kurz ausblenden, dann weg; der Einsatz dahinter stand die ganze Zeit still */
+  buchenZu(t) {
+    if (!this.buchenOffen()) return;
+    this.setState({ bZu: true });
+    clearTimeout(this.bt);
+    this.bt = setTimeout(() => this.setState({ buchen: false, bZu: false, bs: "art", khWahl: "", khHov: "" }), 170);
+    if (t) this.toast(t);
+  }
+
   /** irgendeine Schublade offen? */
   offen() {
     return !!(this.state.wx || this.state.pp);
@@ -62,11 +78,12 @@ export class PilotLogik extends DCLogic {
     const folge = seite === "kein" ? ["art", "kein"] : seite === "rtw" || seite === "naMit" ? ["art", "wer", "alter", "symptom", "dring", "vorschlag"] : ["art", "alter", "symptom", "dring", "vorschlag"];
     const idx = bs === "manuell" ? folge.indexOf("vorschlag") : Math.max(0, folge.indexOf(bs));
     const geh = (x) => this.setState({ bs: x, khHov: "" });
-    const fertig = (t) => { this.setState({ buchen: false, bs: "art", khWahl: "", khHov: "" }); if (t) this.toast(t); };
+    const fertig = (t) => this.buchenZu(t);
     const NAME = { art: "Transportart", kein: "Endegrund", wer: "Wer bucht", alter: "Alter", symptom: "Symptom", dring: "Dringlichkeit", vorschlag: "Vorschläge", manuell: "Alle Krankenhäuser" };
     const opt = (o) => ({ d: "", r: "", st: "", merk: null, rein: null, raus: null, ...o, cls: "pvn-o" + (o.on ? " an" : "") + (o.extra || "") });
     Object.assign(b, { bVor: null, bSelbst: null, bSchrittT: "Schritt " + (idx + 1) + " von " + folge.length + " · " + NAME[bs], bBalken: folge.map((x, i) => (i <= idx ? "an" : "")), bFrage: "", bHinweis: "", bSuche: false, bOpt: null, bLeer: "", bManuell: null, bAbschluss: null, bAbText: "", bAbCls: "kn prim pvn-ab", bFuss: "", bTreffer: null, bQ: "", bPh: "", bSucheCls: "pvn-such" });
     b.bAbbrechen = () => fertig("");
+    b.bZurCls = "kn sm" + (bs === "art" && E.std !== "v" ? " pvn-weg" : "");
     b.bZurueck = () => { if (bs === "manuell") return geh("vorschlag"); const i = folge.indexOf(bs); if (i > 0) geh(folge[i - 1]); else if (E.std === "v") { A.buch("auf"); geh("v"); } else fertig(""); };
     // Auswahl bisher (als Chips)
     const aus = [];
@@ -134,13 +151,14 @@ export class PilotLogik extends DCLogic {
   buchVorschlag(b, E, A, S) {
     const V = E.vor || {};
     const alle = S.bs === "vAlle";
-    const fertig = (t) => { this.setState({ buchen: false, bs: "art", khWahl: "", khHov: "" }); if (t) this.toast(t); };
+    const fertig = (t) => this.buchenZu(t);
     const opt = (o) => ({ d: "", r: "", st: "", merk: null, rein: null, raus: null, ...o, cls: "pvn-o" + (o.on ? " an" : "") });
     const kein = E.seite === "kein";
     const teile = [{ k: "Transport", w: V.art }, { k: "Grund", w: V.grund }];
     if (!kein) teile.push({ k: "Alter", w: V.alter }, { k: "Dringlichkeit", w: V.dring });
     Object.assign(b, { bSchrittT: alle ? "Alle Krankenhäuser" : "Vorschlag", bBalken: null, bAuswahl: null, bVor: alle ? null : { teile, warum: V.warum }, bFrage: "", bHinweis: "", bSuche: false, bOpt: null, bLeer: "", bManuell: null, bAbschluss: null, bAbText: "", bAbCls: "kn prim pvn-ab", bFuss: "", bTreffer: null, bQ: "", bPh: "", bSucheCls: "pvn-such" });
     b.bAbbrechen = () => fertig("");
+    b.bZurCls = "kn sm" + (!alle ? " pvn-weg" : "");
     b.bZurueck = () => (alle ? this.setState({ bs: "v", khWahl: "" }) : fertig(""));
     b.bSelbst = () => { A.buch("selbst"); this.setState({ bs: "art", khWahl: "", khHov: "" }); };
     if (kein) {
@@ -262,7 +280,7 @@ export class PilotLogik extends DCLogic {
       return { ...p, l: p.lage ? "" : p.l, bef: bef.length ? bef : null, empf: empf.length ? empf.join(" · ") : "", fakt: p.fakt && p.fakt.length ? p.fakt.map((f) => ({ ...f, cls: "pvn-fw" + (f.c === "w" ? " w" : "") })) : null, fwT: p.fw ? "Erst nach Befreiung bzw. Rettung durch die Feuerwehr erreichbar" : "", versorgt: p.versorgt || "" };
     };
     const B0 = (D.pats || []).length ? D.pats[0].blatt : null;
-    const BL = B0 && { ...B0, kopf: B0.verdacht || B0.wer, unter: B0.verdacht ? B0.wer : "", w: !!B0.w, cls: "pvb-rumpf" + (B0.w ? "" : " ohne"), vg: B0.vg && B0.vg.length ? B0.vg.map((g) => ({ ...g, cls: g.a ? "warn" : "" })) : null, lesen: !(tab === "einsaetze" && S.buchen && E) };
+    const BL = B0 && { ...B0, kopf: B0.verdacht || B0.wer, unter: B0.verdacht ? B0.wer : "", w: !!B0.w, cls: "pvb-rumpf" + (B0.w ? "" : " ohne"), vg: B0.vg && B0.vg.length ? B0.vg.map((g) => ({ ...g, cls: g.a ? "warn" : "" })) : null };
     const bereitIn = Number(T.bereitIn) || 0;
     let d = null;
     if (it && istAkt) {
@@ -293,8 +311,14 @@ export class PilotLogik extends DCLogic {
     if (buchenAn) this.buchen(b, E, A, S);
     else if (this.karteZeigt) { this.karteZeigt = false; A.karteVorschlag([], ""); }
 
+    // Einsatz vorbei oder ein anderer ausgewählt: Pop-up nicht für später offen lassen
+    if (S.buchen && !buchenAn) Object.assign(this.state, { buchen: false, bZu: false, bs: "art", khWahl: "", khHov: "" });
+    // Pop-up: neue Frage oben anfangen; die Mitte dahinter bleibt, wo sie ist (Paul 28.12.2026)
+    const bKey = buchenAn ? S.bs || "art" : "";
+    if (bKey !== this.bKey) { this.bKey = bKey; const r = this.bRef; setTimeout(() => { if (r.current) r.current.scrollTop = 0; }, 0); }
+
     // ---- Wechsel in der Mitte: kurz einblenden (nur Deckkraft), oben anfangen
-    const key = tab + "|" + sel + "|" + (buchenAn ? S.bs || "art" : "");
+    const key = tab + "|" + sel;
     if (key !== this.akKey) {
       if (this.akKey) this.ak++;
       this.akKey = key;
@@ -312,7 +336,7 @@ export class PilotLogik extends DCLogic {
         { t: "Tasten und Joystick", h: "Statustasten (gedrückt halten), Sprechtaste, Funk zum RTW, Übungsflug", k: "Öffnen …", klick: dlg("tasten") } ] },
       { t: "Melder und Handy", z: [
         { t: "Alarmtöne", h: "Ton für Alarmierung und Abruf aus dem Bereitstellungsraum, eigene Töne, Lautstärke", k: "Öffnen …", klick: dlg("alarm") },
-        { t: "Handy als Statusgerät", h: "Status und Sprechtaste vom Handy – gleiches WLAN", k: "Koppeln …", klick: dlg("handy") } ] },
+        { t: "Handy als Statusgerät", h: "Status geben, Einsatz ansehen und Zielort buchen – gleiches WLAN", k: "Koppeln …", klick: dlg("handy") } ] },
       { t: "Flugsimulator", z: [
         { t: "Einrichtung", h: "MSFS 2024, X-Plane, H145-Tablet und -Funkgerät, GTN750, EFB-App", k: "Öffnen …", klick: dlg("einrichtung") },
         { t: "Wetter im Flugsimulator", h: "wie LeitWerk oder selbst einstellen", k: "Öffnen …", klick: dlg("wetter") },
@@ -336,8 +360,8 @@ export class PilotLogik extends DCLogic {
       zeigeListe: !ohneListe, zeigeStreifen: ohneListe && tab === "einsaetze" && L.length > 0, zeigeKarte: !eins || tab === "karte",
       zeigeLeer: tab === "einsaetze" && !it, leerT: kein ? "Kein Hubschrauber" : "Kein Alarm", leerU: kein ? "Wähle deinen Hubschrauber – dann kommen die Einsätze hierher." : D.warte || "Bereitschaft. Neue Einsätze erscheinen hier von selbst, der Melder klingelt.",
       leerKnopf: kein, leerKlick: () => A.hubschrauberWechseln(),
-      zeigeEinsatz: tab === "einsaetze" && !!it && (!buchenAn || !!(d && d.blatt)), zeigeBuchen: buchenAn && !(d && d.blatt), inBuchen: buchenAn, zeigeStatus: tab === "status", zeigeEinst: tab === "einst", einst,
-      buchenAuf: () => { A.buch("auf"); this.setState({ buchen: true, bs: E && E.std === "v" ? "v" : "art", khWahl: "", khHov: "" }); },
+      zeigeEinsatz: tab === "einsaetze" && !!it, inBuchen: buchenAn, bRef: this.bRef, bGrundCls: "pvn-bgrund" + (S.bZu ? " zu" : ""), bGrund: (ev) => { if (ev.target === ev.currentTarget) this.buchenZu(""); }, zeigeStatus: tab === "status", zeigeEinst: tab === "einst", einst,
+      buchenAuf: () => { clearTimeout(this.bt); A.buch("auf"); this.setState({ buchen: true, bZu: false, bs: E && E.std === "v" ? "v" : "art", khWahl: "", khHov: "" }); },
     };
     // ---- Kopf: Wetter, Update, Fehler, Spiel (Schubladen) – Platz in der Kopfzeile
     const wxAuf = !!S.wx;
