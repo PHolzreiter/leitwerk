@@ -515,6 +515,7 @@ export class SeitenBasis {
           H('Arbeitsplatz'),
           B('Anordnung der Fenster', [{ l: 'Gespeicherte …', sub: 'anordnungen' }, { l: 'Zurücksetzen', cfm: 'Alle Fenster wieder wie beim ersten Start anordnen?', ok: 'Zurückgesetzt' }], 'Wird automatisch gemerkt'),
           H('Discord'),
+          B('Discord-Konto', [{ l: 'Öffnen …', sub: 'discord' }], 'Anmelden, um den Stand deiner Tickets und deine Werte zu sehen'),
           B('„Spielt LeitWerk“ in Discord', [{ l: 'Einstellen …', sub: 'discord' }], 'Freunde sehen in Discord, dass du LeitWerk spielst'),
           H('Sonstiges'),
           B('Einführung', [
@@ -524,7 +525,7 @@ export class SeitenBasis {
           ], 'Einrichten und kurze Erklärung des Spiels – wie beim ersten Start'),
           T('Entwicklerfunktionen', 'dev', false, 'Nur zum Prüfen der Daten')
         ]},
-        { id: 'discord', sub: true, parent: 'bedienung', label: 'Discord', info: '„Spielt LeitWerk“', kw: 'discord aktivität rich presence status freunde spielt', rows: [
+        { id: 'discord', sub: true, parent: 'bedienung', label: 'Discord', info: 'Konto, „Spielt LeitWerk“', kw: 'discord konto anmelden verbinden login server aktivität rich presence status freunde spielt', rows: [
           T('In Discord zeigen, dass ich LeitWerk spiele', 'discord', true, 'Discord muss auf diesem Rechner laufen'),
           T('Details zeigen', 'discordDetails', true, 'Rolle, Funkgruppe, offene Einsätze und Spieltyp – nie Adressen oder Namen'),
         ]},

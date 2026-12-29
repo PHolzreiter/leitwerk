@@ -8,6 +8,9 @@ import { KLANG_DATEIEN } from "../telefonKlang";
 import { statusFarbeStandard } from "../statusFarben";
 import { FARBEN, type Bausteine, type Knopf, type Zeile, type ZeilenQuelle } from "./vertrag";
 import { discordAn, discordVerbunden } from "../discord";
+import { SEITE_DISCORD, SEITE_KONTO, laufenderVersuch, onVersuch } from "../../net/konto";
+import { kontoVerbunden, onKonto } from "../../net/kontoSpeicher";
+import { kontoDialog, kontoName, seiteZeigen } from "../kontoDialog";
 import { dauerText, letzteGesendet, statistik as statistikWerte, vorschau as statistikVorschau } from "../statistik";
 import { openDialog } from "../dialog";
 import { decodeText, inTauri, saveTextFile } from "../../platform";
@@ -229,6 +232,8 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       }),
     );
     aus.push(onPers(() => bald()));
+    aus.push(onKonto(() => bald()));
+    aus.push(onVersuch(() => bald()));
     aus.push(faelleGeaendert(() => bald()));
     aus.push(einrichtungBeobachten(() => bald()));
     aus.push(onPanelsGeaendert(() => bald()));
@@ -1054,7 +1059,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   // ---------------- Töne (je Ereignis und eigene Dateien auf einer Seite)
   // ---------------- Discord (Beta 74): „Spielt LeitWerk“
   let discordStand: { ok: boolean; um: number } | null = null;
-  function statistikSeite(b: Bausteine): Zeile[] {
+  function werteZeilen(b: Bausteine): Zeile[] {
     const s = statistikWerte();
     const zeile = (titel: string, f: (x: typeof s.heute) => string): string[] => [titel, f(s.heute), f(s.woche), f(s.gesamt)];
     const zeit = (k: "ges" | "dispo" | "pilot" | "flug") => (x: typeof s.heute) => dauerText(x[k]);
@@ -1087,7 +1092,14 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
         b.TAB(["Monat", "Stunden"], monate.map((m) => [new Date(`${m.monat}-01T12:00:00`).toLocaleDateString("de-AT", { month: "long", year: "numeric" }), m.std.toLocaleString("de-AT", { maximumFractionDigits: 1 })])),
       );
     out.push(
-      b.I("Gezählt", "nur auf diesem Rechner", `Seit dem Update auf 1.0.2-beta · ${s.gesamt.tage} Spieltag${s.gesamt.tage === 1 ? "" : "e"}. Nach 10 Minuten ohne Maus und Tastatur zählt die Zeit nicht weiter (als Pilot zählt sie, solange der Flugsimulator verbunden ist).`, GRAU),
+      b.I("Gezählt", "auf diesem Rechner", `Die Werte gehen auch in dein Discord-Konto. Gezählt wird seit dem Update auf 1.0.2-beta · ${s.gesamt.tage} Spieltag${s.gesamt.tage === 1 ? "" : "e"}. Nach 10 Minuten ohne Maus und Tastatur zählt die Zeit nicht weiter (als Pilot zählt sie, solange der Flugsimulator verbunden ist).`, GRAU),
+    );
+    return out;
+  }
+
+  function statistikSeite(b: Bausteine): Zeile[] {
+    const out: Zeile[] = kontoVerbunden() ? werteZeilen(b) : [b.H("Deine Werte"), ...kontoZeilen(b), b.I("Gezählt", "nur auf diesem Rechner", "LeitWerk zählt schon mit. Sobald du dich anmeldest, siehst du hier deine Werte, auch die bisherigen", GRAU)];
+    out.push(
       b.H("Anonyme Statistik an LeitWerk"),
       b.T("Anonyme Spielstatistik senden", "statistikSenden", true, "Hilft zu sehen, wie viel gespielt wird. Nur Zahlen, Version und Windows/Mac – keine Namen, Orte, Gespräche oder Spielstände. Die Kennung ist zufällig und wechselt jeden Monat."),
       b.B("Was wird gesendet?", [
@@ -1104,6 +1116,20 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     return out;
   }
 
+  function kontoZeilen(b: Bausteine): Zeile[] {
+    if (kontoVerbunden())
+      return [
+        b.B("Discord-Konto", [knopf("Mein Konto ansehen", () => seiteZeigen(SEITE_KONTO)), knopf("Verwalten", kontoDialog)], "Tickets und Spielwerte gehen automatisch in dein Konto", { chip: kontoName(), dot: OK }),
+      ];
+    const wartet = !!laufenderVersuch();
+    return [
+      b.B("Discord-Konto", [knopf(wartet ? "Code zeigen" : "Mit Discord anmelden", kontoDialog)], "Stand und Antworten zu deinen Tickets sehen und Werte für spätere Abzeichen sammeln. Freiwillig", {
+        chip: wartet ? "wartet auf den Browser" : "nicht verbunden",
+        dot: wartet ? GELB : GRAU,
+      }),
+    ];
+  }
+
   function discordSeite(b: Bausteine): Zeile[] {
     if (!discordStand || Date.now() - discordStand.um > 5000) {
       const vorher = discordStand?.ok;
@@ -1115,7 +1141,10 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     const an = discordAn();
     const ok = discordStand?.ok;
     const zeilen: Zeile[] = [
-      b.H("Discord"),
+      b.H("Discord-Konto"),
+      ...kontoZeilen(b),
+      b.B("Discord-Server", [knopf("Beitreten", () => seiteZeigen(SEITE_DISCORD))], "Fragen stellen, Mitspieler finden und Neuigkeiten lesen"),
+      b.H("Anzeige in Discord"),
       b.T("In Discord zeigen, dass ich LeitWerk spiele", "discord", true, "Freunde sehen „Spielt LeitWerk“ in deinem Profil und in der Mitgliederliste"),
       b.T("Details zeigen", "discordDetails", true, "Rolle, Funkgruppe, offene Einsätze und Spieltyp – nie Adressen, Namen oder Codes"),
     ];

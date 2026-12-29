@@ -83,7 +83,9 @@ import { kapitelZumText } from "./ui/panels/notrufGefuehrt";
 import { anordnungLaden, arbeitsplatzStarten, panelOeffnen, panelZeigen, VORLAGEN, vorlageAnwenden } from "./ui/ws/arbeitsplatz";
 import { IST_HAUPT } from "./ui/ws/bus";
 import { hauptmenueOffen, hauptmenueSchliessen, hauptmenueZeigen } from "./ui/hauptmenue";
-import { ticketDienstStarten } from "./net/tickets";
+import { mithelfenOeffnen } from "./ui/mithelfen";
+import { ticketDienstStarten, _test as ticketTest } from "./net/tickets";
+import { abgleichen as kontoAbgleichen, kontoDienstStarten, offeneTage, pruefsummeUndCode } from "./net/konto";
 import { ablageAbgleichen } from "./ui/ablageStart";
 import { teileBereinigen } from "./ui/codesaetze";
 import * as ablage from "./net/ablage";
@@ -118,7 +120,7 @@ protokollBeobachterStarten();
 void joystickStarten();
 
 // Für automatische Tests im Browser (…/?debug): Zugriff auf Simulation und Daten
-if (location.search.includes("debug")) Object.assign(window, { __lw: { sim, store, mp, statistik: { werte: statistikWerte, test: statistikTest, vorschau: statistikVorschau, zaehleTakt, summe: statistikSumme }, akte: { inAlltag, patientBlatt, buchVorschlag }, endegrund: { einsatzAusgang, ENDEGRUND_TEXT, AUSGANG_TEXT }, discord: { aktivitaet: discordAktivitaet, lage: discordLage, link: beitrittPerLink }, sprachTest, testStimme, sprechfunk: { statistik: funkStatistik, start: sprechStart, stopp: sprechStopp }, codesystemLaden: (s: Schema & { kt?: { codes?: unknown[]; abfrage?: unknown[] } }) => {
+if (location.search.includes("debug")) Object.assign(window, { __lw: { sim, store, mp, konto: { abgleichen: kontoAbgleichen, offeneTage, pruefsummeUndCode, tickets: ticketTest, mithelfen: mithelfenOeffnen }, statistik: { werte: statistikWerte, test: statistikTest, vorschau: statistikVorschau, zaehleTakt, summe: statistikSumme }, akte: { inAlltag, patientBlatt, buchVorschlag }, endegrund: { einsatzAusgang, ENDEGRUND_TEXT, AUSGANG_TEXT }, discord: { aktivitaet: discordAktivitaet, lage: discordLage, link: beitrittPerLink }, sprachTest, testStimme, sprechfunk: { statistik: funkStatistik, start: sprechStart, stopp: sprechStopp }, codesystemLaden: (s: Schema & { kt?: { codes?: unknown[]; abfrage?: unknown[] } }) => {
         // Test: ein Satz mit KT-Teil wird wie zwei getrennte Sätze geladen (RD + KT/SEK)
         const { kt, ...rd } = structuredClone(s);
         store.setKtSatz(kt?.codes?.length ? { name: "Test", ...kt } : null);
@@ -213,6 +215,7 @@ async function init(): Promise<void> {
     sim.ich = mp.ich;
     updateDienstStarten();
     ticketDienstStarten();
+    kontoDienstStarten();
     teileBereinigen();
     void ablageAbgleichen();
   } else {
@@ -250,7 +253,7 @@ async function init(): Promise<void> {
         setzePers({ statistikHinweis: true });
         const p = document.createElement("div");
         p.innerHTML =
-          "<p style='margin:0 0 10px'>LeitWerk zählt jetzt mit, wie lange du spielst und wie viele Einsätze du disponierst – zu sehen unter <b>Einstellungen › Mein Platz › Meine Statistik</b>.</p>" +
+          "<p style='margin:0 0 10px'>LeitWerk zählt jetzt mit, wie lange du spielst und wie viele Einsätze du disponierst – mit verbundenem Discord-Konto zu sehen unter <b>Einstellungen › Mein Platz › Meine Statistik</b>.</p>" +
           "<p style='margin:0 0 10px'>Damit wir sehen, wie viel LeitWerk gespielt wird, schickt es einmal pro Stunde <b>nur diese Zahlen</b> an LeitWerk – anonym, mit einer zufälligen Kennung, die jeden Monat wechselt. Keine Namen, keine Orte, keine Gespräche.</p>" +
           "<p style='margin:0'>Du kannst das dort jederzeit ausschalten.</p>";
         openDialog({ title: "Neu: Meine Statistik", body: p, actions: [{ label: "Ausschalten", onClick: () => setzePers({ statistikSenden: false }) }, { label: "Passt", kind: "primary" }] });

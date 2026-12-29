@@ -68,6 +68,8 @@ try:
         check(len(k2) >= 1 and all(re.fullmatch(r"\d{4}-\d{2}", x) for x in k2), f"Kennung gilt je Monat ({k2})")
 
         # 4) Einstellungen: Seite „Meine Statistik“ mit Schalter (Standard an)
+        # Werte sieht man nur mit verbundenem Discord-Konto (beta93test prüft beides)
+        A.evaluate("() => { localStorage.setItem('leitwerk.konto.v1', JSON.stringify({ konto: { schluessel: 'test', name: 'Test', nummer: null, geraet: 'test', tickets: [], tage: {} } })); }")
         A.evaluate("() => window.__lw.hauptmenue.zeigen(undefined, { splash: false, seite: 'einstellungen' })"); A.wait_for_timeout(1500)
         A.click(".l-tab:has-text('Mein Platz')"); A.wait_for_timeout(800)
         A.click(".l-spage:has-text('Meine Statistik')"); A.wait_for_timeout(1000)

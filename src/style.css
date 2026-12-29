@@ -3614,6 +3614,15 @@ input.ausr-zahl { width: 64px !important; min-width: 0; }
 .mh-teile { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .mh-teil { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
 .mh-datei { display: flex; align-items: center; gap: 8px; }
+/* Discord-Konto (Fenster und Karte unter „Meine Tickets“) */
+.dk { display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5; }
+.dk p { margin: 0; }
+.dk-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.dk-code { font-size: 38px; font-weight: 700; letter-spacing: 0.08em; text-align: center; padding: 14px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); font-variant-numeric: tabular-nums; user-select: text; }
+.dk-adresse { user-select: text; overflow-wrap: anywhere; font-size: 13px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.dk-verbunden { font-weight: 600; }
+.dk-verbunden::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: #22c55e; }
+.mh-meine-wrap .dk { padding: 14px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 10px; }
 .mh-meine { display: flex; flex-direction: column; gap: 8px; }
 .mh-ticket { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 4px; }
 .mh-ticket.neu { border-color: #22c55e; }

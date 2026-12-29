@@ -152,14 +152,16 @@ LeitWerk ist ein Freizeitprojekt. Wer mag, kann die Entwicklung unterstützen:
 © 2026 PHolzreiter. LeitWerk ist derzeit ein privates, kostenloses Projekt. Der Quelltext ist öffentlich einsehbar, steht aber **unter keiner Open-Source-Lizenz** – alle Rechte vorbehalten. Weitergabe veränderter Fassungen und kommerzielle Nutzung nur mit Zustimmung.
 
 ### Datenschutz – was den Rechner verlässt
-LeitWerk hat kein Benutzerkonto und sammelt keine Nutzungsdaten. Je nach genutzter Funktion werden Daten an diese Dienste geschickt:
+LeitWerk funktioniert ohne Benutzerkonto. Das Programm sendet eine anonyme Spielstatistik, die du in den Einstellungen abschalten kannst. Verbindest du freiwillig dein Discord-Konto, speichern wir deine Tickets, deine Spielzeit und die Zahl deiner Einsätze je Tag dazu, auch für spätere Abzeichen. Je nach genutzter Funktion werden Daten an diese Dienste geschickt:
 
 | Funktion | Wohin | Was |
 |---|---|---|
 | KI-Anrufer mit Gemini (optional) | Google (Gemini API) | Sprache und Text des Gesprächs, mit **deinem eigenen Schlüssel**. Es gelten die Bedingungen von Google; im kostenlosen Zugang darf Google die Gespräche zur Verbesserung verwenden. |
 | Multiplayer | Relay-Server von LeitWerk (Cloudflare) | Spielzustand und Chat der gemeinsamen Leitstelle |
 | Mithelfen (Fehler/Ideen) | Ticket-Dienst von LeitWerk (Cloudflare) | Nur was du selbst abschickst (Text, auf Wunsch Protokoll, Aufnahmen, Bilder) |
-| Discord (optional) | Discord-Programm auf deinem Rechner | „Spielt LeitWerk“ und Beitritts-Link |
+| Anonyme Spielstatistik (abschaltbar) | Statistik-Dienst von LeitWerk (Cloudflare) | Summen des Tages (Spielzeit, Einsätze), Version, Windows/Mac und eine zufällige Kennung, die jeden Monat wechselt |
+| Discord-Konto verbinden (optional) | leitwerk.org (Cloudflare) | Deine Tickets, Spielzeit und Zahl der Einsätze je Tag, gespeichert zu deinem Discord-Konto |
+| Discord-Anzeige (optional) | Discord-Programm auf deinem Rechner | „Spielt LeitWerk“ und Beitritts-Link |
 | Updates, Downloads | GitHub, Hugging Face | Abruf der Programm-, Karten-, Stimmen- und Sprachmodell-Dateien |
 | Satellitenbild (optional) | basemap.at, EOX | Abruf der Kartenbilder |
 

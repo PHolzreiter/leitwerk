@@ -893,6 +893,8 @@ select.l-select.dd-auf{border-color:#3B8BFF}
             </div>
             <div class="l-fs" style="--i: 4;">
               <div class="l-fsh">Meine Tickets</div>
+              <div class="l-hilfe-row"><span style="font-size: 14px;">{{dkText}}</span><button class="l-ghost sm" onClick="{{dkGo}}">{{dkKnopf}}</button></div>
+              <sc-if value="{{keineTickets}}" hint-placeholder-val="{{false}}"><p class="l-note" style="margin: 8px 0 0;">Du hast noch keine Tickets geschickt.</p></sc-if>
               <sc-for list="{{tickets}}" as="t" hint-placeholder-count="3">
                 <div class="l-hilfe-row"><span style="font-size: 14px;">{{t.titel}}<span class="l-hint">{{t.wann}}</span></span><span class="l-chip"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{t.c}};"></span>{{t.st}}</span></div>
               </sc-for>

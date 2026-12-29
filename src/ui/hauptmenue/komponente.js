@@ -456,8 +456,9 @@ export class Komponente {
         opts: typ === 'seg' ? x.map(o => ({ label: o, cls: 'l-seg' + (val === o ? ' on' : ''), pick: () => setz(o) })) : [], options: typ === 'sel' ? x : [],
         ph: typeof x === 'string' ? x : '', val, set: e => setz(e.target.value), hint: hint || '', hasHint: !!hint };
     }) : [];
-    const TST = { eingegangen: ['offen', '#9AA3B5'], wartet: ['wird gesendet', '#9AA3B5'], in_arbeit: ['in Arbeit', '#3B8BFF'], rueckfrage: ['Rückfrage', '#FFC72C'], eingebaut: ['eingebaut', '#4CC38A'], erledigt: ['erledigt', '#4CC38A'], abgelehnt: ['abgelehnt', '#E5484D'] };
+    const TST = { gesendet: ['gesendet', '#9AA3B5'], eingegangen: ['offen', '#9AA3B5'], wartet: ['wird gesendet', '#9AA3B5'], in_arbeit: ['in Arbeit', '#3B8BFF'], rueckfrage: ['Rückfrage', '#FFC72C'], eingebaut: ['eingebaut', '#4CC38A'], erledigt: ['erledigt', '#4CC38A'], abgelehnt: ['abgelehnt', '#E5484D'] };
     const tickets = this.app.ablauf.tickets().slice(0, 8).map(t => { const z = TST[t.status] || ['offen', '#9AA3B5']; const tage = Math.floor((Date.now() - t.erstellt) / 86400000); return { titel: t.titel, wann: tage <= 0 ? 'heute' : tage === 1 ? 'gestern' : 'vor ' + tage + ' Tagen', st: z[0], c: z[1] }; });
+    const konto = this.app.ablauf.konto();
     const WT = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
     // Alles vor 1.0 und jede „-beta“-Version gilt als Beta (Paul 11.12.2026)
     const istBetaVersion = (v) => /^0\./.test(v) || /-beta/.test(v);
@@ -493,7 +494,9 @@ export class Komponente {
       fortschritt, melden, bw,
       hilfe: hilfeAlle.slice(0, st.hilfeMehr ? 99 : 3).map((h, i) => ({ ...h, go: () => this.setState({ mh: 'H' + i, mhF: {}, mhFehlt: null }) })),
       hilfeMehr: !st.hilfeMehr && hilfeAlle.length > 3, hilfeMehrText: (hilfeAlle.length - 3) + ' weitere anzeigen', hilfeMehrGo: () => set('hilfeMehr', true),
-      tickets,
+      tickets, keineTickets: !tickets.length,
+      dkText: konto.verbunden ? 'Verbunden als ' + konto.name : 'Mit deinem Discord-Konto siehst du den Stand und die Antworten',
+      dkKnopf: konto.verbunden ? 'Discord-Konto' : 'Mit Discord anmelden', dkGo: () => konto.oeffnen(),
       neuVersion: (this.app.ablauf.changelog()[0] || {}).version || '', neuTitel: (this.app.ablauf.changelog()[0] || {}).titel || '',
       arbTitel: arb ? arb.titel : '–', arbPz: arb ? arb.prozent : 0,
       hilfeAnzahl: hilfeAlle.length,

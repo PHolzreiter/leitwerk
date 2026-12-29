@@ -1,0 +1,241 @@
+/**
+ * Discord-Konto: verbinden, trennen und abgleichen (Tickets und Spielwerte) mit https://leitwerk.org/tickets/api/…
+ *
+ * Verbinden: Das Spiel würfelt einen Schlüssel und öffnet im Browser nur dessen Prüfsumme. Dort meldet man sich mit Discord an und
+ * bestätigt. Danach gilt der Schlüssel für die Schnittstelle. Gesendet wird nur aus dem Hauptfenster des installierten Programms.
+ */
+import { invoke } from "@tauri-apps/api/core";
+import { inTauri } from "../platform";
+import { toast } from "../ui/dom";
+import { tageGespeichert } from "../ui/statistik";
+import { SPALTEN, ablage, konto, kontoEntfernen, kontoErgaenzen, kontoSetzen, onKonto, type Tage } from "./kontoSpeicher";
+import { sha256Hex } from "./sha256";
+import { meineTickets, onTickets, standAbgleichen } from "./tickets";
+
+export const SEITE = "https://leitwerk.org/tickets";
+export const SEITE_KONTO = `${SEITE}/konto`;
+export const SEITE_DATENSCHUTZ = "https://leitwerk.org/datenschutz";
+export const SEITE_DISCORD = "https://leitwerk.org/discord";
+
+const FRAGEN_MS = 3000;
+const FRIST_MS = 15 * 60_000;
+const JE_AUFRUF = { tickets: 200, tage: 400 };
+
+/** Browser-Tests schalten die (nachgestellte) Schnittstelle mit ?debug und __kontoTest frei */
+const testAn = (): boolean => location.search.includes("debug") && "__kontoTest" in window;
+export const kontoMoeglich = (): boolean => (inTauri() && !navigator.webdriver) || testAn();
+
+/** Seite im Browser des Systems öffnen; false = ging nicht */
+export async function seiteOeffnen(url: string): Promise<boolean> {
+  if (!inTauri()) return !!window.open(url, "_blank", "noopener");
+  return invoke("link_oeffnen", { url }).then(
+    () => true,
+    () => false,
+  );
+}
+
+function wuerfeln(bytes: number): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ------------------------------------------------------------------ Schnittstelle
+
+/** Antwort als JSON; null = kein Netz oder Störung; "getrennt" = die Website kennt den Schlüssel nicht (mehr) */
+async function ruf<T>(was: string, schluessel: string, inhalt?: unknown): Promise<T | "getrennt" | null> {
+  try {
+    const r = await fetch(`${SEITE}/api/${was}`, {
+      method: inhalt === undefined ? "GET" : "POST",
+      headers: { authorization: `Bearer ${schluessel}`, ...(inhalt === undefined ? {} : { "content-type": "application/json" }) },
+      body: inhalt === undefined ? undefined : JSON.stringify(inhalt),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const j = (await r.json()) as T & { fehler?: string };
+    if (r.status === 401 && j?.fehler) return "getrennt";
+    return r.ok ? j : null;
+  } catch {
+    return null;
+  }
+}
+
+interface KontoAntwort {
+  verbunden: boolean;
+  name?: string;
+  nummer?: string | null;
+}
+
+// ------------------------------------------------------------------ Verbinden
+
+export interface Versuch {
+  /** steht auch im Browser, z. B. 60E-05B */
+  code: string;
+  adresse: string;
+  bis: number;
+  /** false = Browser ließ sich nicht öffnen */
+  offen: boolean;
+}
+let versuch: (Versuch & { schluessel: string }) | null = null;
+const versuchHoerer = new Set<() => void>();
+
+export const laufenderVersuch = (): Versuch | null => versuch;
+export function onVersuch(f: () => void): () => void {
+  versuchHoerer.add(f);
+  return () => versuchHoerer.delete(f);
+}
+const versuchMelden = (): void => versuchHoerer.forEach((f) => f());
+
+export function pruefsummeUndCode(schluessel: string): { pruefsumme: string; code: string } {
+  const pruefsumme = sha256Hex(schluessel);
+  return { pruefsumme, code: `${pruefsumme.slice(0, 3)}-${pruefsumme.slice(3, 6)}`.toUpperCase() };
+}
+
+export function verbindenAbbrechen(): void {
+  versuch = null;
+  versuchMelden();
+}
+
+export async function browserOeffnen(): Promise<void> {
+  const v = versuch;
+  if (!v) return;
+  v.offen = await seiteOeffnen(v.adresse);
+  versuchMelden();
+}
+
+/** Browser öffnen und warten, bis dort bestätigt wurde (höchstens 15 Minuten) */
+export async function verbinden(): Promise<void> {
+  if (versuch || konto() || !kontoMoeglich()) return;
+  const schluessel = wuerfeln(32);
+  const { pruefsumme, code } = pruefsummeUndCode(schluessel);
+  const v = (versuch = { schluessel, code, adresse: `${SEITE}#verbinden=${pruefsumme}`, bis: Date.now() + FRIST_MS, offen: true });
+  versuchMelden();
+  void browserOeffnen();
+  while (versuch === v) {
+    await new Promise((r) => setTimeout(r, FRAGEN_MS));
+    if (versuch !== v) return;
+    if (Date.now() > v.bis) {
+      verbindenAbbrechen();
+      toast("Nicht verbunden: Es wurde 15 Minuten lang nichts bestätigt. Du kannst es jederzeit noch einmal versuchen.", "error");
+      return;
+    }
+    const a = await ruf<KontoAntwort>("konto", schluessel);
+    if (versuch !== v || !a || a === "getrennt" || a.verbunden !== true) continue;
+    versuch = null;
+    kontoSetzen({ schluessel, name: String(a.name ?? ""), nummer: a.nummer ?? null, geraet: wuerfeln(16) });
+    versuchMelden();
+    toast("Dein Discord-Konto ist verbunden.");
+  }
+}
+
+// ------------------------------------------------------------------ Abgleichen
+
+/** Was in dieses Konto gehört: alles Gezählte ohne das, was schon zu einem früheren gehört */
+export function offeneTage(alle: Tage, uebertragen: Tage, vergeben: Tage): { tag: string; min: Record<string, number>; n: Record<string, number> }[] {
+  const aelteste = new Date(Date.now() - 398 * 86_400_000).toISOString().slice(0, 10);
+  return Object.entries(alle)
+    .filter(([tag, w]) => tag >= aelteste && w.some((x, i) => x !== (uebertragen[tag]?.[i] ?? 0)))
+    .map(([tag, w]) => {
+      const wert = (s: (typeof SPALTEN)[number]) => Math.max(0, w[SPALTEN.indexOf(s)] - (vergeben[tag]?.[SPALTEN.indexOf(s)] ?? 0));
+      const min = (s: (typeof SPALTEN)[number]) => Math.round(wert(s) / 60);
+      return {
+        tag,
+        min: { ges: min("ges"), dispo: min("dispo"), pilot: min("pilot"), flug: min("flug") },
+        n: { nf: wert("nf"), kt: wert("kt"), sek: wert("sek"), anrufe: wert("anrufe"), pEins: wert("pEins"), pUeb: wert("pUeb") },
+      };
+    })
+    .filter((t) => [...Object.values(t.min), ...Object.values(t.n)].some((x) => x > 0));
+}
+
+type Ergebnis = "ok" | "netz" | "getrennt";
+
+function getrenntAufWebsite(schluessel: string): Ergebnis {
+  const k = konto();
+  if (k?.schluessel === schluessel) {
+    kontoEntfernen(schluessel, k.tickets, k.tage);
+    toast("Dein Discord-Konto wurde auf leitwerk.org getrennt.");
+  }
+  return "getrennt";
+}
+
+async function einmalAbgleichen(): Promise<Ergebnis> {
+  const start = konto();
+  if (!start || !kontoMoeglich()) return "ok";
+  const s = start.schluessel;
+
+  const a = await ruf<KontoAntwort>("konto", s);
+  if (!a) return "netz";
+  if (a === "getrennt" || a.verbunden === false) return getrenntAufWebsite(s);
+  if (a.name && (a.name !== start.name || (a.nummer ?? null) !== start.nummer)) kontoErgaenzen(s, (k) => ({ ...k, name: a.name!, nummer: a.nummer ?? null }));
+
+  const { konto: k, vergebeneTickets, vergeben } = ablage();
+  if (k?.schluessel !== s) return "ok";
+  const fertig = new Set([...k.tickets, ...vergebeneTickets]);
+  const tickets = meineTickets().filter((t) => t.nr && t.geheim && !fertig.has(t.nr));
+  for (let i = 0; i < tickets.length; i += JE_AUFRUF.tickets) {
+    const teil = tickets.slice(i, i + JE_AUFRUF.tickets);
+    const r = await ruf<{ neu: number }>("tickets", s, teil.map((t) => [t.nr, t.geheim]));
+    if (!r) return "netz";
+    if (r === "getrennt") return getrenntAufWebsite(s);
+    if (!kontoErgaenzen(s, (x) => ({ ...x, tickets: [...x.tickets, ...teil.map((t) => t.nr!)] }))) return "ok";
+  }
+
+  const alle = tageGespeichert();
+  const tage = offeneTage(alle, k.tage, vergeben);
+  for (let i = 0; i < tage.length; i += JE_AUFRUF.tage) {
+    const teil = tage.slice(i, i + JE_AUFRUF.tage);
+    const r = await ruf<{ tage: number }>("spielwerte", s, { geraet: k.geraet, tage: teil });
+    if (!r) return "netz";
+    if (r === "getrennt") return getrenntAufWebsite(s);
+    if (!kontoErgaenzen(s, (x) => ({ ...x, tage: { ...x.tage, ...Object.fromEntries(teil.map((t) => [t.tag, alle[t.tag]])) } }))) return "ok";
+  }
+  return "ok";
+}
+
+let laeuft: Promise<Ergebnis> | null = null;
+/** Neue Tickets und geänderte Spielwerte übertragen; ohne Netz einfach beim nächsten Mal */
+export async function abgleichen(): Promise<Ergebnis> {
+  // Läuft schon einer: abwarten und danach noch einmal, damit nichts Neues liegen bleibt
+  while (laeuft) await laeuft;
+  laeuft = einmalAbgleichen();
+  try {
+    return await laeuft;
+  } finally {
+    laeuft = null;
+  }
+}
+
+/**
+ * Trennen: vorher noch alles übertragen. "netz" = ging nicht, es ist noch verbunden (dann mit trotzdem = true).
+ * "nurHier" = hier getrennt, auf der Website steht das Gerät aber noch.
+ */
+export async function trennen(trotzdem = false): Promise<"getrennt" | "netz" | "nurHier"> {
+  const k = konto();
+  if (!k) return "getrennt";
+  if (!trotzdem && (await abgleichen()) === "netz") return "netz";
+  // Ab hier zählt nichts mehr für dieses Konto, auch wenn die Website nicht antwortet
+  kontoEntfernen(k.schluessel, meineTickets().flatMap((t) => (t.nr ? [t.nr] : [])), tageGespeichert());
+  return (await ruf("trennen", k.schluessel, {})) ? "getrennt" : "nurHier";
+}
+
+// ------------------------------------------------------------------ Start (nur Hauptfenster)
+
+export function kontoDienstStarten(): void {
+  let schluessel = konto()?.schluessel;
+  let bekannt = "";
+  const nummern = () => meineTickets().flatMap((t) => (t.nr ? [t.nr] : [])).join();
+  onKonto(() => {
+    const neu = konto()?.schluessel;
+    if (neu === schluessel) return;
+    schluessel = neu;
+    if (!neu) return;
+    void abgleichen();
+    void standAbgleichen(false);
+  });
+  onTickets(() => {
+    const jetzt = nummern();
+    if (jetzt === bekannt) return;
+    bekannt = jetzt;
+    void abgleichen();
+  });
+  bekannt = nummern();
+  window.setTimeout(() => void abgleichen(), 8000);
+  window.setInterval(() => void abgleichen(), 60 * 60_000);
+}

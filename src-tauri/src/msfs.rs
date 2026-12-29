@@ -720,11 +720,24 @@ pub fn msfs_props_ordner(community: Option<String>) -> Vec<String> {
     l
 }
 
-/// Seite im Browser öffnen – nur Download-Seiten auf flightsim.to (Fahrzeuge für MSFS) und die Schlüssel-Seite für Gemini
+/// Adressen, die LeitWerk im Browser öffnen darf: Download-Seiten auf flightsim.to (Fahrzeuge für MSFS), die Schlüssel-Seite für Gemini
+/// und die eigenen Seiten rund ums Discord-Konto
+fn link_erlaubt(url: &str) -> bool {
+    const GENAU: [&str; 5] = [
+        "https://aistudio.google.com/apikey",
+        "https://leitwerk.org/tickets",
+        "https://leitwerk.org/tickets/konto",
+        "https://leitwerk.org/discord",
+        "https://leitwerk.org/datenschutz",
+    ];
+    let bekannt = GENAU.contains(&url) || url.starts_with("https://flightsim.to/") || url.starts_with("https://leitwerk.org/tickets#");
+    bekannt && !url.contains(['"', ' ', '&', '|', '^', '<', '>'])
+}
+
+/// Seite im Browser öffnen (nur bekannte Adressen)
 #[tauri::command]
 pub fn link_oeffnen(url: String) -> Result<(), String> {
-    let erlaubt = url.starts_with("https://flightsim.to/") || url == "https://aistudio.google.com/apikey";
-    if !erlaubt || url.contains(['"', ' ', '&', '|', '^', '<', '>']) {
+    if !link_erlaubt(&url) {
         return Err("Diese Adresse öffnet LeitWerk nicht".into());
     }
     #[cfg(target_os = "windows")]
@@ -748,6 +761,32 @@ pub fn msfs_stoppen() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn nur_bekannte_links() {
+        for gut in [
+            "https://leitwerk.org/tickets",
+            "https://leitwerk.org/tickets#verbinden=60e05bd1b195af2f94112fa7197a5c88289058840ce7c6df9693756bc6250f55",
+            "https://leitwerk.org/tickets/konto",
+            "https://leitwerk.org/discord",
+            "https://leitwerk.org/datenschutz",
+            "https://flightsim.to/file/1",
+            "https://aistudio.google.com/apikey",
+        ] {
+            assert!(link_erlaubt(gut), "{gut}");
+        }
+        for schlecht in [
+            "https://leitwerk.org/tickets-falsch",
+            "https://leitwerk.org/tickets/admin",
+            "https://leitwerk.org/tickets#a&calc",
+            "https://leitwerk.org/discord/x",
+            "https://leitwerk.org.example.com/tickets#a",
+            "http://leitwerk.org/tickets",
+            "https://discord.gg/abc",
+            "file:///etc/hosts",
+        ] {
+            assert!(!link_erlaubt(schlecht), "{schlecht}");
+        }
+    }
     #[test]
     fn utc_teile_stimmt() {
         // 2026-11-18 09:05 UTC

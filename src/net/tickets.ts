@@ -4,9 +4,11 @@
  *
  * - „Meine Tickets“ liegen nur hier im Programm (Nummer + Geheimwort, damit nur der Absender den Stand sieht)
  * - ohne Verbindung landet ein Ticket in der Warteschlange und wird später geschickt
+ * - Stand und Antworten gibt es nur mit verbundenem Discord-Konto (siehe konto.ts), ohne kann man nur Tickets schreiben
  * - ändert sich der Stand (in Arbeit, eingebaut in Version …), kommt ein kleiner Hinweis
  */
 import { toast } from "../ui/dom";
+import { kontoVerbunden } from "./kontoSpeicher";
 
 export const TICKET_URL = "https://tickets.leitwerk.workers.dev";
 
@@ -225,7 +227,7 @@ export function onTickets(f: () => void): () => void {
 
 /** Anzahl Tickets mit neuem Stand */
 export function ungelesen(): number {
-  return meineTickets().filter((t) => t.neu).length;
+  return kontoVerbunden() ? meineTickets().filter((t) => t.neu).length : 0;
 }
 
 export function alleGelesen(): void {
@@ -290,6 +292,7 @@ export function ticketVerwerfen(id: string): void {
 /** Stand der gesendeten Tickets holen; Änderungen werden gemeldet */
 export async function standAbgleichen(melden = true): Promise<number> {
   await warteschlangeSenden();
+  if (!kontoVerbunden()) return 0;
   const liste = meineTickets().filter((t) => t.nr && t.geheim);
   if (!liste.length) return 0;
   let j: { tickets?: { nr: number; status: TicketStatus; version?: string; antwort?: string }[] };
@@ -358,3 +361,6 @@ export function anhaengePruefen(liste: { name: string; inhalt: string }[], art?:
   if (summe > g.gesamtBytes) return `Alle Dateien zusammen größer als ${g.gesamtBytes / 1_000_000} MB`;
   return null;
 }
+
+/** nur für Tests */
+export const _test = { setzen: meineSetzen, meine: meineTickets };

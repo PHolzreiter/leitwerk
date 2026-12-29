@@ -26,6 +26,8 @@ import {
   type TicketArt,
   type TicketEingabe,
 } from "../net/tickets";
+import { kontoVerbunden, onKonto } from "../net/kontoSpeicher";
+import { kontoKarte } from "./kontoDialog";
 import { searchAddress } from "../sim/geo";
 import { planText, type Schicht } from "../sim/dienst";
 import { openDialog, type DialogHandle } from "./dialog";
@@ -532,13 +534,15 @@ function hubschrauberForm(): Formular {
 function meineHtml(): string {
   const l = meineTickets();
   if (!l.length) return `<p class="muted">Du hast noch keine Tickets geschickt.</p>`;
+  const mitStand = kontoVerbunden();
   return `<div class="mh-meine">${l
     .map((t) => {
-      const stand = t.status === "eingebaut" && t.version ? `eingebaut in Version ${esc(t.version)}` : esc(STATUS_LABEL[t.status]);
-      return `<div class="mh-ticket${t.neu ? " neu" : ""}" data-id="${esc(t.id)}">
-        <div class="mh-ticket-kopf"><b>${t.nr ? `#${t.nr}` : "–"}</b> ${esc(t.titel)}<span class="mh-stand s-${t.status}">${stand}</span></div>
+      const status = mitStand || t.status === "wartet" ? t.status : "gesendet";
+      const stand = status === "gesendet" ? "gesendet" : status === "eingebaut" && t.version ? `eingebaut in Version ${esc(t.version)}` : esc(STATUS_LABEL[status]);
+      return `<div class="mh-ticket${mitStand && t.neu ? " neu" : ""}" data-id="${esc(t.id)}">
+        <div class="mh-ticket-kopf"><b>${t.nr ? `#${t.nr}` : "–"}</b> ${esc(t.titel)}<span class="mh-stand s-${status}">${stand}</span></div>
         <div class="muted small">${esc(ART_LABEL[t.art] ?? t.art)} · ${new Date(t.erstellt).toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" })}</div>
-        ${t.antwort ? `<div class="mh-antwort"><b>Antwort:</b> ${esc(t.antwort)}</div>` : ""}
+        ${mitStand && t.antwort ? `<div class="mh-antwort"><b>Antwort:</b> ${esc(t.antwort)}</div>` : ""}
         ${t.status === "wartet" ? `<div class="small">Wird geschickt, sobald der Ticket-Dienst erreichbar ist. <button class="btn small" data-verwerfen="${esc(t.id)}">Verwerfen</button></div>` : ""}
       </div>`;
     })
@@ -557,8 +561,11 @@ export function mithelfenOeffnen(opt: { reiter?: Reiter; hilfe?: HilfePunkt; obe
   const kopf = el("div", { class: "mh-kopf" });
   const formOrt = el("div", { class: "mh-form" });
   const gemeinsam = el("div", { class: "form-grid mh-gemeinsam" });
-  const meine = el("div", { class: "mh-meine-wrap" });
-  body.append(reiterLeiste, kopf, formOrt, gemeinsam, meine);
+  const meineWrap = el("div", { class: "mh-meine-wrap" });
+  const karte = kontoKarte();
+  const meine = el("div");
+  meineWrap.append(karte.root, meine);
+  body.append(reiterLeiste, kopf, formOrt, gemeinsam, meineWrap);
 
   // gemeinsame Felder
   const text = el("textarea", { rows: "4", name: "text", maxlength: String(GRENZEN.text), placeholder: "Was weißt du? Woher (z. B. Dienstplan der Dienststelle, eigene Erfahrung)?" }) as HTMLTextAreaElement;
@@ -628,7 +635,7 @@ export function mithelfenOeffnen(opt: { reiter?: Reiter; hilfe?: HilfePunkt; obe
     const istMeine = reiter === "meine";
     formOrt.hidden = gemeinsam.hidden = istMeine;
     kopf.hidden = istMeine || !opt.hilfe;
-    meine.hidden = !istMeine;
+    meineWrap.hidden = !istMeine;
     dlg?.setActionEnabled(0, !istMeine);
     if (istMeine) {
       meineZeigen();
@@ -733,8 +740,10 @@ export function mithelfenOeffnen(opt: { reiter?: Reiter; hilfe?: HilfePunkt; obe
     if (ov) ov.style.zIndex = "6100";
   }
   offen = dlg;
-  const aus = onTickets(() => {
+  const auffrischen = () => {
     if (reiter === "meine" && body.isConnected) meineZeigen();
-  });
+  };
+  const ab = [onTickets(auffrischen), onKonto(auffrischen), karte.aus];
+  const aus = () => ab.forEach((f) => f());
   zeigen();
 }

@@ -9,6 +9,7 @@
  * - Anonym an LeitWerk (abschaltbar, Standard an): einmal pro Stunde die Summen des Tages – nur Zahlen, Version,
  *   Windows/Mac und eine zufällige Kennung, die jeden Monat neu gewürfelt wird. Keine Namen, Orte, Inhalte.
  */
+import { SPALTEN, type Tage } from "../net/kontoSpeicher";
 import { einsatzAusgang, type Simulation } from "../sim/engine";
 
 export const STATISTIK_URL = "https://statistik.leitwerk.workers.dev";
@@ -260,6 +261,11 @@ export function dauerText(sek: number): string {
   if (m < 60) return `${m} min`;
   const h = Math.floor(m / 60);
   return `${h} h ${String(m % 60).padStart(2, "0")} min`;
+}
+
+/** Zuletzt gespeicherte Werte aller Tage fürs Discord-Konto (frisch gelesen, damit es in jedem Fenster stimmt) */
+export function tageGespeichert(): Tage {
+  return Object.fromEntries(Object.entries(laden().tage).map(([tag, w]) => [tag, SPALTEN.map((s) => w[s] ?? 0)]));
 }
 
 // ------------------------------------------------------------------ Anonym senden

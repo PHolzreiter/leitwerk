@@ -128,7 +128,8 @@ try:
         print("    ", r)
         check(r["zustand"] == "abgeschlossen" and r["ende"].get("revers") == 1, f"Statistik zählt den Ausgang einmal ({r['ende']})")
         check(not r["gesendet"], "Ausgänge werden nicht gesendet (nur auf dem Rechner)")
-        r = A.evaluate("""async () => { window.__lw.hauptmenue.zeigen(undefined, { splash: false, seite: 'einstellungen' }); await new Promise((r) => setTimeout(r, 800));
+        # Werte sieht man nur mit verbundenem Discord-Konto
+        r = A.evaluate("""async () => { localStorage.setItem('leitwerk.konto.v1', JSON.stringify({ konto: { schluessel: 'test', name: 'Test', nummer: null, geraet: 'test', tickets: [], tage: {} } })); window.__lw.hauptmenue.zeigen(undefined, { splash: false, seite: 'einstellungen' }); await new Promise((r) => setTimeout(r, 800));
             const tab = [...document.querySelectorAll('.l-tab')].find((x) => /Mein Platz/.test(x.textContent)); if (tab) tab.click(); await new Promise((r) => setTimeout(r, 500));
             const sp = [...document.querySelectorAll('.l-spage')].find((x) => /Meine Statistik/.test(x.textContent)); if (sp) sp.click(); await new Promise((r) => setTimeout(r, 800));
             return document.body.innerText.toLowerCase(); }""")
