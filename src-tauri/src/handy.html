@@ -97,6 +97,9 @@
   .bl-v { -webkit-flex:1; flex:1; min-width:0; } .bl-v b { display:block; font-size:17px; font-weight:700; line-height:1.25; } .bl-v span, .bl-s span { font-size:12.5px; color:var(--text-2); }
   .bl-s { text-align:right; margin-left:12px; line-height:1.25; } .bl-s b { display:block; font-size:15px; color:color-mix(in srgb,var(--a) 62%,var(--text)); }
   .bl-t { min-width:0; }
+  .bl-mk { all:unset; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; width:100%; min-height:48px; padding:0 14px; border-top:1px solid var(--trenner); border-bottom:1px solid var(--trenner); background:var(--flaeche-2); font-size:14.5px; font-weight:600; cursor:pointer; }
+  .bl-mk span { font-size:13px; font-weight:600; color:var(--akzent-text, var(--akzent)); }
+  .bl-hinw { margin:0; padding:9px 14px 11px; font-size:12px; line-height:1.4; color:var(--text-2); }
   .bl-bef { padding:2px 14px 4px; }
   .bl-a { padding:11px 0; border-top:1px solid var(--trenner); } .bl-a:first-child { border-top:0; }
   .bl-a h4 { margin:0 0 2px; font-size:13px; font-weight:600; color:var(--text-2); } .bl-a p { margin:0; font-size:14.5px; line-height:1.5; }
@@ -321,7 +324,7 @@ function marke(stufe) {
 const mkHtml = (code, stufe, gross) => { const m = marke(stufe); return `<span class="mk" style="${m.a}${gross ? "font-size:15px;" : ""}"><span style="${m.i}">${esc(code)}</span></span>`; };
 
 // ---------------- Ansicht (nur hier): Reiter, offener Einsatz, Buchen-Schritt, gewählter Status
-const A = { tab: "einsaetze", sel: "", buchen: false, bs: "art", khWahl: "", wahl: "", gesendet: "", abf: {}, anim: "" };
+const A = { tab: "einsaetze", sel: "", buchen: false, bs: "art", khWahl: "", wahl: "", gesendet: "", abf: {}, anim: "", monAuf: "" };
 let letzteAkt = "";
 function geh(neu, anim) { Object.assign(A, neu); A.anim = anim || ""; zeichnen(true); }
 document.querySelectorAll("#tabs .tab").forEach((b) => b.addEventListener("click", () => { vib(10); geh({ tab: b.dataset.tab, buchen: false, wahl: "", gesendet: "", sel: b.dataset.tab === "einsaetze" && A.tab === "einsaetze" ? "" : A.sel }, A.tab === b.dataset.tab ? "zur" : "tab"); }));
@@ -332,10 +335,15 @@ function folge() {
 }
 
 const N = () => stand.neu || {};
+  // Monitor am Handy: zuerst zugeklappt; einmal geöffnet bleibt er für diesen Patienten offen
+  function monitorZeile(b) {
+    var auf = A.monAuf === b.pid;
+    return '<button class="bl-mk" id="mon-auf" aria-expanded="' + auf + '">Monitor<span>' + (auf ? "Zuklappen" : "Anzeigen") + "</span></button>" + (auf ? '<div class="bl-m" id="monPlatz"></div>' : "");
+  }
   // Patientenblatt (1.0.5-beta) – gleiche Daten wie am PC: Kopf, Monitor, Befund, Zielort
   function blattHtml(b, z, breit) {
     var h = '<div class="blatt' + (breit && b.w ? " breit" : "") + '"><div class="bl-k" style="border-left-color:' + esc(b.farbe) + '"><div class="bl-v"><b>' + esc(b.verdacht || b.wer) + "</b><span>" + (b.verdacht ? esc(b.wer) : "") + '</span></div><div class="bl-s"><b style="--a:' + esc(b.farbe) + '">' + esc(b.ampel) + "</b><span>" + esc(b.stufe) + "</span></div></div>";
-    h += '<div class="bl-r">' + (b.w ? '<div class="bl-m" id="monPlatz"></div>' : "") + '<div class="bl-t">';
+    h += '<div class="bl-r">' + (b.w ? monitorZeile(b) : "") + '<div class="bl-t">';
     h += '<div class="bl-bef">';
     if (b.achtung) h += '<div class="bl-a warnt"><h4>Achtung</h4><p>' + esc(b.achtung) + "</p></div>";
     if (b.ana) h += '<div class="bl-a"><h4>Anamnese</h4><p>' + esc(b.ana) + "</p></div>";
@@ -346,7 +354,7 @@ const N = () => stand.neu || {};
       h += "</div>";
     }
     h += "</div>" + (z.bereit ? '<div class="bl-w">Patient transportbereit in <b>' + esc(z.bereit) + "</b></div>" : "");
-    return h + '<div class="bl-z"><div><small>Zielort</small><b>' + esc(z.t || "noch offen") + "</b></div>" + (z.knopf ? '<button id="buchen-auf" class="' + (z.t ? "zweitk" : "") + '">' + esc(z.knopf) + "</button>" : "") + "</div></div></div></div>";
+    return h + '<div class="bl-z"><div><small>Zielort</small><b>' + esc(z.t || "noch offen") + "</b></div>" + (z.knopf ? '<button id="buchen-auf" class="' + (z.t ? "zweitk" : "") + '">' + esc(z.knopf) + "</button>" : "") + '</div><p class="bl-hinw">LeitWerk ist ein Spiel. Fälle, Werte und EKGs können medizinisch ungenau sein.</p></div></div></div>';
   }
   // „Mit Vorschlag“: Transport, Grund und Dringlichkeit von LeitWerk, das Krankenhaus wählt der Pilot
   function vorschlagDaten(E) {
@@ -764,6 +772,7 @@ function verdrahten() {
   s.querySelectorAll("[data-kc]").forEach((b) => b.addEventListener("click", () => { navigator.clipboard?.writeText(b.dataset.kc).then(() => { vib(20); toast("Koordinaten kopiert"); }).catch(() => toast(b.dataset.kc)); }));
   s.querySelectorAll("[data-abf]").forEach((b) => b.addEventListener("click", () => { A.abf[b.dataset.abf] = !A.abf[b.dataset.abf]; zeichnen(false); }));
   $("buchen-auf")?.addEventListener("click", () => { vib(15); buchenAuf(); });
+  $("mon-auf")?.addEventListener("click", () => { const pid = (stand.neu?.pats || [])[0]?.blatt?.pid || ""; vib(10); A.monAuf = A.monAuf === pid ? "" : pid; zeichnen(false); });
   // Status
   s.querySelectorAll("[data-st]").forEach((b) => b.addEventListener("click", () => { tonDruck(); vib(15); A.wahl = A.wahl === b.dataset.st ? "" : b.dataset.st; A.gesendet = ""; zeichnen(false); }));
   $("st-senden")?.addEventListener("click", () => {

@@ -274,6 +274,7 @@ const PILOT: Schritt[] = [
     text: [
       "Am Einsatzort siehst du auf einen Blick, was der Patient hat und wie dringend es ist: Rot ist lebensbedrohlich, Gelb dringend, Grün stabil. Darunter läuft der Monitor mit seinen Werten, daneben steht, was passiert ist und welche Vorerkrankungen es gibt.",
       "Ist ein Wert auffällig, wird sein Name am Monitor gelb. Du musst die Werte nicht selbst deuten können.",
+      "LeitWerk ist ein Spiel. Fälle, Werte und EKGs können medizinisch ungenau sein.",
     ],
     bild: "pilot-patient.webp",
     bildText: "Patient mit Monitor in der Pilotenansicht",

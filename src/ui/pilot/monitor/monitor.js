@@ -47,6 +47,7 @@
     ".lwm.xs .lwm-re{width:132px}.lwm.xs .lwm-gr .lwm-w{font-size:44px;line-height:1.8}.lwm.xs .lwm-w{font-size:38px;line-height:1.4}.lwm.xs .lwm-un .lwm-f{padding:8px 9px}.lwm.xs .lwm-un .lwm-w,.lwm.xs .lwm-un .lwm-w.lwm-k{font-size:27px;line-height:1.5}.lwm.xs .lwm-un .lwm-w em{font-size:12px;margin-left:5px}.lwm.xs .lwm-mk{padding:0 10px}.lwm.xs .lwm-mk>*{margin-left:8px}.lwm.xs .lwm-mk>:first-child{margin-left:0}" +
     /* Ausdruck groß */
     ".lwm-weg{position:fixed;left:0;top:0;right:0;bottom:0;background:#0b0e12;color:#f3f6fa;z-index:99990;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column}.lwm-weg *{box-sizing:border-box}.lwm-wz{display:-webkit-flex;display:flex;-webkit-flex:none;flex:none;background:#1a212a;border-bottom:1px solid #2f3945}.lwm-wz button{-webkit-appearance:none;appearance:none;margin:0;font:inherit;cursor:pointer;background:none;color:inherit;border:0;border-right:1px solid #2f3945;border-radius:0;min-width:58px;height:54px;padding:0 16px;font-size:15px;font-weight:600}.lwm-wz button.lwm-gr2{font-size:25px;font-weight:400}.lwm-wz button:hover{background:#28323e}.lwm-wz button:active{background:#0e1319}.lwm-wz button:disabled{opacity:.3;cursor:default;background:none}.lwm-wz span{line-height:54px;min-width:70px;text-align:center;border-right:1px solid #2f3945}.lwm-wz button.zu{margin-left:auto;border-right:0;border-left:1px solid #2f3945}" +
+    ".lwm-fu{-webkit-flex:none;flex:none;padding:10px 12px;text-align:center;background:#1a212a;border-top:1px solid #2f3945}.lwm-fu button{-webkit-appearance:none;appearance:none;margin:0;font:inherit;cursor:pointer;height:44px;padding:0 22px;border:0;border-radius:9px;background:#3b8bff;color:#0b0e12;font-size:15px;font-weight:700}.lwm-fu button:hover{background:#5b9dff}" +
     ".lwm-bl{-webkit-flex:1 1 auto;flex:1 1 auto;overflow:auto;padding:12px;cursor:grab;min-height:0;-webkit-overflow-scrolling:touch}.lwm-blatt{margin:0 auto;box-shadow:0 10px 40px #000}.lwm-blatt canvas{display:block;width:100%}" +
     "@media(prefers-reduced-motion:reduce){.lwm-f.al .lwm-w{-webkit-animation:none;animation:none}.lwm-pop{-webkit-transition:none;transition:none}}";
 
@@ -110,7 +111,7 @@
     var cv = q("canvas"), meld = q(".lwm-meld"), herz = q(".lwm-herz"), streif = q(".lwm-streif"), uhrEl = q(".lwm-uhr");
 
     var D = null, K = null, W = {}, PL = null, AT = null, ATEM = [];
-    var start = jetzt(), letzt = -1, laut = 0, intv = 300, tRr = Infinity, tLang = 0, misst = 0, druckt = 0, laeufe = [], bildZeit = 0, breite = 0, taktZeit = 0, schrift = "", blattWeg = null;
+    var start = jetzt(), letzt = -1, laut = 0, intv = 300, tRr = Infinity, tLang = 0, misst = 0, druckt = 0, laeufe = [], bildZeit = 0, breite = 0, taktZeit = 0, schrift = "", blattWeg = null, klang = null;
 
     // ---------------------------------------------------------------- Töne
     var ac = null, PUF = {}, wartet = {};
@@ -139,8 +140,10 @@
       if (!ac) return;
       if (!PUF[k]) { wartet[k] = [v, jetzt()]; M.toene.pop(); return; }
       var s = ac.createBufferSource(), g = ac.createGain();
-      s.buffer = PUF[k]; g.gain.value = v * faktor(); s.connect(g); g.connect(ac.destination); s.start(0);
+      s.buffer = PUF[k]; g.gain.value = v * faktor(); s.connect(g); g.connect(ac.destination); s.start(0); klang = s;
     }
+    /** laufendes Geräusch (Pumpe, Drucker) abbrechen – der Monitor ist zugeklappt oder weg */
+    function still() { if (klang) { try { klang.stop(0); } catch (e) {} klang = null; } }
     function piep() {
       if (!laut || W.spo2 == null) return;
       M.pieps++;
@@ -372,9 +375,14 @@
       T("RUHE-EKG  12 Kanal", x0, 9, 1, 4.4); T(D.wer + "   ·   " + uhrEl.textContent, x0, 15);
       zeilen = [["Herzfrequenz", D.w.still ? "–" : (m.hr || D.w.hf) + " /min"], ["PQ-Intervall", ms(m.pr)], ["QRS-Dauer", ms(m.qrs)], ["QT / QTc", m.qt ? Math.round(m.qt) + " / " + Math.round(m.qtc) + " ms" : "–"], ["Achse QRS", m.ax == null ? "–" : Math.round(m.ax) + "°"]];
       for (j = 0; j < zeilen.length; j++) { T(zeilen[j][0], x0, 21 + j * 4.6, 1); T(zeilen[j][1], x0 + 31, 21 + j * 4.6); }
-      if (D.ausw) T("Systemauswertung", 92, 9, 1);
-      for (j = 0; D.ausw && j < m.device.length && j < 5; j++) T(m.device[j], 92, 14.6 + j * 5, /\*\*\*/.test(m.device[j]));
-      if (D.ausw) T("Unbestätigter Befund", 92, 40, 0, 2.7);
+      function auswertung() {
+        T("Systemauswertung", 92, 9, 1);
+        for (var z = 0; z < m.device.length && z < 5; z++) T(m.device[z], 92, 14.6 + z * 5, /\*\*\*/.test(m.device[z]));
+        T("Unbestätigter Befund", 92, 40, 0, 2.7);
+      }
+      if (D.ausw) auswertung();
+      // „Selbst entscheiden“: erst auf Knopfdruck (Auflösung) auf dasselbe Blatt schreiben
+      else c.aufloesen = auswertung;
       function zug(name, X, Y, von, sek) {
         var a = K.lead[name], k, n = sek * K.fs, o = von * K.fs, xx, yy;
         g.strokeStyle = "#111"; g.lineWidth = 0.27; g.lineJoin = "round"; g.beginPath();
@@ -400,6 +408,11 @@
       w.style.fontFamily = schrift;
       bl = w.querySelector(".lwm-bl"); bt = w.querySelector(".lwm-blatt"); p = w.querySelector("span"); knoepfe = w.querySelectorAll("button");
       bt.appendChild(c); (opt.eben || document.body).appendChild(w);
+      if (c.aufloesen) {
+        var fu = document.createElement("div");
+        fu.className = "lwm-fu"; fu.innerHTML = '<button type="button">Auflösung anzeigen</button>'; w.appendChild(fu);
+        fu.firstChild.onclick = function () { c.aufloesen(); c.aufloesen = null; w.removeChild(fu); zoom(zi); };
+      }
       function zoom(n, x, y) {
         x = x == null ? 0.5 : x; y = y == null ? 0.5 : y;
         var fx = (bl.scrollLeft + bl.clientWidth * x) / (bt.offsetWidth || 1), fy = (bl.scrollTop + bl.clientHeight * y) / (bt.offsetHeight || 1), ganz = Math.min(bl.clientWidth - 24, ((bl.clientHeight - 24) * 276) / 205), hoehe;
@@ -464,8 +477,8 @@
       },
       ekgId: function () { return K ? K.id : ""; },
       uhr: function (t) { txt(uhrEl, t || ""); },
-      zu: function () { popsZu(); if (blattWeg) blattWeg(); },
-      ende: function () { M.aus = true; if (blattWeg) blattWeg(); if (ac && ac.close) ac.close(); },
+      zu: function () { popsZu(); still(); if (blattWeg) blattWeg(); },
+      ende: function () { M.aus = true; still(); if (blattWeg) blattWeg(); if (ac && ac.close) ac.close(); },
     };
     leiste(); lauf();
     return M;

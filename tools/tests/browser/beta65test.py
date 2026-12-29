@@ -70,7 +70,7 @@ try:
             o = g.evaluate("""() => {
               const z = document.querySelector('.pvn-ziel'), tag = z && z.querySelector('.pvn-tag');
               const cs = z ? getComputedStyle(z) : null, ts = tag ? getComputedStyle(tag) : null;
-              const zk = document.querySelector('.pvn-zeitk'), vk = document.querySelector('.pvn-verk');
+              const zk = document.querySelector('.pvn-zeitk'), vk = document.querySelector('.pvn-zwei');
               const zr = [...document.querySelectorAll('.pvn-zeitk .pvn-zr')].map((x) => x.getBoundingClientRect().top);
               const rail = [...document.querySelectorAll('.pvn-r')].map((x) => { const t = x.querySelector('span'); if (!t) return false; const r = document.createRange(); r.selectNodeContents(t); return r.getBoundingClientRect().width <= x.clientWidth - 2; });
               const leg = document.querySelector('.pv-kleg') ? document.querySelector('.pv-kleg').textContent : '';

@@ -95,6 +95,7 @@ try:
         check(dg not in kopf and "Jahre" in kopf and dg not in alles, f"„Selbst entscheiden“: Verdachtsdiagnose steht nirgends ({dg!r}, Kopf {kopf[:40]!r})")
         A.locator(".pvn-bk button", has_text="Zurück").count(); A.click(".pvn-bzu"); A.wait_for_timeout(400)
         def druck(s, wo):
+            if s.locator("#mon-auf[aria-expanded=false]").count(): s.click("#mon-auf"); s.wait_for_timeout(1500)
             texte(s); s.click('[data-lwt="ekg"]'); s.wait_for_timeout(1200); t = texte(s)
             check("RUHE-EKG" in t and "Herzfrequenz" in t and "Systemauswertung" not in t and "Befund" not in t, f"{wo}, „Selbst entscheiden“: Ausdruck ohne Auswertung")
         druck(A, "PC"); A.wait_for_selector(".lwm-weg", timeout=20000); A.wait_for_timeout(300); A.screenshot(path=f"{S}/b90_ohne.png"); A.keyboard.press("Escape")

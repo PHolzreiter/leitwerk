@@ -146,6 +146,7 @@
   .bl-s { text-align:right; margin-left:12px; line-height:1.25; } .bl-s b { display:block; font-size:15px; }
   .bl-t { min-width:0; }
   .bl-bef { padding:2px 14px 4px; }
+  .bl-hinw { margin:0; padding:9px 14px 11px; font-size:12px; line-height:1.4; color:#A9B2C2; }
   .bl-a { padding:11px 0; border-top:1px solid #2A2F3A; } .bl-a:first-child { border-top:0; }
   .bl-a h4 { margin:0 0 2px; font-size:13px; font-weight:600; color:#A9B2C2; } .bl-a p { margin:0; font-size:14.5px; line-height:1.5; }
   .bl-a small { font-size:13px; color:#A9B2C2; }
@@ -699,7 +700,7 @@
       h += "</div>";
     }
     h += "</div>" + (z.bereit ? '<div class="bl-w">Patient transportbereit in <b>' + esc(z.bereit) + "</b></div>" : "");
-    return h + '<div class="bl-z"><div><small>Zielort</small><b>' + esc(z.t || "noch offen") + "</b></div>" + (z.knopf ? '<button id="buchenAuf" class="' + (z.t ? "zweitk" : "") + '">' + esc(z.knopf) + "</button>" : "") + "</div></div></div></div>";
+    return h + '<div class="bl-z"><div><small>Zielort</small><b>' + esc(z.t || "noch offen") + "</b></div>" + (z.knopf ? '<button id="buchenAuf" class="' + (z.t ? "zweitk" : "") + '">' + esc(z.knopf) + "</button>" : "") + '</div><p class="bl-hinw">LeitWerk ist ein Spiel. Fälle, Werte und EKGs können medizinisch ungenau sein.</p></div></div></div>';
   }
   // „Mit Vorschlag“: Transport, Grund und Dringlichkeit von LeitWerk, das Krankenhaus wählt der Pilot
   function vorschlagDaten(E) {

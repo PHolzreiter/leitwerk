@@ -100,6 +100,7 @@ try:
             h.route("**/*", route); h.goto(url); h.wait_for_timeout(3500)
             t = h.evaluate("() => document.body.innerText")
             check(bl["ana"][:30] in t and bl["unt"][:30] in t, f"{name}: Anamnese und Untersuchung sichtbar")
+            if h.locator("#mon-auf").count(): h.click("#mon-auf"); h.wait_for_timeout(1500)
             check(h.locator(".lwm-f").count() >= 5, f"{name}: Monitor mit Messwerten ({h.locator('.lwm-f').count()} Felder)")
             breit = h.evaluate("() => document.documentElement.scrollWidth - innerWidth")
             check(breit <= 1, f"{name}: nichts läuft seitlich hinaus ({breit})")

@@ -12,4 +12,7 @@ html.tl-win .kl-leiste:not(.kl-zweit-leiste),html.tl-win .ap .pv-kopf,html.tl-wi
 /* macOS: die Ampelknöpfe des Systems liegen links in der Kopfleiste */
 /* Die Ampelknöpfe skalieren nicht mit der Größe (Zoom) des Programms – Platz in Bildschirm-Pixeln freihalten */
 html.tl-mac .kl-leiste:not(.kl-zweit-leiste),html.tl-mac .ap .pv-kopf,html.tl-mac .st2-kopf{padding-left:calc(90px / var(--ui-zoom, 1))}
+/* EKG-Ausdruck über das ganze Fenster: Zoom-Leiste neben bzw. vor den Fensterknöpfen (im Mac-Vollbild gibt es sie nicht) */
+html.tl-mac:not(.tl-voll) .lwm-wz{padding-left:calc(90px / var(--ui-zoom, 1))}
+html.tl-win .lwm-wz{padding-right:150px}
 html.tl-win .l-topbar{top:58px}

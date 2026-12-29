@@ -64,7 +64,7 @@ try:
         H = neu(b, "Host"); G = neu(b, "Gast"); P = neu(b, "Pilot")
         H.evaluate("async () => { await window.__lw.codesystemLaden(await (await fetch('/abf_test.json')).json()); }")
         H.evaluate("() => { const st = structuredClone(window.__lw.store.settings); st.generatorAktiv = false; window.__lw.store.setSettings(st); }")
-        code = H.evaluate("async () => { const c = await window.__lw.mp.hosten('Paul'); const s = T.s(); const d = new Date(s.state.zeit); d.setHours(10, 0, 0, 0); s.state.zeit = d.getTime(); s.lobbySetzen(false); s.funkFestNach = 600; s.settings.rate = 0; s.call('start'); s.call('setTempo', 1); return c; }")
+        code = H.evaluate("async () => { const c = await window.__lw.mp.hosten('Paul'); const s = T.s(); const d = new Date(s.state.zeit); d.setHours(10, 0, 0, 0); s.state.zeit = d.getTime(); s.setWetter('klar'); s.dienstTick(s.state.zeit, true); s.lobbySetzen(false); s.funkFestNach = 600; s.settings.rate = 0; s.call('start'); s.call('setTempo', 1); return c; }")
         check(bool(re.fullmatch(r"\d{6}", code or "")), f"Host über das lokale Relay, Code {code}")
         for pg, n in [(G, "Anna"), (P, "Tobi")]:
             pg.evaluate("async ([c, n]) => { await window.__lw.mp.beitreten(c, n); }", [code, n])

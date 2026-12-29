@@ -6,7 +6,10 @@
   "punkte": [
    "Pilotenansicht: ein Patientenblatt mit Dringlichkeit, Monitor, Anamnese, Untersuchung und Vorgeschichte – am PC, Handy und Tablet",
    "Patientenmonitor mit laufenden Kurven und Tönen; EKG ausdrucken und vergrößern",
-   "Zielort buchen „Mit Vorschlag“ oder „Selbst entscheiden“ (dann ohne Verdachtsdiagnose und EKG-Auswertung)",
+   "Zielort buchen „Mit Vorschlag“ oder „Selbst entscheiden“ (Verdachtsdiagnose verdeckt, EKG-Auswertung auf Knopfdruck)",
+   "Zielort buchen öffnet sich als Pop-up; am Handy passen alle Statustasten ohne Scrollen auf eine Seite",
+   "„Kein Transport“ als Pilot: RTW und NEF bleiben bis zu deinem Frei und bekommen denselben Endgrund",
+   "Einsatzverlauf neben der Abfrage; Monitor am Handy zum Aufklappen",
    "Kleines Fenster „Mit Freunden spielen“ beim ersten „Multiplayer“ oder „Beitreten“",
    "Testmodus für Piloten: „Einsatz senden“ bringt typische Hubschrauber-Einsätze mit Zusatztext und ausgefüllter Abfrage"
   ]

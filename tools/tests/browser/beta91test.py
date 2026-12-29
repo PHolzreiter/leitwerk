@@ -84,6 +84,7 @@ try:
         for w, h in [(390, 844), (390, 664), (375, 553), (360, 640), (320, 568), (430, 932), (844, 390)]:
             ctx, g = geraet(b, A, "handy.html", "http://geraet.test/?t=x", w, h)
             if (w, h) == (390, 844):
+                g.click("#mon-auf"); g.wait_for_timeout(1500)
                 f = g.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), hf = document.querySelector('[data-lwf=hf]'), c = getComputedStyle(hf), k = getComputedStyle(document.querySelector('[data-lwf=rr] .lwm-w'));
                   return { grund: c.backgroundColor, rr: k.backgroundColor, breit: Math.abs(r('[data-lwf=hf]').width - r('.lwm-re').width), hoch: Math.abs(r('.lwm-re').height - r('.lwm-cv').height) }; }""")
                 check(f["grund"] == f["rr"] == "rgba(0, 0, 0, 0)" and f["breit"] < 1 and f["hoch"] < 1.5, f"Handy: Monitor ohne fremde Regeln, Werte und Kurven gleich hoch ({f})")

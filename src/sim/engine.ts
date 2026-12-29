@@ -3059,6 +3059,11 @@ export class Simulation extends GsKern {
   }
 
   private entscheideTransport(fz: SimFahrzeug, e: Einsatz, t: number): void {
+    // Spieler-NAH hat „kein Transport“ gewählt: die anderen bleiben beim Patienten, bis er selbst frei meldet
+    if (this.wartetAufPilotFrei(fz, e)) {
+      fz.phaseEnde = t + MIN;
+      return;
+    }
     if (e.gsKind) {
       const fzs = this.einsatzFz(e);
       // Großschaden: ohne Transportmittel wartet, wer beim Patienten ist (Notarzt zuerst da)
@@ -3707,9 +3712,28 @@ export class Simulation extends GsKern {
     }
   }
 
+  /** Bleibt das Fahrzeug im Einsatz, weil ein Spieler-NAH „kein Transport“ gewählt, aber noch nicht frei gemeldet hat? */
+  private wartetAufPilotFrei(fz: SimFahrzeug, e: Einsatz): boolean {
+    if (fz.pilot || e.gs || e.gsKind) return false;
+    return this.einsatzFz(e).some((x) => x.id !== fz.id && x.pilot?.plan?.art === "kein");
+  }
+
+  /** Spieler-NAH ist nach „kein Transport“ frei: RTW und NEF werden mit ihm frei, mit demselben Endegrund */
+  private mitPilotFrei(nah: SimFahrzeug, e: Einsatz, plan: PilotPlan | null | undefined): void {
+    if (plan?.art !== "kein" || e.gs || e.gsKind) return;
+    const g: Endegrund = e.endegrund?.[nah.id] ?? PILOT_KEIN.find((x) => x.id === plan.grund)?.g ?? "belassung";
+    for (const x of this.einsatzFz(e)) {
+      if (x === nah || x.pilot || x.einsatzId !== e.id || x.phase === "transport" || x.phase === "uebergabe") continue;
+      this.log(e, `${x.funkrufname}: mit ${nah.funkrufname} frei`);
+      this.endegrund(e, x, g);
+      this.freigeben(x);
+    }
+  }
+
   /** Fahrzeug aus dem Einsatz lösen und zurück zur Wache schicken. */
   freigeben(fz: SimFahrzeug): void {
     const e = fz.einsatzId ? this.einsatz(fz.einsatzId) : undefined;
+    if (e && fz.pilot) this.mitPilotFrei(fz, e, fz.pilot.plan);
     fz.einsatzId = null;
     fz.begleitet = false;
     fz.blaulicht = false;
@@ -9967,6 +9991,7 @@ export class Simulation extends GsKern {
         }
         if (plan) {
           this.log(e, `${fz.funkrufname}: Einsatz beendet`);
+          this.mitPilotFrei(fz, e, plan);
           return this.freigeben(fz);
         }
         // noch nichts entschieden: kurz weiter versorgen, dann entscheidet das Programm wie sonst
@@ -10296,6 +10321,7 @@ export class Simulation extends GsKern {
     if (plan.art !== "kein" && p.plan?.art === "kein" && e.endegrund?.[fz.id]) {
       delete e.endegrund[fz.id];
       this.endegrundVonHand.delete(`${e.id}|${fz.id}`);
+      if (p.plan.grund === "revers") e.wahr.revers = false;
     }
     switch (plan.art) {
       case "transport": {
@@ -10351,19 +10377,20 @@ export class Simulation extends GsKern {
         this.endegrundVonHand.delete(`${e.id}|${fz.id}`);
         this.endegrund(e, fz, g);
         this.endegrundVonHand.add(`${e.id}|${fz.id}`);
-        // Paul 18.11.2026: kein Transport – die Fahrzeuge am Einsatzort (RTW, NEF) sind sofort frei über Funk
-        // (wartende RTW wie bisher; Großeinsatz ausgenommen)
-        for (const x of this.einsatzFz(e))
-          if (x !== fz && x.einsatzId === e.id && (x.phase === "warteKH" || (!e.gs && !e.gsKind && x.phase === "vorOrt"))) {
+        // RTW und NEF bleiben im Einsatz und werden mit dem Piloten frei (mitPilotFrei). Wer schon auf ein Krankenhaus
+        // wartet, versorgt weiter – so kann der Pilot es sich noch anders überlegen. Großeinsatz: wartende RTW sofort frei.
+        if (!e.gs && !e.gsKind) e.khAnfrage = null;
+        for (const x of this.einsatzFz(e)) {
+          if (x === fz || x.pilot || x.phase !== "warteKH") continue;
+          if (e.gs || e.gsKind) {
             this.endegrund(e, x, g);
             this.log(e, `${x.funkrufname}: ${text} – frei`);
             this.freigeben(x);
-          } else if (x !== fz && x.einsatzId === e.id && !e.gs && !e.gsKind && !x.pilot && ["ausruecken", "anfahrt", "routing", "suche"].includes(x.phase)) {
-            // noch auf der Anfahrt: wird nicht mehr gebraucht
-            this.log(e, `Storno an ${x.funkrufname} (${text})`);
-            this.endegrund(e, x, "storno");
-            this.freigeben(x);
+          } else {
+            x.phase = "vorOrt";
+            x.phaseEnde = this.state.zeit + MIN;
           }
+        }
         break;
       }
       default:

@@ -20,7 +20,7 @@ try:
         A = ctx.new_page(); A.on("pageerror", lambda e: logs.append(f"PAGEERROR {e}"))
         A.goto("http://localhost:8953/?debug&seed=21"); A.wait_for_timeout(2500)
         A.evaluate("async () => window.__lw.codesystemLaden(await (await fetch('/abf_test.json')).json())"); A.wait_for_timeout(1200)
-        A.evaluate("() => { const st = structuredClone(window.__lw.store.settings); st.generatorAktiv = false; st.ktAktiv = false; st.acnAktiv = false; st.tempoBeiNotruf = false; window.__lw.store.setSettings(st); window.__lw.sim.setWetter('klar'); }")
+        A.evaluate("() => { const st = structuredClone(window.__lw.store.settings); st.generatorAktiv = false; st.ktAktiv = false; st.acnAktiv = false; st.tempoBeiNotruf = false; window.__lw.store.setSettings(st); window.__lw.sim.setWetter('klar'); window.__lw.sim.dienstTick(window.__lw.sim.state.zeit, true); }")
 
         # ---- 1) eigene Statusfarbe: CSS-Variable der Fenster und statusDef (Karte, Pilot, Tablet)
         r = A.evaluate("""() => { const s = window.__lw.sim; const css = getComputedStyle(document.documentElement);

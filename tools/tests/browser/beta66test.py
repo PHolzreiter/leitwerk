@@ -192,7 +192,7 @@ try:
         check(any("Notarzt von" in x for x in fm) and not any("ohne Notarzt" in x for x in fm), f"RTW (Beta 67): sagt, dass der Notarzt mitfährt ({fm[:2]})")
         g.evaluate(FREI); g.wait_for_timeout(500)
 
-        # ---- Kein Transport: RTW sofort frei
+        # ---- Kein Transport: RTW bleibt, bis der Pilot frei meldet (Paul 29.12.2026)
         g.evaluate(f"(p) => {{ const h = {S}.state.fahrzeuge[window.__heli]; h.lat = p.lat; h.lon = p.lon; }}", heim)
         print("    Einsatz", g.evaluate(EINSATZ)); g.wait_for_timeout(5000)
         g.evaluate(ST, "alarmiert"); g.evaluate(AMORT)
@@ -202,7 +202,9 @@ try:
         print("    plan", g.evaluate(f"async () => {{ try {{ return await {S}.call('pilotPlan', window.__heli, {{ art: 'kein', grund: 'kein' }}); }} catch (e) {{ return 'X ' + e.message; }} }}"))
         g.evaluate(SCHRITT, 1)
         a = g.evaluate(ANDERE)
-        check(all(not x["mit"] for x in a), f"RTW: kein Transport – RTW sofort frei, auf der Anfahrt storniert ({a})")
+        check(all(x["mit"] for x in a if x["typ"] == "RTW") and any(x["mit"] for x in a), f"RTW: kein Transport – RTW bleibt im Einsatz ({a})")
+        g.evaluate(ST, "freiFunk"); a = g.evaluate(ANDERE)
+        check(all(not x["mit"] for x in a), f"RTW: wird mit dem Piloten frei ({a})")
         g.evaluate(FREI)
 
         # ---- H145: großes Fenster „Funkgerät & Tablet verbinden“, wenn nicht verbunden

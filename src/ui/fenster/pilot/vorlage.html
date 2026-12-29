@@ -195,6 +195,7 @@
                 </div>
                 <sc-if value="{{d.bereit}}"><div class="pvn-bereit" role="status"><span>Patient transportbereit in</span><b>{{d.bereit}}</b></div></sc-if>
                 <div class="pvb-ziel"><div><small>{{d.zielK}}</small><b>{{d.zielN}}</b></div><sc-if value="{{d.buchbar}}"><button class="{{d.buchCls}}" onClick="{{buchenAuf}}">{{d.buchT}}</button></sc-if></div>
+                <p class="pvb-hinw">LeitWerk ist ein Spiel. Fälle, Werte und EKGs können medizinisch ungenau sein.</p>
             </div>
           </div>
         </div></section></sc-if>
@@ -239,12 +240,12 @@
             <sc-if value="{{d.abf}}"><div class="pvn-abfl"><sc-for list="{{d.abf}}" as="a"><div><sc-if value="{{a.f}}"><small>{{a.f}}</small></sc-if><b>{{a.a}}</b></div></sc-for></div></sc-if>
             <sc-if value="{{d.abfLeer}}"><span class="pv-hint">Keine Notrufabfrage zu diesem Einsatz.</span></sc-if>
           </div></section></sc-if>
-          <section class="pv-k pvn-zeitk"><div class="pv-kk"><span class="lbl">Zeiten</span></div><div class="pv-ki pvn-zeiten">
-            <sc-for list="{{d.zeiten}}" as="z"><div class="{{z.cls}}"><code>{{z.z}}</code><span>{{z.t}}</span></div></sc-for>
-          </div></section>
           <section class="pv-k pvn-verk"><div class="pv-kk"><span class="lbl">Einsatzverlauf</span><span class="pv-hint">neueste oben</span></div><div class="pv-ki"><div class="pv-ver">
             <sc-for list="{{d.verlauf}}" as="v"><div class="pv-vz"><span>{{v.z}}</span><sc-if value="{{v.abf}}"><div class="pvn-abf"><button class="{{v.abfCls}}" onClick="{{v.abfKlick}}" aria-expanded="{{v.abfAuf}}">{{v.abfArt}} · {{v.abfN}} Zeilen <i>{{v.pfeil}}</i></button><sc-if value="{{v.abfAuf}}"><div class="pvn-abfz"><sc-for list="{{v.abf}}" as="x"><div>{{x.t}}</div></sc-for></div></sc-if></div></sc-if><sc-if value="{{v.text}}"><span class="pvn-vt"><sc-if value="{{v.von}}"><b>{{v.von}}</b> · </sc-if>{{v.t}}</span></sc-if></div></sc-for>
           </div></div></section>
+          <section class="pv-k pvn-zeitk"><div class="pv-kk"><span class="lbl">Zeiten</span></div><div class="pv-ki pvn-zeiten">
+            <sc-for list="{{d.zeiten}}" as="z"><div class="{{z.cls}}"><code>{{z.z}}</code><span>{{z.t}}</span></div></sc-for>
+          </div></section>
         </div>
       </sc-if>
 

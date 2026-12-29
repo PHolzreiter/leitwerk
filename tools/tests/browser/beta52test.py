@@ -14,7 +14,7 @@ def check(ok, w):
     global fails
     print(("OK    " if ok else "FEHLER"), w); fails += 0 if ok else 1
 
-START = """async (szen) => { const s = window.__lw.sim; s.funkFestNach = 0; s.state.zeit = Date.parse('2026-10-20T10:10:00'); s.setWetter('klar');
+START = """async (szen) => { const s = window.__lw.sim; s.funkFestNach = 0; s.state.zeit = Date.parse('2026-10-20T10:10:00'); s.setWetter('klar'); s.dienstTick(s.state.zeit, true);
   for (const e of s.state.einsaetze) if (e.anruf && e.anruf.status !== 'beendet') e.anruf.status = 'beendet';
   window.__aufraeumen();
   const id = await s.grossschadenAusloesen(szen); const e = s.einsatz(id); s.anrufAnnehmen(e.id); return id; }"""

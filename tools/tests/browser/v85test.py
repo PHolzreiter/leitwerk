@@ -32,7 +32,7 @@ try:
         A = ctx.new_page(); A.on("pageerror", lambda e: logs.append(f"PAGEERROR {e}"))
         A.goto("http://localhost:8885/?debug&seed=11"); A.wait_for_timeout(2000)
         A.evaluate("async () => window.__lw.codesystemLaden(await (await fetch('/abf_test.json')).json())"); A.wait_for_timeout(1200)
-        A.evaluate("() => { const s = window.__lw.sim; s.settings.generatorAktiv = false; s.settings.ktAktiv = false; s.settings.khGrundAktiv = false; s.state.naechster = { stabil: 1e15, dringend: 1e15, kritisch: 1e15 }; s.state.khBelegung = {}; s.setWetter('klar'); }")
+        A.evaluate("() => { const s = window.__lw.sim; s.settings.generatorAktiv = false; s.settings.ktAktiv = false; s.settings.khGrundAktiv = false; s.state.naechster = { stabil: 1e15, dringend: 1e15, kritisch: 1e15 }; s.state.khBelegung = {}; s.setWetter('klar'); s.dienstTick(s.state.zeit, true); }")
         def zeit(iso): A.evaluate("(iso) => { window.__lw.sim.state.zeit = new Date(iso).getTime(); }", iso)
         def vor(pos, bu):
             return A.evaluate("([lat, lon, bu]) => window.__lw.sim.khFuer({lat, lon}, bu, true).slice(0, 6).map(v => ({ id: v.h.id, n: v.h.kurzname || v.h.name, e: v.eignung, zu: v.zu, voll: v.voll, km: Math.round(v.km) }))", [pos[0], pos[1], bu])

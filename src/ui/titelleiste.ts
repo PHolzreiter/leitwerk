@@ -9,7 +9,7 @@ import "./titelleiste.css";
 type Art = "win" | "mac" | null;
 
 /** Kopfleisten, an denen sich das Fenster ziehen lässt */
-const KOPF = ".kl-leiste, .pv-kopf, .st2-kopf, .lw-titel-zug";
+const KOPF = ".kl-leiste, .pv-kopf, .st2-kopf, .lwm-wz, .lw-titel-zug";
 /** Darauf beginnt kein Ziehen */
 const BEDIENBAR = "button, a, input, select, textarea, label, [role=button], [role=tab], [contenteditable], .kn, .seg, .segs, .kl-anker, .lw-titel";
 
@@ -54,6 +54,7 @@ export function titelleisteEinrichten(): void {
     .then((f) => {
       w = f;
       if (a === "win") knoepfeBauen();
+      else vollbildMerken(f);
     })
     .catch((e) => console.warn("Titelleiste", e));
 
@@ -71,6 +72,13 @@ export function titelleisteEinrichten(): void {
     if (!w || !ziehbar(e)) return;
     void w.toggleMaximize().catch(() => undefined);
   });
+}
+
+/** macOS: im Vollbild blendet das System die Ampelknöpfe aus – dann braucht es keinen Platz dafür (Klasse tl-voll) */
+function vollbildMerken(f: Fenster): void {
+  const setzen = async () => document.documentElement.classList.toggle("tl-voll", await f.isFullscreen().catch(() => false));
+  void setzen();
+  void f.onResized(() => void setzen()).catch(() => undefined);
 }
 
 function knoepfeBauen(): void {
