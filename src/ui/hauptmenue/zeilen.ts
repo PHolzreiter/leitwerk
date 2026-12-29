@@ -8,7 +8,7 @@ import { KLANG_DATEIEN } from "../telefonKlang";
 import { statusFarbeStandard } from "../statusFarben";
 import { FARBEN, type Bausteine, type Knopf, type Zeile, type ZeilenQuelle } from "./vertrag";
 import { discordAn, discordVerbunden } from "../discord";
-import { SEITE_DISCORD, SEITE_KONTO, laufenderVersuch, onVersuch } from "../../net/konto";
+import { SEITE_DISCORD, laufenderVersuch, onVersuch } from "../../net/konto";
 import { kontoVerbunden, onKonto } from "../../net/kontoSpeicher";
 import { kontoDialog, kontoName, seiteZeigen } from "../kontoDialog";
 import { dauerText, letzteGesendet, statistik as statistikWerte, vorschau as statistikVorschau } from "../statistik";
@@ -1119,11 +1119,11 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   function kontoZeilen(b: Bausteine): Zeile[] {
     if (kontoVerbunden())
       return [
-        b.B("Discord-Konto", [knopf("Mein Konto ansehen", () => seiteZeigen(SEITE_KONTO)), knopf("Verwalten", kontoDialog)], "Tickets und Spielwerte gehen automatisch in dein Konto", { chip: kontoName(), dot: OK }),
+        b.B("Discord-Konto", [knopf("Mein Konto", kontoDialog)], "Tickets und Spielwerte gehen automatisch in dein Konto", { chip: kontoName(), dot: OK }),
       ];
     const wartet = !!laufenderVersuch();
     return [
-      b.B("Discord-Konto", [knopf(wartet ? "Code zeigen" : "Mit Discord anmelden", kontoDialog)], "Stand und Antworten zu deinen Tickets sehen und Werte für spätere Abzeichen sammeln. Freiwillig", {
+      b.B("Discord-Konto", [knopf(wartet ? "Code zeigen" : "Mit Discord anmelden", kontoDialog)], "Stand und Antworten zu deinen Tickets sehen, Dienstgrade, Abzeichen und Erfolge sammeln. Freiwillig", {
         chip: wartet ? "wartet auf den Browser" : "nicht verbunden",
         dot: wartet ? GELB : GRAU,
       }),
@@ -1163,6 +1163,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     return [
       b.T("Klingelton bei Anrufen", "klingel", true),
       b.T("Funk-Piep, wenn ein Fahrzeug ruft", "fpiep", true),
+      b.T("Ton bei Abzeichen und Erfolgen", "erfolgTon", true),
       b.R("Lautstärke der Töne", "tlaut", 0, 100, 5, 80, (v) => `${v} %`),
       b.H("Welcher Ton wann?"),
       ...toene(b),

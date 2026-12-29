@@ -33,6 +33,8 @@ import { merkeHeli, pilotAktiv, pilotVerlassen } from "../pilot/pilotView";
 import { hauptmenueOffen, hauptmenueZeigen } from "../hauptmenue";
 import { spielmenueAnmelden } from "./oeffnen";
 import { toast } from "../dom";
+import { kontoKnopf } from "../kontoDialog";
+import { onKonto } from "../../net/kontoSpeicher";
 
 const vorlage = mitSeiten(vorlageRoh);
 const fehlerText = (e: unknown): string => String((e as Error)?.message ?? e).replace(/^Error:\s*/, "");
@@ -313,6 +315,8 @@ function bauen(): void {
       },
     },
 
+    konto: kontoKnopf,
+
     mp() {
       const s = mp.status;
       const code = s.code ? `${s.code.slice(0, 3)} ${s.code.slice(3)}` : "";
@@ -490,7 +494,7 @@ function bauen(): void {
   window.addEventListener("resize", groesse);
   const taste = (e: KeyboardEvent) => k.escTaste(e);
   document.addEventListener("keydown", taste, true);
-  aus.push(sim.onChange(bald), store.onChange(neu), mp.onChange(() => {
+  aus.push(onKonto(neu), sim.onChange(bald), store.onChange(neu), mp.onChange(() => {
     // Lobby/Spiel verlassen oder Host gewechselt: neu zeichnen
     neu();
   }));

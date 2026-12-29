@@ -453,6 +453,7 @@ export class SeitenBasis {
         { id: 'toene', label: 'Töne', info: 'Klingeln, Funk-Piep, eigene Töne', kw: 'ton töne klingelton anklopfen chat warnung piep sound tondatei mp3 wav', rows: [
           T('Klingelton bei Anrufen', 'klingel', true),
           T('Funk-Piep, wenn ein Fahrzeug ruft', 'fpiep', true),
+          T('Ton bei Abzeichen und Erfolgen', 'erfolgTon', true),
           R('Lautstärke der Töne', 'tlaut', 0, 100, 5, 80, pct),
           H('Welcher Ton wann?'),
           ...[

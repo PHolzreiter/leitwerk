@@ -6,6 +6,7 @@
  * schicken ihre Eingaben als Befehle an den Host, der sie mit Berechtigungsprüfung
  * ausführt. Bricht eine Verbindung ab, wird automatisch neu verbunden.
  */
+import { bildPruefen, kurzPruefen, type Kurz } from "../konto/dienstgrade.js";
 import { store, type StoreBefehl } from "../data/store";
 import { aktiveRegionen, REGIONEN } from "../sim/geo";
 import { DeltaBauer, deltaAnwenden, zustandUebernehmen } from "./spiegel";
@@ -53,6 +54,8 @@ export interface Spieler {
   ping?: number | null;
   /** seit wann nicht verbunden */
   offlineSeit?: number | null;
+  /** Dienstgrad und beste Abzeichen; null = zeigt er nicht oder ohne Discord-Konto */
+  dienst?: Kurz | null;
 }
 
 export type Rolle = "aus" | "host" | "client";
@@ -112,6 +115,9 @@ class Mehrspieler {
   spieler: Spieler[] = [];
   ich: Bearbeiter = { pid: meinePid(), name: meinName() || "Disponent" };
   ungeleseneChats = 0;
+  /** Profilbilder (data-URL) der Runde, eigene Nachricht, damit die Spielerliste klein bleibt */
+  readonly bilder = new Map<string, string>();
+  private dienst: { kurz: Kurz; bild: string | null } | null = null;
 
   private ws: WebSocket | null = null;
   private token = "";
@@ -589,7 +595,12 @@ class Mehrspieler {
         this.spieler = m.spieler as Spieler[];
         this.status = { ...this.status, hostDa: true, hostVerlassen: false };
         this.letzterChat = sim.state.chat?.length ?? 0;
+        this.dienstMelden();
         sim.notify();
+        this.emit();
+        return;
+      case "bild":
+        this.bildMerken(String(m.pid), m.b);
         this.emit();
         return;
       case "delta":
@@ -638,6 +649,7 @@ class Mehrspieler {
       this.spielerAbgleichen(players);
       if (m.t === "join") {
         this.voll(String(m.pid));
+        for (const [pid, b] of this.bilder) this.anAlle({ t: "bild", pid, b }, String(m.pid));
         this.melden(vorher.has(String(m.pid)) ? `${String(m.name)} ist wieder verbunden` : `${String(m.name)} ist beigetreten`);
       }
       if (m.t === "leave" && vorher.get(String(m.pid))) this.melden(`${String(m.name)} hat die Verbindung verloren`);
@@ -668,6 +680,7 @@ class Mehrspieler {
     window.clearInterval(this.deltaTimer);
     this.deltaTimer = window.setInterval(() => this.deltaSenden(), DELTA_MS);
     this.voll();
+    this.dienstMelden();
     if (uebernommen) {
       lsSet(`leitwerk.host.${this.status.code}`, this.token);
       sim.call("chat", `${this.ich.name} hat das Spiel als Host übernommen`);
@@ -686,6 +699,7 @@ class Mehrspieler {
       host: true,
       rechte: { disponieren: true, steuern: true, einstellungen: true, kt: true },
       ping: altIch?.ping ?? null,
+      dienst: this.dienst?.kurz ?? null,
     };
     neu.push(ichHost);
     for (const s of this.spieler) {
@@ -717,6 +731,35 @@ class Mehrspieler {
     this.emit();
   }
 
+  /** Eigenen Dienstgrad für die Runde setzen (null = nicht zeigen) */
+  dienstSetzen(d: { kurz: Kurz; bild: string | null } | null): void {
+    if (JSON.stringify(d) === JSON.stringify(this.dienst)) return;
+    this.dienst = d;
+    this.dienstMelden();
+  }
+
+  private dienstMelden(): void {
+    if (this.status.rolle === "host") this.dienstVon(this.ich.pid, this.dienst?.kurz, this.dienst?.bild);
+    else if (this.status.rolle === "client") this.sendeRoh({ t: "dienst", k: this.dienst?.kurz ?? null, b: this.dienst?.bild ?? null });
+  }
+
+  /** Host: Angaben eines Spielers prüfen und an alle weitergeben */
+  private dienstVon(pid: string, k: unknown, b: unknown): void {
+    const s = this.spieler.find((x) => x.pid === pid);
+    if (!s) return;
+    s.dienst = kurzPruefen(k);
+    this.bildMerken(pid, s.dienst ? b : null);
+    this.anAlle({ t: "session", spieler: this.spieler });
+    this.anAlle({ t: "bild", pid, b: this.bilder.get(pid) ?? null });
+    this.emit();
+  }
+
+  private bildMerken(pid: string, b: unknown): void {
+    const bild = bildPruefen(b);
+    if (bild) this.bilder.set(pid, bild);
+    else this.bilder.delete(pid);
+  }
+
   /** Vollständiger Stand an einen (oder alle) Mitspieler */
   private voll(to?: string): void {
     this.anAlle({ t: "full", state: sim.state, store: store.snapshot(), spieler: this.spieler, regionen: aktiveRegionen(), version: umgebung.version, pakete: umgebung.pakete }, to);
@@ -745,6 +788,10 @@ class Mehrspieler {
     if (m.t === "ping") {
       if (s) s.ping = typeof m.rtt === "number" ? m.rtt : null;
       this.anAlle({ t: "pong", ts: m.ts }, pid);
+      return;
+    }
+    if (m.t === "dienst") {
+      if (s) this.dienstVon(pid, m.k, m.b);
       return;
     }
     if (m.t === "host-anfrage") {

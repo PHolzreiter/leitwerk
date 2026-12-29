@@ -177,7 +177,7 @@ export class SpielmenueKomponente {
       listeCls: 'sm-menue sm-liste' + (irgendwas ? ' sm-has-open' : '') + (st.wechsel ? ' sm-wechsel' : '') + (niedrigM ? ' sm-niedrig' : ''),
       istSolo: solo, istHost: host, istGast: gast, mpHinweis: !solo,
       uhr: K.uhr, wetter: K.wetter, wetterDa: !!K.wetter,
-      zustandText, zustandFarbe,
+      zustandText, zustandFarbe, kk: A.konto(),
       pauseDa: host && K.darfSteuern, pauseText: K.laeuft ? 'Für alle pausieren' : 'Weiterlaufen lassen',
       pauseKlick: () => A.pauseUmschalten(),
       einsText: K.einsaetzeText, verpasstDa: K.verpasst > 0, verpasstText: K.verpasst === 1 ? '1 wartender Anruf' : K.verpasst + ' wartende Anrufe', pilotText: K.pilotText,

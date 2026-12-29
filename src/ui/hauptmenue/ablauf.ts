@@ -15,8 +15,8 @@ import { UPDATES } from "../fortschritt";
 import { onUpdate, updateInfo } from "../updateDienst";
 import { installUpdate, appVersion } from "../../updates";
 import { kontoVerbunden, onKonto } from "../../net/kontoSpeicher";
-import { kontoDialog, kontoName } from "../kontoDialog";
-import { fortschrittLaden, hilfeLaden, hilfeLokal, meineTickets, onTickets, ticketSchicken, type FortschrittPunkt, type TicketArt } from "../../net/tickets";
+import { kontoDialog, kontoKnopf, kontoName } from "../kontoDialog";
+import { eigeneTickets, fortschrittLaden, hilfeLaden, hilfeLokal, meineTickets, onTickets, ticketSchicken, type FortschrittPunkt, type TicketArt } from "../../net/tickets";
 import { livePrefs, setLivePrefs, schluesselGeprueft } from "../../abfrage/liveKi";
 import { letzterHeli, merkeHeli, pilotOeffnen } from "../pilot/pilotView";
 import { einrichtungBeobachten, einrichtungDialog, einrichtungOffen } from "../pilot/einrichtung";
@@ -440,8 +440,8 @@ export function ablaufBauen(neuZeichnen: () => void, schliessen: () => void) {
     fortschritt: () => fortschritt,
     hilfe: () => hilfe,
     /** ohne Discord-Konto sieht man nur, was man geschickt hat, nicht den Stand */
-    tickets: () => (kontoVerbunden() ? meineTickets() : meineTickets().map((t) => ({ ...t, status: t.status === "wartet" ? t.status : "gesendet" }))),
-    konto: () => ({ verbunden: kontoVerbunden(), name: kontoName(), oeffnen: kontoDialog }),
+    tickets: () => (kontoVerbunden() ? eigeneTickets() : meineTickets().map((t) => ({ ...t, status: t.status === "wartet" ? t.status : "gesendet" }))),
+    konto: () => ({ verbunden: kontoVerbunden(), name: kontoName(), oeffnen: kontoDialog, knopf: kontoKnopf() }),
     async ticket(art: TicketArt, titel: string, text: string, daten: Record<string, unknown>, hilfeId?: string): Promise<string | null> {
       const r = await ticketSchicken({ art, titel, text, daten, hilfeId, funkgruppe: store.settings.funkgruppe });
       if (r.ergebnis === "fehler") return "fehler" in r ? String((r as { fehler?: string }).fehler ?? "Senden fehlgeschlagen") : "Senden fehlgeschlagen";

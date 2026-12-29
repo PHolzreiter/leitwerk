@@ -1,4 +1,4 @@
-/** Fenster „Discord-Konto“: anmelden, auf die Bestätigung im Browser warten, trennen. Dazu die Karte für „Meine Tickets“. */
+/** Fenster „Mein Konto“: anmelden, auf die Bestätigung im Browser warten, Dienstgrad und Abzeichen, trennen. Dazu die Karte für „Meine Tickets“. */
 import {
   SEITE_DATENSCHUTZ,
   SEITE_DISCORD,
@@ -11,8 +11,11 @@ import {
   trennen,
   verbinden,
   verbindenAbbrechen,
+  zeigenSetzen,
 } from "../net/konto";
+import { KONTO_STIL, gradName, grad, kontoAnsicht, kontoBedienen } from "../konto/dienstgrade.js";
 import { konto, onKonto } from "../net/kontoSpeicher";
+import { kontoProfil } from "../net/kontoWerte";
 import { confirmDialog, openDialog, type DialogHandle } from "./dialog";
 import { el, toast } from "./dom";
 
@@ -70,9 +73,8 @@ function inhalt(): HTMLElement[] {
       el("p", { class: "dk-verbunden" }, `Verbunden als ${kontoName()}`),
       el("p", { class: "muted" }, "Tickets und Spielwerte gehen automatisch in dein Konto. Ohne Internet werden sie später nachgeschickt."),
       reihe(
-        knopf("Mein Konto ansehen", () => oeffnen(SEITE_KONTO), "primary"),
+        knopf("Mein Konto", kontoDialog, "primary"),
         beitreten(),
-        knopf("Trennen", trennenFragen),
       ),
     ];
   if (v) {
@@ -99,8 +101,8 @@ function inhalt(): HTMLElement[] {
   const geht = kontoMoeglich();
   an.disabled = !geht;
   return [
-    el("p", {}, "Mit deinem Discord-Konto siehst du den Stand und die Antworten zu deinen Tickets und sammelst Werte für spätere Abzeichen."),
-    el("p", { class: "muted" }, "Gesendet werden deine Tickets sowie Spielzeit und Zahl der Einsätze je Tag, gespeichert zu deinem Discord-Konto. Das ist freiwillig, und du kannst jederzeit trennen. Bisherige Tickets und Werte kommen mit."),
+    el("p", {}, "Mit deinem Discord-Konto siehst du den Stand und die Antworten zu deinen Tickets und sammelst Dienstgrade, Abzeichen und Erfolge."),
+    el("p", { class: "muted" }, "Gesendet werden deine Tickets sowie Spielzeit und Zahl der Einsätze je Tag, gespeichert zu deinem Discord-Konto. Dazu kommen von Discord dein Profilbild, seit wann du auf unserem Server bist und wie viele Nachrichten du dort geschrieben hast. Andere sehen dein Profilbild, deinen Dienstgrad und deine besten Abzeichen, das kannst du ausschalten. Alles ist freiwillig, und du kannst jederzeit trennen. Bisherige Tickets und Werte kommen mit."),
     ...(geht ? [] : [el("p", { class: "muted" }, "Das geht nur im installierten Programm.")]),
     reihe(
       an,
@@ -135,16 +137,96 @@ export function kontoKarte(): { root: HTMLElement; aus: () => void } {
   };
 }
 
+// ------------------------------------------------------------------ „Mein Konto“
+
+let stilDa = false;
+/** Aussehen der gemeinsamen Ansicht (gleich wie auf der Website) */
+export function kontoStil(): void {
+  if (stilDa) return;
+  stilDa = true;
+  document.head.append(el("style", {}, KONTO_STIL));
+}
+
+/** Verbunden: Dienstgrad, Abzeichen und Erfolge, darunter der Schalter */
+function kontoSeite(): { root: HTMLElement; aus: () => void } {
+  const root = el("div", { class: "dk" });
+  const seite = el("div", {});
+  kontoBedienen(seite);
+  const schalter = el("input", { type: "checkbox" });
+  const zeile = el("label", { class: "dk-schalter" });
+  zeile.append(schalter, el("span", {}, "Dienstgrad anderen zeigen"), el("small", {}, "In der Mehrspieler-Lobby und auf unserem Discord-Server"));
+  schalter.addEventListener("change", async () => {
+    schalter.disabled = true;
+    if (!(await zeigenSetzen(schalter.checked))) {
+      toast("Das geht nur mit Internet. Versuch es bitte später noch einmal.", "error");
+      schalter.checked = !schalter.checked;
+    }
+    schalter.disabled = false;
+  });
+  const reihe = el("div", { class: "dk-knoepfe" });
+  reihe.append(
+    knopf("Auf leitwerk.org ansehen", () => oeffnen(SEITE_KONTO)),
+    beitreten(),
+    knopf("Trennen", trennenFragen),
+  );
+  root.append(seite, zeile, reihe);
+  let alt = "";
+  const zeichnen = () => {
+    const p = kontoProfil();
+    if (!p) return;
+    const web = konto()?.profil;
+    zeile.hidden = !web; // ohne Antwort der Website gibt es nichts zu schalten
+    if (web && !schalter.disabled) schalter.checked = web.zeigen;
+    const neu = kontoAnsicht(p);
+    const ohneNummern = neu.replace(/dg\d+/g, "");
+    if (ohneNummern === alt) return;
+    alt = ohneNummern;
+    const auf = !!seite.querySelector("details[open]");
+    seite.innerHTML = neu;
+    if (auf) seite.querySelector("details")!.open = true;
+  };
+  zeichnen();
+  return { root, aus: onKonto(zeichnen) };
+}
+
+/** Werte für den Knopf oben rechts in Haupt- und Pausenmenü */
+export function kontoKnopf(): Record<string, unknown> {
+  const p = kontoProfil();
+  return {
+    titel: p ? `Mein Konto: ${p.name}, ${gradName(grad(p))}` : "Mit Discord anmelden",
+    bild: p?.bild ?? "",
+    bildDa: !!p?.bild,
+    buchstabe: (p?.name.trim()[0] || "?").toUpperCase(),
+    buchstabeDa: !!p && !p.bild,
+    ohne: !p,
+    go: kontoDialog,
+  };
+}
+
 let offen: DialogHandle | null = null;
 export function kontoDialog(): void {
   offen?.close();
-  const karte = kontoKarte();
-  const d = (offen = openDialog({ title: "Discord-Konto", body: karte.root, actions: [{ label: "Schließen" }] }));
+  kontoStil();
+  const body = el("div", {});
+  let teil: { root: HTMLElement; aus: () => void } | null = null;
+  let mitKonto: boolean | null = null;
+  const d = (offen = openDialog({ title: "Mein Konto", body, actions: [{ label: "Schließen" }] }));
+  d.root.closest(".dlg")?.classList.add("dk-dlg");
+  const zeichnen = () => {
+    if (mitKonto === !!konto()) return;
+    mitKonto = !!konto();
+    teil?.aus();
+    teil = mitKonto ? kontoSeite() : kontoKarte();
+    body.replaceChildren(teil.root);
+  };
+  zeichnen();
+  const ab = onKonto(zeichnen);
   // auch bei Esc aufräumen
   const weg = new MutationObserver(() => {
     if (document.body.contains(d.root)) return;
     weg.disconnect();
-    karte.aus();
+    ab();
+    teil?.aus();
     if (offen === d) offen = null;
   });
   weg.observe(document.body, { childList: true });

@@ -789,6 +789,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
         </div></div>
       </section>
     </span>
+    <button class="dk-knopf" title="{{kk.titel}}" aria-label="{{kk.titel}}" onClick="{{kk.go}}"><sc-if value="{{kk.bildDa}}" hint-placeholder-val="{{false}}"><img src="{{kk.bild}}" alt=""></sc-if><sc-if value="{{kk.buchstabeDa}}" hint-placeholder-val="{{true}}"><b>{{kk.buchstabe}}</b></sc-if><sc-if value="{{kk.ohne}}" hint-placeholder-val="{{false}}"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4.5 3-7 8-7s8 2.5 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg><span>Anmelden</span></sc-if></button>
   </div>
 
   <!-- Live-Lage -->
@@ -1026,7 +1027,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
                       <div class="l-rrow l-rkopf"><span></span><span title="Disponieren">Dispo</span><span title="KT disponieren">KT</span><span title="Simulation steuern">Steuern</span><span title="Einstellungen &amp; Daten">Einst.</span></div>
                       <sc-for list="{{lobbyRechte}}" as="p" hint-placeholder-count="2">
                         <div class="l-rrow">
-                          <span class="l-rname"><b style="background: {{p.farbe}};">{{p.ini}}</b><i>{{p.name}}</i></span>
+                          <span class="l-rname" data-dienst="{{p.pid}}" tabindex="0"><b style="background: {{p.farbe}};">{{p.ini}}</b><i>{{p.name}}</i></span>
                           <button class="{{p.b0.cls}}" role="checkbox" aria-checked="{{p.b0.on}}" aria-label="{{p.b0.aria}}" title="{{p.b0.aria}}" onClick="{{p.b0.flip}}"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
                           <button class="{{p.b1.cls}}" role="checkbox" aria-checked="{{p.b1.on}}" aria-label="{{p.b1.aria}}" title="{{p.b1.aria}}" onClick="{{p.b1.flip}}"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
                           <button class="{{p.b2.cls}}" role="checkbox" aria-checked="{{p.b2.on}}" aria-label="{{p.b2.aria}}" title="{{p.b2.aria}}" onClick="{{p.b2.flip}}"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
@@ -1123,7 +1124,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
             <div class="l-col" style="gap: 0; min-width: 0;">
               <p class="l-lab">In der Lobby · {{szAnzahl}} von 6 <span style="text-transform: none; letter-spacing: 0; font-weight: 500; color: #6B7385; margin-left: 6px;"><span style="color: #FFC72C;">●</span> Host</span></p>
               <div class="l-jplayers">
-                <sc-for list="{{szSpieler}}" as="x" hint-placeholder-count="3"><span class="{{x.cls}}" title="{{x.title}}"><b>{{x.ini}}</b><i>{{x.name}}</i></span></sc-for>
+                <sc-for list="{{szSpieler}}" as="x" hint-placeholder-count="3"><span class="{{x.cls}}" title="{{x.title}}" data-dienst="{{x.pid}}" tabindex="0"><b>{{x.ini}}</b><i>{{x.name}}</i></span></sc-for>
                 <sc-if value="{{szFreiDa}}" hint-placeholder-val="{{true}}"><span class="frei" title="Freie Plätze"><b>+</b><i>{{szFrei}} frei</i></span></sc-if>
               </div>
               <div class="l-jsteps">
@@ -1205,7 +1206,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
               <sc-if value="{{pMitLst}}" hint-placeholder-val="{{true}}">
                 <p class="l-lab">In der Lobby · {{szAnzahl}} von 6 <span style="text-transform: none; letter-spacing: 0; font-weight: 500; color: #6B7385; margin-left: 6px;"><span style="color: #FFC72C;">●</span> Host <span style="color: #9AA3B5; margin-left: 4px;">■</span> Pilot</span></p>
                 <div class="l-jplayers">
-                  <sc-for list="{{szSpieler}}" as="x" hint-placeholder-count="3"><span class="{{x.cls}}" title="{{x.title}}"><b>{{x.ini}}</b><i>{{x.name}}</i></span></sc-for>
+                  <sc-for list="{{szSpieler}}" as="x" hint-placeholder-count="3"><span class="{{x.cls}}" title="{{x.title}}" data-dienst="{{x.pid}}" tabindex="0"><b>{{x.ini}}</b><i>{{x.name}}</i></span></sc-for>
                   <sc-if value="{{szFreiDa}}" hint-placeholder-val="{{true}}"><span class="frei" title="Freie Plätze"><b>+</b><i>{{szFrei}} frei</i></span></sc-if>
                 </div>
                 <sc-if value="{{pLaeuftF}}" hint-placeholder-val="{{true}}"><span class="l-hint" style="margin-top: auto;">Der Disponent alarmiert dich über Melder und Funk.</span></sc-if>

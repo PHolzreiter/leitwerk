@@ -142,6 +142,27 @@ async function synthNativ(s: Synth, laut: number): Promise<void> {
   }
 }
 
+/** Selbst gebauten Klang auf dem gewählten Gerät abspielen. Lautstärke nach „Lautstärke der Töne“ */
+export function klangSpielen(zeichnen: (c: BaseAudioContext, ziel: AudioNode) => void, dauer: number): void {
+  const laut = Math.max(0, Math.min(1.6, pers().lautstaerke / 70));
+  if (!laut) return;
+  const bauen = (c: BaseAudioContext, v: number) => {
+    const g = c.createGain();
+    g.gain.value = v;
+    g.connect(c.createDynamicsCompressor()).connect(c.destination);
+    zeichnen(c, g);
+  };
+  const geraet = nativGeraet();
+  try {
+    if (geraet === null) return bauen(audio(), 0.3 * laut);
+    const oc = new OfflineAudioContext(1, Math.ceil(dauer * 44100), 44100);
+    bauen(oc, 0.3);
+    void oc.startRendering().then((b) => nativSpielen(b.getChannelData(0), 44100, geraet, laut)).catch((e) => console.warn("Ton", e));
+  } catch {
+    /* kein Ton möglich – egal */
+  }
+}
+
 // ---------------------------------------------------------------- eigene Dateien (IndexedDB)
 
 export interface EigeneDatei {

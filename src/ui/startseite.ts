@@ -31,7 +31,7 @@ import { nimmtRettung } from "./khInfo";
 import { logoMarke, logoSchrift } from "./logo";
 import { mithelfenOeffnen } from "./mithelfen";
 import { UPDATES, changelogOeffnen, fortschrittOeffnen } from "./fortschritt";
-import { hilfeLaden, hilfeLokal, meineTickets, onTickets, ungelesen, type HilfePunkt } from "../net/tickets";
+import { hilfeLaden, hilfeLokal, eigeneTickets, onTickets, ungelesen, type HilfePunkt } from "../net/tickets";
 import { sprachPrefs, sprachStatus } from "./sprache";
 import { spielstaendeOeffnen } from "./spielstaende";
 import { onUpdate, updateInfo, updateInstallieren, updateLaeuft } from "./updateDienst";
@@ -774,7 +774,7 @@ export function startseiteZeigen(fertig?: () => void, opt: { zurueck?: boolean }
   void hilfeLaden().then((p) => root.isConnected && hilfeZeigen(p));
   const meineKnopf = $<HTMLButtonElement>('[data-act="meine-tickets"]');
   const meineZaehlen = () => {
-    const n = meineTickets().length;
+    const n = eigeneTickets().length;
     const u = ungelesen();
     meineKnopf.textContent = n ? `Meine Tickets (${n})` : "Meine Tickets";
     meineKnopf.classList.toggle("neu", u > 0);

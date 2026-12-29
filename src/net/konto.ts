@@ -8,7 +8,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../platform";
 import { toast } from "../ui/dom";
 import { tageGespeichert } from "../ui/statistik";
-import { SPALTEN, ablage, konto, kontoEntfernen, kontoErgaenzen, kontoSetzen, onKonto, type Tage } from "./kontoSpeicher";
+import { bildPruefen, istZusatz } from "../konto/dienstgrade.js";
+import { SPALTEN, ablage, konto, kontoEntfernen, kontoErgaenzen, kontoSetzen, onKonto, type ServerProfil, type Tage } from "./kontoSpeicher";
+import { ZEITEN, aeltesterTag } from "./kontoWerte";
 import { sha256Hex } from "./sha256";
 import { meineTickets, onTickets, standAbgleichen } from "./tickets";
 
@@ -61,6 +63,7 @@ interface KontoAntwort {
   verbunden: boolean;
   name?: string;
   nummer?: string | null;
+  profil?: ServerProfil;
 }
 
 // ------------------------------------------------------------------ Verbinden
@@ -127,21 +130,39 @@ export async function verbinden(): Promise<void> {
 
 // ------------------------------------------------------------------ Abgleichen
 
+export interface TagMeldung {
+  tag: string;
+  /** ganze Minuten */
+  min: Record<string, number>;
+  n: Record<string, number>;
+  /** Zähler für die Erfolge */
+  e?: Record<string, number>;
+}
+const MIN = ["ges", "dispo", "pilot", "flug"];
+
 /** Was in dieses Konto gehört: alles Gezählte ohne das, was schon zu einem früheren gehört */
-export function offeneTage(alle: Tage, uebertragen: Tage, vergeben: Tage): { tag: string; min: Record<string, number>; n: Record<string, number> }[] {
-  const aelteste = new Date(Date.now() - 398 * 86_400_000).toISOString().slice(0, 10);
+export function offeneTage(alle: Tage, uebertragen: Tage, vergeben: Tage): TagMeldung[] {
+  const ab = aeltesterTag();
   return Object.entries(alle)
-    .filter(([tag, w]) => tag >= aelteste && w.some((x, i) => x !== (uebertragen[tag]?.[i] ?? 0)))
+    .filter(([tag, w]) => tag >= ab && Object.entries(w).some(([was, n]) => n !== (uebertragen[tag]?.[was] ?? 0)))
     .map(([tag, w]) => {
-      const wert = (s: (typeof SPALTEN)[number]) => Math.max(0, w[SPALTEN.indexOf(s)] - (vergeben[tag]?.[SPALTEN.indexOf(s)] ?? 0));
-      const min = (s: (typeof SPALTEN)[number]) => Math.round(wert(s) / 60);
-      return {
-        tag,
-        min: { ges: min("ges"), dispo: min("dispo"), pilot: min("pilot"), flug: min("flug") },
-        n: { nf: wert("nf"), kt: wert("kt"), sek: wert("sek"), anrufe: wert("anrufe"), pEins: wert("pEins"), pUeb: wert("pUeb") },
+      const wert = (was: string) => {
+        const n = Math.max(0, (w[was] ?? 0) - (vergeben[tag]?.[was] ?? 0));
+        return ZEITEN.includes(was) ? Math.round(n / 60) : n;
       };
+      const teil = (l: readonly string[]) => Object.fromEntries(l.map((was) => [was, wert(was)]));
+      const e = Object.fromEntries(Object.keys(w).filter(istZusatz).map((was) => [was, wert(was)] as const).filter(([, n]) => n));
+      return { tag, min: teil(MIN), n: teil(SPALTEN.filter((s) => !MIN.includes(s))), ...(Object.keys(e).length ? { e } : {}) };
     })
-    .filter((t) => [...Object.values(t.min), ...Object.values(t.n)].some((x) => x > 0));
+    .filter((t) => [t.min, t.n, t.e ?? {}].some((x) => Object.values(x).some((n) => n > 0)));
+}
+
+/** Profil von der Website übernehmen. undefined = sie kennt es noch nicht */
+function profilVon(a: { profil?: ServerProfil }): ServerProfil | undefined {
+  const p = a.profil;
+  if (!p || typeof p !== "object" || !/^\d{4}-\d{2}-\d{2}$/.test(p.seit) || !Array.isArray(p.nummern)) return undefined;
+  const werte = Object.fromEntries(Object.entries(p.werte ?? {}).filter(([, n]) => Number.isFinite(n)));
+  return { bild: bildPruefen(p.bild), seit: p.seit, rolle: typeof p.rolle === "string" ? p.rolle : null, zeigen: p.zeigen !== false, nummern: p.nummern, werte };
 }
 
 type Ergebnis = "ok" | "netz" | "getrennt";
@@ -163,7 +184,7 @@ async function einmalAbgleichen(): Promise<Ergebnis> {
   const a = await ruf<KontoAntwort>("konto", s);
   if (!a) return "netz";
   if (a === "getrennt" || a.verbunden === false) return getrenntAufWebsite(s);
-  if (a.name && (a.name !== start.name || (a.nummer ?? null) !== start.nummer)) kontoErgaenzen(s, (k) => ({ ...k, name: a.name!, nummer: a.nummer ?? null }));
+  kontoErgaenzen(s, (k) => ({ ...k, name: a.name || k.name, nummer: a.nummer ?? null, profil: profilVon(a) ?? k.profil }));
 
   const { konto: k, vergebeneTickets, vergeben } = ablage();
   if (k?.schluessel !== s) return "ok";
@@ -171,22 +192,39 @@ async function einmalAbgleichen(): Promise<Ergebnis> {
   const tickets = meineTickets().filter((t) => t.nr && t.geheim && !fertig.has(t.nr));
   for (let i = 0; i < tickets.length; i += JE_AUFRUF.tickets) {
     const teil = tickets.slice(i, i + JE_AUFRUF.tickets);
-    const r = await ruf<{ neu: number }>("tickets", s, teil.map((t) => [t.nr, t.geheim]));
+    const r = await ruf<{ neu: number; profil?: ServerProfil }>("tickets", s, teil.map((t) => [t.nr, t.geheim]));
     if (!r) return "netz";
     if (r === "getrennt") return getrenntAufWebsite(s);
-    if (!kontoErgaenzen(s, (x) => ({ ...x, tickets: [...x.tickets, ...teil.map((t) => t.nr!)] }))) return "ok";
+    if (!kontoErgaenzen(s, (x) => ({ ...x, tickets: [...x.tickets, ...teil.map((t) => t.nr!)], profil: profilVon(r) ?? x.profil }))) return "ok";
   }
 
   const alle = tageGespeichert();
   const tage = offeneTage(alle, k.tage, vergeben);
   for (let i = 0; i < tage.length; i += JE_AUFRUF.tage) {
     const teil = tage.slice(i, i + JE_AUFRUF.tage);
-    const r = await ruf<{ tage: number }>("spielwerte", s, { geraet: k.geraet, tage: teil });
+    const r = await ruf<{ tage: number; profil?: ServerProfil }>("spielwerte", s, { geraet: k.geraet, tage: teil });
     if (!r) return "netz";
     if (r === "getrennt") return getrenntAufWebsite(s);
-    if (!kontoErgaenzen(s, (x) => ({ ...x, tage: { ...x.tage, ...Object.fromEntries(teil.map((t) => [t.tag, alle[t.tag]])) } }))) return "ok";
+    const neu = profilVon(r);
+    // Kennt die Website die Zähler für Erfolge noch nicht, gelten sie als offen und gehen später noch einmal mit
+    const gesendet = (tag: string) => (neu ? alle[tag] : Object.fromEntries(Object.entries(alle[tag]).filter(([was]) => !istZusatz(was))));
+    if (!kontoErgaenzen(s, (x) => ({ ...x, tage: { ...x.tage, ...Object.fromEntries(teil.map((t) => [t.tag, gesendet(t.tag)])) }, profil: neu ?? x.profil }))) return "ok";
   }
   return "ok";
+}
+
+const abgleichHoerer = new Set<() => void>();
+/** nach jedem gelungenen Abgleich */
+export const onAbgleich = (f: () => void): void => void abgleichHoerer.add(f);
+
+/** „Dienstgrad anderen zeigen“; false = kein Netz */
+export async function zeigenSetzen(an: boolean): Promise<boolean> {
+  const k = konto();
+  if (!k) return false;
+  const r = await ruf<{ ok: boolean }>("zeigen", k.schluessel, { zeigen: an });
+  if (!r || r === "getrennt") return false;
+  kontoErgaenzen(k.schluessel, (x) => (x.profil ? { ...x, profil: { ...x.profil, zeigen: an } } : x));
+  return true;
 }
 
 let laeuft: Promise<Ergebnis> | null = null;
@@ -196,7 +234,9 @@ export async function abgleichen(): Promise<Ergebnis> {
   while (laeuft) await laeuft;
   laeuft = einmalAbgleichen();
   try {
-    return await laeuft;
+    const r = await laeuft;
+    if (r === "ok" && konto()) for (const f of abgleichHoerer) f();
+    return r;
   } finally {
     laeuft = null;
   }

@@ -370,7 +370,7 @@ export class Komponente {
     const foc = !!st.codeFocus;
     const box = i => ({ ch: code[i] || '', cls: 'l-cbox' + (code[i] ? ' full' : '') + (foc && i === code.length ? ' next' : '') });
     const lobbyCodeJ = '';
-    const szSpieler = lobby.spieler.map(p => ({ ini: (p.name.trim()[0] || '?').toUpperCase(), name: p.name + (p.ich ? ' (du)' : ''), title: p.name + (p.host ? ' · Host' : '') + (p.pilot ? ' · Pilot ' + p.pilot : ''), cls: [p.host ? 'host' : '', p.ich ? 'neu' : '', p.pilot ? 'pil' : ''].filter(Boolean).join(' ') }));
+    const szSpieler = lobby.spieler.map(p => ({ pid: p.pid, ini: (p.name.trim()[0] || '?').toUpperCase(), name: p.name + (p.ich ? ' (du)' : ''), title: p.name + (p.host ? ' · Host' : '') + (p.pilot ? ' · Pilot ' + p.pilot : ''), cls: [p.host ? 'host' : '', p.ich ? 'neu' : '', p.pilot ? 'pil' : ''].filter(Boolean).join(' ') }));
 
     // ---------- Pilot
     const pcode = st.pcode || '';
@@ -495,8 +495,9 @@ export class Komponente {
       hilfe: hilfeAlle.slice(0, st.hilfeMehr ? 99 : 3).map((h, i) => ({ ...h, go: () => this.setState({ mh: 'H' + i, mhF: {}, mhFehlt: null }) })),
       hilfeMehr: !st.hilfeMehr && hilfeAlle.length > 3, hilfeMehrText: (hilfeAlle.length - 3) + ' weitere anzeigen', hilfeMehrGo: () => set('hilfeMehr', true),
       tickets, keineTickets: !tickets.length,
+      kk: konto.knopf,
       dkText: konto.verbunden ? 'Verbunden als ' + konto.name : 'Mit deinem Discord-Konto siehst du den Stand und die Antworten',
-      dkKnopf: konto.verbunden ? 'Discord-Konto' : 'Mit Discord anmelden', dkGo: () => konto.oeffnen(),
+      dkKnopf: konto.verbunden ? 'Mein Konto' : 'Mit Discord anmelden', dkGo: () => konto.oeffnen(),
       neuVersion: (this.app.ablauf.changelog()[0] || {}).version || '', neuTitel: (this.app.ablauf.changelog()[0] || {}).titel || '',
       arbTitel: arb ? arb.titel : '–', arbPz: arb ? arb.prozent : 0,
       hilfeAnzahl: hilfeAlle.length,
@@ -573,7 +574,7 @@ export class Komponente {
           const on = p.host || !!p.rechte[k];
           return { on: String(on), aria: p.name + ': ' + lab, cls: 'l-cb' + (on ? ' on' : '') + (p.host ? ' fix' : ''), flip: () => { if (!p.host) A.setRechte(p.pid, k, !p.rechte[k]); } };
         });
-        return { ini: (p.name.trim()[0] || '?').toUpperCase() + ((p.name.trim().split(/\s+/)[1] || '')[0] || '').toUpperCase(), name, farbe: p.host ? '#3B8BFF' : p.pilot ? '#6B7385' : '#FFC72C', b0: boxen[0], b1: boxen[1], b2: boxen[2], b3: boxen[3] };
+        return { pid: p.pid, ini: (p.name.trim()[0] || '?').toUpperCase() + ((p.name.trim().split(/\s+/)[1] || '')[0] || '').toUpperCase(), name, farbe: p.host ? '#3B8BFF' : p.pilot ? '#6B7385' : '#FFC72C', b0: boxen[0], b1: boxen[1], b2: boxen[2], b3: boxen[3] };
       }),
       lobbyCode: lobby.code ? lobby.code.slice(0, 3) + ' ' + lobby.code.slice(3) : '…',
       lobbyZustand: lobby.zustand, lobbyPill: 'l-pill ' + (lobby.zustandOk ? 'ok' : 'warn'),

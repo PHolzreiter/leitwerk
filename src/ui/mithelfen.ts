@@ -17,7 +17,7 @@ import {
   bytes,
   dateiAlsAnhang,
   BINAER_ENDUNG,
-  meineTickets,
+  eigeneTickets,
   onTickets,
   standAbgleichen,
   ticketSchicken,
@@ -532,7 +532,7 @@ function hubschrauberForm(): Formular {
 // ------------------------------------------------------------------ Meine Tickets
 
 function meineHtml(): string {
-  const l = meineTickets();
+  const l = eigeneTickets();
   if (!l.length) return `<p class="muted">Du hast noch keine Tickets geschickt.</p>`;
   const mitStand = kontoVerbunden();
   return `<div class="mh-meine">${l

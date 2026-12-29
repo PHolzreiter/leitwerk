@@ -8,9 +8,13 @@
  * - Gespeichert wird lokal (localStorage, bleibt bei Updates).
  * - Anonym an LeitWerk (abschaltbar, Standard an): einmal pro Stunde die Summen des Tages – nur Zahlen, Version,
  *   Windows/Mac und eine zufällige Kennung, die jeden Monat neu gewürfelt wird. Keine Namen, Orte, Inhalte.
+ * - Einsätze, Anrufe und Flüge zählen erst, wenn sie fertig sind (Paul 29.12.2026). Bis dahin stehen sie in „offen“.
  */
-import { SPALTEN, type Tage } from "../net/kontoSpeicher";
-import { einsatzAusgang, type Simulation } from "../sim/engine";
+import { SPALTEN, ablage, type Tage } from "../net/kontoSpeicher";
+import { einsatzAusgang, type Einsatz, type Simulation } from "../sim/engine";
+import { funkgruppeVon } from "../sim/funkgruppen";
+import { istStillstand } from "../sim/lage";
+import { LAGE, istNacht, lageVon } from "../sim/weather";
 
 export const STATISTIK_URL = "https://statistik.leitwerk.workers.dev";
 const LS = "leitwerk.statistik.v1";
@@ -37,12 +41,26 @@ export interface TagWerte {
   sims: string[];
   /** 1.0.2: wie die selbst disponierten Notfälle ausgingen (Transport, Belassung, Storno …) – nur lokal, wird nicht gesendet */
   ende?: Record<string, number>;
+  /** Zähler für die Erfolge (src/konto/dienstgrade.js), nacht in Sekunden – nur für das Discord-Konto, nicht in der anonymen Statistik */
+  e?: Record<string, number>;
+}
+
+/** Angefangen, zählt am Ende: Notfall ab dem Alarm, Anruf ab dem Annehmen, Flug ab der Landung am Einsatzort */
+interface Offen {
+  art: "nf" | "anruf" | "pEins" | "pUeb";
+  /** Einsatz, KT-Auftrag */
+  id: string;
+  fz?: string;
+  /** Zähler für die Erfolge, die am Ende dazukommen */
+  e: string[];
+  seit: number;
 }
 
 interface Daten {
   tage: Record<string, TagWerte>;
   /** schon gezählte Einsätze/Aufträge (Schlüssel → Zeit), damit jeder nur einmal zählt */
   gezaehlt: Record<string, number>;
+  offen: Record<string, Offen>;
   /** zufällige Kennung je Monat (yyyy-mm) */
   kennung: Record<string, string>;
   /** zuletzt gesendet: Tag → Zeit */
@@ -59,9 +77,9 @@ export function tagVon(t = Date.now()): string {
 function laden(): Daten {
   try {
     const d = JSON.parse(localStorage.getItem(LS) ?? "{}") as Partial<Daten>;
-    return { tage: d.tage ?? {}, gezaehlt: d.gezaehlt ?? {}, kennung: d.kennung ?? {}, gesendet: d.gesendet ?? {} };
+    return { tage: d.tage ?? {}, gezaehlt: d.gezaehlt ?? {}, offen: d.offen ?? {}, kennung: d.kennung ?? {}, gesendet: d.gesendet ?? {} };
   } catch {
-    return { tage: {}, gezaehlt: {}, kennung: {}, gesendet: {} };
+    return { tage: {}, gezaehlt: {}, offen: {}, kennung: {}, gesendet: {} };
   }
 }
 
@@ -124,6 +142,8 @@ export interface Lage {
   inDerLuft: boolean;
   modus: "solo" | "host" | "client";
   simulator: "msfs" | "xplane" | null;
+  /** Mitspieler online, man selbst eingeschlossen */
+  spieler?: number;
 }
 
 function dazu<T>(l: T[], x: T): void {
@@ -146,6 +166,26 @@ export function zaehleTakt(w: TagWerte, sek: number, l: Lage, aktiv: boolean): v
   }
 }
 
+function mehr(w: TagWerte, was: string, n = 1): void {
+  w.e ??= {};
+  w.e[was] = (w.e[was] ?? 0) + n;
+}
+/** höchstens einmal am Tag */
+function einmalAmTag(w: TagWerte, was: string): void {
+  w.e ??= {};
+  w.e[was] = 1;
+}
+
+/** Erfolge, die mit der Zeit kommen (jetzt = echte Uhrzeit; ausgelagert für Tests) */
+export function zaehleZeit(w: TagWerte, sek: number, l: Lage, aktiv: boolean, jetzt = new Date()): void {
+  if (!(l.pilot ? aktiv || l.simDaten : aktiv && l.imSpiel)) return;
+  const h = jetzt.getHours();
+  if (h >= 2 && h < 5) mehr(w, "nacht", sek);
+  if ((l.spieler ?? 1) >= 4) einmalAmTag(w, "voll");
+  if (jetzt.getMonth() === 0 && jetzt.getDate() === 1 && h === 0 && jetzt.getMinutes() < 5) einmalAmTag(w, "neujahr");
+  if (w.dispo + w.pilot >= 8 * 3600) einmalAmTag(w, "doppel");
+}
+
 let lageQuelle: (() => Lage) | null = null;
 let letzterTakt = Date.now();
 
@@ -157,9 +197,55 @@ function takt(): void {
   const sek = Math.min(jetzt - letzterTakt, 2 * TAKT_MS) / 1000;
   letzterTakt = jetzt;
   if (!lageQuelle) return;
-  zaehleTakt(heute(), sek, lageQuelle(), jetzt - zuletztAktiv() < LEERLAUF_MS);
+  const lage = lageQuelle();
+  const aktiv = jetzt - zuletztAktiv() < LEERLAUF_MS;
+  zaehleTakt(heute(), sek, lage, aktiv);
+  zaehleZeit(heute(), sek, lage, aktiv);
+  if (simQuelle) fertigZaehlen(simQuelle);
   if (simQuelle) endeZaehlen(simQuelle);
   speichern();
+  gezaehltMelden?.();
+}
+
+let gezaehltMelden: (() => void) | null = null;
+
+const besonders = (e: Einsatz): string[] => {
+  const l = e.wahr.lage;
+  return [...(l?.fall?.id === "geburt" ? ["geb"] : []), ...(l?.patienten.some(istStillstand) ? ["rea"] : []), ...(e.gs ? ["gl"] : [])];
+};
+
+/** Was fertig geworden ist, zählt jetzt */
+export function fertigZaehlen(sim: Simulation): void {
+  const { offen } = d();
+  const st = sim.state;
+  for (const [k, o] of Object.entries(offen)) {
+    const e = st.einsaetze.find((x) => x.id === o.id);
+    const extra = new Set(o.e);
+    if (o.art === "nf") {
+      // nicht (mehr) da: anderer Spielstand – wartet, bis er wieder geladen wird
+      if (e?.zustand !== "abgeschlossen") {
+        if (Date.now() - o.seit > 90 * 86_400_000) delete offen[k];
+        continue;
+      }
+      for (const x of besonders(e)) extra.add(x);
+    } else if (o.art === "anruf") {
+      const a = e?.anruf ?? st.kt?.find((x) => x.id === o.id)?.anruf;
+      if (a && (a.status === "aktiv" || a.status === "gehalten")) continue;
+    } else {
+      const fz = st.fahrzeuge[o.fz ?? ""];
+      if (o.art === "pEins" ? fz?.einsatzId === o.id && e && e.zustand !== "abgeschlossen" : fz?.kt?.aktiv && fz.kt.fahrten[0]?.[0] === o.id) continue;
+    }
+    delete offen[k];
+    const w = heute();
+    if (o.art === "anruf") w.anrufe++;
+    else w[o.art]++;
+    for (const x of extra) mehr(w, x);
+    if (o.art !== "anruf") {
+      const h = new Date();
+      if (h.getMonth() === 11 && h.getDate() === 24) einmalAmTag(w, "christ");
+      if (w.nf > 0 && w.pEins + w.pUeb > 0) einmalAmTag(w, "beide");
+    }
+  }
 }
 
 /** 1.0.2: abgeschlossene, selbst disponierte Notfälle nach ihrem Ausgang zählen (jeder einmal) */
@@ -191,10 +277,16 @@ function einmal(schluessel: string): boolean {
 export function befehlZaehlen(sim: Simulation, name: string, args: unknown[], ergebnis: unknown): void {
   const w = heute();
   const st = sim.state;
+  const merken = (k: string, o: Omit<Offen, "seit">) => (d().offen[k] = { ...o, seit: Date.now() });
+  const wetter = LAGE[lageVon(st.wetter?.lage)];
   if (name === "alarmiere") {
     const [id, fz] = args as [string, string[]];
     const e = st.einsaetze.find((x) => x.id === id);
-    if (e && fz?.length && einmal(`nf:${e.id}:${e.erstellt}`)) w.nf++;
+    if (e && fz?.length && einmal(`nf:${e.id}:${e.erstellt}`)) {
+      const rau = ["gewitter", "schnee", "eis"].includes(wetter.art) || (st.wetter?.wind ?? 0) >= 45;
+      const fg = funkgruppeVon(e.wahr.lat, e.wahr.lon)?.id;
+      merken(`nf:${e.id}:${e.erstellt}`, { art: "nf", id: e.id, e: [...besonders(e), ...(rau ? ["wet"] : []), ...(fg ? [`fg:${fg}`] : [])] });
+    }
   } else if (name === "ktVormerken" || name === "ktSchicken") {
     const auftraege =
       name === "ktVormerken"
@@ -210,23 +302,28 @@ export function befehlZaehlen(sim: Simulation, name: string, args: unknown[], er
         else w.kt++;
       }
   } else if (name === "anrufAnnehmen" || name === "ktAnrufAnnehmen") {
-    if (einmal(`anruf:${name}:${args[0]}:${st.zeit - (st.zeit % 60_000)}`)) w.anrufe++;
+    const k = `anruf:${name}:${args[0]}:${st.zeit - (st.zeit % 60_000)}`;
+    if (einmal(k)) merken(k, { art: "anruf", id: String(args[0]), e: [] });
   } else if (name === "pilotStatus" && ergebnis == null && args[1] === "amBO") {
     const fz = st.fahrzeuge[args[0] as string];
+    const e = [...(fz && istNacht(st.zeit, fz.lat, fz.lon) ? ["nflug"] : []), ...(wetter.sicht <= 3 ? ["blind"] : [])];
     if (fz?.einsatzId) {
-      const e = st.einsaetze.find((x) => x.id === fz.einsatzId);
-      if (e && einmal(`p:${e.id}:${e.erstellt}`)) w.pEins++;
+      const einsatz = st.einsaetze.find((x) => x.id === fz.einsatzId);
+      const k = `p:${einsatz?.id}:${einsatz?.erstellt}`;
+      if (einsatz && einmal(k)) merken(k, { art: "pEins", id: einsatz.id, fz: fz.id, e });
     } else if (fz?.kt?.aktiv) {
       const id = fz.kt.fahrten[0]?.[0];
-      if (id && einmal(`pk:${id}`)) w.pUeb++;
+      if (id && einmal(`pk:${id}`)) merken(`pk:${id}`, { art: "pUeb", id, fz: fz.id, e });
     }
   }
+  fertigZaehlen(sim);
   speichern();
+  gezaehltMelden?.();
 }
 
 // ------------------------------------------------------------------ Auswerten (Seite „Meine Statistik“)
 
-export interface Summe extends Omit<TagWerte, "arten" | "sims" | "ende"> {
+export interface Summe extends Omit<TagWerte, "arten" | "sims" | "ende" | "e"> {
   tage: number;
   ende: Record<string, number>;
 }
@@ -244,6 +341,7 @@ export function summe(von: string, bis: string, tage: Record<string, TagWerte> =
 
 export function statistik(): { heute: Summe; woche: Summe; gesamt: Summe; monate: { monat: string; std: number }[] } {
   const jetzt = new Date();
+  const tage = eigeneTage();
   const t = tagVon();
   const wt = (jetzt.getDay() + 6) % 7; // Montag = 0
   const montag = tagVon(new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate() - wt).getTime());
@@ -251,9 +349,9 @@ export function statistik(): { heute: Summe; woche: Summe; gesamt: Summe; monate
   for (let i = 11; i >= 0; i--) {
     const m = new Date(jetzt.getFullYear(), jetzt.getMonth() - i, 1);
     const key = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}`;
-    monate.push({ monat: key, std: summe(`${key}-01`, `${key}-31`).ges / 3600 });
+    monate.push({ monat: key, std: summe(`${key}-01`, `${key}-31`, tage).ges / 3600 });
   }
-  return { heute: summe(t, t), woche: summe(montag, t), gesamt: summe("0000", "9999"), monate };
+  return { heute: summe(t, t, tage), woche: summe(montag, t, tage), gesamt: summe("0000", "9999", tage), monate };
 }
 
 export function dauerText(sek: number): string {
@@ -263,9 +361,20 @@ export function dauerText(sek: number): string {
   return `${h} h ${String(m % 60).padStart(2, "0")} min`;
 }
 
+/** Ohne das, was schon zu einem früheren Discord-Konto gehört */
+function eigeneTage(): Record<string, TagWerte> {
+  const { vergeben } = ablage();
+  return Object.fromEntries(
+    Object.entries(d().tage).map(([tag, w]) => {
+      const v = vergeben[tag];
+      return [tag, v ? { ...w, ...Object.fromEntries(SPALTEN.map((s) => [s, Math.max(0, (w[s] ?? 0) - (v[s] ?? 0))])) } : w];
+    }),
+  );
+}
+
 /** Zuletzt gespeicherte Werte aller Tage fürs Discord-Konto (frisch gelesen, damit es in jedem Fenster stimmt) */
 export function tageGespeichert(): Tage {
-  return Object.fromEntries(Object.entries(laden().tage).map(([tag, w]) => [tag, SPALTEN.map((s) => w[s] ?? 0)]));
+  return Object.fromEntries(Object.entries(laden().tage).map(([tag, w]) => [tag, { ...w.e, ...Object.fromEntries(SPALTEN.filter((s) => w[s]).map((s) => [s, w[s]])) }]));
 }
 
 // ------------------------------------------------------------------ Anonym senden
@@ -351,7 +460,8 @@ async function senden(an: () => boolean, version: () => Promise<string>): Promis
 
 // ------------------------------------------------------------------ Start (Hauptfenster)
 
-export function statistikStarten(opt: { sim: Simulation; lage: () => Lage; senden: () => boolean; version: () => Promise<string> }): void {
+export function statistikStarten(opt: { sim: Simulation; lage: () => Lage; senden: () => boolean; version: () => Promise<string>; gezaehlt?: () => void }): void {
+  gezaehltMelden = opt.gezaehlt ?? null;
   lageQuelle = opt.lage;
   simQuelle = opt.sim;
   letzterTakt = Date.now();
@@ -369,4 +479,4 @@ export function statistikStarten(opt: { sim: Simulation; lage: () => Lage; sende
 }
 
 /** nur für Tests */
-export const _test = { takt, endeZaehlen, zuruecksetzen: () => ((daten = { tage: {}, gezaehlt: {}, kennung: {}, gesendet: {} }), speichern()), daten: () => d() };
+export const _test = { takt, endeZaehlen, fertigZaehlen, zaehleZeit, zuruecksetzen: () => ((daten = { tage: {}, gezaehlt: {}, offen: {}, kennung: {}, gesendet: {} }), speichern()), daten: () => d() };

@@ -1,0 +1,67 @@
+/**
+ * Werte für „Mein Konto“: was die Website zum Konto weiß, dazu alles, was hier seither gezählt und noch nicht übertragen wurde.
+ * So stimmen Dienstgrad und Abzeichen auch ohne Internet.
+ */
+import { ALLE, stufe, type Abzeichen, type Profil } from "../konto/dienstgrade.js";
+import { tageGespeichert } from "../ui/statistik";
+import { ablage, kontoErgaenzen } from "./kontoSpeicher";
+import { meineTickets } from "./tickets";
+
+/** hier in Sekunden, auf der Website in Minuten */
+export const ZEITEN = ["ges", "dispo", "pilot", "flug", "nacht"];
+/** älter nimmt die Website nicht an */
+export const aeltesterTag = (): string => new Date(Date.now() - 398 * 86_400_000).toISOString().slice(0, 10);
+
+export function kontoProfil(): Profil | null {
+  const { konto: k, vergeben, vergebeneTickets } = ablage();
+  if (!k) return null;
+  const web = k.profil ?? null;
+  const w: Record<string, number> = { ...web?.werte };
+  const gruppen = new Set<string>();
+  let seit = web?.seit ?? null;
+  const ab = web ? aeltesterTag() : "";
+  for (const [tag, zahlen] of Object.entries(tageGespeichert())) {
+    let etwas = false;
+    for (const [was, n] of Object.entries(zahlen)) {
+      const frueher = vergeben[tag]?.[was] ?? 0;
+      if (n > frueher) etwas = true;
+      if (was.startsWith("fg:")) {
+        if (n > frueher) gruppen.add(was);
+        continue;
+      }
+      const neu = tag < ab ? 0 : n - Math.max(frueher, web ? (k.tage[tag]?.[was] ?? 0) : 0);
+      if (neu > 0) w[was] = (w[was] ?? 0) + (ZEITEN.includes(was) ? neu / 60 : neu);
+    }
+    if (etwas && (!seit || tag < seit)) seit = tag;
+  }
+  w.fg = Math.max(w.fg ?? 0, gruppen.size);
+  const eigene = meineTickets().flatMap((t) => (t.nr && !vergebeneTickets.includes(t.nr) ? [t.nr] : []));
+  w.tickets = new Set([...(web?.nummern ?? []), ...eigene]).size;
+  return { name: k.name, nummer: k.nummer, bild: web?.bild ?? null, seit: seit ?? new Date().toISOString().slice(0, 10), rolle: web?.rolle ?? null, werte: w };
+}
+
+export interface NeueStufe {
+  a: Abzeichen;
+  stufe: number;
+  /** aktueller Wert, z. B. 5 Geburten */
+  wert: number;
+}
+
+/**
+ * Welche Stufen sind seit dem letzten Mal dazugekommen? Merkt sie sich gleich, jede wird nur einmal gemeldet.
+ * vonWebsite: nach einem Abgleich. Dann melden sich nur Nachrichten und Tickets, denn der Rest kam von einem anderen Rechner
+ * und wurde dort schon gefeiert. Beim ersten Abgleich nach dem Verbinden wird nur gezählt (erste = Zahl der Abzeichen).
+ */
+export function neueStufen(vonWebsite: boolean): { neu: NeueStufe[]; erste: number | null } {
+  const k = ablage().konto;
+  const p = kontoProfil();
+  if (!k || !p || (!k.gemeldet && !vonWebsite)) return { neu: [], erste: null };
+  const jetzt = Object.fromEntries(ALLE.map((a) => [a.id, stufe(a, p.werte)]).filter(([, s]) => s)) as Record<string, number>;
+  const vorher = k.gemeldet;
+  if (vorher && ALLE.every((a) => (jetzt[a.id] ?? 0) === (vorher[a.id] ?? 0))) return { neu: [], erste: null };
+  if (!kontoErgaenzen(k.schluessel, (x) => ({ ...x, gemeldet: jetzt }))) return { neu: [], erste: null };
+  if (!vorher) return { neu: [], erste: Object.keys(jetzt).length };
+  const neu = ALLE.filter((a) => (jetzt[a.id] ?? 0) > (vorher[a.id] ?? 0) && (!vonWebsite || ["funk", "mithelfer"].includes(a.id)));
+  return { neu: neu.map((a) => ({ a, stufe: jetzt[a.id], wert: a.wert(p.werte) })), erste: null };
+}
+

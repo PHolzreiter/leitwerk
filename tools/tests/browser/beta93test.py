@@ -89,9 +89,9 @@ try:
         # 4) Bestätigt: Tickets und Tage gehen mit
         def anmelden(name, nummer):
             A.click(".dk button:has-text('Mit Discord anmelden')"); A.wait_for_selector(".dk-code"); u = A.evaluate("() => window.__auf.at(-1)"); geraete[u[-64:]] = {"name": name, "nummer": nummer}
-            A.wait_for_selector(".dk-verbunden", timeout=12000); A.wait_for_timeout(1200)
+            A.wait_for_selector(".dk-dlg .dg-kopf, .mh-meine-wrap .dk-verbunden", timeout=12000); A.wait_for_timeout(1200)
         n = len(rufe); anmelden("Bauli", "LW-001"); s1 = A.evaluate(KONTO)["konto"]
-        check("Bauli | LW-001" in text(".dk-verbunden"), "Verbunden als Bauli | LW-001"); A.screenshot(path=f"{S}/b93_dialog_verbunden.png")
+        check("Bauli" in text(".dg-kopf") and "LW-001" in text(".dg-kopf"), "Verbunden als Bauli, LW-001"); A.screenshot(path=f"{S}/b93_dialog_verbunden.png")
         tk = von("tickets", n); check(len(tk) == 1 and tk[0]["inhalt"] == [[11, "g11"], [12, "g12"]], f"Alle Tickets übertragen ({[x['inhalt'] for x in tk]})")
         sw = von("spielwerte", n); d = tage(sw)
         check(d.get(tag(1)) == {"tag": tag(1), "min": {"ges": 60, "dispo": 30, "pilot": 0, "flug": 0}, "n": {"nf": 4, "kt": 0, "sek": 0, "anrufe": 5, "pEins": 0, "pUeb": 0}}, "Werte vor dem Anmelden kommen mit, in ganzen Minuten")
@@ -110,12 +110,12 @@ try:
         netz["da"] = True; n = len(rufe); A.evaluate(AB); check(tage(von("spielwerte", n)).get(tag(1), {}).get("n", {}).get("nf") == 6, "Mit Internet wird die Tagessumme nachgeholt")
 
         # 7) Trennen und anderes Konto: nur Neues, nichts doppelt
-        A.click(".l-srow button:visible:has-text('Verwalten')"); A.click(".dk button:has-text('Trennen')"); A.click(".dlg button.danger"); A.wait_for_selector(".dk button:has-text('Mit Discord anmelden')")
+        A.click(".l-srow button:visible:has-text('Mein Konto')"); A.click(".dk button:has-text('Trennen')"); A.click(".dlg button.danger"); A.wait_for_selector(".dk button:has-text('Mit Discord anmelden')")
         check(not geraete and A.evaluate(KONTO)["konto"] is None, "Trennen: auf der Website und hier weg")
         A.evaluate(SPIELEN, [tag(1), {"nf": 7}]); n = len(rufe); A.evaluate(AB); check(len(rufe) == n, "Getrennt geht nichts hinaus")
         A.evaluate("() => { const t = window.__lw.konto.tickets; t.setzen([...t.meine(), { id: 't13', nr: 13, geheim: 'g13', art: 'idee', titel: 'Wunsch 13', erstellt: 1, status: 'eingegangen' }]); }")
         n = len(rufe); anmelden("Zweites Konto", None); s2 = A.evaluate(KONTO)["konto"]; d = tage(von("spielwerte", n))
-        check(text(".dk-verbunden") == "Verbunden als Zweites Konto", "Ohne Dienstnummer nur der Name")
+        check("Zweites Konto" in text(".dg-kopf") and "LW-" not in text(".dg-kopf"), "Ohne Dienstnummer nur der Name")
         check(s2["schluessel"] != s1["schluessel"] and s2["geraet"] != s1["geraet"], "Neuer Schlüssel und neue Geräte-Kennung")
         check([x["inhalt"] for x in von("tickets", n)] == [[[13, "g13"]]], "Zweites Konto bekommt nur das neue Ticket")
         check(d.get(tag(1), {}).get("n", {}).get("nf") == 1 and d[tag(1)]["min"]["ges"] == 0 and tag(2) not in d, "Zweites Konto bekommt nur, was danach dazukam")

@@ -6,9 +6,20 @@
  *   Konto, eine neue Verbindung schickt nur, was danach dazukam. So zählt nichts doppelt und nichts wandert zu einem anderen Konto.
  */
 export const SPALTEN = ["ges", "dispo", "pilot", "flug", "nf", "kt", "sek", "anrufe", "pEins", "pUeb"] as const;
-/** Werte eines Tages in der Reihenfolge von SPALTEN (Zeiten in Sekunden) */
-export type TagZahlen = number[];
+/** Werte eines Tages: SPALTEN und die Zähler für die Erfolge (Zeiten in Sekunden), nur was größer als 0 ist */
+export type TagZahlen = Record<string, number>;
 export type Tage = Record<string, TagZahlen>;
+
+/** Was die Website zum Konto weiß (Zeiten in Minuten) */
+export interface ServerProfil {
+  bild: string | null;
+  seit: string;
+  rolle: string | null;
+  zeigen: boolean;
+  /** Nummern aller Tickets in diesem Konto */
+  nummern: number[];
+  werte: Record<string, number>;
+}
 
 export interface Konto {
   schluessel: string;
@@ -19,6 +30,10 @@ export interface Konto {
   /** bestätigt übertragen: Ticketnummern und Stand je Tag */
   tickets: number[];
   tage: Tage;
+  /** zuletzt von der Website geholt */
+  profil?: ServerProfil | null;
+  /** schon gemeldete Stufen je Abzeichen; fehlt, solange noch nichts verglichen wurde */
+  gemeldet?: Record<string, number>;
 }
 interface Ablage {
   konto: Konto | null;
@@ -26,13 +41,17 @@ interface Ablage {
   vergeben: Tage;
 }
 
+/** bis 29.12.2026 waren die Werte eines Tages eine Liste in der Reihenfolge von SPALTEN */
+const alsTage = (t: Record<string, TagZahlen | number[]>): Tage =>
+  Object.fromEntries(Object.entries(t).map(([tag, w]) => [tag, Array.isArray(w) ? Object.fromEntries(SPALTEN.map((s, i) => [s, w[i] ?? 0])) : w]));
+
 const LS = "leitwerk.konto.v1";
 const hoerer = new Set<() => void>();
 
 export function ablage(): Ablage {
   try {
     const a = JSON.parse(localStorage.getItem(LS) ?? "{}") as Partial<Ablage>;
-    return { konto: a.konto ?? null, vergebeneTickets: a.vergebeneTickets ?? [], vergeben: a.vergeben ?? {} };
+    return { konto: a.konto ? { ...a.konto, tage: alsTage(a.konto.tage) } : null, vergebeneTickets: a.vergebeneTickets ?? [], vergeben: alsTage(a.vergeben ?? {}) };
   } catch {
     return { konto: null, vergebeneTickets: [], vergeben: {} };
   }

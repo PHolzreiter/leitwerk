@@ -8,7 +8,7 @@
  * - ändert sich der Stand (in Arbeit, eingebaut in Version …), kommt ein kleiner Hinweis
  */
 import { toast } from "../ui/dom";
-import { kontoVerbunden } from "./kontoSpeicher";
+import { ablage, kontoVerbunden } from "./kontoSpeicher";
 
 export const TICKET_URL = "https://tickets.leitwerk.workers.dev";
 
@@ -210,6 +210,13 @@ export function meineTickets(): MeinTicket[] {
   return meineSpeicher ?? lesen<MeinTicket[]>(LS_MEINE, []);
 }
 
+/** Zum Anzeigen: mit Konto nur, was dazugehört (nicht die Tickets eines früheren Kontos auf diesem Rechner) */
+export function eigeneTickets(): MeinTicket[] {
+  const { konto, vergebeneTickets } = ablage();
+  const nummern = konto?.profil?.nummern;
+  return nummern ? meineTickets().filter((t) => !t.nr || nummern.includes(t.nr) || !vergebeneTickets.includes(t.nr)) : meineTickets();
+}
+
 function meineSetzen(liste: MeinTicket[]): void {
   if (schreiben(LS_MEINE, liste)) meineSpeicher = null;
   else {
@@ -227,7 +234,7 @@ export function onTickets(f: () => void): () => void {
 
 /** Anzahl Tickets mit neuem Stand */
 export function ungelesen(): number {
-  return kontoVerbunden() ? meineTickets().filter((t) => t.neu).length : 0;
+  return kontoVerbunden() ? eigeneTickets().filter((t) => t.neu).length : 0;
 }
 
 export function alleGelesen(): void {

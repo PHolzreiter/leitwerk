@@ -4051,3 +4051,17 @@ input.ausr-zahl { width: 64px !important; min-width: 0; }
 .gs-zuteilen .gs-zt-zeile { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 4px; cursor: pointer; }
 .gs-zuteilen .gs-zt-zeile:hover { background: rgba(127, 127, 127, 0.12); }
 .gs-zuteilen .gs-zt-zeile input:disabled + b { opacity: 0.5; }
+
+/* Mein Konto: immer dunkel, wie auf leitwerk.org (Farben in modern.css) */
+.dk-dlg { width: min(700px, 100%); }
+.dk-schalter { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); cursor: pointer; }
+.dk-schalter[hidden] { display: none; }
+.dk-schalter small { grid-column: 2; font-size: 13px; color: var(--text-dim); }
+.dk-knopf { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 38px; height: 38px; border-radius: 19px; color: #f5f7fa; background: #2a3242; font-size: 14px; font-weight: 500; cursor: pointer; flex: none; }
+.dk-knopf:has(span) { padding: 0 15px 0 12px; }
+.dk-knopf:hover { box-shadow: 0 0 0 2px #3b8bff; }
+.dk-knopf:focus-visible { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+.dk-knopf img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
+.dk-knopf b { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #2f7cf6; font-weight: 600; font-size: 16px; }
+.dk-schwebe { position: fixed; z-index: 7000; width: 320px; padding: 16px; box-sizing: border-box; background: #131a27; border: 1px solid #35425a; border-radius: 14px; box-shadow: 0 16px 44px rgba(0, 0, 0, 0.55); pointer-events: none; }
+[data-dienst] { cursor: pointer; }

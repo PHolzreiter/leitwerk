@@ -35,6 +35,8 @@ export interface Persoenlich {
   /** Discord: „Spielt LeitWerk“ anzeigen (Standard an) bzw. mit Details (Rolle, Funkgruppe, Einsätze) */
   discord?: boolean;
   discordDetails?: boolean;
+  /** Ton, wenn ein Abzeichen oder ein Erfolg dazukommt (Standard an) */
+  erfolgTon?: boolean;
   /** Anonyme Spielstatistik an LeitWerk senden (Standard an, 1.0.2-beta) */
   statistikSenden?: boolean;
   /** Hinweis auf die anonyme Statistik schon gezeigt */

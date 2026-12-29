@@ -397,6 +397,7 @@
  * – die Farben der Inhalte werden innerhalb der Fenster umgestellt.
  * ================================================================ */
 :root[data-theme="dunkel"] :is(.gross.es, .dlg),
+:root .dlg.dk-dlg,
 :root:not([data-theme]) :is(.gross.es, .dlg) {
   --panel: #0f1a2e;
   --panel-2: rgba(255, 255, 255, 0.045);
@@ -421,7 +422,7 @@
   --n-pfeil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239db0c9' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
-:root[data-theme="hell"] :is(.gross.es, .dlg) {
+:root[data-theme="hell"] :is(.gross.es, .dlg:not(.dk-dlg)) {
   --panel: #ffffff;
   --panel-2: rgba(20, 45, 90, 0.04);
   --panel-3: rgba(20, 45, 90, 0.07);

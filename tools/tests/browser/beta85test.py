@@ -41,7 +41,7 @@ try:
         r = A.evaluate("""async () => { const L = window.__lw, s = L.sim, T = L.statistik.test; T.zuruecksetzen();
             const e = await s.generiereFall('kind_platzwunde'); const frei = Object.values(s.state.fahrzeuge).filter(f => f.status === 'freiWache' && /RTW|KTW/.test(f.rmTyp || f.typ || f.kategorie || ''));
             const r1 = await s.call('alarmiere', e.id, [frei[0].id]); const r2 = frei[1] ? await s.call('alarmiere', e.id, [frei[1].id]) : null;
-            const nachAlarm = JSON.parse(JSON.stringify(T.daten().tage));
+            const nachAlarm = L.statistik.werte().heute.nf; e.zustand = 'abgeschlossen'; T.fertigZaehlen(s); T.fertigZaehlen(s);
             s.state.kt = s.state.kt || [];
             s.state.kt.push({ id: 'test-kt-1', eingang: s.state.zeit, d: {}, wahr: { d: {} } }, { id: 'test-sek-1', eingang: s.state.zeit, d: { sek: true }, wahr: { d: { sek: true } } });
             s.nachBefehl('ktVormerken', ['test-kt-1'], null); s.nachBefehl('ktVormerken', ['test-kt-1'], null); s.nachBefehl('ktVormerken', ['test-sek-1'], null);
@@ -49,6 +49,7 @@ try:
             s.state.kt = s.state.kt.filter(k => !k.id.startsWith('test-'));
             const w = L.statistik.werte(); return { nachAlarm, heute: w.heute, gesamt: w.gesamt, r1: String(r1 ?? '') }; }""")
         h = r["heute"]
+        check(r["nachAlarm"] == 0, f"Notfall zählt noch nicht beim Alarm, erst beim Abschluss ({r['nachAlarm']})")
         check(h["nf"] == 1, f"Notfall einmal gezählt, auch mit zweitem Fahrzeug ({h['nf']})")
         check(h["kt"] == 1 and h["sek"] == 1, f"KT und SEK getrennt, jeder Auftrag einmal (KT {h['kt']}, SEK {h['sek']})")
         check(h["anrufe"] == 1, f"angenommener Anruf gezählt ({h['anrufe']})")

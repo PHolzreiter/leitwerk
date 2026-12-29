@@ -84,8 +84,13 @@ import { anordnungLaden, arbeitsplatzStarten, panelOeffnen, panelZeigen, VORLAGE
 import { IST_HAUPT } from "./ui/ws/bus";
 import { hauptmenueOffen, hauptmenueSchliessen, hauptmenueZeigen } from "./ui/hauptmenue";
 import { mithelfenOeffnen } from "./ui/mithelfen";
+import { dienstAktualisieren, dienstTeilenStarten } from "./net/dienstTeilen";
+import { kontoProfil } from "./net/kontoWerte";
+import { dienstKarteStarten } from "./ui/dienstKarte";
+import { erfolgMelden, erfolgePruefen } from "./ui/erfolgMeldung";
+import { kontoDialog, kontoStil } from "./ui/kontoDialog";
 import { ticketDienstStarten, _test as ticketTest } from "./net/tickets";
-import { abgleichen as kontoAbgleichen, kontoDienstStarten, offeneTage, pruefsummeUndCode } from "./net/konto";
+import { abgleichen as kontoAbgleichen, kontoDienstStarten, offeneTage, onAbgleich, pruefsummeUndCode } from "./net/konto";
 import { ablageAbgleichen } from "./ui/ablageStart";
 import { teileBereinigen } from "./ui/codesaetze";
 import * as ablage from "./net/ablage";
@@ -120,7 +125,7 @@ protokollBeobachterStarten();
 void joystickStarten();
 
 // Für automatische Tests im Browser (…/?debug): Zugriff auf Simulation und Daten
-if (location.search.includes("debug")) Object.assign(window, { __lw: { sim, store, mp, konto: { abgleichen: kontoAbgleichen, offeneTage, pruefsummeUndCode, tickets: ticketTest, mithelfen: mithelfenOeffnen }, statistik: { werte: statistikWerte, test: statistikTest, vorschau: statistikVorschau, zaehleTakt, summe: statistikSumme }, akte: { inAlltag, patientBlatt, buchVorschlag }, endegrund: { einsatzAusgang, ENDEGRUND_TEXT, AUSGANG_TEXT }, discord: { aktivitaet: discordAktivitaet, lage: discordLage, link: beitrittPerLink }, sprachTest, testStimme, sprechfunk: { statistik: funkStatistik, start: sprechStart, stopp: sprechStopp }, codesystemLaden: (s: Schema & { kt?: { codes?: unknown[]; abfrage?: unknown[] } }) => {
+if (location.search.includes("debug")) Object.assign(window, { __lw: { sim, store, mp, konto: { profil: kontoProfil, dialog: kontoDialog, melden: erfolgMelden, abgleichen: kontoAbgleichen, offeneTage, pruefsummeUndCode, tickets: ticketTest, mithelfen: mithelfenOeffnen }, statistik: { werte: statistikWerte, test: statistikTest, vorschau: statistikVorschau, zaehleTakt, summe: statistikSumme }, akte: { inAlltag, patientBlatt, buchVorschlag }, endegrund: { einsatzAusgang, ENDEGRUND_TEXT, AUSGANG_TEXT }, discord: { aktivitaet: discordAktivitaet, lage: discordLage, link: beitrittPerLink }, sprachTest, testStimme, sprechfunk: { statistik: funkStatistik, start: sprechStart, stopp: sprechStopp }, codesystemLaden: (s: Schema & { kt?: { codes?: unknown[]; abfrage?: unknown[] } }) => {
         // Test: ein Satz mit KT-Teil wird wie zwei getrennte Sätze geladen (RD + KT/SEK)
         const { kt, ...rd } = structuredClone(s);
         store.setKtSatz(kt?.codes?.length ? { name: "Test", ...kt } : null);
@@ -215,6 +220,10 @@ async function init(): Promise<void> {
     sim.ich = mp.ich;
     updateDienstStarten();
     ticketDienstStarten();
+    kontoStil();
+    dienstKarteStarten();
+    dienstTeilenStarten();
+    onAbgleich(() => erfolgePruefen(true));
     kontoDienstStarten();
     teileBereinigen();
     void ablageAbgleichen();
@@ -243,7 +252,12 @@ async function init(): Promise<void> {
         inDerLuft: !!flugsim.daten && !flugsim.daten.am_boden,
         modus: sim.mode,
         simulator: flugsim.quelle === "msfs" || flugsim.quelle === "xplane" ? flugsim.quelle : null,
+        spieler: mp.status.rolle === "aus" ? 1 : mp.spieler.filter((x) => x.online).length,
       }),
+      gezaehlt: () => {
+        erfolgePruefen();
+        dienstAktualisieren();
+      },
       senden: () => pers().statistikSenden !== false,
       version: appVersion,
     });
