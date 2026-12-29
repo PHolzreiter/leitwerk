@@ -528,7 +528,7 @@ export class SeitenBasis {
         ]},
         { id: 'discord', sub: true, parent: 'bedienung', label: 'Discord', info: 'Konto, „Spielt LeitWerk“', kw: 'discord konto anmelden verbinden login server aktivität rich presence status freunde spielt', rows: [
           T('In Discord zeigen, dass ich LeitWerk spiele', 'discord', true, 'Discord muss auf diesem Rechner laufen'),
-          T('Details zeigen', 'discordDetails', true, 'Rolle, Funkgruppe, offene Einsätze und Spieltyp – nie Adressen oder Namen'),
+          T('Details zeigen', 'discordDetails', true, 'Dienstgrad, Rolle, Funkgruppe, offene Einsätze und Spieltyp – nie Adressen oder Namen'),
         ]},
         { id: 'anordnungen', sub: true, parent: 'bedienung', label: 'Gespeicherte Anordnungen', info: 'Fenster-Layouts', kw: 'anordnung layout fenster monitor', rows: [
           IT('Zwei Monitore', '7 Fenster · links Karte, rechts Abfrage', '', '', { btns: [{ l: 'Übernehmen', ok: 'Gilt beim nächsten Spielstart' }, 'Als Datei …', { l: 'Löschen', cfm: '„Zwei Monitore“ löschen?', ok: 'Gelöscht' }] }),

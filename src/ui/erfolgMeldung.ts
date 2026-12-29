@@ -1,12 +1,13 @@
 /**
- * Meldung, wenn ein Abzeichen oder Erfolg eine neue Stufe erreicht (Paul 29.12.2026).
- * Bronze, Silber und Gold erscheinen unten rechts, EPISCH über den ganzen Bildschirm. Jede Stufe hat eigene Animation und eigenen Ton.
+ * Meldung, wenn ein Abzeichen oder Erfolg eine neue Stufe erreicht oder ein neuer Dienstgrad da ist (Paul 29.12.2026).
+ * Bronze, Silber und Gold erscheinen unten rechts, EPISCH über den ganzen Bildschirm, der Dienstgrad als Karte im Eck. Jede Stufe hat eigene Animation und eigenen Ton.
  * Nur im Hauptfenster von LeitWerk (nie im Flugsimulator oder auf der Handy-Seite) und nie während eines Anrufs oder Funkspruchs.
  * Klicks gehen durch. „Animationen“ aus oder „Bewegung reduzieren“: Die Meldung blendet nur ein.
  */
 import "./erfolgMeldung.css";
-import { ERFOLGE, FARBEN, STUFEN, abzeichenBild, leistung } from "../konto/dienstgrade.js";
+import { ERFOLGE, FARBEN, STUFEN, abzeichenBild, leistung, neueKarte, type Grad } from "../konto/dienstgrade.js";
 import { neueStufen, type NeueStufe } from "../net/kontoWerte";
+import { sofortAbgleichen } from "../net/konto";
 import { mp } from "../net/mehrspieler";
 import { sim } from "../sim/engine";
 import { el, esc, toast } from "./dom";
@@ -22,7 +23,9 @@ const ohneAnimation = () => document.documentElement.classList.contains("ohne-an
 
 // ------------------------------------------------------------------ Warteschlange
 
-const warten: NeueStufe[] = [];
+type Neu = NeueStufe | { grad: Grad };
+const GRAD_DAUER = 7500;
+const warten: Neu[] = [];
 let zeigt = false;
 let uhr = 0;
 
@@ -38,23 +41,29 @@ function weiter(): void {
   }
   zeigt = true;
   const n = warten.shift()!;
-  zeigen(n);
-  window.setTimeout(() => {
-    zeigt = false;
-    uhr = window.setTimeout(weiter, 400);
-  }, DAUER[n.stufe]);
+  if ("grad" in n) gradZeigen(n.grad);
+  else zeigen(n);
+  window.setTimeout(
+    () => {
+      zeigt = false;
+      uhr = window.setTimeout(weiter, 400);
+    },
+    "grad" in n ? GRAD_DAUER : DAUER[n.stufe],
+  );
 }
 
-export function erfolgMelden(l: NeueStufe[]): void {
+export function erfolgMelden(l: Neu[]): void {
   warten.push(...l);
   weiter();
 }
 
 /** Nach jedem Zählen und nach jedem Abgleich: ist etwas dazugekommen? */
 export function erfolgePruefen(vonWebsite = false): void {
-  const { neu, erste } = neueStufen(vonWebsite);
+  const { neu, grad, erste } = neueStufen(vonWebsite);
   if (erste) toast(erste === 1 ? "Du hast schon ein Abzeichen. Du findest es unter „Mein Konto“." : `Du hast schon ${erste} Abzeichen und Erfolge. Du findest sie unter „Mein Konto“.`);
-  erfolgMelden(neu);
+  if (!neu.length && grad === null) return;
+  erfolgMelden(grad === null ? neu : [{ grad }, ...neu]);
+  if (!vonWebsite) sofortAbgleichen();
 }
 
 // ------------------------------------------------------------------ Funken
@@ -66,6 +75,7 @@ class Buehne {
   private p: Funke[] = [];
   private w: { x: number; y: number; r: number; f: string; v: number; l: number; d: number }[] = [];
   private strahl = 0;
+  private mitte = [0, 0];
   private dreh = 0;
   private lauf = 0;
   private letzt = 0;
@@ -103,7 +113,8 @@ class Buehne {
     this.w.push({ x, y, r: 20, f, v, l: 1, d });
     this.los();
   }
-  strahlen(s: number): void {
+  strahlen(x: number, y: number, s: number): void {
+    this.mitte = [x, y];
     this.strahl = s;
     this.los();
   }
@@ -115,7 +126,7 @@ class Buehne {
     if (this.strahl > 0) {
       const r = Math.hypot(this.b, this.h);
       c.save();
-      c.translate(this.b / 2, this.h / 2);
+      c.translate(this.mitte[0], this.mitte[1]);
       c.rotate((this.dreh += d * 0.3));
       c.globalAlpha = Math.min(1, this.strahl) * 0.13;
       for (let k = 0; k < 16; k++) {
@@ -238,37 +249,61 @@ function klang(s: number): (c: BaseAudioContext, ziel: AudioNode) => void {
 
 // ------------------------------------------------------------------ Anzeige
 
+/** Meldung einhängen und nach ms wieder entfernen. spaeter = null: ohne Animation, dann blendet sie nur ein */
+function einhaengen(root: HTMLElement, ms: number, ton: number): ((fn: () => void, ms: number) => void) | null {
+  document.body.append(root);
+  if (pers().erfolgTon !== false) klangSpielen(klang(ton), 4.6);
+  const uhren: number[] = [];
+  window.setTimeout(() => {
+    uhren.forEach((u) => window.clearTimeout(u));
+    root.remove();
+  }, ms);
+  root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, delay: ms - 470, fill: "forwards" });
+  if (!ohneAnimation()) return (fn, nach) => uhren.push(window.setTimeout(fn, nach));
+  root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
+  return null;
+}
+const animieren = (e: Element, k: Keyframe[], o: KeyframeAnimationOptions) => e.animate(k, { fill: "backwards", easing: "cubic-bezier(.2,.9,.3,1)", ...o });
+/** Leinwand für Funken und die Mitte des Bildes darauf */
+function buehneZu(root: HTMLElement, bild: Element): { b: Buehne; x: number; y: number; flaeche: DOMRect } {
+  const cv = root.querySelector("canvas")!;
+  const r = bild.getBoundingClientRect();
+  const flaeche = cv.getBoundingClientRect();
+  return { b: new Buehne(cv), x: r.left - flaeche.left + r.width / 2, y: r.top - flaeche.top + r.height / 2, flaeche };
+}
+
+/** Neuer Dienstgrad: Karte schiebt sich ins Eck, die Schulterklappe schlägt auf */
+function gradZeigen(g: Grad): void {
+  const edel = typeof g === "string" || g > 3;
+  const f = FARBEN[typeof g === "string" || g > 4 ? 3 : 2];
+  const root = el("div", { class: "em em-grad", role: "status" });
+  root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="em-karte">${neueKarte(g)}</div>`;
+  const spaeter = einhaengen(root, GRAD_DAUER, edel ? 3 : 2);
+  if (!spaeter) return;
+  const klappe = root.querySelector(".dg-wackel")!;
+  const { b, x, y } = buehneZu(root, klappe);
+  animieren(root.querySelector(".em-karte")!, [{ opacity: 0, transform: "translateX(140px)" }, { opacity: 1, transform: "none" }], { duration: 520 });
+  animieren(klappe, [{ opacity: 0, transform: "scale(1.9) rotate(-24deg)" }, { opacity: 1, transform: "scale(.93) rotate(-8deg)", offset: 0.75 }, { transform: "rotate(-8.5deg)" }], { duration: 460, delay: 380, easing: "ease-in" });
+  root.querySelectorAll("text").forEach((t, k) => animieren(t, [{ opacity: 0, transform: "translateX(-16px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: 560 + k * 110 }));
+  spaeter(() => (b.welle(x, y, f, 260, 3), b.funken(edel ? 60 : 26, x, y, edel ? 280 : 190, [f, "#fff"])), 730);
+  if (edel) spaeter(() => b.funken(26, x, y, 200, [f, "#fff"]), 1150);
+}
+
 function zeigen({ a, stufe: s, wert }: NeueStufe): void {
   const episch = s === 4;
   const [f, hell] = [FARBEN[s], HELL[s]];
   const art = !ERFOLGE.includes(a) ? (s === 1 ? "Neues Abzeichen" : "Neue Stufe") : s === 1 || a.ziele.length === 1 ? "Erfolg entdeckt" : "Neue Stufe";
   const text = leistung(a, a.ziele.length === 1 ? wert : Math.max(a.ziele[s - 1], Math.floor(wert)));
   const root = el("div", { class: `em em-s${s}`, role: "status" });
-  root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="em-karte"><div class="em-bg"></div><div class="em-bild">${abzeichenBild(a, s, episch ? 168 : 72)}</div><div class="em-text"><small>${art}</small><b>${esc(a.name)} <span>${STUFEN[s]}</span></b><p>${esc(text)}</p></div></div>`;
+  root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="em-karte"><div class="em-bg"></div><div class="em-bild">${abzeichenBild(a, s, episch ? 180 : 84)}</div><div class="em-text"><small>${art}</small><b>${esc(a.name)} <span>${STUFEN[s]}</span></b><p>${esc(text)}</p></div></div>`;
   root.style.setProperty("--em-f", f);
-  document.body.append(root);
-  if (pers().erfolgTon !== false) klangSpielen(klang(s), 4.6);
+  const spaeter = einhaengen(root, DAUER[s], s);
+  if (!spaeter) return;
 
-  const uhren: number[] = [];
-  window.setTimeout(() => {
-    uhren.forEach((u) => window.clearTimeout(u));
-    root.remove();
-  }, DAUER[s]);
-  root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, delay: DAUER[s] - 470, fill: "forwards" });
-  if (ohneAnimation()) {
-    root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
-    return;
-  }
-
-  const spaeter = (fn: () => void, ms: number) => uhren.push(window.setTimeout(fn, ms));
   const q = <T extends Element>(x: string) => root.querySelector<T>(x)!;
   const [bg, bild, tx] = [q(".em-bg"), q(".em-bild"), q(".em-text")];
-  const cv = q<HTMLCanvasElement>("canvas");
-  const b = new Buehne(cv);
-  const r = bild.getBoundingClientRect();
-  const c = cv.getBoundingClientRect();
-  const [x, y] = [r.left - c.left + r.width / 2, r.top - c.top + r.height / 2];
-  const an = (e: Element, k: Keyframe[], o: KeyframeAnimationOptions) => e.animate(k, { fill: "backwards", easing: "cubic-bezier(.2,.9,.3,1)", ...o });
+  const { b, x, y, flaeche: c } = buehneZu(root, bild);
+  const an = animieren;
   const text1 = (d: number) => [...tx.children].forEach((e, k) => an(e, [{ opacity: 0, transform: episch ? "translateY(18px)" : "translateX(-14px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: d + k * 110 }));
 
   if (s === 1) {
@@ -294,7 +329,7 @@ function zeigen({ a, stufe: s, wert }: NeueStufe): void {
     text1(1700);
     for (let k = 0; k < 44; k++) spaeter(() => b.sog(x, y, weit * 0.42, k % 2 ? f : hell), k * 20);
     spaeter(() => {
-      b.strahlen(2.6);
+      b.strahlen(x, y, 2.6);
       b.welle(x, y, "#fff", 1100, 8);
       b.welle(x, y, f, 760, 5);
       b.funken(190, x, y, 720, [f, hell, "#fff"]);

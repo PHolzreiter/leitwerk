@@ -37,6 +37,12 @@ try:
         a = bau({**L, "details": False})
         check(a["details"] == "Im Spiel" and a["state"] is None and a["runde"] is None, "ohne Details: nur „Im Spiel“")
 
+        # Mit Dienstgrad (Beta 96): oben der Dienstgrad, darunter was man tut, Schulterklappe am Logo
+        for lage, soll in (({}, ("Dienstdirektor · 80 Tage dabei", "Disponent · 3 offene Einsätze", "grad-leitung")), ({"dienst": {"g": 0, "tage": 1}, "offen": 1}, ("Anwärter · 1 Tag dabei", "Disponent · 1 offener Einsatz", "grad-0")),
+                           ({"pilot": True, "rufname": "Heli Nord 2", "pilotStatus": "Anflug zum Einsatzort"}, ("Dienstdirektor · 80 Tage dabei", "Pilot · Anflug zum Einsatzort", "grad-leitung")), ({"ort": "menue"}, ("Dienstdirektor · 80 Tage dabei", "Im Hauptmenü", "grad-leitung")),
+                           ({"ort": "lobby", "mehrspieler": True, "spieler": 2}, ("Dienstdirektor · 80 Tage dabei", "In der Lobby", "grad-leitung")), ({"pause": True}, ("Dienstdirektor · 80 Tage dabei", "Disponent · Pausiert", "grad-leitung")), ({"details": False}, ("Im Spiel", None, None))):
+            a = bau({**L, "dienst": {"g": "leitung", "tage": 80}, **lage}); check((a["details"], a["state"], a["klein"]) == soll, f"Dienstgrad: {a['details']} / {a['state']} ({a['klein']})")
+
         # 2) Zustand aus dem laufenden Spiel: keine Einsatzinhalte
         r = A.evaluate("""async () => { const L = window.__lw, s = L.sim; s.settings.generatorAktiv = false; const h = L.hauptmenue; if (h.offen()) h.schliessen(); await new Promise(r => setTimeout(r, 400));
             const e = await s.generiereFall(); s.anrufAnnehmen(e.id); s.aktualisiere(e.id, { adresse: { lat: e.wahr.lat, lon: e.wahr.lon, label: e.wahr.adresse } });

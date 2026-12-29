@@ -2,7 +2,7 @@
  * Werte für „Mein Konto“: was die Website zum Konto weiß, dazu alles, was hier seither gezählt und noch nicht übertragen wurde.
  * So stimmen Dienstgrad und Abzeichen auch ohne Internet.
  */
-import { ALLE, stufe, type Abzeichen, type Profil } from "../konto/dienstgrade.js";
+import { ALLE, gradNeu, gradStand, stufe, type Abzeichen, type Grad, type Profil } from "../konto/dienstgrade.js";
 import { tageGespeichert } from "../ui/statistik";
 import { ablage, kontoErgaenzen } from "./kontoSpeicher";
 import { meineTickets } from "./tickets";
@@ -48,20 +48,24 @@ export interface NeueStufe {
 }
 
 /**
- * Welche Stufen sind seit dem letzten Mal dazugekommen? Merkt sie sich gleich, jede wird nur einmal gemeldet.
- * vonWebsite: nach einem Abgleich. Dann melden sich nur Nachrichten und Tickets, denn der Rest kam von einem anderen Rechner
- * und wurde dort schon gefeiert. Beim ersten Abgleich nach dem Verbinden wird nur gezählt (erste = Zahl der Abzeichen).
+ * Welche Stufen sind seit dem letzten Mal dazugekommen? Merkt sie sich gleich, jede wird nur einmal gemeldet. Ebenso ein neuer Dienstgrad.
+ * vonWebsite: nach einem Abgleich. Dann melden sich von den Abzeichen nur Nachrichten und Tickets, denn der Rest kam von einem anderen
+ * Rechner und wurde dort schon gefeiert. Beim ersten Abgleich nach dem Verbinden wird nur gezählt (erste = Zahl der Abzeichen).
  */
-export function neueStufen(vonWebsite: boolean): { neu: NeueStufe[]; erste: number | null } {
+export function neueStufen(vonWebsite: boolean): { neu: NeueStufe[]; grad: Grad | null; erste: number | null } {
+  const nichts = { neu: [], grad: null, erste: null };
   const k = ablage().konto;
   const p = kontoProfil();
-  if (!k || !p || (!k.gemeldet && !vonWebsite)) return { neu: [], erste: null };
+  if (!k || !p || (!k.gemeldet && !vonWebsite)) return nichts;
   const jetzt = Object.fromEntries(ALLE.map((a) => [a.id, stufe(a, p.werte)]).filter(([, s]) => s)) as Record<string, number>;
   const vorher = k.gemeldet;
-  if (vorher && ALLE.every((a) => (jetzt[a.id] ?? 0) === (vorher[a.id] ?? 0))) return { neu: [], erste: null };
-  if (!kontoErgaenzen(k.schluessel, (x) => ({ ...x, gemeldet: jetzt }))) return { neu: [], erste: null };
-  if (!vorher) return { neu: [], erste: Object.keys(jetzt).length };
+  const g = gradStand(p);
+  const alt = k.gradGemeldet ?? g;
+  const gradGemeldet = { rang: Math.max(alt.rang, g.rang), verliehen: Math.max(alt.verliehen, g.verliehen) };
+  const gradGleich = !!k.gradGemeldet && gradGemeldet.rang === alt.rang && gradGemeldet.verliehen === alt.verliehen;
+  if (vorher && gradGleich && ALLE.every((a) => (jetzt[a.id] ?? 0) === (vorher[a.id] ?? 0))) return nichts;
+  if (!kontoErgaenzen(k.schluessel, (x) => ({ ...x, gemeldet: jetzt, gradGemeldet }))) return nichts;
+  if (!vorher) return { ...nichts, erste: Object.keys(jetzt).length };
   const neu = ALLE.filter((a) => (jetzt[a.id] ?? 0) > (vorher[a.id] ?? 0) && (!vonWebsite || ["funk", "mithelfer"].includes(a.id)));
-  return { neu: neu.map((a) => ({ a, stufe: jetzt[a.id], wert: a.wert(p.werte) })), erste: null };
+  return { neu: neu.map((a) => ({ a, stufe: jetzt[a.id], wert: a.wert(p.werte) })), grad: gradNeu(alt, g), erste: null };
 }
-

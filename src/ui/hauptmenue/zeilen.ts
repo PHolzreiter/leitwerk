@@ -1146,7 +1146,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       b.B("Discord-Server", [knopf("Beitreten", () => seiteZeigen(SEITE_DISCORD))], "Fragen stellen, Mitspieler finden und Neuigkeiten lesen"),
       b.H("Anzeige in Discord"),
       b.T("In Discord zeigen, dass ich LeitWerk spiele", "discord", true, "Freunde sehen „Spielt LeitWerk“ in deinem Profil und in der Mitgliederliste"),
-      b.T("Details zeigen", "discordDetails", true, "Rolle, Funkgruppe, offene Einsätze und Spieltyp – nie Adressen, Namen oder Codes"),
+      b.T("Details zeigen", "discordDetails", true, "Dienstgrad, Rolle, Funkgruppe, offene Einsätze und Spieltyp – nie Adressen, Namen oder Codes"),
     ];
     if (!an) zeilen.push(b.I("Verbindung", "aus", "Eingeschaltet erscheint es nach wenigen Sekunden", GRAU));
     else if (ok === undefined) zeilen.push(b.I("Verbindung", PRUEFT, "", GRAU));

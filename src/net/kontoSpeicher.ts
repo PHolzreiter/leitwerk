@@ -34,6 +34,8 @@ export interface Konto {
   profil?: ServerProfil | null;
   /** schon gemeldete Stufen je Abzeichen; fehlt, solange noch nichts verglichen wurde */
   gemeldet?: Record<string, number>;
+  /** höchster schon gemeldeter Dienstgrad */
+  gradGemeldet?: { rang: number; verliehen: number };
 }
 interface Ablage {
   konto: Konto | null;

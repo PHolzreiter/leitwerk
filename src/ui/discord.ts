@@ -1,7 +1,8 @@
 /**
  * Discord-Aktivität (Beta 74, Paul 22./23.11.2026): In Discord steht „Spielt LeitWerk“ – im Hauptmenü, in der Lobby
  * und im Spiel, mit ein paar Infos (Rolle, Funkgruppe, offene Einsätze, Spieltyp). Nie Einsatzinhalte (Adressen,
- * Namen, Codes): das Profil sehen alle Freunde und Server.
+ * Namen, Codes): das Profil sehen alle Freunde und Server. Mit verbundenem Konto und „Dienstgrad anderen zeigen“ steht
+ * oben der Dienstgrad mit den Tagen, darunter was man gerade tut, und die Schulterklappe klein am Logo (Paul 29.12.2026).
  *
  * Nur das Hauptfenster des Programms meldet. Alle 5 s wird der Zustand gebaut; geschickt wird nur bei einer Änderung
  * und höchstens alle 15 s (Discord begrenzt die Häufigkeit). Die Verbindung hält das Programm selbst (discord.rs).
@@ -18,6 +19,9 @@ import { hauptmenueBeitreten, hauptmenueOffen } from "./hauptmenue";
 import { toast } from "./dom";
 import { listen } from "@tauri-apps/api/event";
 import { eigenerName, pilotStatus } from "./funkGeraet";
+import { grad, gradName, tageSeit, type Grad } from "../konto/dienstgrade.js";
+import { konto } from "../net/kontoSpeicher";
+import { kontoProfil } from "../net/kontoWerte";
 
 export interface DiscordAktivitaet {
   details: string | null;
@@ -66,10 +70,27 @@ export interface DiscordLage {
   /** Raumcode und ob der Host „Auch über Discord“ erlaubt */
   code: string;
   beitrittDiscord: boolean;
+  /** eigener Dienstgrad; fehlt ohne Konto oder wenn man ihn nicht zeigt */
+  dienst?: { g: Grad; tage: number } | null;
+}
+
+/** Bilder „grad-0“ bis „grad-7“, „grad-supervisor“ und „grad-leitung“ liegen im Discord Developer Portal unter Art Assets */
+function mitDienstgrad(a: DiscordAktivitaet, { g, tage }: { g: Grad; tage: number }, was: string): DiscordAktivitaet {
+  return { ...a, details: `${gradName(g)} · ${tage.toLocaleString("de-AT")} Tag${tage === 1 ? "" : "e"} dabei`, state: was, klein: `grad-${g}`, klein_text: gradName(g) };
 }
 
 /** Aktivität aus dem Zustand bauen – nur allgemeine Infos, keine Einsatzinhalte */
 export function aktivitaetBauen(l: DiscordLage): DiscordAktivitaet {
+  const a = ohneDienstgrad(l);
+  if (!l.dienst || !l.details) return a;
+  if (l.ort !== "spiel") return mitDienstgrad(a, l.dienst, l.ort === "menue" ? "Im Hauptmenü" : "In der Lobby");
+  const tut = l.pause ? "Pausiert" : l.pilot ? l.pilotStatus : l.telefoniert ? `Telefoniert · ${einsatzZahl(l.offen)}` : einsatzZahl(l.offen);
+  return mitDienstgrad(a, l.dienst, [l.pilot ? "Pilot" : "Disponent", tut].filter(Boolean).join(" · "));
+}
+
+const einsatzZahl = (n: number): string => (n === 0 ? "Keine offenen Einsätze" : n === 1 ? "1 offener Einsatz" : `${n} offene Einsätze`);
+
+function ohneDienstgrad(l: DiscordLage): DiscordAktivitaet {
   const runde: [number, number] | null = l.mehrspieler && l.spieler > 0 ? [Math.min(l.spieler, MAX_SPIELER), MAX_SPIELER] : null;
   // „Mitspielen“ nur, wenn der Host es erlaubt und noch Plätze frei sind (Beta 76)
   const knoepfe = l.mehrspieler && l.beitrittDiscord && /^\d{6}$/.test(l.code) && l.spieler < MAX_SPIELER ? [{ text: "Mitspielen", link: BEITRETEN_SEITE + l.code }] : [];
@@ -86,7 +107,7 @@ export function aktivitaetBauen(l: DiscordLage): DiscordAktivitaet {
       klein_text: "Pilot",
       runde,
     };
-  const einsaetze = l.offen === 0 ? "Keine offenen Einsätze" : l.offen === 1 ? "1 offener Einsatz" : `${l.offen} offene Einsätze`;
+  const einsaetze = einsatzZahl(l.offen);
   return {
     ...basis,
     details: `Disponent · ${l.gruppe}`,
@@ -95,6 +116,13 @@ export function aktivitaetBauen(l: DiscordLage): DiscordAktivitaet {
     klein_text: "Disponent",
     runde,
   };
+}
+
+/** Eigener Dienstgrad, solange ihn andere sehen dürfen. Erst wenn die Website das Profil geschickt hat, ist er sicher richtig */
+function dienstJetzt(): DiscordLage["dienst"] {
+  if (!konto()?.profil?.zeigen) return null;
+  const p = kontoProfil();
+  return p && { g: grad(p), tage: tageSeit(p.seit) };
 }
 
 let spielStart: number | null = null;
@@ -131,6 +159,7 @@ export function lageJetzt(): DiscordLage {
     telefoniert: ort === "spiel" && s.einsaetze.some((e) => e.anruf?.status === "aktiv" && (!mp.aktiv || e.anruf.angenommenVon?.pid === mp.ich.pid)),
     code: mp.aktiv ? (mp.status.code ?? "") : "",
     beitrittDiscord: !!store.settings.beitrittDiscord,
+    dienst: dienstJetzt(),
   };
 }
 

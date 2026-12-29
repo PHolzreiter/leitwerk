@@ -200,9 +200,12 @@ async function einmalAbgleichen(): Promise<Ergebnis> {
 
   const alle = tageGespeichert();
   const tage = offeneTage(alle, k.tage, vergeben);
-  for (let i = 0; i < tage.length; i += JE_AUFRUF.tage) {
+  // fertig: Jetzt ist alles da, die Website darf Neues auf Discord melden. erste: gleich nach dem Verbinden, da zählt alles Bisherige als bekannt
+  const erste = !k.gemeldet;
+  for (let i = 0; i < tage.length || (!i && (erste || tickets.length)); i += JE_AUFRUF.tage) {
     const teil = tage.slice(i, i + JE_AUFRUF.tage);
-    const r = await ruf<{ tage: number; profil?: ServerProfil }>("spielwerte", s, { geraet: k.geraet, tage: teil });
+    const letzte = i + JE_AUFRUF.tage >= tage.length;
+    const r = await ruf<{ tage: number; profil?: ServerProfil }>("spielwerte", s, { geraet: k.geraet, tage: teil, ...(letzte ? { fertig: true, ...(erste ? { erste } : {}) } : {}) });
     if (!r) return "netz";
     if (r === "getrennt") return getrenntAufWebsite(s);
     const neu = profilVon(r);
@@ -232,6 +235,7 @@ let laeuft: Promise<Ergebnis> | null = null;
 export async function abgleichen(): Promise<Ergebnis> {
   // Läuft schon einer: abwarten und danach noch einmal, damit nichts Neues liegen bleibt
   while (laeuft) await laeuft;
+  versuchMerken();
   laeuft = einmalAbgleichen();
   try {
     const r = await laeuft;
@@ -257,6 +261,32 @@ export async function trennen(trotzdem = false): Promise<"getrennt" | "netz" | "
 
 // ------------------------------------------------------------------ Start (nur Hauptfenster)
 
+// Bremsen, damit die Website nie zu viele Anfragen bekommt: beim Start, bei Neuem (gebündelt, mit Mindestabstand) und sonst einmal je Stunde.
+// Nach einem Fehler gibt es keinen eigenen neuen Versuch, der nächste Abgleich holt alles nach. Der letzte Versuch gilt auch über einen Neustart.
+const BUENDELN = 20_000;
+const ABSTAND = 5 * 60_000;
+const STUNDE = 60 * 60_000;
+const LS_VERSUCH = "leitwerk.konto.versuch";
+const versuchMerken = (): void => localStorage.setItem(LS_VERSUCH, String(Date.now()));
+/** ms seit dem letzten Versuch (Uhr zurückgestellt = lange her) */
+function seitVersuch(): number {
+  const n = Date.now() - Number(localStorage.getItem(LS_VERSUCH) ?? 0);
+  return n >= 0 ? n : Infinity;
+}
+
+let geplant = 0;
+/** Es gibt etwas Neues: bald abgleichen. Mehrere Aufrufe werden zu einem */
+export function sofortAbgleichen(nach = BUENDELN): void {
+  if (geplant || !konto()) return;
+  geplant = window.setTimeout(
+    () => {
+      geplant = 0;
+      void abgleichen();
+    },
+    Math.max(nach, ABSTAND - seitVersuch()),
+  );
+}
+
 export function kontoDienstStarten(): void {
   let schluessel = konto()?.schluessel;
   let bekannt = "";
@@ -273,9 +303,10 @@ export function kontoDienstStarten(): void {
     const jetzt = nummern();
     if (jetzt === bekannt) return;
     bekannt = jetzt;
-    void abgleichen();
+    sofortAbgleichen();
   });
   bekannt = nummern();
-  window.setTimeout(() => void abgleichen(), 8000);
-  window.setInterval(() => void abgleichen(), 60 * 60_000);
+  sofortAbgleichen(8000);
+  // Lief in dieser Stunde schon einer, entfällt der stündliche
+  window.setInterval(() => seitVersuch() > STUNDE * 0.9 && void abgleichen(), STUNDE);
 }

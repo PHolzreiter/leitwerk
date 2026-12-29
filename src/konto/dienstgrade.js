@@ -1,5 +1,8 @@
-// Dienstgrade, Abzeichen und Erfolge: Regeln, Bilder und die Ansicht „Mein Konto“.
+// Dienstgrade, Abzeichen und Erfolge: Regeln und die Ansicht „Mein Konto“. Die Bilder zeichnet dienstbilder.js.
 // Diese Datei gibt es zweimal, im Spiel (src/konto/) und auf der Website (tickets-seite/). Sie muss in beiden gleich sein.
+
+import { BILD_STIL, FARBEN, abzeichen, karte, klappe } from "./dienstbilder.js";
+export { FARBEN, klappe };
 
 // ---- Regeln ----
 
@@ -8,7 +11,6 @@ export const RAENGE = [["Anwärter", 0], ["Helfer", 7], ["Oberhelfer", 30], ["Ha
 /** verliehen, hängt an einer Rolle auf dem Discord-Server */
 export const VERLIEHEN = { supervisor: "Dienstinspektor", leitung: "Dienstdirektor" };
 export const STUFEN = ["", "Bronze", "Silber", "Gold", "EPISCH"];
-export const FARBEN = ["#5b6679", "#c58a5a", "#c3ccd9", "#f0c14b", "#c9a7ff"];
 
 const summe = (...namen) => (w) => namen.reduce((s, n) => s + (w[n] || 0), 0);
 const stunden = (name) => (w) => Math.floor(((w[name] || 0) / 60) * 10) / 10;
@@ -60,6 +62,11 @@ export const rangNach = (tage) => RAENGE.filter(([, ab]) => tage >= ab).length -
 export const grad = (p) => (Object.hasOwn(VERLIEHEN, p.rolle ?? "") ? p.rolle : rangNach(tageSeit(p.seit)));
 export const gradName = (g) => VERLIEHEN[g] ?? RAENGE[g]?.[0] ?? RAENGE[0][0];
 
+/** Verglichen wird immer mit dem Höchsten bisher, damit nichts zweimal gemeldet wird. Zum Merken: { rang, verliehen } als Zahlen */
+export const gradStand = (p) => ({ rang: rangNach(tageSeit(p.seit)), verliehen: Object.keys(VERLIEHEN).indexOf(p.rolle ?? "") + 1 });
+/** Neuer Dienstgrad seit alt oder null. Mit einem verliehenen zählt der nach Tagen nicht als neu */
+export const gradNeu = (alt, jetzt) => (jetzt.verliehen > alt.verliehen ? Object.keys(VERLIEHEN)[jetzt.verliehen - 1] : !jetzt.verliehen && jetzt.rang > alt.rang ? jetzt.rang : null);
+
 /** Das sehen andere: Dienstgrad, Tage und die drei besten Abzeichen (nie die geheimen Erfolge) */
 export function kurzfassung(p) {
   const beste = ABZEICHEN.map((a) => [a.id, stufe(a, p.werte), a.wert(p.werte) / a.ziele[3]]).filter((x) => x[1]).sort((a, b) => b[1] - a[1] || b[2] - a[2]);
@@ -77,63 +84,11 @@ export const bildPruefen = (b) => (typeof b === "string" && b.length < 40000 && 
 
 // ---- Bilder ----
 
-const SILBER = "#c3ccd9", GOLD = "#f0c14b";
-const stern = (x, y, f, k = 1) => `<path transform="translate(${x} ${y}) scale(${k})" d="m0-7 2 5h5l-4 3 2 5-5-3-5 3 2-5-4-3h5z" fill="${f}"/>`;
-const kranz = (y) => `<path d="M10 ${y}c-1 8 4 13 10 14 6-1 11-6 10-14M12 ${y + 6}l-4-2M14 ${y + 11}l-4 1M28 ${y + 6}l4-2M26 ${y + 11}l4 1" fill="none" stroke="${GOLD}" stroke-width="2"/>`;
-
-/** Schulterklappe zum Dienstgrad */
-export function klappe(g, breite = 40) {
-  let innen = "", grund = "#173a78", rand = "#3b8bff";
-  if (g === "supervisor" || g === "leitung") {
-    grund = "#17181d"; rand = GOLD;
-    innen = `<circle cx="20" cy="13" r="2" fill="${GOLD}"/>` + (g === "supervisor" ? kranz(42) + stern(20, 44, GOLD)
-      : `<rect x="8" y="58" width="24" height="3" fill="${GOLD}"/>${kranz(39)}${stern(20, 40, GOLD)}${stern(20, 23, GOLD, 0.75)}${stern(11, 28, GOLD, 0.55)}${stern(29, 28, GOLD, 0.55)}`);
-  } else {
-    const f = g > 4 ? GOLD : SILBER;
-    if (g > 4) rand = GOLD;
-    if (g === 7) innen = `<circle cx="20" cy="40" r="11" fill="none" stroke="${f}" stroke-width="3"/>${stern(20, 40, f)}`;
-    else for (let j = 0; j < (g < 4 ? g : g - 3); j++) innen += g < 4 ? `<rect x="8" y="${52 - j * 12}" width="24" height="5" fill="${f}"/>` : stern(20, 55 - j * 13, f);
-  }
-  return `<svg class="dg-klappe" width="${breite}" height="${Math.round(breite * 1.7)}" viewBox="0 0 40 68" aria-hidden="true"><path d="M4 14 20 3 36 14V64H4Z" fill="${grund}" stroke="${rand}" stroke-width="2"/>${innen}</svg>`;
-}
-
-// Zeichen, 24 × 24, nur Linien
-const ZEICHEN = {
-  headset: "M4 14v-2a8 8 0 0 1 16 0v2M4 13h3v6H5a1 1 0 0 1-1-1zM20 13h-3v6h2a1 1 0 0 0 1-1zM19 19c0 2-2 2.500-5 2.500",
-  alarm: "M7 18v-5a5 5 0 0 1 10 0v5M5 21h14M5 18h14M12 2v2M3.500 6l1.500 1.500M20.500 6 19 7.500",
-  auto: "M3 17V7h11v10M14 10h4l3 4v3h-2M9 17h5M8.500 9.500v5M6 12h5M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
-  telefon: "M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z",
-  heli: "M4 5h16M12 5v4M3 9h3l2 3M8 12c0-2 2-3 5-3 4 0 7 3 7 6s-2 3-4 3h-4c-3 0-4-3-4-6zM14 9v5h6M9 21h10M12 18v3M16 18v3",
-  ort: "M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11zM12 7v6M9 10h6",
-  haus: "M4 21V7l8-4 8 4v14zM12 8v6M9 11h6M10 21v-4h4v4",
-  chat: "M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5",
-  ticket: "M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v2M14 11v2M14 15v2",
-  baby: "M12 20a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 6c0-2 2-3 3-2M9.500 12h.01M14.500 12h.01M9.500 15.500c1.500 1.300 3.500 1.300 5 0",
-  herz: "M12 20S4 15 4 9.500A4 4 0 0 1 12 8a4 4 0 0 1 8 1.500C20 15 12 20 12 20zM3 12h5l2-3 3 6 2-3h6",
-  leute: "M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 19c0-4 2.500-6 6-6s6 2 6 6M5 10a2 2 0 1 0 0-4M19 10a2 2 0 1 1 0-4M2 17c0-2 1-4 3-4M22 17c0-2-1-4-3-4",
-  blitz: "M7 15a4 4 0 0 1 0-8 5 5 0 0 1 9.500-1A4.500 4.500 0 0 1 17 15M13 11l-3 5h4l-3 5",
-  mond: "M20 14A8.500 8.500 0 1 1 10 4a7 7 0 0 0 10 10zM17 4v4M15 6h4",
-  sterne: "M10 5l1.500 4.500L16 11l-4.500 1.500L10 17l-1.500-4.500L4 11l4.500-1.500zM18 3v4M16 5h4M18 16v4M16 18h4",
-  nebel: "M6 12a4 4 0 0 1 1-7.500A5 5 0 0 1 16.500 5 3.700 3.700 0 0 1 18 12M4 15h12M8 18h12M5 21h9",
-  karte: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14",
-  vier: "M8 10a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM16 10a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM3 19c0-4 2-6 5-6 2 0 3 .7 4 2 1-1.300 2-2 4-2 3 0 5 2 5 6",
-  geschenk: "M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-5 0-5-4-2.500-4C11.500 3 12 7 12 7zM12 7c5 0 5-4 2.500-4C12.500 3 12 7 12 7z",
-  rakete: "M12 21v-7M12 10V5M8 11 5 8M16 11l3-3M7 14H3M17 14h4M9 6 8 3M15 6l1-3",
-  uhr: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 3",
-  tausch: "M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7",
-};
-let nummer = 0;
-const zeichen = (name, farbe, x, y, g) => `<svg x="${x}" y="${y}" width="${g}" height="${g}" viewBox="0 0 24 24"><path d="${ZEICHEN[name]}" fill="none" stroke="${farbe}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const funke = (x, y, t) => `<path class="dg-funke" style="animation-delay:${t}s" d="M${x} ${y - 6}l1.500 4.500 4.500 1.500-4.500 1.500-1.500 4.500-1.500-4.500-4.500-1.500 4.500-1.500z" fill="#fff"/>`;
-
-/** Abzeichen als Wappen, Erfolge rund. Die höchste Stufe dreht, glänzt und funkelt */
-export function abzeichenBild(a, s, groesse = 60) {
-  const rund = ERFOLGE.includes(a), f = FARBEN[s], id = `dg${++nummer}`;
-  const form = rund ? '<circle cx="40" cy="40" r="28"' : '<path d="M40 12 65 21V42C65 57 55 65 40 70 25 65 15 57 15 42V21Z"';
-  const innen = zeichen(a.bild, s === 4 ? "#fff" : f, 26, rund ? 26 : 25, 28);
-  const episch = s !== 4 ? "" : `<clipPath id="${id}">${form}/></clipPath><g clip-path="url(#${id})"><path class="dg-glanz" d="M30 0h12L24 80H12z" fill="#fff" opacity=".3"/></g><g class="dg-ring"><circle cx="40" cy="40" r="37" fill="none" stroke="${f}" stroke-width="2" stroke-dasharray="42 16.1"/><circle cx="40" cy="3" r="3" fill="${GOLD}"/><circle cx="40" cy="77" r="3" fill="${GOLD}"/></g>${funke(68, 16, 0)}${funke(12, 22, 0.8)}${funke(64, 66, 1.6)}`;
-  return `<svg class="dg-bild" width="${groesse}" height="${groesse}" viewBox="0 0 80 80" aria-hidden="true">${form} fill="${s === 4 ? "#2a2140" : "#1b2436"}" stroke="${f}" stroke-width="4"/>${episch}${innen}</svg>`;
-}
+/** Abzeichen als Wappen, Erfolge rund */
+export const abzeichenBild = (a, s, groesse) => abzeichen(a.bild, s, ERFOLGE.includes(a), groesse);
+const spanne = (tage) => ({ 0: "ab Tag 1", 7: "1 Woche", 30: "1 Monat", 91: "3 Monate", 182: "6 Monate", 365: "1 Jahr", 730: "2 Jahre", 1826: "5 Jahre" })[tage];
+/** Karte zum neuen Dienstgrad (Meldung im Spiel und auf Discord) */
+export const neueKarte = (g) => karte(g, VERLIEHEN[g] ? "Besonderer Dienstgrad" : "Neuer Dienstgrad", gradName(g), VERLIEHEN[g] ? "Verliehen vom LeitWerk-Team" : g ? `${spanne(RAENGE[g][1])} dabei` : "Willkommen bei LeitWerk");
 
 // ---- Ansicht „Mein Konto“ ----
 
@@ -141,7 +96,6 @@ const html = (s) => String(s ?? "").replace(/[&<>"']/g, (z) => ({ "&": "&amp;", 
 export const zahl = (n) => n.toLocaleString("de-AT", { maximumFractionDigits: 1 });
 const datum = (seit) => new Date(`${seit}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long", year: "numeric" });
 const tageText = (n) => `${zahl(n)} Tag${n === 1 ? "" : "e"}`;
-const spanne = (tage) => ({ 0: "ab Tag 1", 7: "1 Woche", 30: "1 Monat", 91: "3 Monate", 182: "6 Monate", 365: "1 Jahr", 730: "2 Jahre", 1826: "5 Jahre" })[tage];
 const balken = (teil) => `<span class="dg-balken"><i style="width:${Math.max(0, Math.min(100, Math.floor(teil * 100)))}%"></i></span>`;
 export const bildOderBuchstabe = (name, bild, groesse = 40) => bildPruefen(bild) ? `<img class="dg-av" src="${bild}" alt="" width="${groesse}" height="${groesse}">`
   : `<span class="dg-av" style="width:${groesse}px;height:${groesse}px;font-size:${Math.round(groesse * 0.42)}px" aria-hidden="true">${html((String(name).trim()[0] || "?").toUpperCase())}</span>`;
@@ -164,8 +118,8 @@ export function kontoAnsicht(p) {
   const gruppen = [...new Set(ABZEICHEN.map((a) => a.gruppe))];
   return `<div class="dg">
 <div class="dg-kopf">${bildOderBuchstabe(p.name, p.bild, 56)}<div><b>${html(p.name)}</b><small>${[p.nummer && html(p.nummer), p.seit && `dabei seit ${datum(p.seit)}`].filter(Boolean).join(" · ")}</small></div></div>
-<div class="dg-rang">${klappe(g, 44)}<div><b>${gradName(g)}</b><small>${tageText(tage)} dabei</small>${fort}</div></div>
-<details class="dg-alle"><summary>Alle Dienstgrade</summary><div>${RAENGE.map(([name, ab], i) => `<span${i === g ? ' class="ist"' : ""}>${klappe(i, 30)}${name}<small>${spanne(ab)}</small></span>`).join("")}${Object.keys(VERLIEHEN).map((k) => `<span${k === g ? ' class="ist"' : ""}>${klappe(k, 30)}${VERLIEHEN[k]}<small>verliehen</small></span>`).join("")}</div></details>
+<div class="dg-rang">${karte(g, VERLIEHEN[g] ? "Besonderer Dienstgrad" : "Dein Dienstgrad", gradName(g), `${tageText(tage)} dabei`)}${fort}</div>
+<details class="dg-alle"><summary>Alle Dienstgrade</summary><div>${RAENGE.map(([name, ab], i) => `<span${i === g ? ' class="ist"' : ""}>${klappe(i, 40)}${name}<small>${spanne(ab)}</small></span>`).join("")}${Object.keys(VERLIEHEN).map((k) => `<span${k === g ? ' class="ist"' : ""}>${klappe(k, 40)}${VERLIEHEN[k]}<small>verliehen</small></span>`).join("")}</div></details>
 ${gruppen.map((x) => `<h3>${x}</h3><div class="dg-netz">${ABZEICHEN.filter((a) => a.gruppe === x).map((a) => knopf(a, p.werte)).join("")}</div>`).join("")}
 <h3>Erfolge${entdeckt.length ? ` <span>${entdeckt.length} entdeckt</span>` : ""}</h3>${entdeckt.length ? `<div class="dg-netz">${entdeckt.map((a) => knopf(a, p.werte)).join("")}</div>` : ""}
 <p class="dg-leer">${entdeckt.length ? "Es gibt noch mehr zu entdecken." : "Noch keine entdeckt. Erfolge sind geheim, bis du sie beim Spielen erreichst."}</p>
@@ -189,18 +143,17 @@ export function kontoBedienen(wurzel) {
   for (const art of ["mouseover", "focusin", "click"]) wurzel.addEventListener(art, zeig);
 }
 
-export const KONTO_STIL = `
-.dg{color:#e9f0fb;font-size:14px;line-height:1.45;text-align:left}
+/** In der Übersicht stehen die Abzeichen still und bewegen sich, sobald man hinzeigt oder tippt */
+export const KONTO_STIL = `${BILD_STIL}.dg{color:#e9f0fb;font-size:14px;line-height:1.45;text-align:left}
 .dg small{display:block;font-size:13px;color:#a9b8cd;font-weight:400}
 .dg b{font-weight:600}
-.dg svg{flex:none;overflow:visible}
+.dg svg{flex:none}
 .dg-kopf{display:flex;align-items:center;gap:14px}
 .dg-kopf>div{flex:1;min-width:0}
 .dg-kopf b{display:block;font-size:20px;line-height:1.25;overflow-wrap:anywhere}
 .dg-av{border-radius:50%;background:#2f7cf6;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:600;flex:none;object-fit:cover}
-.dg-rang{display:flex;align-items:center;gap:18px;margin:18px 0 10px;padding:16px 18px;background:rgba(255,255,255,.05);border-radius:12px}
-.dg-rang>div{flex:1}
-.dg-rang b{font-size:18px}
+.dg-rang{max-width:520px;margin:18px 0 10px}
+.dg-rang>small{margin-top:8px}
 .dg-balken{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.14);margin:9px 0 5px;overflow:hidden}
 .dg-balken i{display:block;height:100%;background:#3b8bff;border-radius:3px}
 .dg-alle summary{cursor:pointer;color:#8fb8ff;font-size:14px;padding:6px 0;width:fit-content}
@@ -224,12 +177,5 @@ export const KONTO_STIL = `
 .dg-beste{display:flex;gap:6px;margin-top:12px}
 .dg-beste span{flex:1;text-align:center;font-size:12px}
 .dg-beste svg{display:block;margin:0 auto 4px}
-.dg-ring{transform-origin:40px 40px;animation:dg-dreh 9s linear infinite}
-.dg-glanz{animation:dg-glanz 3.6s ease-in-out infinite}
-.dg-funke{transform-box:fill-box;transform-origin:center;animation:dg-funke 2.4s ease-in-out infinite}
-@keyframes dg-dreh{to{transform:rotate(360deg)}}
-@keyframes dg-glanz{0%,55%{transform:translateX(-60px)}100%{transform:translateX(75px)}}
-@keyframes dg-funke{0%,100%{transform:scale(.2);opacity:.2}50%{transform:scale(1);opacity:1}}
-@media (prefers-reduced-motion:reduce){.dg-ring,.dg-glanz,.dg-funke{animation:none}.dg-glanz{opacity:0}}
-.ohne-animation :is(.dg-ring,.dg-glanz,.dg-funke){animation:none}.ohne-animation .dg-glanz{opacity:0}
+.dg-ab:not(:hover,:focus,[aria-pressed=true]) .dg-bild *,.dg-beste span:not(:hover) .dg-bild *{animation:none}
 `;

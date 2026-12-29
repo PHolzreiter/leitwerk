@@ -102,7 +102,7 @@ function inhalt(): HTMLElement[] {
   an.disabled = !geht;
   return [
     el("p", {}, "Mit deinem Discord-Konto siehst du den Stand und die Antworten zu deinen Tickets und sammelst Dienstgrade, Abzeichen und Erfolge."),
-    el("p", { class: "muted" }, "Gesendet werden deine Tickets sowie Spielzeit und Zahl der Einsätze je Tag, gespeichert zu deinem Discord-Konto. Dazu kommen von Discord dein Profilbild, seit wann du auf unserem Server bist und wie viele Nachrichten du dort geschrieben hast. Andere sehen dein Profilbild, deinen Dienstgrad und deine besten Abzeichen, das kannst du ausschalten. Alles ist freiwillig, und du kannst jederzeit trennen. Bisherige Tickets und Werte kommen mit."),
+    el("p", { class: "muted" }, "Gesendet werden deine Tickets sowie Spielzeit und Zahl der Einsätze je Tag, gespeichert zu deinem Discord-Konto. Dazu kommen von Discord dein Profilbild, seit wann du auf unserem Server bist und wie viele Nachrichten du dort geschrieben hast. Andere sehen dein Profilbild, deinen Dienstgrad und deine besten Abzeichen, und Neues davon steht im Kanal „auszeichnungen“ auf unserem Server. Das kannst du ausschalten. Alles ist freiwillig, und du kannst jederzeit trennen. Bisherige Tickets und Werte kommen mit."),
     ...(geht ? [] : [el("p", { class: "muted" }, "Das geht nur im installierten Programm.")]),
     reihe(
       an,
@@ -154,7 +154,7 @@ function kontoSeite(): { root: HTMLElement; aus: () => void } {
   kontoBedienen(seite);
   const schalter = el("input", { type: "checkbox" });
   const zeile = el("label", { class: "dk-schalter" });
-  zeile.append(schalter, el("span", {}, "Dienstgrad anderen zeigen"), el("small", {}, "In der Mehrspieler-Lobby und auf unserem Discord-Server"));
+  zeile.append(schalter, el("span", {}, "Dienstgrad anderen zeigen"), el("small", {}, "In der Mehrspieler-Lobby, in deinem Discord-Profil und auf unserem Discord-Server. Dort werden auch neue Abzeichen, Erfolge und Dienstgrade gemeldet."));
   schalter.addEventListener("change", async () => {
     schalter.disabled = true;
     if (!(await zeigenSetzen(schalter.checked))) {

@@ -40,6 +40,15 @@ export function kurzfassung(p: Profil): Kurz;
 export function kurzPruefen(k: unknown): Kurz | null;
 export function bildPruefen(b: unknown): string | null;
 export function klappe(g: Grad, breite?: number): string;
+/** Karte zum neuen Dienstgrad */
+export function neueKarte(g: Grad): string;
+export function tageSeit(seit: string): number;
+export interface GradStand {
+  rang: number;
+  verliehen: number;
+}
+export function gradStand(p: Pick<Profil, "seit" | "rolle">): GradStand;
+export function gradNeu(alt: GradStand, jetzt: GradStand): Grad | null;
 export function abzeichenBild(a: Abzeichen, s: number, groesse?: number): string;
 export function bildOderBuchstabe(name: string, bild?: string | null, groesse?: number): string;
 export function leistung(a: Abzeichen, n: number): string;
