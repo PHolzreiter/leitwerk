@@ -158,6 +158,8 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(); A = b.new_page(viewport={"width": 1500, "height": 900}); A.set_default_timeout(120000); A.on("pageerror", lambda e: logs.append(f"PAGEERROR {e}"))
         A.add_init_script("localStorage.setItem('leitwerk.persoenlich', JSON.stringify({thema: 'hell', einfuehrung: true, statistikHinweis: true}))")
+        # immer Vormittag, sonst sind nachts beim Start keine Hubschrauber im Dienst
+        A.add_init_script("(() => { const D = Date, ab = D.parse('2026-10-20T10:00:00') - D.now(); window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + ab); } static now() { return D.now() + ab; } }; })()")
         A.goto("http://localhost:9021/?debug&seed=9021"); A.wait_for_timeout(2500)
         A.evaluate("async () => window.__lw.codesystemLaden(await (await fetch('/abf_test.json')).json())"); A.wait_for_timeout(800)
         A.evaluate("() => { const s = window.__lw.sim, z = s.settings; z.generatorAktiv = z.ktAktiv = z.khGrundAktiv = z.funkVielfalt = z.funkUnvollstaendig = false; window.__lw.kiPrefsSetzen({ aktiv: false }); s.setWetter('klar'); s.state.zeit = Date.parse('2026-10-20T10:00:00'); }")

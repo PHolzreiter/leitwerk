@@ -14,7 +14,13 @@
    "Einsatzverlauf neben der Abfrage; Monitor am Handy zum Aufklappen",
    "Kleines Fenster „Mit Freunden spielen“ beim ersten „Multiplayer“ oder „Beitreten“",
    "Testmodus für Piloten: „Einsatz senden“ bringt typische Hubschrauber-Einsätze mit Zusatztext und ausgefüllter Abfrage",
-   "Mein Konto mit Discord (freiwillig): Dienstgrade, Abzeichen, Erfolge und deine Tickets im Spiel"
+   "Mein Konto mit Discord (freiwillig): Dienstgrade, Abzeichen, Erfolge und deine Tickets im Spiel",
+   "Viele Fehler behoben: Fahrzeuge fahren gleich zur geänderten Adresse, kein zweites Fahrzeug holt denselben Patienten ab, der Notarzt bleibt, bis ein Rettungswagen kommt",
+   "Verbote am Telefon („Geben Sie ihm nichts zu trinken“): Der Anrufer hält sich daran",
+   "Dein bisheriges Spiel bleibt als „Vorheriges Spiel“ in der Liste, wenn du ein anderes startest",
+   "Einstellungen bleiben nach einem Neustart; was du in einem Spielstand änderst, gilt nur dort",
+   "Leitstelle anpassen: Eingaben landen beim richtigen Eintrag, das Einsatzaufkommen wirkt wirklich",
+   "Mehrspieler: Nach einem Absturz setzt du als Host mit demselben Code fort"
   ]
  },
  {

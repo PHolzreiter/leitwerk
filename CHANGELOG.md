@@ -15,6 +15,16 @@
 - **Mein Konto mit Discord (freiwillig):** Melde dich im Spiel mit Discord an und sammle Dienstgrade, Abzeichen und Erfolge. Klick auf deinen Namen für die Einstellungen; dort bestimmst du auch, ob andere deinen Dienstgrad sehen. Ohne Konto spielst du wie bisher.
 - **Meine Tickets im Profil:** Unter „Meine Tickets“ schreibst du Tickets, siehst den Stand und beantwortest Rückfragen, ohne das Spiel zu verlassen.
 - **Pilotenansicht:** Der Einsatzverlauf steht am PC neben der Abfrage, die Zeiten darunter. Am Handy ist der Monitor zuerst zugeklappt und lässt sich aufklappen.
+- **Notfälle bis zum Ende:** Stimmt auch die zweite Adresse nicht, meldet sich die Besatzung wieder. Änderst du die Adresse, fahren alle Fahrzeuge gleich zur neuen. Ist nur ein Notarzt beim Patienten, bleibt er dort, bis ein Rettungswagen kommt. Ist der Patient verstorben oder schon abtransportiert, kommt kein zweites Fahrzeug mehr zum Abholen.
+- **Verbote am Telefon:** Sagst du dem Anrufer kurz und klar, was er lassen soll („Geben Sie ihm nichts zu trinken“, „Hören Sie auf zu drücken“), hält er sich daran. Im Zweifel hilft er weiter.
+- **Notruf und Übersicht:** Wechselst du während eines Notrufs zur Übersicht, liegt die Abfrage nicht mehr darüber. Schließt du den Einsatz während des Telefonats, endet auch das Gespräch.
+- **Neue Simulation:** Sie beginnt jetzt wirklich leer, ohne alten Funk und ohne belegte Betten vom letzten Spiel. Die Einsatznummern starten wieder bei 0001.
+- **Krankentransport:** Fällt eine geplante Fahrt weg, fährt der KTW die nächste, statt sie zu vergessen.
+- **Vorheriges Spiel:** Startest oder lädst du ein anderes Spiel, bleibt das bisherige als „Vorheriges Spiel“ mit Datum in der Liste unter „Fortsetzen“. Die letzten 10 bleiben, von Hand gespeicherte löscht LeitWerk nie. Lässt sich ein Spiel nicht sichern, sagt LeitWerk das, bevor etwas verloren geht.
+- **Einstellungen bleiben:** Was du im Hauptmenü änderst, gilt für alle Spiele und bleibt nach einem Neustart. Was du in einem geladenen Spielstand änderst, gilt nur für diesen.
+- **Eigene Dateien:** Hat deine Notruf-Datei einen Fehler, sagt LeitWerk, was nicht passt, und die bisherige bleibt aktiv. Auch mit beschädigten Daten startet LeitWerk noch. Exportierte Fälle lassen sich wieder importieren.
+- **Leitstelle anpassen:** Deine Eingaben landen immer beim richtigen Eintrag und werden beim Verlassen der Seite gespeichert. Kurven, Tabelle und Schwere bestimmen jetzt wirklich, wie viele Einsätze kommen. Uhrzeiten tippst du einfach ein, auch „7“ oder „0700“. Dateien mit Orten werden richtig erkannt.
+- **Mehrspieler:** Wer beitritt, während der Host weg ist, kann das Spiel nicht mehr für alle löschen. Wechselt der Host, läuft die Uhr weiter. Nach einem Absturz setzt du dein Spiel als Host mit demselben Code fort.
 - **Medizinischer Hinweis:** LeitWerk ist ein Spiel. Fälle, Werte und EKGs können medizinisch ungenau sein; das steht jetzt auch beim Patienten.
 
 ## 1.0.4-beta – Einführung überarbeitet · Mein Hangar · Alarmtöne wählen

@@ -1,7 +1,7 @@
 # Bewegte Abzeichen, Karte zum neuen Dienstgrad und das sofortige Melden mit Bremsen (Paul 29.12.2026)
 # Die Schnittstelle von leitwerk.org ist nachgestellt, die Uhr läuft im Schnelldurchlauf.
 # Aufruf: python3 beta96test.py <arbeitsordner> <web-build>
-import datetime, json, subprocess, sys, time
+import datetime, json, os, subprocess, sys, time
 from playwright.sync_api import sync_playwright
 S = sys.argv[1]; DIST = sys.argv[2]; WEB = 9005
 srv = subprocess.Popen([sys.executable, "-m", "http.server", str(WEB), "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -9,6 +9,7 @@ time.sleep(1); fails = 0; logs = []; rufe = []
 def check(ok, w):
     global fails
     print(("OK    " if ok else "FEHLER"), w, flush=True); fails += 0 if ok else 1
+os.environ["TZ"] = "UTC"; time.tzset()   # sonst scheitert der Test zwischen 0 und 2 Uhr: das Konto zählt die Tage nach UTC
 tag = lambda n: (datetime.date.today() - datetime.timedelta(days=n)).isoformat()
 SPALTEN = ("ges", "dispo", "pilot", "flug", "nf", "kt", "sek", "anrufe", "pEins", "pUeb")
 profil = {"bild": None, "seit": tag(100), "rolle": None, "zeigen": True, "nummern": [], "werte": {x: 0 for x in SPALTEN}}; netz = {"da": True}
