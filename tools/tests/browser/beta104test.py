@@ -1,0 +1,196 @@
+# 1.0.5-beta (Spielertest 30.12.2026), Leitstelle anpassen: Bearbeiten-Seiten verwechseln keine Einträge mehr, Kurven und
+# Tabelle des Einsatzaufkommens wirken, Uhrzeiten im Dienstplan lassen sich tippen, Orte-Datei wird als Orte erkannt,
+# Eingabefelder sind auch bei hellem Farbschema lesbar (Hauptmenü und Spielmenü).
+# Aufruf: python3 beta104test.py <arbeitsordner> <web-build>
+import subprocess, sys, time
+from playwright.sync_api import sync_playwright
+S = sys.argv[1]; DIST = sys.argv[2]; PORT = 9015
+srv = subprocess.Popen([sys.executable, "-m", "http.server", str(PORT), "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1); fails = 0; logs = []
+def check(ok, w):
+    global fails
+    print(("OK    " if ok else "FEHLER"), w); fails += 0 if ok else 1
+
+FZ = "() => window.__lw.store.list('vehicles').map((v) => ({ id: v.id, funk: v.funkrufname, kurz: v.kurzname, her: v.herkunft, plan: v.dienstplan }))"
+SET = "() => { const s = window.__lw.store.settings; return JSON.parse(JSON.stringify({ stunden: s.stunden, stufen: s.stufenStunden || null, acn: s.acnStunden || null, schwere: s.schwere, nach: s.verteilungNach || 'stufe', fg: s.funkgruppe })); }"
+ZAHL = "() => Object.fromEntries(['stations', 'vehicles', 'hospitals', 'pois', 'templates'].map((k) => [k, window.__lw.store.list(k).length]))"
+# Kontrast Schrift/Hintergrund jedes sichtbaren Feldes (halb durchsichtiger Hintergrund liegt auf dem dunklen Menü)
+KONTRAST = r"""() => { const z = (c) => { const m = c.match(/[\d.]+/g).map(Number); return m.length < 4 ? [...m, 1] : m; };
+  const l = (r) => { const f = r.slice(0, 3).map((x) => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+  return [...document.querySelectorAll('.hm-wurzel, .smw-wurzel')].flatMap((w) => [...w.querySelectorAll('input:not([type=range]):not([type=color]):not([type=checkbox]), select, textarea')]).filter((e) => e.offsetParent && e.getBoundingClientRect().height > 4).map((e) => {
+    const s = getComputedStyle(e), a = z(s.backgroundColor), b = [0, 1, 2].map((i) => a[i] * a[3] + [17, 18, 22][i] * (1 - a[3]));
+    const x = l(z(s.color)), y = l(b); return { was: e.getAttribute('aria-label') || e.placeholder || e.className, k: Math.round((Math.max(x, y) + .05) / (Math.min(x, y) + .05) * 10) / 10 }; }); }"""
+
+def seite(A, g, p):
+    for wurzel in (".smw-wurzel", ".hm-wurzel"):
+        if A.locator(wurzel).count(): break
+    W = A.locator(wurzel)
+    W.locator(f".l-tab:visible:has-text('{g}')").first.click(); A.wait_for_timeout(150)
+    W.locator(f".l-spage:visible:has-text('{p}')").first.click(); A.wait_for_timeout(350)
+def zeile(A, n): return A.locator(".l-tbl .l-tr:not(.l-thead):visible").nth(n)
+def auf(A, n): zeile(A, n).locator(".l-tedit").click(); A.wait_for_timeout(300)
+def feld(A, name): return A.locator(f"[aria-label='{name}']:visible").first
+def knopf(A, text): A.locator(f".l-sscroll button:visible:has-text('{text}')").first.click(); A.wait_for_timeout(300)
+def zurueck(A): A.locator(".l-zurueck:visible, .l-back:visible, .l-sback:visible").first.click(); A.wait_for_timeout(300)
+
+def tabelle(A):
+    # L4-1: Bearbeiten-Seiten
+    print("--- Bearbeiten-Seiten")
+    v0 = A.evaluate(FZ); a, b = v0[2], v0[3]
+    auf(A, 2); check(feld(A, "Funkrufname").input_value() == a["funk"], f"Zeile 3 zeigt {a['funk']}")
+    zurueck(A); check(A.evaluate(FZ) == v0, "Öffnen und „Zurück“ ohne Änderung speichert nichts")
+    auf(A, 2); feld(A, "Funkrufname").fill("77/777"); feld(A, "Kurzname").fill("MEINER"); knopf(A, "Fertig")
+    v = A.evaluate(FZ); check([x["funk"] for x in v if x["id"] == a["id"]] == ["77/777"], "Änderung gespeichert")
+    check("77/777" in zeile(A, 2).inner_text(), f"geänderter Eintrag bleibt an seinem Platz ({zeile(A, 2).inner_text()[:40]!r})")
+    n = next(i for i in range(8) if b["funk"] in zeile(A, i).inner_text())
+    auf(A, n); w = feld(A, "Funkrufname").input_value(); check(w == b["funk"], f"nächstes Fahrzeug zeigt seine eigenen Angaben ({w})"); zurueck(A)
+    # auch die Zeile, die vorher diese Nummer hatte
+    auf(A, 2); zurueck(A); auf(A, 3); w = feld(A, "Funkrufname").input_value(); zurueck(A)
+    v = A.evaluate(FZ); check(sum(x["funk"] == "77/777" for x in v) == 1 and any(x["id"] == b["id"] and x["funk"] == b["funk"] for x in v), "kein Fahrzeug überschrieben")
+    # „Zurück“ mit Änderung speichert weiter; Fehler beim Speichern: Eingaben stehen beim nächsten Öffnen wieder da
+    auf(A, 4); c = v[4]; feld(A, "Kurzname").fill("ZWEITER"); zurueck(A); check(any(x["kurz"] == "ZWEITER" for x in A.evaluate(FZ)), "„Zurück“ mit Änderung speichert")
+    knopf(A, "Neues Fahrzeug"); feld(A, "Funkrufname").fill("88/888"); feld(A, "Dienststelle").fill("Gibt es nicht"); knopf(A, "Anlegen")
+    check("„Gibt es nicht“ gibt es nicht" in A.locator(".l-sscroll:visible").first.inner_text(), "Fehler wird gezeigt"); knopf(A, "Neues Fahrzeug")
+    check(feld(A, "Funkrufname").input_value() == "88/888", "nach einem Fehler sind die Eingaben noch da"); knopf(A, "Abbrechen"); knopf(A, "Neues Fahrzeug")
+    check(feld(A, "Funkrufname").input_value() == "", f"„Neues Fahrzeug“ ist leer ({feld(A, 'Funkrufname').input_value()!r})"); knopf(A, "Abbrechen")
+    # Während des Bearbeitens verschiebt sich die Liste (Mitspieler löscht ein Fahrzeug davor)
+    v = A.evaluate(FZ); ziel = zeile(A, 5).locator("span").first.inner_text(); auf(A, 5); A.evaluate("(id) => window.__lw.store.remove('vehicles', id)", v[0]["id"]); A.wait_for_timeout(300); feld(A, "Kurzname").fill("DRITTER"); knopf(A, "Fertig")
+    check([x["funk"] for x in A.evaluate(FZ) if x["kurz"] == "DRITTER"] == [ziel], "Liste verschiebt sich beim Bearbeiten: richtiger Eintrag geändert")
+    # Dienststelle löschen
+    seite(A, "Leitstelle", "Dienststellen"); t = zeile(A, 1).locator("span").first.inner_text(); t3 = zeile(A, 2).locator("span").first.inner_text()
+    auf(A, 1); feld(A, "Name").fill("Weg damit"); knopf(A, "Löschen"); A.locator(".l-strip:visible .l-ja").first.click(); A.wait_for_timeout(500)
+    auf(A, 1); w = feld(A, "Name").input_value(); check(w == t3, f"nach dem Löschen von {t!r} zeigt die nachgerückte Zeile sich selbst ({w!r}, erwartet {t3!r})"); zurueck(A)
+    for p, f in (("Krankenhäuser", "Name"), ("Orte (POIs)", "Name")):
+        seite(A, "Leitstelle", p); g = zeile(A, 1).locator("span").first.inner_text(); auf(A, 0); alt = feld(A, f).input_value(); feld(A, f).fill("Umbenannt"); knopf(A, "Fertig")
+        check("Umbenannt" in zeile(A, 0).inner_text(), f"{p}: bleibt in Zeile 1"); auf(A, 1); w = feld(A, f).input_value(); zurueck(A); check(w == g, f"{p}: Zeile 2 zeigt sich selbst ({w!r})")
+    # Alarmstufe ändern und zurücksetzen
+    seite(A, "Spiel", "Alarmierung"); auf(A, 0); alt = feld(A, "Rettungsmittel").input_value(); feld(A, "Rettungsmittel").fill("KTW"); knopf(A, "Fertig")
+    auf(A, 0); knopf(A, "Löschen"); A.locator(".l-strip:visible .l-ja").first.click(); A.wait_for_timeout(300); auf(A, 0); w = feld(A, "Rettungsmittel").input_value(); knopf(A, "Fertig")
+    check(w == alt and alt in zeile(A, 0).inner_text(), f"Alarmstufe nach dem Zurücksetzen: Standard ({w!r})")
+
+def tippen(A, f, text, ende="Tab"):
+    f.click(); f.press("ControlOrMeta+a"); f.press_sequentially(text, delay=25); A.wait_for_timeout(100); w = f.input_value(); f.press(ende); A.wait_for_timeout(200); return w
+
+def zeiten(A):
+    print("--- Uhrzeiten")
+    seite(A, "Leitstelle", "Fahrzeuge"); ruf = zeile(A, 6).locator("span").first.inner_text(); auf(A, 6); knopf(A, "Tag Mo–Fr 07–19")
+    f = feld(A, "Von"); w = tippen(A, f, "0830"); check(w == "0830" and feld(A, "Von").input_value() == "08:30", f"„0830“ getippt → {feld(A, 'Von').input_value()}")
+    tippen(A, feld(A, "Bis"), "9", "Enter"); check(feld(A, "Bis").input_value() == "09:00", f"„9“ und Enter → {feld(A, 'Bis').input_value()}")
+    tippen(A, feld(A, "Bis"), "19:30"); check(feld(A, "Bis").input_value() == "19:30" and "08:30–19:30" in A.inner_text(".ei-psum"), "„19:30“ getippt")
+    # beim Tippen zeichnet das Menü neu (im Spiel jede Sekunde)
+    f = feld(A, "Von"); f.click(); f.press("ControlOrMeta+a"); f.press_sequentially("10"); A.evaluate("() => window.__lw.store.setSettings({ ...window.__lw.store.settings })"); A.wait_for_timeout(1300); f.press_sequentially(":15"); f.press("Tab"); A.wait_for_timeout(200)
+    check(feld(A, "Von").input_value() == "10:15", f"Neuzeichnen beim Tippen stört nicht ({feld(A, 'Von').input_value()})")
+    tippen(A, feld(A, "Von"), "25"); check(feld(A, "Von").input_value() == "25" and "ei-falsch" in feld(A, "Von").get_attribute("class") and "keine Uhrzeit" in A.inner_text(".ei-psum"), "„25“ bleibt rot stehen, die Schicht bleibt"); A.screenshot(path=f"{S}/b104_zeit.png")
+    knopf(A, "Fertig"); check(feld(A, "Von").count() == 1, "„Fertig“ wartet auf die rote Uhrzeit")
+    tippen(A, feld(A, "Von"), "7"); knopf(A, "Fertig"); p = next(x for x in A.evaluate(FZ) if x["funk"] == ruf)["plan"]
+    check(p == [{"tage": [1, 2, 3, 4, 5], "von": "07:00", "bis": "19:30"}], f"gespeichert ({p})")
+    seite(A, "Leitstelle", "KH-Aufnahme"); z = A.locator(".ei-otab input:visible").first; name = z.get_attribute("aria-label")
+    w = tippen(A, z, "Mo–Fr 7–19"); w2 = feld(A, name).input_value(); check(w == "Mo–Fr 7–19" and w2 == "Mo–Fr 07:00–19:00", f"Krankenhaus: Öffnungszeit getippt ({w!r} → {w2!r})")
+    tippen(A, feld(A, name), "Mo–Fr quatsch"); check(feld(A, name).input_value() == "Mo–Fr quatsch" and "verstehe ich nicht" in A.inner_text(".ei-kh"), "Krankenhaus: falsche Zeit bleibt rot stehen, mit Hinweis"); A.screenshot(path=f"{S}/b104_kh.png")
+    tippen(A, feld(A, name), "Sa 0800–1200"); check(feld(A, name).input_value() == "Sa 08:00–12:00", "Krankenhaus: „0800–1200“ geht")
+
+def kurven(A):
+    print("--- Einsatzaufkommen")
+    A.evaluate("() => { window.__lw.store.resetSettings(); const s = window.__lw.sim; s.state.laeuft = false; }"); seite(A, "Spiel", "Einsatzaufkommen"); info = lambda: A.locator(".l-kkopf .l-hint:visible").inner_text()
+    s0 = A.evaluate(SET); kt = lambda s: round(sum(z["kt"] for z in s["stunden"]), 1); print("    ", info())
+    check(f"{round(kt(s0))} Krankentransporte" in info() and "(15,2 % von NÖ)" in info(), "Mengen und Funkgruppe stimmen mit dem Spiel überein")
+    A.locator(".l-kreihe:visible:has-text('Krankentransporte')").click(); A.wait_for_timeout(150)
+    for _ in range(3): knopf(A, "Kurve +10 %")
+    s1 = A.evaluate(SET); check(abs(kt(s1) / kt(s0) - 1.331) < 0.01, f"3 × „Kurve +10 %“: {kt(s0)} → {kt(s1)} KT am Tag"); check(f"{round(kt(s1))} Krankentransporte" in info(), "Anzeige gleich")
+    A.locator(".l-kreihe:visible:has-text('ALS rot')").click(); A.wait_for_timeout(150); bx = A.locator(".l-ksvg:visible").bounding_box()
+    x = bx["x"] + bx["width"] * 10.5 / 24; A.mouse.move(x, bx["y"] + bx["height"] * .9); A.mouse.down(); A.mouse.move(x, bx["y"] + bx["height"] * .5, steps=5); A.mouse.up(); A.wait_for_timeout(300)
+    s2 = A.evaluate(SET); print("     ALS rot 10 Uhr, ganz NÖ:", (s2["stufen"] or {}).get("ALS rot", [0] * 24)[10]); check(bool(s2["stufen"]) and s2["stufen"]["ALS rot"][10] > 1 and list(s2["stufen"]) == ["ALS rot"], "Punkt gezogen: Kurve gespeichert, nur diese Reihe"); A.screenshot(path=f"{S}/b104_grafik.png")
+    A.locator(".l-segs:visible > button:has-text('Tabelle')").click(); A.wait_for_timeout(300)
+    f = A.locator(".l-ktab [aria-label='KT']").nth(10); tippen(A, f, "40"); tippen(A, A.locator(".l-ktab [aria-label='Notfälle']").nth(10), "7,5"); tippen(A, A.locator(".l-ktab [aria-label='ACN']").nth(10), "0,33"); tippen(A, A.locator(".l-kschwere input").nth(2), "100"); A.screenshot(path=f"{S}/b104_tabelle.png")
+    s3 = A.evaluate(SET); check(s3["stunden"][10]["kt"] == 40 and abs(s3["stunden"][10]["rd"] * 1.4 - 7.5) < .01 and abs(s3["acn"][10] - .33) < .001 and s3["schwere"]["kritisch"] == 100 and s3["nach"] == "schwere", f"Tabelle gespeichert ({s3['stunden'][10]}, {s3['schwere']}, {s3['nach']})")
+    A.locator(".l-segs:visible > button:has-text('Grafik')").click(); A.wait_for_timeout(200); check(A.evaluate(SET)["nach"] == "stufe", "Grafik gilt wieder"); A.locator(".l-segs:visible > button:has-text('Tabelle')").click(); A.wait_for_timeout(200)
+    check(A.locator(".l-ktab [aria-label='KT']").nth(10).input_value() == "40,0", "nach dem Umschalten noch da")
+
+# erzeugtes Aufkommen: der Einsatzerzeuger läuft eine Spielstunde in kleinen Schritten, gezählt werden seine Aufrufe
+ERZEUGT = r"""() => { const s = window.__lw.sim, alt = { n: s.notrufInStufe, g: s.generiere, z: s.state.zeit }; const n = {}; const plus = (k) => (n[k] = (n[k] || 0) + 1);
+  s.settings.aufkommenStufe = 'realistisch'; s.notrufInStufe = (k) => plus(k); s.generiere = async (k) => { plus('tabelle'); return null; }; const d = new Date(s.state.zeit || Date.now()); d.setHours(10, 0, 0, 0); s.state.zeit = d.getTime();
+  try { for (let i = 0; i < 72000; i++) s.runGenerator(1000); } finally { s.notrufInStufe = alt.n; s.generiere = alt.g; s.state.zeit = alt.z; } return n; }"""
+
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 1500, "height": 950}, accept_downloads=True)
+        ctx.add_init_script("localStorage.setItem('leitwerk.persoenlich', localStorage.getItem('leitwerk.persoenlich') || JSON.stringify({thema: 'hell', animationen: false, einfuehrung: true, einfDispo: true, statistikHinweis: true}))")
+        A = ctx.new_page(); A.set_default_timeout(6000); A.on("pageerror", lambda e: logs.append(f"PAGEERROR {e}"))
+        def laden():
+            A.goto(f"http://localhost:{PORT}/?debug&seed=104"); A.wait_for_timeout(2000)
+        def menue():
+            A.evaluate("() => { if (window.__lw.hauptmenue.offen()) window.__lw.hauptmenue.schliessen(false); }"); A.wait_for_timeout(600)
+            A.evaluate("() => window.__lw.hauptmenue.zeigen(undefined, { splash: false, seite: 'einstellungen' })"); A.wait_for_timeout(1200)
+        def teil(f):
+            try: f(A)
+            except Exception as e: check(False, f"{f.__name__} abgebrochen: {str(e).splitlines()[0]}"); menue()
+        laden(); menue(); seite(A, "Leitstelle", "Fahrzeuge")
+
+        print("--- Lesbarkeit bei hellem Farbschema (Hauptmenü)")
+        def lesbar(A):
+            alle = []
+            for g, s in (("Leitstelle", "Fahrzeuge"), ("Leitstelle", "Krankenhäuser"), ("Spiel", "Alarmierung")):
+                seite(A, g, s); alle += A.evaluate(KONTRAST); auf(A, 0); alle += A.evaluate(KONTRAST)
+                if s == "Fahrzeuge": A.screenshot(path=f"{S}/b104_hell.png")
+                zurueck(A)
+            for g, s in (("Spiel", "Zeiten"), ("Leitstelle", "Statusmodell"), ("Leitstelle", "KH-Aufnahme")): seite(A, g, s); alle += A.evaluate(KONTRAST)
+            seite(A, "Spiel", "Einsatzaufkommen"); A.locator(".l-segs:visible > button:has-text('Tabelle')").click(); A.wait_for_timeout(300); alle += A.evaluate(KONTRAST); A.locator(".l-segs:visible > button:has-text('Grafik')").click()
+            schlecht = {x["was"]: x["k"] for x in alle if x["k"] < 7}; check(len(alle) > 120 and not schlecht, f"{len(alle)} Felder lesbar, zu dunkel: {dict(list(schlecht.items())[:6])}")
+        teil(lesbar); seite(A, "Leitstelle", "Fahrzeuge")
+        teil(tabelle); teil(zeiten); teil(kurven)
+
+        # nach dem Neuladen noch da, und der Einsatzerzeuger richtet sich danach
+        def neuladen(A):
+            A.wait_for_timeout(500); laden()
+            g = A.evaluate("() => JSON.parse(localStorage['leitwerk.leitstelle']).einstellungen"); check(g["stunden"][10]["kt"] == 40 and g["schwere"]["kritisch"] == 100 and g["verteilungNach"] == "schwere" and g["stufenStunden"]["ALS rot"][10] > 1, "nach dem Neuladen steht alles im Speicher")
+            if A.evaluate(SET)["stunden"][10]["kt"] != 40:
+                # eigener Fund K2-1 (store.load wirft vorher gelesene Standardwerte nicht weg), hat einen eigenen Test
+                print("HINWEIS K2-1 nicht behoben: Einstellungen nach dem Start nicht übernommen, hier von Hand geladen"); A.evaluate("(g) => window.__lw.store.setSettings(g)", g)
+            menue(); seite(A, "Spiel", "Einsatzaufkommen"); s = A.evaluate(SET)
+            check(s["stunden"][10]["kt"] == 40 and s["schwere"]["kritisch"] == 100 and s["nach"] == "schwere" and s["stufen"]["ALS rot"][10] > 1, "nach dem Neuladen noch da")
+            check(A.locator(".l-ktab [aria-label='KT']").nth(10).input_value() == "40,0" and A.locator(".l-kschwere input").nth(2).input_value() == "100", "Tabelle zeigt die gespeicherten Werte")
+            t = A.evaluate(ERZEUGT); soll = 20 * s["stunden"][10]["rd"]; check(abs(t.get("tabelle", 0) - soll) < 5 * soll ** .5 + 2 and "ALS rot" not in t, f"Tabelle: {t} Notfälle in 20 × 10–11 Uhr, erwartet rund {soll:.0f}")
+            A.locator(".l-segs:visible > button:has-text('Grafik')").click(); A.wait_for_timeout(200); t = A.evaluate(ERZEUGT); soll = 20 * .152 * s["stufen"]["ALS rot"][10]
+            check(abs(t.get("ALS rot", 0) - soll) < 5 * soll ** .5 + 2, f"Kurve: {t.get('ALS rot')} × ALS rot, erwartet rund {soll:.0f}")
+            A.evaluate("() => { delete window.__lw.sim.settings.aufkommenStufe; }"); knopf(A, "Alle zurücksetzen"); s = A.evaluate(SET); check(not s["stufen"] and s["stunden"][10]["kt"] == 5.5, "„Alle zurücksetzen“")
+            knopf(A, "Diese Seite auf Standard zurücksetzen"); A.locator(".l-strip.rot:visible .l-ja").last.click(); A.wait_for_timeout(300); s = A.evaluate(SET); check(s["schwere"] == {"harmlos": 35, "mittel": 50, "kritisch": 15} and abs(s["stunden"][10]["rd"] - 7) < .01, f"Seite auf Standard ({s['schwere']})")
+        teil(neuladen)
+
+        # L4-6: jede Art exportieren und auf derselben Seite wieder einlesen
+        def einlesen(datei, okText):
+            with A.expect_file_chooser() as fc:
+                knopf(A, "CSV importieren"); A.locator("button:visible:has-text('Datei wählen')").first.click()
+            fc.value.set_files(datei); A.wait_for_timeout(1500); return A.locator("select[aria-label='Inhalt']:visible").input_value()
+        def csv(A):
+            print("--- CSV")
+            for s, art, k in (("Fahrzeuge", "Fahrzeuge", "vehicles"), ("Dienststellen", "Dienststellen", "stations"), ("Krankenhäuser", "Krankenhäuser", "hospitals"), ("Orte (POIs)", "Orte (POIs)", "pois"), ("Einsatzvorlagen", "Einsatzvorlagen", "templates")):
+                seite(A, "Leitstelle", s); vor = A.evaluate(ZAHL)
+                if k == "templates": A.evaluate("() => window.__lw.store.upsert('templates', [{ id: 'ev-1', code: 'X1', adresse: 'Weg 1', lat: 48.4, lon: 15.6, meldung: 'Test', patientAlter: null, transport: null, hinweis: '', herkunft: 'manuell' }])"); A.wait_for_timeout(300); vor = A.evaluate(ZAHL)
+                with A.expect_download() as d: knopf(A, "Exportieren")
+                datei = f"{S}/b104_{k}.csv"; d.value.save_as(datei); w = einlesen(datei, art); check(w == f"{art} (erkannt)" and not A.locator(".ei-iart:visible").count(), f"{s}: exportierte Datei erkannt als {w!r}")
+                A.locator(".ei-ifuss .l-btn:visible").click(); A.wait_for_timeout(1500); nach = A.evaluate(ZAHL); check(nach == vor, f"{s}: Anzahl gleich ({vor[k]} → {nach[k]}, Dienststellen {nach['stations']})")
+            # selbst gemachte Dateien ohne Sprechname
+            K = "name;typ;ort;breitengrad;laengengrad\n"; D = {"orte": K + "Schule A;Schule;Krems;48.41;15.6\nHaus B;Pflegeheim;Krems;48.42;15.61\n", "wachen": K + "Wache A;Rettungsdienst;Krems;48.41;15.6\nWache B;Feuerwehr;Krems;48.42;15.61\n", "offen": "name;breitengrad;laengengrad\nPunkt A;48.41;15.6\n"}
+            for n, t in D.items(): open(f"{S}/b104_{n}.csv", "w", encoding="utf-8").write(t)
+            for s, n, soll, frage in (("Orte (POIs)", "orte", "Orte (POIs) (erkannt)", False), ("Dienststellen", "orte", "Orte (POIs) (erkannt)", True), ("Orte (POIs)", "wachen", "Dienststellen (erkannt)", True), ("Orte (POIs)", "offen", "Orte (POIs)", False), ("Dienststellen", "offen", "Dienststellen", False)):
+                seite(A, "Leitstelle", s); w = einlesen(f"{S}/b104_{n}.csv", ""); fr = A.locator(".ei-iart:visible").count() > 0; check(w == soll and fr == frage, f"Datei „{n}“ auf {s}: {w!r}, Rückfrage {fr}")
+                if n == "wachen": A.screenshot(path=f"{S}/b104_import.png"); A.locator(".ei-iart .l-ja").click(); A.wait_for_timeout(300); check(A.locator("select[aria-label='Inhalt']:visible").input_value() == "Orte (POIs)", "Rückfrage: als Orte lesen")
+                A.locator(".ei-ifuss .l-ghost:visible").click(); A.wait_for_timeout(200)
+        teil(csv)
+
+        # Spielmenü: gleiche Seiten, hell und dunkel
+        def imSpiel(A):
+            print("--- Spielmenü")
+            A.evaluate("() => window.__lw.hauptmenue.schliessen(false)"); A.wait_for_timeout(700); A.keyboard.press("Escape"); A.wait_for_timeout(700)
+            A.locator(".sm-nav:visible:has-text('Einstellungen')").first.click(); A.wait_for_timeout(900)
+            for thema in ("hell", "dunkel"):
+                A.evaluate("(t) => window.__lw.setzePers({ thema: t })", thema); A.wait_for_timeout(300); seite(A, "Spiel", "Einsatzaufkommen"); A.locator(".l-segs:visible > button:has-text('Tabelle')").click(); A.wait_for_timeout(300)
+                k = [x for x in A.evaluate(KONTRAST) if x["k"] < 7]; such = A.locator(".l-ssuche:visible input").evaluate("(e) => getComputedStyle(e).backgroundColor"); check(not k and such == "rgba(0, 0, 0, 0)", f"{thema}: Felder lesbar {k[:3]}, Suchfeld ohne weißen Kasten ({such})"); A.screenshot(path=f"{S}/b104_spiel_{thema}.png")
+            tippen(A, A.locator(".l-ktab [aria-label='KT']").nth(3), "2,5"); check(A.evaluate(SET)["stunden"][3]["kt"] == 2.5, "Tabelle speichert auch im Spiel")
+            seite(A, "Leitstelle", "Fahrzeuge"); ziel = zeile(A, 2).locator("span").first.inner_text(); auf(A, 1); feld(A, "Kurzname").fill("IMSPIEL"); knopf(A, "Fertig"); auf(A, 2); w = feld(A, "Funkrufname").input_value(); check(w == ziel, f"Bearbeiten im Spiel: nächster Eintrag stimmt ({w})")
+        teil(imSpiel); b.close()
+finally:
+    srv.terminate()
+for l in logs: print(l)
+fails += len(logs)
+print("FEHLER:", fails); sys.exit(1 if fails else 0)

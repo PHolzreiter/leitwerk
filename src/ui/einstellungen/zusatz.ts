@@ -8,10 +8,11 @@ import type { Hospital, Kind, KindMap } from "../../data/model";
 import { KIND_LABEL } from "../../data/model";
 import { store } from "../../data/store";
 import { detectKind, importCsv } from "../../data/schema";
+import { poiKategorien } from "../../data/orte";
 import { akutJetzt, buchung, EINRICHTUNGEN, EINRICHTUNG_TYP_LABEL, eignungJetzt, type EinrichtungTyp } from "../../data/klinik";
 import { SYMPTOME, zuweisungId, type Altersgruppe, type Dringlichkeit } from "../../data/zuweisung";
 import { MIT_ZEITEN } from "../../sim/khStatus";
-import { planLesen as dienstLesen, planText as dienstText, type Schicht } from "../../sim/dienst";
+import { planLesen as dienstLesen, planText as dienstText, zeitLesen as dienstZeit, type Schicht } from "../../sim/dienst";
 import { sim } from "../../sim/engine";
 import { distanceM } from "../../sim/geo";
 import { pickTextFile } from "../../platform";
@@ -27,7 +28,9 @@ import { inTauri } from "../../platform";
 import { availableMaps, createMap, type MapHandle } from "../../map";
 import { alarmtonHinzufuegen } from "../pilot/alarmToene";
 import { ablageZeigen } from "../../net/ablage";
-import { alarmToeneNeu } from "../hauptmenue/bindung";
+import { alarmToeneNeu, simSetzen } from "../hauptmenue/bindung";
+import { aufkommenReihen } from "../aufkommenPanel";
+import { FUNKGRUPPE_ANTEIL, VORLAGEN, vorlageVon } from "../../sim/stufenKurven";
 import { fallNeuOeffnen } from "../fallEditor";
 import { mikroTesten } from "../sprache";
 
@@ -35,6 +38,15 @@ const fehlerText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^
 const gleich = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const WTAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 const p2 = (n: number) => String(n).padStart(2, "0");
+
+/** „0700“, „730“ → „07:00“, „7:30“ */
+const mitPunkt = (t: string) => t.trim().replace(/^(\d{1,2})(\d{2})(?=\s*(?:uhr)?$)/i, "$1:$2");
+/** Zeiten in einem Dienstplan-Text ausschreiben: „Mo–Fr 7–19“, „Mo–Fr 0700–1900“ → „Mo–Fr 7:00–19:00“ */
+const zeitenAusschreiben = (t: string) =>
+  t.replace(/(^|[\s;])(\d{1,2}(?:[:.]?\d{2})?)(?:\s*uhr)?\s*[-–—]\s*(\d{1,2}(?:[:.]?\d{2})?)(?:\s*uhr)?(?=\s*(?:;|$))/gi, (_m, vor: string, a: string, b: string) => {
+    const voll = (x: string) => (/^\d{1,2}$/.test(x) ? `${x}:00` : mitPunkt(x));
+    return `${vor}${voll(a)}–${voll(b)}`;
+  });
 
 /** Schicht im Editor: Tage 0 = Montag … 6 = Sonntag, Zeiten „HH:MM“, „auf“ / „unter“ (Sonne) */
 interface EdSchicht {
@@ -97,6 +109,8 @@ export function zusatzBauen(r: ZusatzRahmen) {
     spalten: string;
     ignoriert: string;
   }
+  /** Datenart der Datei; Typen wie „Schule“ oder „Pflegeheim“ sprechen für Orte */
+  const artErkennen = (text: string) => detectKind(text, (typ) => poiKategorien({ typ, name: "" }).some((k) => k !== "sonstiges"));
   const pruefen = (name: string, text: string, kind: Kind, erkannt: boolean): ImpInfo => {
     const r = importCsv(kind, text, {
       stations: store.list("stations"),
@@ -139,6 +153,13 @@ export function zusatzBauen(r: ZusatzRahmen) {
         schichten: p.plan.map((s) => ({ ...s, t: s.tage.map((d) => d - 1), von: s.von === "SA" ? "auf" : s.von, bis: s.bis === "SU" ? "unter" : s.bis })),
         fehler: p.fehler,
       };
+    },
+    /** Getippte Uhrzeit („7“, „0700“, „7:00“) → „07:00“, null = keine Uhrzeit */
+    zeitLesen(text: string, feld: "von" | "bis"): string | null {
+      const z = dienstZeit(mitPunkt(text));
+      if (z === "SA") return feld === "von" ? "auf" : null;
+      if (z === "SU") return feld === "bis" ? "unter" : null;
+      return z;
     },
     planText(sch: EdSchicht[]): string {
       const plan: Schicht[] = sch
@@ -307,8 +328,9 @@ export function zusatzBauen(r: ZusatzRahmen) {
       zeitSetzen(id: string, einr: string, text: string): string | null {
         const h0 = haus(id);
         if (!h0) return null;
-        const p = dienstLesen(text);
+        const p = dienstLesen(zeitenAusschreiben(text));
         if (p.fehler) return p.fehler;
+        if (gleich(p.plan, h0.zeiten?.[einr] ?? [])) return null;
         const h = structuredClone(h0);
         h.zeiten = { ...(h.zeiten ?? {}) };
         if (p.plan.length) h.zeiten[einr] = p.plan;
@@ -343,20 +365,63 @@ export function zusatzBauen(r: ZusatzRahmen) {
       },
     },
 
+    // ---------------------------------------------------------------- Einsatzaufkommen je Stunde (Kurven, Tabelle, Schwere)
+    aufk: {
+      daten() {
+        const s = store.settings;
+        const fg = s.funkgruppe ?? "NÖ-03";
+        const vd = VORLAGEN[vorlageVon(s)];
+        return {
+          /** Tabelle: Notfälle gesamt je Stunde, verteilt nach Schwere. Grafik: Kurve je Versorgungsstufe */
+          tabelle: s.verteilungNach === "schwere",
+          vorlage: vd.label,
+          fg,
+          anteil: FUNKGRUPPE_ANTEIL[fg] ?? 1 / 6,
+          reihen: aufkommenReihen(s).map((r) => {
+            const werte = r.get();
+            const std = r.standard();
+            return { id: r.id, name: r.name, farbe: r.farbe, gruppe: r.gruppe, werte, eigen: werte.some((v, h) => Math.abs(v - std[h]) > 0.0001) };
+          }),
+          rd: s.stunden.map((z) => z.rd * vd.rd),
+          schwere: { harmlos: 35, mittel: 50, kritisch: 15, ...(s.schwere ?? {}) } as Record<string, number>,
+          aus: [s.rdAktiv === false ? "Notfälle" : "", s.ktAktiv === false ? "KT" : "", s.sekAktiv === false ? "Überstellungen" : "", s.acnAktiv === false ? "ACN" : ""].filter(Boolean),
+        };
+      },
+      ansicht: (tabelle: boolean) => simSetzen((s) => (s.verteilungNach = tabelle ? "schwere" : "stufe")),
+      /** Ganze Reihe setzen (24 Werte, wie angezeigt) */
+      setzen: (id: string, werte: number[]) => simSetzen((s) => aufkommenReihen(s).find((r) => r.id === id)?.set(werte.map((v) => Math.max(0, v)))),
+      /** Eine Zelle der Tabelle; „rd“ = Notfälle gesamt */
+      stunde: (id: string, h: number, v: number) =>
+        simSetzen((s) => {
+          if (id === "rd") return void (s.stunden[h].rd = Math.round((v / VORLAGEN[vorlageVon(s)].rd) * 100000) / 100000);
+          const r = aufkommenReihen(s).find((x) => x.id === id);
+          r?.set(r.get().map((x, i) => (i === h ? v : x)));
+        }),
+      schwere: (k: string, v: number) => simSetzen((s) => (s.schwere = { harmlos: 35, mittel: 50, kritisch: 15, ...(s.schwere ?? {}), [k]: v })),
+      /** Reihe(n) auf den Standard der Voreinstellung; ohne Angabe alle */
+      standard: (id?: string) => simSetzen((s) => aufkommenReihen(s).forEach((r) => (!id || r.id === id) && r.set(r.standard()))),
+    },
+
     // ---------------------------------------------------------------- CSV-Import
     imp: {
       arten: () => (["vehicles", "stations", "hospitals", "pois", "templates"] as Kind[]).map((kind) => ({ kind, label: KIND_LABEL[kind] })),
       async waehlen(seite: string, kind0: Kind | null): Promise<ImpInfo | null> {
         const f = await pickTextFile(".csv,.txt,text/csv,text/plain");
         if (!f) return null;
-        const erkannt = detectKind(f.text);
+        const erkannt = artErkennen(f.text);
         // Einsatzcodes nur als ganze Datei über Eigene Dateien (Notruf bzw. KT/SEK) – keine einzelne Codeliste
         if (erkannt === "codes" || kind0 === "codes") throw new Error("Einsatzcodes lädt man unter Einstellungen › Eigene Dateien › Notruf (RD) hoch – als eine Datei zusammen mit der Abfrage");
+        // nicht eindeutig: gewählte Art, sonst die Seite, von der man kommt
         const kind = erkannt ?? kind0 ?? SEITE_KIND[seite] ?? "vehicles";
         return pruefen(f.name, f.text, kind, !!erkannt);
       },
       neu(alt: ImpInfo, kind: Kind): ImpInfo {
-        return pruefen(alt.name, alt.text, kind, detectKind(alt.text) === kind);
+        return pruefen(alt.name, alt.text, kind, artErkennen(alt.text) === kind);
+      },
+      /** Datenart der Seite, von der man kommt (für die Rückfrage, wenn die Datei nach etwas anderem aussieht) */
+      seitenArt(seite: string): { kind: Kind; label: string } | null {
+        const kind = SEITE_KIND[seite];
+        return kind ? { kind, label: KIND_LABEL[kind] } : null;
       },
       uebernehmen(imp: ImpInfo, ersetzen: boolean): string {
         if (!imp.ok) throw new Error("Nichts zu übernehmen");

@@ -1300,6 +1300,9 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
         ding: "Stufe",
         typen: ["text", "text", "tog", ["sel", NA_TEXT], "tog", ["sel", KAT_TEXT], "num"],
         hint: "„>“ trennt die Ränge, „/“ heißt gleichwertig. Ein schlechter passendes Rettungsmittel kommt nur, wenn das bessere mehr als die Toleranz länger braucht.",
+        kennung: (z: number) => stufen[z]?.stufe,
+        zeileVon: (id: string) => stufen.findIndex((s) => s.stufe === id),
+        fehlerWeg: () => void delete tabFehler.alarmierung,
         speichern: (z: number, w: string[]) =>
           sicher("alarmierung", () => {
             const alt = z >= 0 ? stufen[z] : undefined;
@@ -1339,15 +1342,18 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   }
 
   /** Speichern aus einer Tabelle: Fehler merken (die Komponente zeigt sie nicht), Erfolg löscht den Fehler */
-  async function sicher(seite: string, fn: () => unknown): Promise<void> {
+  async function sicher(seite: string, fn: () => unknown): Promise<boolean> {
+    let ok = true;
     try {
       await fn();
       delete tabFehler[seite];
     } catch (e) {
+      ok = false;
       tabFehler[seite] = fehlerText(e);
       console.warn("Hauptmenü speichern", e);
     }
     neu();
+    return ok;
   }
 
   // ---------------- Leitstelle: Datentabellen
@@ -1376,11 +1382,18 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   /** Tabellenzeilen je Datenart (zwischengespeichert, bis sich die Daten ändern) */
   type TabDaten<K extends Kind> = { recs: KindMap[K][]; rows: string[][]; gesamt: number };
   const tabCache = new Map<string, { stand: number; q: string; d: TabDaten<Kind> }>();
+  /** Geänderte Standard-Einträge stehen im Speicher hinter den Standarddaten – in der Tabelle bleiben sie an ihrem Platz */
+  function anIhremPlatz<K extends Kind>(kind: K, liste: KindMap[K][]): KindMap[K][] {
+    const platz = new Map(standardRecords()[kind].map((r, i) => [r.id, i]));
+    if (!liste.some((r) => r.herkunft !== "standard" && platz.has(r.id))) return liste;
+    const p = (r: KindMap[K]) => platz.get(r.id) ?? platz.size;
+    return liste.slice().sort((a, b) => p(a) - p(b));
+  }
   function tabDaten<K extends Kind>(kind: K, zeile: (r: KindMap[K]) => string[], seite: string): TabDaten<K> {
     const q = norm(zw[`tq_${seite}`] ?? "").trim();
     const alt = tabCache.get(kind);
     if (alt && alt.stand === storeStand && alt.q === q) return alt.d as unknown as TabDaten<K>;
-    const alle = store.list(kind) as KindMap[K][];
+    const alle = anIhremPlatz(kind, store.list(kind) as KindMap[K][]);
     let recs = alle;
     let rows: string[][];
     if (alle.length <= 2000) rows = alle.map(zeile);
@@ -1440,6 +1453,10 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
         ...cfg.x,
         edit: true,
         anzahl: anzahlText(d as TabDaten<Kind>, cfg.wort),
+        // Bearbeitet wird immer dieser Eintrag, auch wenn sich die Zeilen inzwischen verschieben
+        kennung: (z: number) => d.recs[z]?.id,
+        zeileVon: (id: string) => d.recs.findIndex((r) => r.id === id),
+        fehlerWeg: () => void delete tabFehler[seite],
         speichern: (z: number, w: string[]) =>
           sicher(seite, async () => {
             const alt = z >= 0 ? d.recs[z] : undefined;

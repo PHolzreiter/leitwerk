@@ -44,7 +44,16 @@ export function zusatzZeile(r, base, ctx) {
     const text = String(V(r.key, r.def || '') || '');
     const p = Z ? Z.planLesen(text) : { schichten: [], fehler: 'nicht verfügbar' };
     const sch = p.schichten;
-    const setz = n => this.wert(r.key, Z.planText(n));
+    // Falsch getippte Uhrzeiten: Text bleibt rot stehen, es gilt weiter die alte Zeit (_zf = Zeile + Feld → Text)
+    const zfKey = 's_' + r.key + '_zf', zf = st[zfKey] || {};
+    const setz = (n, falsch) => { this.setState({ [zfKey]: falsch || {} }); this.wert(r.key, Z.planText(n)); };
+    const zeit = (si, feld) => e => {
+      const t = Z.zeitLesen(e.target.value, feld), f = { ...zf };
+      if (!t) return this.setState({ [zfKey]: { ...f, [si + feld]: e.target.value } });
+      delete f[si + feld];
+      setz(sch.map((x, j) => j !== si ? x : { ...x, [feld]: t }), f);
+    };
+    const falsch = Object.entries(zf)[0];
     const h = x => { if (x === 'auf') return 6.8; if (x === 'unter') return 16.6; const [a, b] = String(x).split(':'); return (+a || 0) + (+b || 0) / 60; };
     let std2 = 0;
     const woche = TAGE.map((t, i) => ({ t, b: [].concat(...sch.filter(s => s.t.includes(i)).map(s => {
@@ -60,10 +69,12 @@ export function zusatzZeile(r, base, ctx) {
       schichten: sch.map((s, si) => ({ keinTag: s.t.length === 0,
         tage: TAGE.map((t, i) => ({ t, lang: LANG[i], an: s.t.includes(i) ? 'true' : 'false', cls: 'ei-tag' + (s.t.includes(i) ? ' on' : ''), flip: () => setz(sch.map((x, j) => j !== si ? x : { ...x, t: x.t.includes(i) ? x.t.filter(y => y !== i) : [...x.t, i].sort() })) })),
         von: s.von, bis: s.bis, vonSonne: s.von === 'auf', vonUhr: s.von !== 'auf', bisSonne: s.bis === 'unter', bisUhr: s.bis !== 'unter',
-        setVon: e => setz(sch.map((x, j) => j !== si ? x : { ...x, von: e.target.value })), setBis: e => setz(sch.map((x, j) => j !== si ? x : { ...x, bis: e.target.value })),
+        vonText: zf[si + 'von'] ?? s.von, bisText: zf[si + 'bis'] ?? s.bis, vonCls: 'l-num xs' + (zf[si + 'von'] != null ? ' ei-falsch' : ''), bisCls: 'l-num xs' + (zf[si + 'bis'] != null ? ' ei-falsch' : ''),
+        setVon: zeit(si, 'von'), setBis: zeit(si, 'bis'),
         weg: () => setz(sch.filter((x, j) => j !== si)) })),
       plus: () => setz([...(rund ? [] : sch), { t: [5, 6], von: '08:00', bis: '20:00' }]),
-      summe: rund ? 'Rund um die Uhr im Dienst (zwei Teams: 07–19 und 19–07)' : Z.planText(sch) + ' · ' + Math.round(std2) + ' Stunden pro Woche',
+      summeCls: 'ei-psum' + (falsch ? ' rot' : ''),
+      summe: falsch ? '„' + falsch[1] + '“ ist keine Uhrzeit. Schreib zum Beispiel 07:00' : rund ? 'Rund um die Uhr im Dienst (zwei Teams: 07–19 und 19–07)' : Z.planText(sch) + ' · ' + Math.round(std2) + ' Stunden pro Woche',
       achse: [0, 6, 12, 18, 24].map(x => ({ x: x / 24 * 100, t: x })), woche: rund ? TAGE.map(t => ({ t, b: [{ x: '0', w: '100', tip: 'rund um die Uhr' }] })) : woche };
   }
 
@@ -76,13 +87,18 @@ export function zusatzZeile(r, base, ctx) {
     const kind = V('kh_alt', 'Erwachsene') === 'Kinder';
     const zeitWahl = st.s_kh_zeit || null;
     const d = Z.kh.daten(haus.id, kind ? 'kind' : 'erwachsener', zeitWahl, st.s_kh_f || '');
+    // Falsch getippte Öffnungszeiten bleiben rot stehen, gespeichert ist weiter die alte Zeit
+    const kf = (st.kh_zf && st.kh_zf.id === haus.id && st.kh_zf.f) || {};
     const lu = st.kh_luecken && st.kh_luecken.id === haus.id ? st.kh_luecken.l : null;
     return { ...base, isRow: false, isKhauf: true, haeuser: haeuser.map(x => x.name), haus: haus.name, setHaus: e => this.setState({ s_kh_haus: e.target.value, kh_luecken: null }),
       alter: segL('kh_alt', ['Erwachsene', 'Kinder'], 'Erwachsene'),
       zeit: zeitWahl ? 'Zeitpunkt: ' + d.zeitKurz : 'Jetzt · ' + d.zeitKurz, zeitLang: d.zeitLang,
       zeitWert: d.zeitWert, zeitJetzt: () => this.setState({ s_kh_zeit: undefined }), istJetzt: !zeitWahl, nichtJetzt: !!zeitWahl,
       filter: st.s_kh_f || '', setFilter: e => this.setState({ s_kh_f: e.target.value }),
-      bereiche: d.bereiche.map(b => ({ ...b, set: e => { const f = Z.kh.zeitSetzen(haus.id, b.id, e.target.value); if (f) melde('⚠ ' + f); else this.setState({}); }, vorgabe: () => { Z.kh.zeitVorgabe(haus.id, b.id); this.setState({}); } })),
+      bereiche: d.bereiche.map(b => { const x = kf[b.id], ohne = { ...kf }; delete ohne[b.id];
+        return { ...b, zeit: x ? x.text : b.zeit, zeitCls: 'l-input' + (x ? ' ei-falsch' : ''), falsch: !!x, falschText: x ? x.fehler : '',
+          set: e => { const text = e.target.value, fehler = Z.kh.zeitSetzen(haus.id, b.id, text); this.setState({ kh_zf: { id: haus.id, f: fehler ? { ...ohne, [b.id]: { text, fehler } } : ohne } }); },
+          vorgabe: () => { Z.kh.zeitVorgabe(haus.id, b.id); this.setState({ kh_zf: { id: haus.id, f: ohne } }); } }; }),
       keineBereiche: d.bereiche.length === 0,
       symGr: d.gruppen.map(g => ({ t: g.t, s: g.s.map(s => ({ t: s.t, syn: s.syn, z: s.z.map(z => z.leer ? { leer: true, voll: false, cls: 'ei-z leer', sym: '', tip: '' } : { leer: false, voll: true, sym: IC[z.sym], cls: 'ei-z ' + z.sym + (z.eigen ? ' eigen' : ''), tip: z.tip, klick: () => { Z.kh.schalten(haus.id, s.id, z.d); this.setState({}); } }) })) })),
       luecken: () => { melde('prüfe …'); setTimeout(() => this.setState({ kh_luecken: { id: haus.id, l: Z.kh.luecken(haus.id, d.zeitMs) }, ['ok_' + rk]: undefined }), 20); },
@@ -99,9 +115,13 @@ export function zusatzZeile(r, base, ctx) {
     const ersetzen = V('imp_modus', 'Ergänzen') === 'Ersetzen';
     const zurueck = () => this.setState({ sp: art, impDatei: null, sw: sw1(), cfm: null });
     const waehlen = () => Z.imp.waehlen(art, st.impKind || null).then(i => { if (i) this.setState({ impDatei: i, impKind: i.kind }); }).catch(e => melde('⚠ ' + String((e && e.message) || e)));
+    // Datei sieht nach etwas anderem aus als die Seite, von der man kommt: deutlich sagen
+    const sa = imp && Z.imp.seitenArt(art), anders = !!sa && sa.kind !== imp.kind;
     if (!imp) return { ...base, isRow: false, isImport: true, hatDatei: false, keineDatei: true, waehlen, andere: waehlen, ab: zurueck,
       datei: 'Noch keine Datei gewählt', dateiInfo: 'CSV mit Kopfzeile · Trennzeichen ; oder , · UTF-8', inhalte: [], kacheln: [], fehler: [], hinweise: [], modus: [], okText: '', hatFehler: false, hatHinweise: false };
     return { ...base, isRow: false, isImport: true, hatDatei: true, keineDatei: false, datei: imp.name, dateiInfo: imp.zeilen + ' Zeilen · ' + imp.trenn, andere: waehlen, waehlen,
+      andereArt: anders, andereArtText: anders ? 'Achtung: Du bist bei „' + sa.label + '“, übernommen werden aber ' + imp.kindLabel + '.' : '',
+      alsSeiteText: anders ? 'Als ' + sa.label + ' lesen' : '', alsSeite: () => { if (anders) this.setState({ impDatei: Z.imp.neu(imp, sa.kind), impKind: sa.kind }); },
       inhalt: imp.kindLabel + (imp.erkannt ? ' (erkannt)' : ''), setInhalt: e => { const k = Z.imp.arten().find(a => e.target.value.startsWith(a.label)); if (k) this.setState({ impDatei: Z.imp.neu(imp, k.kind), impKind: k.kind }); },
       inhalte: Z.imp.arten().map(a => a.kind === imp.kind ? a.label + (imp.erkannt ? ' (erkannt)' : '') : a.label),
       kacheln: [[imp.zeilen, 'Zeilen', ''], [imp.ok, 'übernehmbar', ' ok'], [imp.fehler.length, 'fehlerhaft', ' rot'], [imp.hinweise.length, 'Hinweise', ' gelb']].map(([n, t, c]) => ({ n: String(n), t, cls: 'ei-kachel' + c })),

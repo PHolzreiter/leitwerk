@@ -8,7 +8,7 @@ import type { EinstellungsBindung } from "./vertrag";
 import { store } from "../../data/store";
 import { sim } from "../../sim/engine";
 import { mp } from "../../net/mehrspieler";
-import { DEFAULT_STATUS, defaultAusrueck, defaultSettings, type Settings } from "../../sim/settings";
+import { DEFAULT_STATUS, defaultAusrueck, defaultSettings, defaultStunden, type Settings } from "../../sim/settings";
 import { vorlageVon } from "../../sim/stufenKurven";
 import { WETTER_LABEL, type WetterLage } from "../../sim/weather";
 import { FUNK_FARBEN } from "../../sim/funkgruppen";
@@ -85,7 +85,7 @@ const sprZahl = (k: SprachZahl, min: number, max: number): Eintrag => ({
 function darfSim(): boolean {
   return !(mp.status.rolle === "client" && !mp.darf("einstellungen"));
 }
-function simSetzen(f: (s: Settings) => void): boolean {
+export function simSetzen(f: (s: Settings) => void): boolean {
   if (!darfSim()) return false;
   const s = structuredClone(store.settings);
   f(s);
@@ -525,6 +525,20 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
         s.stufenStunden = undefined;
       },
     ),
+    // Kurven und Tabelle je Stunde (Werte: einstellungen/zusatz.ts → aufk); hier nur „auf Standard zurücksetzen“
+    kurve: {
+      l: () => undefined,
+      s: (w) =>
+        w === undefined &&
+        simSetzen((s) => {
+          s.stunden = defaultStunden();
+          s.stufenStunden = undefined;
+          s.acnStunden = undefined;
+          s.acnProTag = STD.acnProTag;
+          s.schwere = { ...STD.schwere! };
+          s.verteilungNach = undefined;
+        }),
+    },
     gen: simBool("generatorAktiv", true),
     quelle: simWahl<Settings["generatorQuelle"]>(
       [["zufall", "zufällig (Adressen im Gebiet)"], ["vorlagen", "aus Einsatzvorlagen"]],

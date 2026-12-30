@@ -17,7 +17,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const summe = (a: number[]) => a.reduce((x, y) => x + y, 0);
 const rund = (v: number) => Math.max(0, Math.round(v * 100000) / 100000);
 
-interface Reihe {
+export interface Reihe {
   id: string;
   name: string;
   farbe: string;
@@ -28,11 +28,9 @@ interface Reihe {
   standard(): number[];
 }
 
-export function aufkommenBauen(draft: Settings, num: (v: number, step?: string) => HTMLInputElement): HTMLElement {
-  const root = el("div", { class: "auf" });
-  const fg = draft.funkgruppe ?? "NÖ-03";
-  const anteil = FUNKGRUPPE_ANTEIL[fg] ?? 1 / 6;
-
+/** Reihen des Aufkommens, gelesen und geschrieben in „draft“ (auch für die Einstellungsseite, einstellungen/zusatz.ts) */
+export function aufkommenReihen(draft: Settings): Reihe[] {
+  const anteil = FUNKGRUPPE_ANTEIL[draft.funkgruppe ?? "NÖ-03"] ?? 1 / 6;
   // ---------------------------------------------------------------- Reihen (Werte, wie sie im Spiel kommen: mit der Voreinstellung)
   const vor = (): Vorlage => vorlageVon(draft);
   const vd = () => VORLAGEN[vor()];
@@ -63,7 +61,7 @@ export function aufkommenBauen(draft: Settings, num: (v: number, step?: string) 
     set: (a) => a.forEach((v, h) => (draft.stunden[h][id] = rund(v / vd()[id]))),
     standard: () => defaultStunden().map((z) => z[id] * vd()[id]),
   });
-  const reihen: Reihe[] = [
+  return [
     ...STUFEN_INFO.map((s) => notfall(s.name, s.farbe)),
     stundenReihe("kt", "Krankentransporte", "#0b55a8"),
     stundenReihe("sek", "Überstellungen", "#6d4fd6"),
@@ -81,6 +79,17 @@ export function aufkommenBauen(draft: Settings, num: (v: number, step?: string) 
       standard: () => acnStandard(2).map((v) => v * vd().acn),
     },
   ];
+}
+
+export function aufkommenBauen(draft: Settings, num: (v: number, step?: string) => HTMLInputElement): HTMLElement {
+  const root = el("div", { class: "auf" });
+  const fg = draft.funkgruppe ?? "NÖ-03";
+  const anteil = FUNKGRUPPE_ANTEIL[fg] ?? 1 / 6;
+
+  // ---------------------------------------------------------------- Reihen
+  const vor = (): Vorlage => vorlageVon(draft);
+  const vd = () => VORLAGEN[vor()];
+  const reihen = aufkommenReihen(draft);
   const reihe = (id: string) => reihen.find((r) => r.id === id)!;
 
   // ---------------------------------------------------------------- Kopf: Umschalter

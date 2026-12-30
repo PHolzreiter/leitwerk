@@ -52,6 +52,8 @@
 .ei-sonne{display:inline-flex;align-items:center;height:34px;padding:0 8px;border-radius:8px;border:1px solid #2A2F3A;font-size:12px;color:#FFD866;white-space:nowrap}
 .ei-pfuss{display:flex;align-items:center;gap:12px;margin:8px 0 12px;flex-wrap:wrap}
 .ei-psum{font-size:13px;color:#C4CAD6}
+.ei-psum.rot{color:#FF7A7E}
+input.l-num.ei-falsch,input.l-input.ei-falsch{border-color:#E5484D !important;box-shadow:0 0 0 1px #E5484D !important}
 .ei-woche{padding:10px 12px;border-radius:10px;background:#111216;border:1px solid #23262F}
 .ei-wachse{position:relative;height:16px;margin-left:34px;font-size:10.5px;color:#6B7385}
 .ei-wachse span{position:absolute;transform:translateX(-50%)}
@@ -175,6 +177,8 @@
 /* Niedrige Fläche (Spielmenü auf Bildschirmen bis ca. 1000 px Höhe): alles etwas enger, damit mehr Inhalt sichtbar bleibt */
 .ein-niedrig .ein-kopf{margin-bottom:6px}
 .ein-niedrig .l-tab{padding:5px 2px;font-size:14px}
+/* Suchfeld ohne eigenen Kasten, auch im Spielmenü (dort greifen sonst die Farben des Spiels: weiß bei hellem Farbschema) */
+.l-ssuche.l-ssuche input{background:none;border:0;padding:0;border-radius:0;box-shadow:none;color:#F5F7FA}
 .ein-niedrig .l-ssuche{height:32px}
 .ein-niedrig .ein-grk{padding:5px 10px}
 .ein-niedrig h3{font-size:17px !important}

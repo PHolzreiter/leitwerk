@@ -245,8 +245,11 @@ function mapHeader(header: string[]): (string | null)[] {
   return header.map((h) => ALIAS_LOOKUP.get(normKey(h)) ?? null);
 }
 
-/** Errät anhand der Kopfzeile, welche Datenart eine Datei enthält. */
-export function detectKind(text: string): Kind | null {
+/**
+ * Errät anhand der Kopfzeile, welche Datenart eine Datei enthält (null = nicht eindeutig).
+ * istOrt: gehört dieser Typ zu den Orts-Kategorien („Schule“, „pflegeheim“)?
+ */
+export function detectKind(text: string, istOrt?: (typ: string) => boolean): Kind | null {
   const rows = parseCsv(text);
   if (rows.length === 0) return null;
   const cols = new Set(mapHeader(rows[0]).filter((c): c is string => c !== null));
@@ -255,13 +258,19 @@ export function detectKind(text: string): Kind | null {
   if (cols.has("code") && cols.has("breitengrad")) return "templates";
   if (HOSPITAL_FLAGS.some((f) => cols.has(f)) || cols.has("einrichtungen")) return "hospitals";
   if (cols.has("name") && cols.has("breitengrad")) {
-    const typIdx = mapHeader(rows[0]).indexOf("typ");
-    if (cols.has("organisation") || cols.has("bezirk")) return "stations";
-    // Typ-Werte wie „Organisation/Wache“ oder „Luftrettung“ sprechen für Dienststellen
-    if (typIdx >= 0 && rows.slice(1, 30).some((r) => /wache|rettung|leitstelle|stützpunkt/i.test(r[typIdx] ?? ""))) {
-      return "stations";
-    }
-    return "stations";
+    // Den Sprechnamen am Funk haben nur Orte, die Organisation nur Dienststellen
+    if (cols.has("sprechname")) return "pois";
+    if (cols.has("organisation")) return "stations";
+    // sonst nach den Typ-Werten: „Wache“, „Luftrettung“ → Dienststellen, „Schule“, „Pflegeheim“ → Orte
+    const kopf = mapHeader(rows[0]);
+    const typen = rows
+      .slice(1, 60)
+      .map((r) => r.filter((_x, i) => kopf[i] === "typ" || kopf[i] === "kategorie").join(", ").replace(/^[,\s]+|[,\s]+$/g, ""))
+      .filter(Boolean);
+    const meist = (f: (t: string) => boolean) => typen.length > 0 && typen.filter(f).length * 2 >= typen.length;
+    if (meist((t) => /wache|rettung|leitstelle|stützpunkt|feuerwehr|polizei/i.test(t))) return "stations";
+    if (istOrt && meist(istOrt)) return "pois";
+    if (cols.has("bezirk")) return "stations";
   }
   return null;
 }

@@ -1,6 +1,6 @@
 /**
  * Kleine Laufzeit für die Vorlagen aus dem Design (Hauptmenü und Fenster des Spiels):
- * {{Platzhalter}}, <sc-for list as>, <sc-if value>, on…-Handler, ref.
+ * {{Platzhalter}}, <sc-for list as>, <sc-if value>, on…-Handler, onFertig (Eingabe fertig: Feld verlassen oder Enter), ref.
  * Jedes Zeichnen baut den Baum neu und gleicht ihn mit dem bestehenden DOM ab (Elemente bleiben erhalten,
  * dadurch laufen CSS-Übergänge, Fokus und Cursor bleiben). Knoten, die nicht von hier stammen (Animationen,
  * Popover), und Klassen/Attribute, die das Programm selbst setzt, werden nicht angefasst – wie bei React.
@@ -15,6 +15,8 @@ interface LwKnoten {
   __h?: Record<string, ((e: Event) => void) | undefined>;
   __on?: Set<string>;
   __wert?: unknown;
+  /** wird gerade getippt (nur Felder mit onFertig) – der Wert bleibt bis zum Verlassen stehen */
+  __tippt?: boolean;
   __ref?: { current: unknown };
 }
 type K = Node & LwKnoten;
@@ -104,6 +106,21 @@ function bauen(von: Node, nach: Node, b: Bereich, w: Werte): void {
         for (const t of EV[name]) neu.__h[t] = typeof f === "function" ? (f as (e: Event) => void) : undefined;
         continue;
       }
+      if (name === "onfertig") {
+        // Wert erst auswerten, wenn man fertig getippt hat (Feld verlassen oder Enter)
+        neu.removeAttribute(at.name);
+        const f = m ? nachsehen(m[1], b, w) : undefined;
+        neu.__h.input = (e) => void ((e.currentTarget as E).__tippt = true);
+        neu.__h.change = (e) => {
+          (e.currentTarget as E).__tippt = false;
+          if (typeof f === "function") (f as (e: Event) => void)(e);
+        };
+        neu.__h.blur = (e) => {
+          (e.currentTarget as E).__tippt = false;
+          wertSetzen(e.currentTarget as E);
+        };
+        continue;
+      }
       if (name === "ref") {
         neu.removeAttribute(at.name);
         const r = m ? nachsehen(m[1], b, w) : undefined;
@@ -133,7 +150,7 @@ function lauschen(el: E): void {
   }
 }
 function wertSetzen(el: E): void {
-  if (el.__wert === undefined) return;
+  if (el.__wert === undefined || el.__tippt) return;
   const f = el as unknown as HTMLInputElement;
   const s = el.__wert == null ? "" : String(el.__wert);
   if (f.value !== s) f.value = s;

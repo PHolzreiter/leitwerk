@@ -239,18 +239,39 @@ export class SeitenBasis {
   }
   // Einstellungswerte: gebundene Schlüssel kommen aus der App (bindung.ts), alles andere bleibt im Menü-Zustand
   // Bearbeiten-Seite einer Tabelle: Werte einsammeln und über die Tabelle speichern bzw. löschen
+  // Eingaben gehören zu genau einem Eintrag (feste Kennung) und werden bei jedem Öffnen geleert.
+  // Konnte zuletzt nicht gespeichert werden, stehen sie beim nächsten Öffnen desselben Eintrags wieder da.
+  bearbeiten(p, t, id) {
+    const st = this.state || {};
+    const neu = { edit: { p, t, id }, sp: 'bearbeiten', sw: (st.sw || 0) + 1, swLate: false, cfm: null };
+    Object.keys(st).forEach(k => { if (/^(s_ed_|ez_ed_|ok_bearbeiten:)/.test(k)) neu[k] = undefined; });
+    const rest = this.editRest;
+    this.editRest = null;
+    if (rest && rest.pre === this.editPre(neu.edit)) Object.assign(neu, rest.werte);
+    this.setState(neu);
+  }
+  editPre(edit) { return 'ed_' + edit.p + '_' + (edit.id ?? '+neu') + '_'; }
+  // Uhrzeiten, die noch rot markiert sind (bausteine.js, Dienstplan)
+  editFalsch() {
+    const st = this.state || {}, pre = 's_' + (st.edit ? this.editPre(st.edit) : 'ed_');
+    return Object.keys(st).some(k => k.startsWith(pre) && k.endsWith('_zf') && st[k] && Object.keys(st[k]).length > 0);
+  }
   editFertig(art) {
     const e = this.editInfo;
     if (!e || !e.tab) return;
     try {
       if (art === 'loeschen') { if (e.tab.loeschen) e.tab.loeschen(e.z); return; }
+      // nichts geändert: nichts speichern (sonst würde aus jedem angesehenen Standard-Eintrag ein eigener)
+      if (e.z >= 0 && !e.felder.some(f => f.key && String(this.wertLesen(f.key, f.def) ?? '') !== String(f.def ?? ''))) { if (e.tab.fehlerWeg) e.tab.fehlerWeg(); return; }
       const werte = e.felder.map(f => {
         if (f.t === 'info') return f.value;
         if (f.t === 'btns') return '';
         const v = this.wertLesen(f.key, f.def);
         return f.t === 'tog' ? (v ? 'ja' : 'nein') : String(v ?? '');
       });
-      if (e.tab.speichern) Promise.resolve(e.tab.speichern(e.z, werte)).catch(err => console.error('Bearbeiten', err));
+      const st = this.state || {}, eingaben = {};
+      Object.keys(st).forEach(k => { if (k.startsWith('s_' + e.pre)) eingaben[k] = st[k]; });
+      if (e.tab.speichern) Promise.resolve(e.tab.speichern(e.z, werte)).then(ok => { if (ok === false) this.editRest = { pre: e.pre, werte: eingaben }; }).catch(err => console.error('Bearbeiten', err));
     } catch (err) { console.error('Bearbeiten', err); }
   }
   wertLesen(k, d) {
@@ -775,10 +796,14 @@ export class SeitenBasis {
     // Tabellenzeile bearbeiten oder neu anlegen: eigene Unterseite (kein Popup), Felder nach Spaltentyp
     if (st.edit) {
       const quelleP = all.find(p => p.id === st.edit.p);
-      const tab = quelleP && quelleP.rows[st.edit.t];
-      if (tab) {
-        const zeile = st.edit.z >= 0 ? tab.rows[st.edit.z] : tab.cols.map(() => '');
-        const pre = 'ed_' + st.edit.p + '_' + st.edit.z + '_';
+      const tab = quelleP && quelleP.rows.filter(r => r.t === 'table')[st.edit.t];
+      const neu = st.edit.id == null;
+      const ez = neu || !tab ? -1 : tab.zeileVon ? tab.zeileVon(st.edit.id) : Number(st.edit.id);
+      this.editInfo = null;
+      // Eintrag inzwischen weg (z. B. von einem Mitspieler gelöscht): die Liste zeigen
+      if (tab && (neu || tab.rows[ez])) {
+        const zeile = neu ? tab.cols.map(() => '') : tab.rows[ez];
+        const pre = this.editPre(st.edit);
         const feld = (label, typ, wert, k) => {
           const t = Array.isArray(typ) ? typ[0] : typ;
           if (t === 'sel') return { t: 'sel', label, key: pre + k, options: typ[1], def: wert || typ[1][0] };
@@ -788,20 +813,19 @@ export class SeitenBasis {
           if (t === 'plan') return [{ t: 'head', label: 'Dienstplan' }, { t: 'plan', label, key: pre + k, def: wert }];
           if (t === 'lage') return { t: 'lage', label, key: pre + k, def: wert, marke: zeile[1] || zeile[0] || 'hier' };
           if (t === 'einr') return [{ t: 'head', label: 'Einrichtungen' }, { t: 'einr', label, key: pre + k, def: wert }];
-          if (t === 'khlink') return { t: 'btns', label, btns: [{ l: 'KH-Aufnahme …', go: ['daten', 'khauf'], khId: st.edit.z >= 0 ? zeile[0] : null }], hint: 'Akut-Zeiten und welche Notfälle das Haus aufnimmt' };
+          if (t === 'khlink') return { t: 'btns', label, btns: [{ l: 'KH-Aufnahme …', go: ['daten', 'khauf'], khId: st.edit.id }], hint: 'Akut-Zeiten und welche Notfälle das Haus aufnimmt' };
           return { t: 'feld', label, key: pre + k, ph: label, def: wert };
         };
         const ding = tab.ding || 'Eintrag';
         const felder = [].concat(...tab.cols.map((c, i) => feld(c, (tab.typen || [])[i] || 'text', zeile[i], i)));
-        (tab.extra || []).forEach(([l, typ, def], i) => felder.push(...[].concat(feld(l, typ, st.edit.z >= 0 ? (zeile[tab.cols.length + i] ?? def) : '', 'x' + i))));
-        this.editInfo = { tab, felder: felder.filter(f => f.t !== 'head'), z: st.edit.z };
-        const neu = st.edit.z < 0;
+        (tab.extra || []).forEach(([l, typ, def], i) => felder.push(...[].concat(feld(l, typ, neu ? '' : (zeile[tab.cols.length + i] ?? def), 'x' + i))));
+        this.editInfo = { tab, felder: felder.filter(f => f.t !== 'head'), z: ez, pre };
         all.push({ id: 'bearbeiten', sub: true, parent: quelleP.id, gid: quelleP.gid, glabel: quelleP.glabel, scope: quelleP.scope, label: neu ? (tab.neu || 'Neu') : ding + ' bearbeiten', info: '', kw: '',
           rows: [...felder, { t: 'btns', label: '', btns: [{ l: neu ? 'Anlegen' : 'Fertig', back: true, edit: 'speichern' }, ...(neu ? [{ l: 'Abbrechen', back: true }] : [{ l: 'Löschen', cfm: ding + ' „' + zeile[0] + '“ löschen? Das gilt sofort für alle im Spiel.', back: true, edit: 'loeschen' }])] }] });
       }
     }
     if (st.impVon) { const ip = all.find(p => p.id === 'csvImport'); const vp = all.find(p => p.id === st.impVon); if (ip && vp) { ip.parent = vp.id; ip.gid = vp.gid; ip.scope = vp.scope; ip.label = vp.label + ' – CSV importieren'; } }
-    const page = all.find(p => p.id === sp) || all[0];
+    const page = all.find(p => p.id === sp) || (sp === 'bearbeiten' && st.edit && all.find(p => p.id === st.edit.p)) || all[0];
     const V = (k, d) => this.wertLesen(k, d);
     const setV = k => e => this.wert(k, (e && e.target) ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e);
     const vv = (k, d) => V(k, d);
@@ -824,10 +848,12 @@ export class SeitenBasis {
           Promise.resolve().then(() => o.act()).then(melden, fehler);
           if (!o.back) return;
         }
-        if (o.imp) return this.setState({ sp: 'csvImport', impVon: page.id, impDatei: null, sw: sw1(), swLate: false, cfm: null });
+        if (o.imp) return this.setState({ sp: 'csvImport', impVon: page.id, impDatei: null, impKind: null, sw: sw1(), swLate: false, cfm: null });
         if (o.sub) return this.setState({ sp: o.sub, sw: sw1(), swLate: false, cfm: null });
+        if (o.go && page.id === 'bearbeiten' && this.editInfo && this.editInfo.z >= 0) this.editFertig('speichern'); // wie „Zurück“
         if (o.go) return this.setState({ sg: o.go[0], sp: o.go[1], q: '', sw: sw1(), swLate: false, cfm: null, ...(o.khId ? { s_kh_haus: o.khId } : {}), edit: o.go[1] === 'bearbeiten' ? st.edit : null });
         if (o.tab) { if (opt.tab) opt.tab(o.tab); return; }
+        if (o.edit === 'speichern' && this.editFalsch()) return this.setState({ ['ok_' + rk]: '⚠ Bitte zuerst die rot markierte Uhrzeit ausbessern', cfm: null });
         if (o.back) { if (o.edit) this.editFertig(o.edit); return this.setState({ sp: (st.edit && st.edit.p) || page.parent, edit: null, sw: sw1(), swLate: false, cfm: null }); }
         if (o.ok) this.setState({ ['ok_' + rk]: o.ok, cfm: null });
       };
@@ -879,62 +905,58 @@ export class SeitenBasis {
       if (r.t === 'ton') return { ...base, isTon: true, options: (this.app.einst && this.app.einst.optionen(r.key)) || r.options, val: V(r.key, r.def), set: setV(r.key), laut: V(r.key + '_l', 70), setLaut: setV(r.key + '_l'), probe: () => { const t = this.app.einst && this.app.einst.probe ? this.app.einst.probe(r.key) : null; this.setState({ ['ok_' + rk]: t || '▶ ' + V(r.key, r.def) }); } };
       if (r.t === 'table') {
         const qq = norm(st['tq_' + page.id] || '');
+        const tabNr = page.rows.filter(x => x.t === 'table').indexOf(r);
         const zeilen = r.rows.filter(z => !qq || norm(z.join(' ')).includes(qq));
         return { ...base, isTable: true, cols: r.cols.map((c, ci) => ({ c, cls: ci === 0 ? 'l-th1' : '' })), tcols: 'grid-template-columns: minmax(150px, 1.6fr) repeat(' + (r.cols.length - 1) + ', minmax(70px, 1fr))' + (r.edit ? ' 30px' : ''),
-          trows: zeilen.map(z => ({ cells: z.slice(0, r.cols.length).map((c, ci) => ({ c, cls: ci === 0 ? 'l-td1' : '' })), edit: !!r.edit, go: () => r.oeffnen ? r.oeffnen(r.rows.indexOf(z)) : this.setState({ edit: { p: page.id, t: page.rows.indexOf(r), z: r.rows.indexOf(z) }, sp: 'bearbeiten', sw: sw1(), swLate: false, cfm: null }) })), hasEdit: !!r.edit,
-          neuGo: () => r.neuOeffnen ? r.neuOeffnen() : r.neuZiel ? this.setState({ sp: r.neuZiel, sw: sw1(), swLate: false, cfm: null }) : this.setState({ edit: { p: page.id, t: page.rows.indexOf(r), z: -1 }, sp: 'bearbeiten', sw: sw1(), swLate: false, cfm: null }),
+          trows: zeilen.map(z => ({ cells: z.slice(0, r.cols.length).map((c, ci) => ({ c, cls: ci === 0 ? 'l-td1' : '' })), edit: !!r.edit, go: () => r.oeffnen ? r.oeffnen(r.rows.indexOf(z)) : this.bearbeiten(page.id, tabNr, r.kennung ? r.kennung(r.rows.indexOf(z)) : r.rows.indexOf(z)) })), hasEdit: !!r.edit,
+          neuGo: () => r.neuOeffnen ? r.neuOeffnen() : r.neuZiel ? this.setState({ sp: r.neuZiel, sw: sw1(), swLate: false, cfm: null }) : this.bearbeiten(page.id, tabNr, null),
           hasTop: !!(r.suche || r.neu || r.anzahl), suche: r.suche || '', hasSuche: !!r.suche, tq: st['tq_' + page.id] || '', setTq: e => { const v = e.target.value; if (this.app.feldWert) this.app.feldWert('tq_' + page.id, v); this.setState({ ['tq_' + page.id]: v }); },
           neu: r.neu || '', hasNeu: !!r.neu, anzahl: r.anzahl || '', thint: r.hint || '', hasThint: !!r.hint, leer: zeilen.length === 0 };
       }
       if (r.t === 'chart') {
-        // Aufkommen je Stunde wie in der App (aufkommenPanel.ts): Reihen je Versorgungsstufe + KT + Überstellungen + ACN,
-        // Punkte ziehen ändert die Stunde; „Tabelle“ = Verteilung nach Schwere (harmlos/mittel/kritisch)
-        const RDF = [2, 1.5, 1.2, 1, 1, 1.2, 2, 3, 3.8, 4.2, 4.4, 4.3, 4, 3.8, 3.7, 3.8, 4, 4.3, 4.1, 3.6, 3.2, 2.8, 2.5, 2.2];
-        const KTF = [0, 0, 0, 0, 0, 0.3, 1.5, 4, 5.5, 5.8, 5.2, 4.5, 4, 4.4, 4.8, 4.2, 3.2, 2, 1, 0.5, 0.2, 0, 0, 0];
-        const SKF = [0.2, 0.1, 0.1, 0.1, 0.1, 0.1, 0.3, 0.6, 1, 1.2, 1.2, 1.1, 1, 1.1, 1.2, 1, 0.8, 0.6, 0.5, 0.4, 0.3, 0.3, 0.2, 0.2];
-        const ACF = [0.02, 0.01, 0.01, 0.01, 0.01, 0.02, 0.06, 0.15, 0.22, 0.25, 0.24, 0.22, 0.2, 0.2, 0.21, 0.2, 0.18, 0.16, 0.14, 0.12, 0.1, 0.07, 0.05, 0.03];
-        const norm1 = a => { const t = a.reduce((x, y) => x + y, 0); return a.map(v => v / t); };
-        const vorlage = { Realistisch: { rd: 1, kt: 1, sek: 1, acn: 1 }, Standard: { rd: 1.4, kt: 1, sek: 1, acn: 1 }, Stressig: { rd: 2, kt: 1.3, sek: 1.3, acn: 1.3 } }[V('aufk', 'Standard')] || { rd: 1, kt: 1, sek: 1, acn: 1 };
-        // Statistik 2025 (Anteile wie STUFEN_INFO), Funkgruppe NÖ-03 ≈ 68 Notfälle am Tag (realistisch)
-        const STU = [['Telemedizin', 28562, '#2563eb'], ['Akuttransport grün', 24807, '#3a9c8f'], ['BLS grün', 3428, '#7cbf5e'], ['ALS grün', 48815, '#2f8a52'], ['BLS gelb', 54651, '#d9a400'], ['ALS gelb', 36291, '#9a7206'], ['BLS/ALS aufwertbar', 25634, '#7d64cc'], ['BLS rot', 41395, '#e06469'], ['ALS orange', 19935, '#e2761b'], ['ALS rot', 1999, '#a61b1b'], ['Großunfall', 5, '#475569']];
-        const nSum = STU.reduce((t, x) => t + x[1], 0);
-        const form = norm1(RDF);
-        const reihen = [
-          ...STU.map(([name, n, farbe], i) => ({ id: 'n' + i, name, farbe, gruppe: 'Notfälle', std: form.map(v => v * 68 * vorlage.rd * n / nSum) })),
-          { id: 'kt', name: 'Krankentransporte', farbe: '#0b55a8', gruppe: 'Transporte', std: norm1(KTF).map(v => v * 52 * vorlage.kt) },
-          { id: 'sek', name: 'Überstellungen', farbe: '#6d4fd6', gruppe: 'Transporte', std: norm1(SKF).map(v => v * 14 * vorlage.sek) },
-          { id: 'acn', name: 'ACN (je Standort)', farbe: '#c2410c', gruppe: 'ACN', std: norm1(ACF).map(v => v * 2.4 * vorlage.acn) }
-        ];
-        const wert = x => st['ak_' + x.id] || x.std;
-        const sel = reihen.find(x => x.id === (st.akSel || 'n4')) || reihen[4];
+        // Aufkommen je Stunde: Werte und Speichern in zusatz.ts (aufk), Reihen wie in aufkommenPanel.ts.
+        // Punkte ziehen ändert die Stunde; „Tabelle“ = Notfälle gesamt mit Verteilung nach Schwere (harmlos/mittel/kritisch)
+        const A = this.app.zusatz && this.app.zusatz.aufk;
+        if (!A) return { ...base, isRow: true, isInfo: true, value: 'nur im Spiel', dot: '#9AA3B5' };
+        const d = A.daten();
+        const zug = st.akZug;
+        const reihen = d.reihen;
+        // beim Ziehen zählt die Eingabe, gespeichert wird beim Loslassen
+        const wert = x => zug && zug.id === x.id ? zug.werte : x.werte;
+        const nach = id => reihen.find(x => x.id === id);
+        const sel = nach(st.akSel) || nach('rd:BLS gelb') || reihen[0];
         const w = wert(sel);
-        const max = Math.max(0.5, ...reihen.filter(x => x.gruppe === sel.gruppe).reduce((a, x) => a.concat(wert(x)), [])) * 1.15;
+        const max = zug ? zug.max : Math.max(0.5, ...reihen.filter(x => x.gruppe === sel.gruppe).reduce((a, x) => a.concat(x.werte), [])) * 1.15;
         const W = 480, Hh = 150, X = h => (h + 0.5) * W / 24, Y = v => Hh - v / max * Hh;
-        const setze = arr => this.setState({ ['ak_' + sel.id]: arr.map(v => Math.max(0, Math.round(v * 100) / 100)) });
-        const fmt = (v, d) => v.toFixed(d).replace('.', ',');
+        const setze = arr => { A.setzen(sel.id, arr); this.setState({}); };
+        const stufe = 0.025 * (Math.max(...w) || max);
+        const fmt = (v, n) => v.toFixed(n).replace('.', ',');
         const summe = a => a.reduce((t, v) => t + v, 0);
-        const sumN = reihen.filter(x => x.gruppe === 'Notfälle').reduce((t, x) => t + summe(wert(x)), 0);
+        const tab = d.tabelle;
+        const sumK = reihen.filter(x => x.gruppe === 'Notfälle').reduce((t, x) => t + summe(wert(x)), 0);
+        const sumN = tab ? summe(d.rd) : sumK;
         const stunde = st.akH ?? 14;
         const ziehen = e => {
           const svg = e.currentTarget.ownerSVGElement || e.currentTarget;
           const b = svg.getBoundingClientRect();
           const h = Math.max(0, Math.min(23, Math.floor((e.clientX - b.left) / b.width * 24)));
-          const v = Math.max(0, (1 - (e.clientY - b.top) / b.height) * max);
-          const neu = w.slice(); neu[h] = v;
-          this.setState({ ['ak_' + sel.id]: neu.map(x => Math.round(x * 100) / 100), akH: h });
+          // Zeichenfläche: 6 Einheiten Rand oben und unten (kvb)
+          const y = (e.clientY - b.top) / b.height * (Hh + 12) - 6;
+          const neu = w.slice(); neu[h] = Math.round(Math.max(0, Math.min(1, 1 - y / Hh)) * max * 1000) / 1000;
+          this.setState({ akZug: { id: sel.id, werte: neu, max }, akH: h });
         };
-        const tab = V('kansicht', 'Grafik') === 'Tabelle';
-        const sw = { harmlos: 35, mittel: 50, kritisch: 15 };
+        const los = () => { const z = (this.state || {}).akZug; if (!z) return; A.setzen(z.id, z.werte); this.setState({ akZug: null }); };
+        const zahlFeld = f => e => { const v = parseFloat(String(e.target.value).replace(',', '.')); if (Number.isFinite(v)) f(Math.max(0, v)); this.setState({}); };
         const andere = V('akAndere', true);
         return { ...base, isChart: true, isGrafik: !tab, isTabelle: tab,
-          ansicht: ['Grafik', 'Tabelle'].map(o => ({ label: o, cls: 'l-seg' + (V('kansicht', 'Grafik') === o ? ' on' : ''), pick: () => this.setState({ s_kansicht: o }) })),
-          kinfo: V('aufk', 'Standard') + ' · Funkgruppe NÖ-03 (14,2 % von NÖ) · am Tag ≈ ' + Math.round(sumN) + ' Notfälle, ' + Math.round(summe(wert(reihen[11]))) + ' Krankentransporte, ' + Math.round(summe(wert(reihen[12]))) + ' Überstellungen, ' + fmt(summe(wert(reihen[13])), 1) + ' ACN je Standort',
+          ansicht: ['Grafik', 'Tabelle'].map(o => ({ label: o, cls: 'l-seg' + ((o === 'Tabelle') === tab ? ' on' : ''), pick: () => { if ((o === 'Tabelle') !== tab) A.ansicht(o === 'Tabelle'); this.setState({}); } })),
+          kinfo: d.vorlage + ' · Funkgruppe ' + d.fg + (tab ? '' : ' (' + fmt(d.anteil * 100, 1) + ' % von NÖ)') + ' · am Tag ≈ ' + Math.round(sumN) + ' Notfälle, ' + Math.round(summe(wert(nach('kt')))) + ' Krankentransporte, ' + Math.round(summe(wert(nach('sek')))) + ' Überstellungen, ' + fmt(summe(wert(nach('acn'))), 1) + ' ACN je Standort' + (d.aus.length ? ' · ausgeschaltet: ' + d.aus.join(', ') : ''),
           kreihen: reihen.map((x, i) => {
             const su = summe(wert(x));
             const kopf = i === 0 || reihen[i - 1].gruppe !== x.gruppe;
-            return { kopf, gruppe: x.gruppe === 'Notfälle' ? 'Notfälle · ' + Math.round(sumN) + ' am Tag' : x.gruppe === 'Transporte' ? 'Krankentransporte und Überstellungen' : 'Akutpflege (ACN)', name: x.name, farbe: x.farbe,
-              zahl: x.gruppe === 'Notfälle' ? fmt(su / sumN * 100, su / sumN < 0.01 ? 2 : 1) + ' %' : fmt(su, su < 10 ? 1 : 0) + '/Tag',
-              cls: 'l-kreihe' + (x.id === sel.id ? ' on' : '') + (st['ak_' + x.id] ? ' eigen' : ''), pick: () => this.setState({ akSel: x.id }) };
+            return { kopf, gruppe: x.gruppe === 'Notfälle' ? 'Notfälle · ' + Math.round(sumK) + ' am Tag' : x.gruppe === 'Transporte' ? 'Krankentransporte und Überstellungen' : 'Akutpflege (ACN)', name: x.name, farbe: x.farbe,
+              zahl: x.gruppe === 'Notfälle' ? fmt(su / (sumK || 1) * 100, su / (sumK || 1) < 0.01 ? 2 : 1) + ' %' : fmt(su, su < 10 ? 1 : 0) + '/Tag',
+              cls: 'l-kreihe' + (x.id === sel.id ? ' on' : '') + (x.eigen ? ' eigen' : ''), pick: () => this.setState({ akSel: x.id }) };
           }),
           kname: sel.name, kfarbe: sel.farbe, ksumme: fmt(summe(w), summe(w) < 10 ? 1 : 0) + (sel.gruppe === 'Notfälle' ? ' Notfälle' : sel.gruppe === 'ACN' ? ' Einsätze je Standort' : ' Fahrten') + ' am Tag',
           kw: W, kh: Hh, kvb: '0 -6 ' + W + ' ' + (Hh + 12),
@@ -944,23 +966,24 @@ export class SeitenBasis {
           kpunkte: w.map((v, h) => ({ lx: (X(h) / W * 100).toFixed(2), ty: ((Y(v) + 6) / (Hh + 12) * 100).toFixed(2), cls: 'l-kdot' + (h === stunde ? ' on' : '') })),
           kband: { x: (stunde * W / 24).toFixed(1), w: (W / 24).toFixed(1) },
           kstd: [0, 6, 12, 18, 24].map(h => ({ x: (h * W / 24).toFixed(1), t: String(h) })),
-          kzieh: ziehen, kziehMove: e => { if (e.buttons === 1) ziehen(e); },
+          kzieh: e => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* egal */ } ziehen(e); }, kziehMove: e => { if (e.buttons === 1 && zug) ziehen(e); }, kziehLos: los,
           kStunde: String(stunde).padStart(2, '0') + '–' + String(stunde + 1).padStart(2, '0') + ' Uhr',
           kStundeWert: fmt(w[stunde], 2) + ' in dieser Stunde',
           kVor: () => this.setState({ akH: (stunde + 23) % 24 }), kNach: () => this.setState({ akH: (stunde + 1) % 24 }),
           kWerkzeug: [
-            ['Grundniveau −', () => setze(w.map(v => v - 0.1 * Math.max(...w) / 4))],
-            ['Grundniveau +', () => setze(w.map(v => v + 0.1 * Math.max(...w) / 4))],
+            ['Grundniveau −', () => setze(w.map(v => v - stufe))],
+            ['Grundniveau +', () => setze(w.map(v => v + stufe))],
             ['Kurve −10 %', () => setze(w.map(v => v * 0.9))],
             ['Kurve +10 %', () => setze(w.map(v => v * 1.1))],
             ['Glätten', () => setze(w.map((v, h) => (w[(h + 23) % 24] + 2 * v + w[(h + 1) % 24]) / 4))],
-            ['Reihe auf Standard', () => this.setState({ ['ak_' + sel.id]: undefined })],
-            ['Alle zurücksetzen', () => { const z = {}; reihen.forEach(x => { z['ak_' + x.id] = undefined; }); this.setState(z); }]
+            ['Reihe auf Standard', () => { A.standard(sel.id); this.setState({}); }],
+            ['Alle zurücksetzen', () => { A.standard(); this.setState({}); }]
           ].map(([label, go]) => ({ label, go })),
           kAndereCls: 'l-mini' + (andere ? ' on' : ''), kAndere: () => this.setState({ s_akAndere: !andere }),
-          kSchwere: Object.keys(sw).map(k => ({ k, val: V('sw_' + k, sw[k]), set: setV('sw_' + k) })),
-          tstd: RDF.map((v, h) => ({ h: String(h).padStart(2, '0') + '–' + String(h + 1).padStart(2, '0') + ' Uhr',
-            rd: fmt(reihen.filter(x => x.gruppe === 'Notfälle').reduce((t, x) => t + wert(x)[h], 0), 1), kt: fmt(wert(reihen[11])[h], 1), sk: fmt(wert(reihen[12])[h], 1), acn: fmt(wert(reihen[13])[h], 2) })) };
+          kSchwere: ['harmlos', 'mittel', 'kritisch'].map(k => ({ k, val: d.schwere[k], set: zahlFeld(v => A.schwere(k, v)) })),
+          tstd: d.rd.map((v, h) => ({ h: String(h).padStart(2, '0') + '–' + String(h + 1).padStart(2, '0') + ' Uhr',
+            rd: fmt(v, 1), kt: fmt(nach('kt').werte[h], 1), sk: fmt(nach('sek').werte[h], 1), acn: fmt(nach('acn').werte[h], 2),
+            setRd: zahlFeld(n => A.stunde('rd', h, n)), setKt: zahlFeld(n => A.stunde('kt', h, n)), setSk: zahlFeld(n => A.stunde('sek', h, n)), setAcn: zahlFeld(n => A.stunde('acn', h, n)) })) };
       }
       const zusatz = this.zusatzZeile ? this.zusatzZeile(r, base, { rk, V, setV, sw1, page }) : null;
       if (zusatz) return zusatz;

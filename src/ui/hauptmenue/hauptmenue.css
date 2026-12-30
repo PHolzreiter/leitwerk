@@ -48,6 +48,8 @@ a{color:#3B8BFF}a:hover{color:#6AA6FF}
 .fluid .l-newsbtn.on,.fluid .l-chkbtn.on::before{background:rgba(17,18,22,.66)}
 .fluid .l-newsbtn.on{border-top-color:transparent}
 .fluid .l-chkbtn.on::before{border-bottom-color:transparent}
+/* Das Menü ist immer dunkel: Regeln des Spiels für input/select (dunkle Schrift bei hellem Farbschema) hier nicht anwenden */
+.hm-wurzel .l-input,.hm-wurzel .l-select,.hm-wurzel .l-num{color:#F5F7FA;background-color:#111216;border-color:#2A2F3A}
 .fluid .l-segs,.fluid .l-input,.fluid .l-select,.fluid .l-num,.fluid .l-cbox{background:rgba(10,11,14,.55)}
 .fluid .l-dim.on{opacity:.55}
 /* Das aufgeklappte Menü passt immer in die Fensterhöhe: so stößt es nie oben an, bleibt mittig, und beim Wechsel bleibt die Gesamthöhe gleich – nichts rückt nach oben. Inhalt scrollt bei Bedarf im Panel. */
