@@ -40,7 +40,7 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     varianten: [
       { id: "A", p: 0.55, sichtung: "gruen", lage: "nach Sturz unverletzt, kommt allein nicht hoch – aufgeholfen, möchte zu Hause bleiben", bild: "{Er} sitzt am Boden und kommt allein nicht hoch, wirkt aber wach, unverletzt und etwas verlegen.", braucht: "RS", transport: false, symptom: "kollaps", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
       { id: "B", p: 0.3, sichtung: "gelb", lage: "Sturz auf die rechte Hüfte, Bein verkürzt und außenrotiert, Verdacht auf Schenkelhalsfraktur, Kreislauf stabil", bild: "{Er} liegt am Boden und kann das rechte Bein vor Schmerz kaum bewegen, das Bein liegt verdreht da.", braucht: "NFS", reichtNicht: 0.3, symptom: "schenkelhalsfraktur", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
-      { id: "C", p: 0.15, sichtung: "gelb", lage: "Kopfplatzwunde Stirn unter Antikoagulation, wach und orientiert", bild: "{Er} sitzt wach am Boden, an der Stirn hat {er} eine kleine blutende Wunde vom Kasten.", braucht: "RS", symptom: "kopfverletzung", dringlichkeit: 20, buchung: "bu_gesichtsschaedelverletzung" },
+      { id: "C", p: 0.15, sichtung: "gelb", fest: { blutverduenner: "ja" }, lage: "Kopfplatzwunde Stirn unter Antikoagulation, wach und orientiert", bild: "{Er} sitzt wach am Boden, an der Stirn hat {er} eine kleine blutende Wunde vom Kasten.", braucht: "RS", symptom: "kopfverletzung", dringlichkeit: 20, buchung: "bu_gesichtsschaedelverletzung" },
     ],
   },
 

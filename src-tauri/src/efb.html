@@ -572,13 +572,13 @@
     var laeuft = finde(L, function (e) { return e.laeuft; });
     if (!stand.heli) h += '<div class="ek leerk"><b>Kein Hubschrauber</b><span class="leise">' + esc(T().unter || "Wähle im Piloten-Interface deinen Hubschrauber.") + "</span></div>";
     else if (!laeuft) h += '<div class="ek leerk"><b>Kein Alarm</b><span class="leise">Bereitschaft. Neue Einsätze erscheinen hier von selbst.</span></div>';
-    if (L.length) h += '<span class="lbl">' + (laeuft ? "Einsätze dieser Sitzung" : "Vergangene Einsätze") + "</span>";
+    if (L.length) h += '<span class="lbl">' + (laeuft || finde(L, function (e) { return e.offen; }) ? "Einsätze dieser Sitzung" : "Vergangene Einsätze") + "</span>";
     var karten = [];
     for (i = 0; i < L.length; i++) {
       var e = L[i];
-      var ziel = e.laeuft ? (n.planT ? ["gebucht", "ok"] : e.kt ? ["Ziel fest", "ok"] : ["Zielort offen", "gelb"]) : [e.ziel ? (e.ziel === "Kein Transport" || e.ziel === "Übergabe" ? e.ziel : "→ " + e.ziel) : "beendet", ""];
+      var ziel = e.laeuft ? (n.planT ? ["gebucht", "ok"] : e.kt ? ["Ziel fest", "ok"] : ["Zielort offen", "gelb"]) : [e.ziel ? (e.ziel === "Kein Transport" || e.ziel === "Übergabe" ? e.ziel : "→ " + e.ziel) : "beendet", e.offen ? "ok" : ""];
       karten.push('<button class="ekarte' + (e.laeuft ? " laeuft" : "") + '" data-e="' + esc(e.id) + '">' +
-        '<div class="z">' + mk(e.code, e.stufe) + '<span class="zu' + (e.laeuft ? " l" : "") + '">' + (e.laeuft ? "LÄUFT" : "BEENDET") + " · " + esc(e.zeit) + "</span></div>" +
+        '<div class="z">' + mk(e.code, e.stufe) + '<span class="zu' + (e.laeuft || e.offen ? " l" : "") + '">' + (e.laeuft ? "LÄUFT" : e.offen ? "LÄUFT NOCH" : "BEENDET") + " · " + esc(e.zeit) + "</span></div>" +
         '<div class="t">' + esc(e.sw) + "</div>" + '<div class="mb">' + esc(e.meldebild || e.stufe || "") + "</div>" +
         '<div class="r z"><span>' + esc(e.adr) + '</span><span class="tag ' + ziel[1] + '">' + esc(ziel[0]) + "</span></div></button>");
     }
@@ -596,7 +596,7 @@
     if (akt && t.alarm) h += '<div class="alarmb">ALARM · ' + esc(t.alarm.zeit) + (t.alarm.quitt ? '<span style="margin-left:auto;font-weight:600">Status 9 – quittiert</span>' : '<button data-akt="s9">9 Quittieren</button>') + "</div>";
     var l = "", r = "";
     // links: Einsatz, Großeinsatz, Ort, Patient, Verlauf, Abfrage
-    l += '<div class="ek"><div class="z">' + mk(it.code, it.stufe, true) + '<span class="zu' + (akt ? " l" : "") + '">' + (akt ? "LÄUFT" : "BEENDET") + "</span></div>" +
+    l += '<div class="ek"><div class="z">' + mk(it.code, it.stufe, true) + '<span class="zu' + (akt || it.offen ? " l" : "") + '">' + (akt ? "LÄUFT" : it.offen ? "LÄUFT NOCH" : "BEENDET") + "</span></div>" +
       '<div class="titel">' + esc(it.sw) + "</div>" +
       (it.meldebild ? '<div class="zeile"><span>Meldebild</span><b>' + esc(it.meldebild) + "</b></div>" : "") +
       (akt && (gh && gh.gruppe || n.gruppe) ? '<div class="zeile"><span>Sprechgruppe</span><span class="grk">' + esc(gh && gh.gruppe || n.gruppe) + "</span></div>" : "") +
@@ -656,7 +656,7 @@
     }
     // rechts: Zielort, Karte, Einheiten, Zeiten
     var gebucht = akt && !!n.planT;
-    var tag = akt ? (gebucht ? ["gebucht", "ok"] : n.kt ? ["Ziel fest", "ok"] : ["offen", "gelb"]) : ["beendet", ""];
+    var tag = akt ? (gebucht ? ["gebucht", "ok"] : n.kt ? ["Ziel fest", "ok"] : ["offen", "gelb"]) : it.offen ? ["unterwegs", "ok"] : ["beendet", ""];
     var zielT = akt ? n.planT || (n.kt ? it.ziel : "") : it.ziel || "–";
     r += '<div class="ek ziel ' + (tag[1] === "gelb" ? "offen" : tag[1]) + '"><div class="z"><span class="lbl" style="margin:0">Zielort</span><span class="tag ' + tag[1] + '">' + tag[0] + "</span></div>";
     if (zielT) r += '<div class="w">' + esc(zielT) + (akt && n.kt ? '<div class="leise" style="font-weight:400">Überstellung – das Ziel steht fest</div>' : !akt && it.zielArt ? '<div class="leise" style="font-weight:400">' + esc(it.zielArt) + "</div>" : "") + "</div>";
@@ -672,7 +672,7 @@
       lKopf += bb;
     }
     if (akt && t.karte && t.karte.ich) r += '<div class="ek" style="padding:0;background:transparent"><div class="karte klein" id="kk"></div></div>';
-    var fz = akt ? t.fz || [] : [];
+    var fz = akt ? t.fz || [] : it.offen ? it.fz || [] : [];
     if (fz.length) {
       r += '<div class="ek"><span class="lbl">Einheiten <span>· ' + fz.length + "</span></span>";
       for (i = 0; i < fz.length; i++) r += '<div class="fz' + (fz[i].funk ? " funk" : "") + (fz[i].ich ? " ich" : "") + '" style="background:' + esc(fz[i].f) + '"><span class="s">' + esc(fz[i].s) + '</span><div class="t"><b>' + esc(fz[i].ruf) + '</b><span class="ty">' + esc(fz[i].typ) + '</span><span class="x">' + esc(fz[i].txt) + "</span></div>" + (fz[i].eta ? '<span class="e">' + esc(fz[i].eta) + "</span>" : "") + "</div>";

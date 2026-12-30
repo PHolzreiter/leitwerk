@@ -89,7 +89,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     fest: { ...AUTO, ecall_insassen: 1, sprachkontakt: "nein", bw: "unbekannt", at: "unbekannt", anzahl_patienten: "unbekannt" },
     varianten: [
       { id: "A", p: 0.6, sichtung: "rot", wahr: { bw: "nein", at: "abnorm" }, lage: "Frontalaufprall gegen Baum, Lenker bewusstlos, Atmung schnarchend, Verdacht auf schweres SHT", bild: "{Er} sitzt reglos hinter dem Steuer des zerstörten Autos am Baum und atmet laut schnarchend.", braucht: "NA", symptom: "polytrauma_mit_sht", dringlichkeit: 30, buchung: "bu_polytrauma" },
-      { id: "B", p: 0.4, sichtung: "gelb", wahr: { bw: "getruebt", at: "normal" }, lage: "Lenkerin benommen und unter Schock, kann nicht sprechen, Prellungen", bild: "{Er} sitzt benommen und zitternd im Auto am Baum, starrt vor sich hin und bringt kein Wort heraus.", braucht: "NFS", symptom: "schwerwiegender_unfallmechanismus_ohne_offensich", dringlichkeit: 20, buchung: "bu_schweres_sht" },
+      { id: "B", p: 0.4, sichtung: "gelb", wahr: { bw: "getruebt", at: "normal" }, lage: "Lenker benommen und verstört nach dem Aufprall, spricht nicht, Prellungen, Kreislauf stabil", bild: "{Er} sitzt benommen und zitternd im Auto am Baum, starrt vor sich hin und bringt kein Wort heraus.", braucht: "NFS", symptom: "schwerwiegender_unfallmechanismus_ohne_offensich", dringlichkeit: 20, buchung: "bu_schweres_sht" },
     ],
   },
 
@@ -216,7 +216,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     details: ["Das Auto steht schief, du traust dich nicht auszusteigen.", "Es ist niemand anderer da."],
     varianten: [
       { id: "A", p: 0.6, sichtung: "gelb", fest: { at: "normal" }, lage: "Absturz mit dem Pkw, Handgelenksfraktur, Rückenschmerz ohne neurologische Ausfälle", bild: "{Er} sitzt im schief hängenden Auto unten in der Böschung, hält sich das Handgelenk und klagt über Rückenschmerzen.", braucht: "NFS", symptom: "wirbelsaeulenverletzung_ohne_neurologische_ausfa", dringlichkeit: 20, buchung: "bu_polytrauma", partner: [{ art: "fw", grund: "Fahrzeug in der Böschung – Sicherung und Bergung", blockiert: true }] },
-      { id: "B", p: 0.4, sichtung: "rot", fest: { at: "abnorm" }, lage: "Absturz mit dem Pkw, Thoraxtrauma und SHT, Schock beginnend", bild: "{Er} sitzt blass im schief hängenden Auto in der Böschung, blutet am Kopf, atmet mühsam und muss würgen.", braucht: "NA", symptom: "polytrauma_mit_sht", dringlichkeit: 30, buchung: "bu_polytrauma", partner: [{ art: "fw", grund: "Fahrzeug in der Böschung – Sicherung und Bergung", blockiert: true }] },
+      { id: "B", p: 0.4, sichtung: "rot", fest: { at: "abnorm" }, lage: "Absturz mit dem Pkw, Thoraxtrauma und SHT, GCS 13, Schock beginnend", bild: "{Er} sitzt blass und benommen im schief hängenden Auto in der Böschung, blutet am Kopf, atmet mühsam und muss würgen.", braucht: "NA", symptom: "polytrauma_mit_sht", dringlichkeit: 30, buchung: "bu_polytrauma", partner: [{ art: "fw", grund: "Fahrzeug in der Böschung – Sicherung und Bergung", blockiert: true }] },
     ],
   },
 
@@ -344,6 +344,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     stelle: ["zu Hause im Wohnzimmer"],
     anrufer: ["hotline"],
     hintergrund: [],
+    vorerkrankungen: ["!COPD (vom Rauchen)"],
     geschehen: [
       "Du bist diplomierte Pflegekraft bei der Gesundheitshotline und hast gerade mit {P} telefoniert.",
       "{Er} hat COPD, seit gestern mehr Atemnot, heute kommt {er} kaum mehr durch die Wohnung. Das Messgerät zu Hause zeigt eine Sättigung von 88.",
@@ -367,7 +368,8 @@ export const FAELLE_SONDER: FallVorlage[] = [
     hintergrund: [],
     geschehen: [
       "Du bist diplomierte Pflegekraft bei der Gesundheitshotline. Die Tochter von {P} hat angerufen: {er} hat seit zwei Tagen Fieber um 38,5, trinkt kaum und kommt allein nicht mehr aus dem Bett.",
-      "Akut lebensbedrohlich ist es nicht, aber es gehört heute im Krankenhaus abgeklärt – liegend.",
+      "[variante=A] Beim Wasserlassen brennt es {ihm}.",
+      "Du sagst: Akut lebensbedrohlich ist es nicht, aber es gehört heute im Krankenhaus abgeklärt – liegend.",
     ],
     hergang: ["Gesundheitshotline – ich bräuchte einen Liegendtransport für eine ältere Patientin mit Fieber, sie kommt nicht mehr aus dem Bett."],
     seitMin: [20, 60],
@@ -388,6 +390,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     stelle: ["zu Hause im Wohnzimmer"],
     anrufer: ["hotline"],
     hintergrund: [],
+    vorerkrankungen: ["!hatte vor ein paar Jahren einen Herzinfarkt, hat zwei Stents"],
     geschehen: [
       "Du bist diplomierte Pflegekraft bei der Gesundheitshotline und hast gerade mit {P} telefoniert.",
       "Seit einer guten Stunde Druck auf der Brust, der in den linken Arm zieht, dazu Übelkeit und Schweiß. {Er} hatte vor Jahren schon einen Herzinfarkt.",
@@ -397,7 +400,7 @@ export const FAELLE_SONDER: FallVorlage[] = [
     seitMin: [50, 120],
     fest: { anforderer: "ecn", ecn_anf: "na", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Die Ehefrau ist bei {ihm} und sperrt auf.", "Eine Rückrufnummer vom Patienten hast du."],
-    varianten: [{ id: "A", p: 1, sichtung: "rot", lage: "akutes Koronarsyndrom, Hebungen in II, III, aVF", bild: "{Er} sitzt blass und verschwitzt auf der Couch und drückt sich die Hand auf die Brust, die Ehefrau ist bei {ihm}.", braucht: "NA", symptom: "st_hebungsinfarkt_oder_stemi_aequivalent", dringlichkeit: 30, buchung: "bu_stemi" }],
+    varianten: [{ id: "A", p: 1, sichtung: "rot", lage: "akutes Koronarsyndrom, Hebungen in II, III, aVF", bild: "{Er} sitzt blass und verschwitzt auf der Couch und drückt sich die Hand auf die Brust, eine Angehörige ist bei {ihm}.", braucht: "NA", symptom: "st_hebungsinfarkt_oder_stemi_aequivalent", dringlichkeit: 30, buchung: "bu_stemi" }],
   },
 
   // ================================================================ PISTENRETTUNG

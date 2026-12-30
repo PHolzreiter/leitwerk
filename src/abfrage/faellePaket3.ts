@@ -71,7 +71,10 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     hintergrund: [],
     geschehen: [
       "Der Heimarzt war heute Vormittag da und hat {P} eingewiesen.",
-      "Grund: {seit gestern ein dickes, rotes, warmes Bein|zunehmend verwirrt und Harnwegsinfekt|Blutzucker seit Tagen entgleist|Wunde am Fuß, die nicht heilt}.",
+      "[variante=A] Grund: seit gestern ein dickes, rotes, warmes linkes Bein.",
+      "[variante=B] Grund: zunehmend verwirrt und Harnwegsinfekt.",
+      "[variante=C] Grund: Blutzucker seit Tagen entgleist.",
+      "[variante=D] Grund: eine Wunde am rechten Fuß, die nicht heilt.",
       "{Er} ist stabil, ein Notfall ist es nicht.",
     ],
     hergang: ["Pflegeheim, wir brauchen einen Transport für eine Bewohnerin, Einweisung vom Heimarzt, nicht dringend.", "Wir haben eine Einweisung für einen Bewohner, liegend bitte."],
@@ -79,7 +82,12 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     fest: { anforderer: "normal", grund: "transport", dringlichkeit: "ohne", transportart: ["liegend", "rollstuhl"], bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Die Einweisung und der Pflegebrief liegen bereit.", "Die Angehörigen sind informiert."],
     verlauf: ["Du bist ruhig und sachlich, du hast die Dokumentation vor dir."],
-    varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "Einweisung aus dem Pflegeheim, Patient stabil", bild: "{Er} liegt ruhig im Zimmer, die Pflege hat die Unterlagen bereit, {er} wirkt etwas schwach, aber stabil.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" }],
+    varianten: [
+      { id: "A", p: 0.25, sichtung: "gruen", lage: "Einweisung aus dem Pflegeheim, Verdacht auf Beinvenenthrombose links, Kreislauf stabil", bild: "{Er} liegt ruhig im Zimmer, das linke Bein ist dick, rot und warm, sonst geht es {ihm} gut.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+      { id: "B", p: 0.25, sichtung: "gruen", lage: "Einweisung aus dem Pflegeheim, Harnwegsinfekt, Temperatur 38,1, desorientiert, Kreislauf stabil", bild: "{Er} liegt mit warmer Haut im Bett, ist unruhig und verwirrt, redet aber.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+      { id: "C", p: 0.25, sichtung: "gruen", lage: "Einweisung aus dem Pflegeheim, Blutzucker 380, Kreislauf stabil", bild: "{Er} liegt matt im Bett, hat trockene Lippen und ist durstig, antwortet aber klar.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+      { id: "D", p: 0.25, sichtung: "gruen", lage: "Einweisung aus dem Pflegeheim, schlecht heilende Wunde am rechten Fuß, Kreislauf stabil", bild: "{Er} liegt ruhig im Zimmer, der rechte Fuß ist frisch verbunden, sonst wirkt {er} stabil.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+    ],
   },
 
 
@@ -97,7 +105,9 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     stunden: [17, 8],
     geschehen: [
       "Du bist vom Ärztefunkdienst und gerade bei {P} auf Visite.",
-      "{Er} hat {Fieber und Schüttelfrost bei bekanntem Harnwegsinfekt|starke Schmerzen nach einem Sturz vor zwei Tagen, die Hüfte gehört geröntgt|einen Harnverhalt, der Katheter lässt sich nicht legen}.",
+      "[variante=A] {Er} hat Fieber und Schüttelfrost bei bekanntem Harnwegsinfekt.",
+      "[variante=B] {Er} hat starke Schmerzen nach einem Sturz vor zwei Tagen, die rechte Hüfte gehört geröntgt.",
+      "[variante=C] {Er} hat einen Harnverhalt, der Katheter lässt sich nicht legen.",
       "Stabil, aber heute noch ins Krankenhaus.",
     ],
     hergang: ["Ärztefunkdienst, ich brauche einen Transport für einen Patienten, Einweisung, kein Notfall."],
@@ -105,7 +115,11 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     fest: { anforderer: "normal", grund: "transport", dringlichkeit: "ohne", transportart: ["liegend", "sitzend"], bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Die Einweisung ist geschrieben.", "Der Sohn bleibt bis zum Eintreffen."],
     verlauf: ["Du bist ruhig und routiniert, du hast noch weitere Visiten."],
-    varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "Einweisung durch den Ärztefunkdienst, Patient stabil", bild: "{Er} liegt im Bett, wirkt krank und geschwächt, ist aber wach, der Arzt hat die Einweisung schon geschrieben.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" }],
+    varianten: [
+      { id: "A", p: 0.34, sichtung: "gruen", lage: "Einweisung durch den Ärztefunkdienst, Harnwegsinfekt, Fieber 38,7, Kreislauf stabil", bild: "{Er} liegt zugedeckt im Bett, hat heiße Haut und fröstelt, ist aber wach und klar.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+      { id: "B", p: 0.33, sichtung: "gruen", lage: "Einweisung durch den Ärztefunkdienst, Hüftprellung rechts nach Sturz vor zwei Tagen, Fraktur nicht auszuschließen, Kreislauf stabil", bild: "{Er} liegt im Bett und schont die rechte Hüfte, bei jeder Bewegung verzieht {er} das Gesicht.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+      { id: "C", p: 0.33, sichtung: "gruen", lage: "Einweisung durch den Ärztefunkdienst, Harnverhalt, Katheter nicht möglich, Kreislauf stabil", bild: "{Er} liegt unruhig im Bett, der Unterbauch ist prall und druckempfindlich.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 10, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+    ],
   },
 
   // ---------------------------------------------------------------- Dialysestation: Patient muss ins Krankenhaus
@@ -121,8 +135,9 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     stelle: ["in der Dialysestation"],
     anrufer: ["arzt", "pflege"],
     hintergrund: [],
+    vorerkrankungen: ["!Nierenversagen, geht dreimal in der Woche zur Dialyse"],
     geschehen: [
-      "Ein Dialysepatient hat seit gestern Fieber, der Shunt ist gerötet und überwärmt.",
+      "Ein Dialysepatient hat seit gestern Fieber, der Shunt am linken Unterarm ist gerötet und überwärmt.",
       "Die Dialyse heute ist erledigt, {er} ist stabil, soll aber stationär abgeklärt werden.",
     ],
     hergang: ["Dialyse, wir brauchen einen sitzenden Transport ins Krankenhaus für einen Patienten, kein Notfall."],
@@ -147,7 +162,9 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     anrufer: ["ordi", "arzt"],
     hintergrund: [],
     geschehen: [
-      "Der Facharzt hat bei {P} {eine tiefe Venenthrombose im Bein|einen sehr hohen Blutdruck ohne Beschwerden|eine Wundinfektion nach Operation} festgestellt.",
+      "[variante=A] Der Facharzt hat bei {P} eine tiefe Venenthrombose im linken Bein festgestellt.",
+      "[variante=B] Der Facharzt hat bei {P} einen sehr hohen Blutdruck ohne Beschwerden festgestellt.",
+      "[variante=C] Der Facharzt hat bei {P} eine Wundinfektion nach Operation festgestellt.",
       "{Er} soll heute noch ins Krankenhaus, kann aber nicht selbst fahren.",
     ],
     hergang: ["Ordination, wir brauchen einen Transport für einen Patienten ins Krankenhaus, Überweisung, kein Notfall."],
@@ -155,7 +172,11 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     fest: { anforderer: "normal", grund: "transport", dringlichkeit: "ohne", transportart: ["sitzend", "gehend", "rollstuhl"], bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Die Überweisung ist geschrieben.", "{Er} wartet im Warteraum."],
     verlauf: ["Du bist freundlich und sachlich."],
-    varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "Überweisung vom Facharzt, Patient stabil", bild: "{Er} sitzt ruhig im Warteraum, wirkt gesund und munter und wartet auf den Transport.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 10, buchung: "bu_hausaerztlich" }],
+    varianten: [
+      { id: "A", p: 0.34, sichtung: "gruen", lage: "Überweisung vom Facharzt, tiefe Beinvenenthrombose links, Kreislauf stabil", bild: "{Er} sitzt im Warteraum, das linke Bein ist dick und hochgelagert, sonst geht es {ihm} gut.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 10, buchung: "bu_hausaerztlich" },
+      { id: "B", p: 0.33, sichtung: "gruen", lage: "Überweisung vom Facharzt, Blutdruck 205 zu 110 ohne Beschwerden", bild: "{Er} sitzt ruhig im Warteraum, wirkt munter und wartet auf den Transport.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 10, buchung: "bu_hausaerztlich" },
+      { id: "C", p: 0.33, sichtung: "gruen", lage: "Überweisung vom Facharzt, Wundinfektion am Bauch nach Operation, Temperatur 38,2, Kreislauf stabil", bild: "{Er} sitzt vorsichtig im Warteraum, hat einen frischen Verband am Bauch und wirkt etwas matt.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 10, buchung: "bu_hausaerztlich" },
+    ],
   },
 
   // ---------------------------------------------------------------- Hausarzt: dringend, aber kein Notarzt
@@ -172,7 +193,9 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     anrufer: ["arzt", "ordi"],
     hintergrund: [],
     geschehen: [
-      "{P} hat in der Ordination {einen Blutzucker von über 400 und ist sehr durstig|Blut im Harn und Fieber|ein neu aufgetretenes Vorhofflimmern mit Puls 120, aber stabil}.",
+      "[variante=A] {P} hat in der Ordination einen Blutzucker von über 400 und ist sehr durstig.",
+      "[variante=B] {P} hat in der Ordination Blut im Harn und Fieber.",
+      "[variante=C] {P} hat in der Ordination ein neu aufgetretenes Vorhofflimmern mit Puls 120, aber stabil.",
       "Es soll möglichst bald ins Krankenhaus gehen, einen Notarzt braucht es nicht.",
     ],
     hergang: ["Ordination, wir brauchen bitte möglichst bald einen Transport ins Krankenhaus, sitzend, kein Notarzt."],
@@ -180,7 +203,11 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     fest: { anforderer: "normal", grund: "transport", dringlichkeit: "sofort", transportart: ["sitzend", "gehend"], bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Ein Zugang liegt.", "Der Befund wird mitgegeben."],
     verlauf: ["Du bist ruhig und sachlich."],
-    varianten: [{ id: "A", p: 1, sichtung: "gelb", lage: "dringliche Einweisung vom Hausarzt, Patient stabil", bild: "{Er} sitzt mit einem Zugang im Arm im Behandlungsraum, wirkt angeschlagen und unruhig, ist aber klar.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 20, buchung: "bu_exsikkose_synkope_az_verschlechterung" }],
+    varianten: [
+      { id: "A", p: 0.34, sichtung: "gelb", lage: "dringliche Einweisung vom Hausarzt, Hyperglykämie, Blutzucker 430, Kreislauf stabil", bild: "{Er} sitzt mit einem Zugang im Arm im Behandlungsraum, trinkt viel und wirkt matt, ist aber klar.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 20, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+      { id: "B", p: 0.33, sichtung: "gelb", lage: "dringliche Einweisung vom Hausarzt, Harnwegsinfekt mit Blut im Harn, Fieber 38,6, Kreislauf stabil", bild: "{Er} sitzt mit einem Zugang im Arm im Behandlungsraum, hat ein rotes Gesicht und fröstelt, ist aber klar.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 20, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+      { id: "C", p: 0.33, sichtung: "gelb", lage: "dringliche Einweisung vom Hausarzt, neu aufgetretenes Vorhofflimmern, Puls 120, Kreislauf stabil", bild: "{Er} sitzt mit einem Zugang im Arm im Behandlungsraum, wirkt unruhig und spürt das Herz stolpern, ist aber klar.", braucht: "RS", symptom: "kranke_person", dringlichkeit: 20, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
+    ],
   },
 
   // ================================================================ STÜRZE, DIE SCHON LÄNGER HER SIND
@@ -197,7 +224,7 @@ export const FAELLE_PAKET3: FallVorlage[] = [
     anrufer: ["selbst", "kind", "partner"],
     hintergrund: [],
     geschehen: [
-      "{P} ist vor ein paar Tagen in der Wohnung gestürzt und hat sich {die Schulter|das Handgelenk|die Rippen} angeschlagen.",
+      "{P} ist vor ein paar Tagen in der Wohnung gestürzt und hat sich die rechte Schulter angeschlagen.",
       "Damals hat es nicht so weh getan, jetzt wird es immer schlimmer, {er} kann sich kaum anziehen.",
       "Am Kopf hat {er} sich nichts getan, weg war {er} nie.",
     ],

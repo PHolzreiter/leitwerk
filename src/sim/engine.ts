@@ -907,6 +907,8 @@ export interface Einsatz {
     diagnose?: string;
     /** Fallkatalog: Transportverweigerung geprüft bzw. Revers unterschrieben */
     reversGeprueft?: boolean;
+    /** einmal gewürfelt: Der Patient möchte nicht mitfahren (gilt nur, solange er wach und nicht rot ist) */
+    reversWunsch?: boolean;
     revers?: boolean;
     /** Fehleinsatz (Paul 15.11.2026): am Einsatzort kein Patient – Grund für den Funkspruch */
     fehleinsatz?: string | null;
@@ -3206,8 +3208,7 @@ export class Simulation extends GsKern {
     if (fvar?.revers && e.wahr.transport && !e.wahr.reversGeprueft) {
       e.wahr.reversGeprueft = true;
       const p0 = l?.patienten[0];
-      const f = this.settings.revers === "aus" ? 0 : this.settings.revers === "selten" ? 0.5 : 1;
-      if (p0 && p0.bw === "ja" && p0.sichtung !== "rot" && Math.random() < fvar.revers * f) {
+      if (this.reversWuerfeln(e) && p0 && p0.bw === "ja" && p0.sichtung !== "rot") {
         e.wahr.transport = false;
         e.wahr.revers = true;
       }
@@ -6349,6 +6350,12 @@ export class Simulation extends GsKern {
     const o = v.ohneNa;
     l.ereignisse.push({ um: this.state.zeit + o.nachMin * MIN, art: "verschlechterung", patient: 1, bw: o.bw ?? p0.bw, at: o.at ?? p0.at, eingetreten: false, sichtung: o.sichtung, kern: o.lage, braucht: o.braucht ?? (o.na ? brauchtAusNa(o.na) : undefined), variante: v.id, nurOhneNa: true });
     l.ereignisse.sort((x, y) => x.um - y.um);
+  }
+
+  /** Möchte der Patient nicht mitfahren? Je Einsatz einmal gewürfelt, damit der Pilot dasselbe erfährt wie später das Team */
+  private reversWuerfeln(e: Einsatz): boolean {
+    const f = this.settings.revers === "aus" ? 0 : this.settings.revers === "selten" ? 0.5 : 1;
+    return (e.wahr.reversWunsch ??= Math.random() < (this.fallVar(e)?.revers ?? 0) * f);
   }
 
   /** Aktuelle Variante eines Katalog-Falls */
@@ -10105,6 +10112,7 @@ export class Simulation extends GsKern {
       case "amBO": {
         if (!e) return "Kein Einsatz";
         this.setStatus(fz, "amBO");
+        this.reversWuerfeln(e);
         // Großeinsatz: im Bereitstellungsraum warten (wo er gerade ist) bzw. am Einsatzort bei der Einsatzleitung melden
         const gs = e.gs && !e.gs.aufgehoben && !e.gsKind ? e.gs : null;
         if (gs) {
@@ -10172,6 +10180,8 @@ export class Simulation extends GsKern {
           const amPatient = fz.status === "amBO" && !!e.wahr.lage?.aufgedeckt && !(e.gs && !e.gs.aufgehoben);
           if (amPatient && !p.plan && !this.einsatzFz(e).some((x) => x !== fz && this.transportfaehig(x))) return "Zuerst festlegen, was mit dem Patienten passiert";
           this.log(e, fz.status === "amZO" ? `${fz.funkrufname}: Übergabe abgeschlossen` : `${fz.funkrufname}: Einsatz beendet`);
+          // Patient bleibt beim RTW: Endegrund „Übergabe“ – der Einsatz läuft weiter, bis der RTW fertig ist (Paul 30.12.2026)
+          if (amPatient && (!p.plan || (p.plan.art === "uebergabe" && !p.plan.naMit))) this.endegrund(e, fz, "uebergabe");
           this.freigeben(fz);
         } else {
           this.setStatus(fz, "freiFunk");
@@ -10323,6 +10333,8 @@ export class Simulation extends GsKern {
       this.endegrundVonHand.delete(`${e.id}|${fz.id}`);
       if (p.plan.grund === "revers") e.wahr.revers = false;
     }
+    // der Pilot hat entschieden: Das Team fragt den Patienten nicht noch einmal
+    e.wahr.reversGeprueft = true;
     switch (plan.art) {
       case "transport": {
         const h = store.get("hospitals", plan.hospitalId);

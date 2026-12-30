@@ -35,7 +35,7 @@ export const FAELLE_NEU: FallVorlage[] = [
     vorerkrankungen: ["Vorhofflimmern", "hoher Blutdruck"],
     varianten: [
       { id: "A", p: 0.8, sichtung: "gelb", fest: { brustschmerz: "nein", kaltschweiss: "nein" }, lage: "Tachyarrhythmie bei Vorhofflimmern, Frequenz 150, Blutdruck stabil", bild: "{Er} sitzt unruhig auf der Couch, wirkt geschwächt und greift sich immer wieder an den Hals, wo das Herz spürbar rast.", braucht: "NKV", reichtNicht: 0.3, symptom: "herzrhythmusstoerung", dringlichkeit: 20, buchung: "bu_instabile_rhythmusstoerung" },
-      { id: "B", p: 0.2, sichtung: "rot", fest: { brustschmerz: "ja", kaltschweiss: "ja", hautfarbe: "ja" }, lage: "Tachykardie 180 mit Brustschmerz, Blutdruck 85 zu 50, kaltschweißig", bild: "{Er} sitzt blass und verschwitzt da, drückt sich die Hand auf die Brust und wirkt ängstlich und sehr schwach.", braucht: "NA", symptom: "herzrhythmusstoerung", dringlichkeit: 30, buchung: "bu_instabile_rhythmusstoerung" },
+      { id: "B", p: 0.2, sichtung: "rot", fest: { brustschmerz: "ja", kaltschweiss: "ja", hautfarbe: "ja" }, lage: "Tachyarrhythmie bei Vorhofflimmern, Frequenz 180, Brustschmerz, Blutdruck 85 zu 50, kaltschweißig", bild: "{Er} sitzt blass und verschwitzt da, drückt sich die Hand auf die Brust und wirkt ängstlich und sehr schwach.", braucht: "NA", symptom: "herzrhythmusstoerung", dringlichkeit: 30, buchung: "bu_instabile_rhythmusstoerung" },
     ],
   },
 
@@ -193,9 +193,9 @@ export const FAELLE_NEU: FallVorlage[] = [
     stelle: ["im Bad", "im Schlafzimmer"],
     anrufer: ["partner", "selbst", "kind"],
     hintergrund: [],
-    geschehen: ["{P} hat seit heute Mittag kein Wasser mehr lassen können.", "Der Unterbauch ist ganz prall und tut weh, {er} hat ständig Harndrang."],
+    geschehen: ["{P} hat seit vielen Stunden kein Wasser mehr lassen können.", "Der Unterbauch ist ganz prall und tut weh, {er} hat ständig Harndrang."],
     hergang: ["{P} kann seit Stunden nicht aufs Klo, der Bauch ist ganz hart und tut weh."],
-    hergangIch: ["Ich kann seit Mittag kein Wasser lassen, es tut so weh."],
+    hergangIch: ["Ich kann seit Stunden kein Wasser lassen, es tut so weh."],
     seitMin: [240, 600],
     fest: { hauptbeschwerde: "wasserlassen", verwirrt: "nein", sonderdiagnose: "nein", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["[wissen=nah] {Er} hat eine vergrößerte Prostata.", "{Er} ist unruhig, sonst geht es ihm gut."],
@@ -217,7 +217,7 @@ export const FAELLE_NEU: FallVorlage[] = [
     hintergrund: [],
     jahreszeit: ["sommer", "herbst"],
     geschehen: [
-      "{P} ist vor ein paar Minuten von einer Wespe in die Hand gestochen worden.",
+      "{P} ist vor ein paar Minuten von einer Wespe in die rechte Hand gestochen worden.",
       "Jetzt hat {er} am ganzen Körper rote, juckende Quaddeln.",
       "[variante=B] Jetzt schwillt das Gesicht an, die Stimme wird heiser und {er} kriegt schlecht Luft, {er} ist ganz blass.",
     ],
@@ -291,8 +291,8 @@ export const FAELLE_NEU: FallVorlage[] = [
     anrufer: ["eltern", "partner", "selbst"],
     hintergrund: ["wasser", "[anrufer_typ=eltern] p:kind_weint", "[anrufer_typ!=eltern] p:weinen?"],
     geschehen: [
-      "[variante=A] {P} hat sich heißes Wasser aus dem Kochtopf über den Unterarm geschüttet.",
-      "[variante=B] {P} hat den Topf mit kochendem Wasser vom Herd gerissen, es ist über Brust und Arm gelaufen.",
+      "[variante=A] {P} hat sich heißes Wasser aus dem Kochtopf über den rechten Unterarm geschüttet.",
+      "[variante=B] {P} hat den Topf mit kochendem Wasser vom Herd gerissen, es ist über Brust und rechten Arm gelaufen.",
       "Ihr kühlt mit lauwarmem Wasser.",
     ],
     hergang: ["{P} hat sich mit kochendem Wasser verbrüht!", "{P} hat heißes Wasser abbekommen, die Haut ist ganz rot und hat Blasen!"],
@@ -377,7 +377,7 @@ export const FAELLE_NEU: FallVorlage[] = [
     details: ["Das Fieber war zuletzt 39,8.", "So etwas hatte {er} noch nie – es ist das erste Mal."],
     varianten: [
       { id: "A", p: 0.9, sichtung: "gelb", lage: "postiktal nach einfachem Fieberkrampf, Temperatur 39,6, wird wieder wacher", bild: "Das Kind liegt schlaff und glühend heiß in den Armen der Eltern, ist sehr schläfrig und schaut durch einen hindurch.", braucht: "NFS", verlauf: [{ nachMin: [8, 15], art: "besserung", bw: "ja", sichtung: "gelb", lage: "wieder wach, weinerlich, Temperatur 39,4", text: "Jetzt schaut {er} wieder und weint!" }], symptom: "fieberkrampf", dringlichkeit: 20, buchung: "bu_internistischer_kindernotfall" },
-      { id: "B", p: 0.1, sichtung: "rot", fest: { krampft: "mehrere" }, lage: "erneuter Krampfanfall, krampft seit über 5 Minuten", bild: "Das Kind zuckt am ganzen Körper, die Augen sind verdreht, es reagiert nicht, und die Eltern sind in Panik.", braucht: "NFS", reichtNicht: 0.4, symptom: "status_epilepticus", dringlichkeit: 30, buchung: "bu_kritisch_krankes_kind" },
+      { id: "B", p: 0.1, sichtung: "rot", fest: { krampft: "mehrere" }, lage: "erneuter Krampfanfall, krampft seit über 5 Minuten, Temperatur 39,5", bild: "Das Kind zuckt am ganzen Körper, die Augen sind verdreht, es reagiert nicht, und die Eltern sind in Panik.", braucht: "NFS", reichtNicht: 0.4, symptom: "status_epilepticus", dringlichkeit: 30, buchung: "bu_kritisch_krankes_kind" },
     ],
   },
 
@@ -488,7 +488,7 @@ export const FAELLE_NEU: FallVorlage[] = [
     anrufer: ["eltern", "lehrer", "aufsicht"],
     hintergrund: ["p:kind_weint"],
     tageszeit: "tag",
-    geschehen: ["{P} ist vom Klettergerüst gefallen, etwa eineinhalb Meter, und auf den ausgestreckten Arm gefallen.", "Der Unterarm schaut schief aus, {er} weint und hält den Arm fest."],
+    geschehen: ["{P} ist vom Klettergerüst gefallen, etwa eineinhalb Meter, und auf den ausgestreckten Arm gefallen.", "Der linke Unterarm schaut schief aus, {er} weint und hält den Arm fest."],
     hergang: ["{P} ist vom Klettergerüst gefallen, der Arm schaut ganz schief aus!"],
     seitMin: [3, 10],
     fest: { schwer_pat: "nein", hoehe: "boden", verletzt: "ja", region: "extremitaet", blutung_stark: "nein", fehlstellung: "ja", ohnmacht: "nein", aelter6h: "nein", umstand: "keine", bw: "ja", at: "normal", anzahl_patienten: "1" },
@@ -520,7 +520,7 @@ export const FAELLE_NEU: FallVorlage[] = [
     fest: { region: "extremitaet", fehlstellung: "nein", aelter6h: "nein", hohe_energie: "nein", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["[selbst=nein] Ein Kollege drückt einen Verband drauf.", "[selbst=ja] Du drückst ein Tuch drauf.", "[variante=B] Der Finger liegt noch bei der Säge."],
     varianten: [
-      { id: "A", p: 0.8, sichtung: "gelb", fest: { amputation: "nein", blutung_stark: "ja" }, lage: "tiefe Schnittverletzung Hand, Beugesehne fraglich, Blutung mit Druckverband gestillt", bild: "{Er} sitzt blass in der Werkstatt, ein Kollege drückt ein blutgetränktes Tuch auf {seine} Hand.", braucht: "RS", symptom: "handverletzung_ohne_amputation", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
+      { id: "A", p: 0.8, sichtung: "gelb", fest: { amputation: "nein", blutung_stark: "ja" }, lage: "tiefe Schnittverletzung Hand, Beugesehne fraglich, Blutung mit Druckverband gestillt", bild: "{Er} sitzt blass in der Werkstatt, um {seine} linke Hand ist ein durchgebluteter Druckverband.", braucht: "RS", symptom: "handverletzung_ohne_amputation", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
       { id: "B", p: 0.2, sichtung: "gelb", fest: { amputation: "ja", blutung_stark: "ja" }, lage: "Amputation Zeigefinger, Amputat geborgen und gekühlt, Blutung gestillt", bild: "{Er} hält die verbundene, blutende Hand hoch, ein Finger fehlt, der abgetrennte Finger liegt gekühlt daneben.", braucht: "RS", symptom: "amputation_finger_zehen_mit_replantationsfaehige", dringlichkeit: 20, buchung: "bu_amputationsverletzung" },
     ],
   },
@@ -569,7 +569,7 @@ export const FAELLE_NEU: FallVorlage[] = [
     fest: { art: "stich", tot: "nein", selbst: "nein", noch_gepfaehlt: "nein", wunde: "zentral", anzahl_wunden: "eine", aelter6h: "nein", blutung_stark: "ja", mehrere_verletzte: "nein", polizei: "ja", hautfarbe: "ja", kaltschweiss: "ja", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Der Täter ist weg, aber du weißt nicht, wohin.", "Die Wunde ist auf der linken Seite vom Bauch."],
     varianten: [
-      { id: "A", p: 1, sichtung: "rot", lage: "Stichverletzung linker Oberbauch, Blutdruck 90 zu 60, Puls 120", bild: "{Er} liegt blass und verschwitzt am Boden, drückt die Hand auf eine blutende Wunde am Bauch und hat Angst.", braucht: "NA", partner: [{ art: "pol", grund: "Messerangriff, Täter flüchtig", eigenschutz: true }], symptom: "abdominalverletzung", dringlichkeit: 30, buchung: "bu_abdominaltrauma" },
+      { id: "A", p: 1, sichtung: "rot", lage: "Stichverletzung linker Oberbauch, Blutdruck 90 zu 60, Puls 120", bild: "{Er} liegt blass und verschwitzt am Boden, drückt die Hand auf eine blutende Wunde links oben am Bauch und hat Angst.", braucht: "NA", partner: [{ art: "pol", grund: "Messerangriff, Täter flüchtig", eigenschutz: true }], symptom: "abdominalverletzung", dringlichkeit: 30, buchung: "bu_abdominaltrauma" },
     ],
   },
 
@@ -608,7 +608,7 @@ export const FAELLE_NEU: FallVorlage[] = [
     stelle: ["[ort=arbeit] in der Werkstatt", "[ort=wohnung|haus] im Bad"],
     anrufer: ["kollege", "selbst", "partner"],
     hintergrund: ["wasser", "p:stoehnen?"],
-    geschehen: ["{P} hat beim Arbeiten einen Spritzer Reinigungsmittel ins rechte Auge bekommen.", "Ihr spült gerade mit Wasser, das Auge brennt furchtbar."],
+    geschehen: ["{P} hat beim Arbeiten einen Spritzer ätzendes Reinigungsmittel ins rechte Auge bekommen.", "Das Auge ist gleich mit Wasser gespült worden.", "Ihr spült gerade mit Wasser, das Auge brennt furchtbar."],
     hergang: ["{P} hat was Ätzendes ins Auge bekommen!"],
     hergangIch: ["Ich hab Putzmittel ins Auge bekommen, es brennt so!"],
     seitMin: [2, 8],

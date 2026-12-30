@@ -166,7 +166,8 @@ export function fallTeile(e: Einsatz): FallTeile {
   const lf = e.wahr.lage?.fall;
   const f = lf ? fallVorlage(lf.id) : undefined;
   const v = f && lf ? fallVariante(f, lf.variante) : undefined;
-  const alle = f?.varianten ?? [];
+  // zuerst die eigene Variante: Mehrere können dasselbe Lagebild haben
+  const alle = [...(v ? [v] : []), ...(f?.varianten ?? [])];
   return {
     v,
     bildZuKern: (kern) => {

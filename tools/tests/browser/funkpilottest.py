@@ -22,7 +22,7 @@ window.T = {
     const fz = Object.values(s.state.fahrzeuge).filter((f) => f.phase === "frei" && !f.pilot && !f.funkrufname.startsWith("77/8"));
     const nah = (f) => Math.hypot(f.lat - e.wahr.lat, f.lon - e.wahr.lon);
     const rtw = fz.filter((f) => f.kategorie === "RTW").sort((a, b) => nah(a) - nah(b))[0];
-    const heli = fz.filter((f) => f.kategorie === "NAH").sort((a, b) => nah(a) - nah(b))[0];
+    const heli = fz.filter((f) => f.kategorie === "NAH" && !f.ausserDienst).sort((a, b) => nah(a) - nah(b))[0];
     return { e: e.id, rtw: rtw.id, heli: heli.id, rtwName: s.rufname(rtw), heliName: s.rufname(heli) };
   },
   mensch: (heli) => T.s().state.funkGespraeche.filter((g) => g.mensch && g.fzId === heli && g.status !== "ende"),

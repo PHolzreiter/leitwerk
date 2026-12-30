@@ -173,7 +173,7 @@ export const FAELLE_SPEZIAL: FallVorlage[] = [
     details: ["{Er} sagt, {er} war auf dem Weg nach Hause.", "{Er} hat seit dem Frühstück nichts gegessen, sagt {er}."],
     varianten: [
       { id: "A", p: 0.8, sichtung: "gelb", lage: "Synkope im Sitzen, jetzt wach, Blutdruck 95 zu 60, Puls 54", bild: "{Er} sitzt blass und verschwitzt auf dem Rücksitz des Taxis, ist wieder wach, wirkt aber sehr schwach.", braucht: "RS", symptom: "bewusstseinsstoerung_gcs_9_15", dringlichkeit: 20, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
-      { id: "B", p: 0.2, sichtung: "rot", lage: "Synkope bei Bradykardie 35, AV-Block III, kaltschweißig", bild: "{Er} hängt grau und kaltschweißig auf dem Rücksitz, ist kaum bei sich und sackt immer wieder fast weg.", braucht: "NA", symptom: "herzrhythmusstoerung", dringlichkeit: 30, buchung: "bu_instabile_rhythmusstoerung" },
+      { id: "B", p: 0.2, sichtung: "rot", lage: "Synkope bei Bradykardie 35, AV-Block III, kaltschweißig", bild: "{Er} hängt grau und kaltschweißig auf dem Rücksitz, ist ansprechbar, aber sehr schwach, und sackt immer wieder fast weg.", braucht: "NA", symptom: "herzrhythmusstoerung", dringlichkeit: 30, buchung: "bu_instabile_rhythmusstoerung" },
     ],
   },
 

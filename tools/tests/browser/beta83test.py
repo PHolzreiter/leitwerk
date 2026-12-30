@@ -40,14 +40,15 @@ try:
         # 2) Alter der Person am Telefon: passt zur Rolle, fest pro Anrufer, Stimmbild nennt es
         r = A.evaluate("""async () => { const L = window.__lw, s = L.sim, St = L.stimmen; const out = { n: 0, falsch: [], wackelt: 0, bild: 0, emo: {}, profiRea: [], privatRuhig: 0, privat: 0 };
             const faelle = L.faelle.alleFaelle().filter(f => f.gruppe !== 'rufhilfe').slice(0, 160);
-            for (const f of faelle) { let e; try { e = await s.generiereFall(f.id); } catch (x) { continue; } const ab = e && e.wahr.abfrage; if (!ab) continue; out.n++;
+            for (const f of [...faelle, ...faelle, ...faelle, ...faelle]) { let e; try { e = await s.generiereFall(f.id); } catch (x) { continue; } const ab = e && e.wahr.abfrage; if (!ab) continue; out.n++;
               const a = ab.anrufer, pa = Number(ab.szenario?.patient?.alter ?? ab.antworten?.alter ?? 0) || null;
               const j = St.anruferAlter(a, e.id, pa); if (j !== St.anruferAlter(a, e.id, pa)) out.wackelt++;
               if (a.typ === 'eltern' && pa && pa < 14 && !(j >= 19 && j <= 62)) out.falsch.push('eltern ' + j);
               if (a.typ === 'kind' && pa && pa >= 70 && !(j >= 22 && j <= 70)) out.falsch.push('kind ' + j);
               if (a.selbst && pa && j !== pa) out.falsch.push('selbst ' + j + '/' + pa);
               const bild = St.stimmBild(a, e.id, pa ?? undefined); if (/(jung|mittleres Alter|älter|alt|jugendlich)/.test(bild)) out.bild++;
-              if ((a.art ?? 'privat') === 'privat') { out.privat++; if (a.emotion === 'ruhig') out.privatRuhig++; out.emo[a.emotion] = (out.emo[a.emotion] || 0) + 1; }
+              if ((a.art ?? 'privat') === 'privat' && !['pflege', 'arzt', 'ordi'].includes(a.typ)) {  // Profis dürfen ruhig sein
+                out.privat++; if (a.emotion === 'ruhig') out.privatRuhig++; out.emo[a.emotion] = (out.emo[a.emotion] || 0) + 1; }
               if (['pflege', 'arzt'].includes(a.typ) && ab.antworten?.bw === 'nein' && ['keine', 'agonal'].includes(ab.antworten?.at)) out.profiRea.push(a.emotion);
               e.anruf.status = 'verpasst'; e.zustand = 'abgeschlossen'; }
             s.state.einsaetze = []; return out; }""")

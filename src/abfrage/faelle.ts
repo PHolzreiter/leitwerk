@@ -192,6 +192,7 @@ export const FAELLE: FallVorlage[] = [
       "[woran=essen] {P} hat beim Essen eine ganze Weintraube in den Mund gesteckt und sich verschluckt.",
       "[woran=objekt] {P} hat beim Spielen einen kleinen Legostein in den Mund gesteckt und sich verschluckt.",
       "Seitdem hustet und würgt {er} heftig, beim Einatmen pfeift es.",
+      "[variante=C] Jetzt hustet {er} nicht mehr, ist ganz blau und reagiert nicht.",
       "Du hast {ihm} schon {auf den Rücken geklopft|in den Mund geschaut}, aber es ist nichts herausgekommen.",
     ],
     hergang: [
@@ -225,7 +226,7 @@ export const FAELLE: FallVorlage[] = [
         p: 0.3,
         sichtung: "gelb",
         lage: "wach, Stridor, Fremdkörper vermutlich noch in den Atemwegen, Sättigung 90",
-        bild: "Das Kind sitzt verängstigt auf dem Schoß, bei jedem Atemzug pfeift es hörbar, {er} wirkt angestrengt und hustet immer wieder.",
+        bild: "Das Kind sitzt verängstigt auf dem Schoß, bei jedem Atemzug pfeift es hörbar, es wirkt angestrengt und hustet immer wieder.",
         braucht: "NA",
         naBegleitet: true,
         ohneNa: { nachMin: 15, at: "abnorm", sichtung: "rot", lage: "zunehmend erschöpft, Sättigung fällt auf 84", braucht: "NA" },
@@ -236,7 +237,7 @@ export const FAELLE: FallVorlage[] = [
         p: 0.1,
         sichtung: "rot",
         lage: "bewusstlos, Atemwege komplett verlegt",
-        bild: "Das Kind liegt schlaff und bläulich am Boden, {er} rührt sich nicht, die Eltern schreien verzweifelt.",
+        bild: "Das Kind liegt schlaff und bläulich am Boden, es rührt sich nicht, die Eltern schreien verzweifelt.",
         braucht: "NA",
         verlauf: [
           { nachMin: [3, 4], art: "verschlechterung", bw: "nein", at: "keine", sichtung: "rot", text: "{Er} hustet nicht mehr, {er} wird ganz blau und schlaff, bitte!" },
@@ -276,7 +277,7 @@ export const FAELLE: FallVorlage[] = [
       "[variante=0] {Er} ist seit ein paar Tagen verkühlt und hustet.",
       "[variante!=0] Es drückt wie ein Stein auf der Brust und zieht in den linken Arm und in den Kiefer.",
       "[variante!=0] {Er} ist auf einmal ganz blass geworden und schwitzt stark.",
-      "{Er} hat zuerst gemeint, das geht von selbst weg – deshalb wird erst jetzt angerufen.",
+      "{Er} hat zuerst gemeint, das geht von selbst weg, und hat darum gewartet.",
     ],
     hergang: [
       "[variante=0] {P} hat seit einer halben Stunde Schmerzen in der Brust, es sticht, wenn {er} tief einatmet.",
@@ -335,7 +336,7 @@ export const FAELLE: FallVorlage[] = [
         p: 0.1,
         fest: { hautfarbe: "ja", kaltschweiss: "ja" },
         sichtung: "rot",
-        lage: "Brustschmerz, kaltschweißig",
+        lage: "Brustschmerz, kaltschweißig und blass, im EKG Hebungen",
         bild: "{Er} sitzt aschfahl und schweißnass da, hält sich die Brust und wirkt so, als könnte {er} jeden Moment umkippen.",
         braucht: "NA",
         verlauf: [
@@ -344,7 +345,7 @@ export const FAELLE: FallVorlage[] = [
         ],
         symptom: "reanimation_stemi", dringlichkeit: 30, buchung: "bu_reanimation_mit_rosc",
       },
-      { id: "C_rosc", p: 0, sichtung: "rot", lage: "nach Reanimation Kreislauf wieder da, bewusstlos, atmet", bild: "{Er} liegt nach der Wiederbelebung am Boden, atmet wieder von selbst, reagiert aber nicht, ringsum liegen Geräte und Verpackungen.", braucht: "NA", symptom: "reanimation_stemi", dringlichkeit: 30, buchung: "bu_reanimation_mit_rosc" },
+      { id: "C_rosc", p: 0, sichtung: "rot", lage: "nach Reanimation Kreislauf wieder da, im EKG Hebungen, bewusstlos, atmet", bild: "{Er} liegt nach der Wiederbelebung am Boden, atmet wieder von selbst, reagiert aber nicht, ringsum liegen Geräte und Verpackungen.", braucht: "NA", symptom: "reanimation_stemi", dringlichkeit: 30, buchung: "bu_reanimation_mit_rosc" },
     ],
   },
 
@@ -510,9 +511,9 @@ export const FAELLE: FallVorlage[] = [
     anleitung: { reanimation: ["[anrufer_typ=passant] angst"] },
     geschehen: [
       "[ort=geschaeft] {P} ist an der Kassa gestanden und auf einmal zusammengesackt.",
-      "[ort=wohnung] {P} ist {beim Fernsehen|nach dem Abendessen} auf einmal vom Sessel gekippt.",
+      "[ort=wohnung] {P} ist {beim Fernsehen|nach dem Essen} auf einmal vom Sessel gekippt.",
       "[ort=sport] {P} ist {beim Zuschauen|nach dem Spiel|beim Reden mit den anderen} am Spielfeldrand einfach umgefallen.",
-      "Vorher hat {er} nichts gesagt, {er} ist einfach umgefallen.",
+      "Vorher hat {er} nichts gesagt.",
       "Seitdem reagiert {er} nicht mehr, auch nicht aufs Rütteln.",
     ],
     hergang: ["Da ist ein Mann umgefallen, {er} rührt sich nicht!", "{P} ist umgefallen, {er} reagiert nicht mehr!"],
@@ -653,7 +654,7 @@ export const FAELLE: FallVorlage[] = [
     anleitung: { zucker: ["[ort=arbeit] nichts_suesses"] },
     geschehen: [
       "[wissen=nah|bekannt] {P} ist zuckerkrank und spritzt Insulin.",
-      "[anrufer_typ=partner] {Er} war am Nachmittag Rad fahren und hat danach kaum was gegessen.",
+      "[anrufer_typ=partner] {Er} war vorhin Rad fahren und hat danach kaum was gegessen.",
       "[anrufer_typ=kollege] {Er} hat heute das Mittagessen ausgelassen, weil so viel los war.",
       "Vor ein paar Minuten ist {er} komisch geworden: verwirrt, verschwitzt und zittrig.",
     ],
@@ -713,7 +714,7 @@ export const FAELLE: FallVorlage[] = [
       "{P} hat seit der Kindheit Asthma.",
       "[ort=schule] Es hat im Turnunterricht angefangen.",
       "[ort=sport] Es hat beim Training angefangen.",
-      "[ort=wohnung] Es hat am Abend angefangen, {er} ist seit ein paar Tagen verkühlt.",
+      "[ort=wohnung] Es hat daheim angefangen, {er} ist seit ein paar Tagen verkühlt.",
       "{Er} hat in den letzten 20 Minuten mehrmals das Spray genommen, aber es hilft kaum.",
       "Es wird nicht besser, {er} kriegt immer schlechter Luft.",
     ],
@@ -935,7 +936,7 @@ export const FAELLE: FallVorlage[] = [
         id: "R",
         p: 0.05,
         sichtung: "gelb",
-        lage: "Patient bewusstlos",
+        lage: "Patient bewusstlos, im EKG Rhythmusstörung",
         bild: "{Er} liegt blass am Boden, kommt langsam zu sich, ist aber noch wackelig und weiß nicht genau, was passiert ist.",
         braucht: "RS",
         verlauf: [{ nachMin: [0.5, 1.5], art: "besserung", bw: "ja", sichtung: "gelb", lage: "wach, nach Synkope im EKG Rhythmusstörung", braucht: "NA", text: "Jetzt macht {er} die Augen auf … {er} redet!" }],
@@ -956,6 +957,7 @@ export const FAELLE: FallVorlage[] = [
     stelle: ["[ort=wohnung] im Wohnzimmer", "[ort=schule] am Gang", "[ort=arbeit] im Pausenraum", "[ort=lokal] vor dem Lokal"],
     anrufer: ["begleiter", "eltern", "lehrer", "kollege"],
     hintergrund: ["[ort=schule] p:weinen?"],
+    vorerkrankungen: ["[variante=AN] !Angststörung"],
     geschehen: [
       "[ort=wohnung] {P} hat sich am Telefon heftig mit jemandem gestritten.",
       "[ort=schule] Nach einer Prüfung hat {er} zu weinen angefangen.",
@@ -1019,6 +1021,7 @@ export const FAELLE: FallVorlage[] = [
     hintergrund: [],
     wissen: { unbekannt: ["herzleiden", "diabetiker", "epilepsie"] },
     gefunden: true,
+    vorerkrankungen: ["[variante=D] !Diabetes, spritzt Insulin"],
     geschehen: [
       "Du bist {mit dem Hund|auf dem Heimweg von der Arbeit|vom Zug kommend} vorbeigegangen und hast {ihn} auf der Bank liegen gesehen.",
       "Du hast {ihn} angesprochen, {er} brummt nur und macht kurz die Augen auf.",
@@ -1072,8 +1075,8 @@ export const FAELLE: FallVorlage[] = [
     hintergrund: [],
     anleitung: { druck_blutung: ["[ort=garten] kein_tuch"] },
     geschehen: [
-      "[ort=wohnung|haus] {P} hat sich beim Gemüseschneiden mit dem Küchenmesser in den Zeigefinger geschnitten.",
-      "[ort=garten] {P} hat sich beim Heckenschneiden mit der Gartenschere in den Finger geschnitten.",
+      "[ort=wohnung|haus] {P} hat sich beim Gemüseschneiden mit dem Küchenmesser in den linken Zeigefinger geschnitten.",
+      "[ort=garten] {P} hat sich beim Heckenschneiden mit der Gartenschere in den linken Finger geschnitten.",
       "[variante!=C] Seitdem wird mit einem Tuch draufgedrückt. Solange man drückt, geht es – aber sobald man loslässt, blutet es wieder.",
       "[variante=C] Seitdem wird mit einem Tuch draufgedrückt, aber es blutet durch das Tuch durch.",
     ],
@@ -1094,7 +1097,7 @@ export const FAELLE: FallVorlage[] = [
         id: "A",
         p: 0.6,
         sichtung: "gruen",
-        lage: "Schnittverletzung Finger, Blutung steht",
+        lage: "Schnittverletzung Finger, Blutung steht unter Druck",
         bild: "{Er} sitzt in der Küche und drückt ein blutiges Tuch auf den Finger, sonst geht es {ihm} gut.",
         braucht: "RS",
         naBegleitet: false,
@@ -1103,7 +1106,7 @@ export const FAELLE: FallVorlage[] = [
         symptom: "handverletzung_ohne_amputation", dringlichkeit: 10, buchung: "bu_bagatellverletzung",
       },
       { id: "B", p: 0.35, sichtung: "gruen", lage: "Schnittverletzung Finger, Druckverband angelegt", bild: "{Er} sitzt mit einem verbundenen Finger am Tisch, ist etwas blass, aber ruhig und gesprächig.", braucht: "RS", naBegleitet: false, symptom: "handverletzung_ohne_amputation", dringlichkeit: 10, buchung: "bu_bagatellverletzung" },
-      { id: "C", p: 0.05, fest: { staerke: "stark" }, sichtung: "gelb", lage: "tiefe Schnittverletzung, Sehnen und Gefäße betroffen, starke Blutung, abgebunden", bild: "{Er} sitzt blass da, das Tuch um den Finger ist durchgeblutet, auf dem Boden ist Blut, den Finger kann {er} kaum bewegen.", braucht: "NFS", symptom: "handverletzung_ohne_amputation", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
+      { id: "C", p: 0.05, fest: { staerke: "stark" }, sichtung: "gelb", lage: "tiefe Schnittverletzung, Sehnen und Gefäße betroffen, starke Blutung, abgebunden", bild: "{Er} sitzt blass da, der Finger ist abgebunden, das Tuch darum ist durchgeblutet, auf dem Boden ist Blut, den Finger kann {er} kaum bewegen.", braucht: "NFS", symptom: "handverletzung_ohne_amputation", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
     ],
   },
 
@@ -1280,7 +1283,7 @@ export const FAELLE: FallVorlage[] = [
     details: ["{Er} atmet, ganz normal.", "{Er} ist sehr blass.", "{Er} war schon drei Saunagänge drinnen."],
     varianten: [
       { id: "A", p: 0.85, sichtung: "gelb", lage: "Kreislaufkollaps nach Saunagang", bild: "{Er} liegt im Bademantel blass am Boden, die Beine hochgelagert, und kommt langsam wieder zu sich.", braucht: "RS", verlauf: [{ nachMin: [0.5, 1.5], art: "besserung", bw: "ja", sichtung: "gruen", lage: "wach, Kreislauf stabil", text: "Jetzt kommt {er} wieder zu sich!" }], naBegleitet: false, symptom: "kollaps", dringlichkeit: 20, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
-      { id: "R", p: 0.15, sichtung: "rot", lage: "bewusstlos, im EKG Rhythmusstörung", bild: "{Er} liegt bewusstlos und sehr blass am Boden beim Tauchbecken, der Bademeister kniet neben {ihm}.", braucht: "NA", symptom: "herzrhythmusstoerung", dringlichkeit: 30, buchung: "bu_instabile_rhythmusstoerung" },
+      { id: "R", p: 0.15, sichtung: "rot", lage: "bewusstlos, im EKG Kammertachykardie, Blutdruck 75 zu 40", bild: "{Er} liegt bewusstlos und sehr blass am Boden beim Tauchbecken, der Bademeister kniet neben {ihm}.", braucht: "NA", symptom: "herzrhythmusstoerung", dringlichkeit: 30, buchung: "bu_instabile_rhythmusstoerung" },
     ],
   },
 
@@ -1299,7 +1302,7 @@ export const FAELLE: FallVorlage[] = [
     hintergrund: ["p:stoehnen?"],
     geschehen: [
       "{P} ist mit dem Koffer die Stiege hinuntergegangen, ausgerutscht und ein paar Stufen hinuntergefallen.",
-      "Jetzt sitzt {er} unten an der Stiege und hält sich das Handgelenk.",
+      "Jetzt sitzt {er} unten an der Stiege und hält sich das rechte Handgelenk.",
       "[variante=B] {Er} hat sich auch den Kopf angeschlagen und blutet an der Stirn.",
     ],
     hergang: ["Eine ältere Frau ist die Stiege in der Unterführung hinuntergefallen!", "Da ist jemand auf der Bahnhofsstiege gestürzt!"],
@@ -1334,7 +1337,7 @@ export const FAELLE: FallVorlage[] = [
     details: ["{Er} hat sich auf die Zunge gebissen, da ist ein bisschen Blut.", "In der Tasche ist ein Ausweis, sonst kenn ich {ihn} nicht."],
     verlauf: ["Du musst nebenbei den Fahrgästen sagen, dass es nicht weitergeht."],
     varianten: [
-      { id: "A", p: 0.85, sichtung: "gelb", lage: "postiktal nach Krampfanfall, bekannte Epilepsie", bild: "{Er} liegt benommen im Gang des Busses, hat etwas Blut am Mund und weiß nicht recht, was passiert ist.", braucht: "RS", verlauf: [{ nachMin: [3, 6], art: "besserung", bw: "ja", sichtung: "gruen", lage: "wieder orientiert nach Krampfanfall", text: "{Er} wird wieder klarer und fragt, was los war." }], symptom: "krampfanfall_bekannte_epilepsie", dringlichkeit: 20, buchung: "bu_erstmaliger_krampfanfall" },
+      { id: "A", p: 0.85, sichtung: "gelb", lage: "postiktal nach Krampfanfall", bild: "{Er} liegt benommen im Gang des Busses, hat etwas Blut am Mund und weiß nicht recht, was passiert ist.", braucht: "RS", verlauf: [{ nachMin: [3, 6], art: "besserung", bw: "ja", sichtung: "gruen", lage: "wieder orientiert nach Krampfanfall", text: "{Er} wird wieder klarer und fragt, was los war." }], symptom: "krampfanfall_bekannte_epilepsie", dringlichkeit: 20, buchung: "bu_erstmaliger_krampfanfall" },
       { id: "S", p: 0.15, sichtung: "rot", lage: "erneuter Krampfanfall, Status epilepticus", bild: "{Er} liegt im Gang des Busses und zuckt wieder am ganzen Körper, {er} reagiert nicht und hat Schaum vor dem Mund.", braucht: "NKV", reichtNicht: 0.4, symptom: "status_epilepticus", dringlichkeit: 30, buchung: "bu_status_epilepticus" },
     ],
   },
@@ -1382,7 +1385,7 @@ export const FAELLE: FallVorlage[] = [
     anrufer: ["tierpfleger", "eltern"],
     hintergrund: ["p:kind_weint"],
     geschehen: [
-      "{P} hat durch den Zaun gefüttert und ist von einem {Esel|Damhirsch|Wildschwein} in die Hand gebissen worden.",
+      "{P} hat durch den Zaun gefüttert und ist von einem {Esel|Damhirsch|Wildschwein} in die rechte Hand gebissen worden.",
       "[anrufer_typ!=tierpfleger] Das Tier ist im Gehege, die Tierpflegerin hat das Tor zugemacht.", "[anrufer_typ=tierpfleger] Das Tier ist im Gehege, du hast das Tor zugemacht.",
       "Die Hand blutet, man sieht die Bisswunde.",
     ],
@@ -1474,7 +1477,7 @@ export const FAELLE: FallVorlage[] = [
     verlauf: ["Du bist selbst angetrunken, im Hintergrund ist laute Musik."],
     varianten: [
       { id: "A", p: 0.8, sichtung: "gelb", lage: "Alkoholintoxikation, Atemwege frei", bild: "{Er} liegt in Seitenlage am Toilettenboden, hat erbrochen, ist schwer wach zu bekommen und riecht stark nach Alkohol.", braucht: "RS", symptom: "vergiftung_oral_iv", dringlichkeit: 20, buchung: "bu_intoxikation" },
-      { id: "B", p: 0.2, sichtung: "rot", lage: "Mischintoxikation Alkohol und Tabletten, Atemwege gefährdet", bild: "{Er} liegt schlaff am Toilettenboden in Erbrochenem, reagiert kaum, atmet röchelnd und die Freunde sind in Panik.", braucht: "NA", symptom: "vergiftung_oral_iv", dringlichkeit: 30, buchung: "bu_intoxikation" },
+      { id: "B", p: 0.2, sichtung: "rot", lage: "Mischintoxikation Alkohol und Tabletten, Atemwege gefährdet, GCS 8, Sättigung 90", bild: "{Er} liegt schlaff am Toilettenboden in Erbrochenem, reagiert kaum, atmet röchelnd und die Freunde sind in Panik.", braucht: "NA", symptom: "vergiftung_oral_iv", dringlichkeit: 30, buchung: "bu_intoxikation" },
     ],
   },
   // ================================================================ Fälle an Straßen und im Gelände (unsichtbare Einsatzstellen)
@@ -1493,7 +1496,8 @@ export const FAELLE: FallVorlage[] = [
     geschehen: [
       "Am Stauende ist ein Auto ungebremst auf ein stehendes Auto aufgefahren.",
       "[anrufer_typ=lenker] Du bist hinten nachgekommen und hast am Pannenstreifen angehalten.",
-      "Im vorderen Auto sitzt {P}, {er} klagt über Schmerzen im Nacken und ist ganz durcheinander.",
+      "[variante=B] Im vorderen Auto sitzt {P}, {er} hat starke Schmerzen in der Brust und kriegt schlecht Luft.",
+      "[variante=A] Im vorderen Auto sitzt {P}, {er} klagt über Schmerzen im Nacken und ist ganz durcheinander.",
       "Rauch oder Feuer gibt es nicht, die Autos stehen auf der rechten Spur.",
     ],
     hergang: ["Auf der Autobahn ist einer ins Stauende gekracht!", "Da ist grad ein Auffahrunfall auf der Autobahn, ein Verletzter!"],
@@ -1524,7 +1528,7 @@ export const FAELLE: FallVorlage[] = [
       "Ein Auto ist über den Bahnübergang gefahren und vom Zug seitlich erfasst worden.",
       "Das Auto ist etwa zwanzig Meter mitgeschleift worden und liegt neben den Gleisen.",
       "Der Zug steht, der Lokführer ist ausgestiegen.",
-      "Der Fahrer sitzt noch drin, die Tür ist eingedrückt.",
+      "{P} sitzt noch drin, die Tür ist eingedrückt.",
     ],
     hergang: ["Am Bahnübergang hat der Zug ein Auto erwischt!", "Ein Zug ist in ein Auto gekracht, beim Bahnübergang!"],
     seitMin: [1, 4],
@@ -1627,7 +1631,7 @@ export const FAELLE: FallVorlage[] = [
     hintergrund: ["p:stoehnen"],
     geschehen: [
       "{P} ist beim Hinunterklettern vom Hochstand von der Leiter gerutscht, aus ungefähr drei Metern.",
-      "{Er} liegt am Boden und hat starke Schmerzen im Rücken und im Bein.",
+      "{Er} liegt am Boden und hat starke Schmerzen im Rücken und im rechten Bein.",
       "Ihr seid im Revier, die nächste Forststraße ist ein paar hundert Meter entfernt.",
     ],
     hergang: ["Mein Jagdkollege ist vom Hochstand gefallen!"],
@@ -1635,7 +1639,7 @@ export const FAELLE: FallVorlage[] = [
     seitMin: [5, 20],
     fest: { schwer_pat: "nein", hoehe: "gross", verletzt: "ja", region: "mehrere", blutung_stark: "nein", fehlstellung: ["ja", "nein"], ohnmacht: "nein", aelter6h: "nein", umstand: "erschwert", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Das Gewehr ist entladen und liegt oben am Hochstand.", "Es wird langsam dunkel."],
-    varianten: [{ id: "A", p: 1, sichtung: "gelb", lage: "Sturz aus 3 m, Verdacht auf Wirbelsäulen- und Beinverletzung, im Gelände", bild: "{Er} liegt am Waldboden unter der Hochstandleiter, stöhnt und hält sich Rücken und Bein, es wird langsam dunkel.", braucht: "NA", symptom: "wirbelsaeulenverletzung_ohne_neurologische_ausfa", dringlichkeit: 20, buchung: "bu_polytrauma" }],
+    varianten: [{ id: "A", p: 1, sichtung: "gelb", lage: "Sturz aus 3 m, Verdacht auf Wirbelsäulen- und Beinverletzung, im Gelände", bild: "{Er} liegt am Waldboden unter der Hochstandleiter, stöhnt und hält sich Rücken und Bein.", braucht: "NA", symptom: "wirbelsaeulenverletzung_ohne_neurologische_ausfa", dringlichkeit: 20, buchung: "bu_polytrauma" }],
   },
 
   // ---------------------------------------------------------------- Wald: Forstarbeiter unter Baum
@@ -1651,7 +1655,7 @@ export const FAELLE: FallVorlage[] = [
     anrufer: ["kollege", "partner"],
     hintergrund: ["p:schreien"],
     geschehen: [
-      "Beim Baumfällen ist ein Stamm anders gefallen als geplant und hat {P} am Bein eingeklemmt.",
+      "Beim Baumfällen ist ein Stamm anders gefallen als geplant und hat {P} am linken Bein eingeklemmt.",
       "Mit der Motorsäge allein bekommst du den Stamm nicht weg.",
       "{Er} ist wach und schreit vor Schmerzen.",
     ],
@@ -1701,7 +1705,7 @@ export const FAELLE: FallVorlage[] = [
     geschehen: [
       "{P} ist am Radweg auf Rollsplitt weggerutscht und über den Lenker gestürzt.",
       "{Er} hatte einen Helm auf, der ist gesprungen.",
-      "[variante=A] {Er} hält sich die Schulter und kann den Arm nicht heben.",
+      "[variante=A] {Er} hält sich die linke Schulter und kann den Arm nicht heben.",
       "[variante=B] {Er} weiß nicht mehr, was passiert ist, und fragt immer wieder dasselbe.",
     ],
     hergang: ["Ein Radfahrer ist gestürzt, er liegt am Radweg!"],

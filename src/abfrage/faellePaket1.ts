@@ -55,8 +55,9 @@ export const FAELLE_PAKET1: FallVorlage[] = [
       "{P} lebt allein. Du hast {ihn} heute früh am Boden gefunden – {er} liegt offenbar schon die ganze Nacht da.",
       "[anrufer_typ=pflege] Du bist von der Heimhilfe und hast mit deinem Schlüssel aufgesperrt.",
       "[anrufer_typ=nachbar] Die Zeitung war noch vor der Tür, da hast du mit dem Reserveschlüssel nachgeschaut.",
-      "{Er} ist wach, aber ganz kalt, zittrig und sehr durstig. Aufstehen kann {er} nicht, die Beine sind zu schwach.",
-      "Weh tut {ihm} nichts Bestimmtes, nur alles vom Liegen.",
+      "{Er} ist wach, aber ganz kalt, zittrig und sehr durstig. Aufstehen kann {er} nicht.",
+      "[variante=A] Weh tut {ihm} nichts Bestimmtes, nur alles vom Liegen.",
+      "[variante=B] Die linke Hüfte tut {ihm} sehr weh, das Bein kann {er} nicht bewegen.",
     ],
     hergang: ["Ich hab {P} am Boden gefunden, {er} liegt da offenbar schon die ganze Nacht!", "{P} liegt am Boden und kommt nicht mehr auf, {er} ist ganz kalt."],
     seitMin: [2, 10],
@@ -69,7 +70,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     anleitung: { nicht_bewegen: ["will_aufstehen"] },
     varianten: [
       { id: "A", p: 0.8, sichtung: "gelb", lage: "Langlieger, unterkühlt 35,1 Grad, exsikkiert, CK erhöht zu erwarten, keine Fraktur", bild: "{Er} liegt zugedeckt und zitternd am Boden, ist ganz kalt, hat trockene Lippen und bittet um etwas zu trinken.", braucht: "RS", symptom: "exsikkose", dringlichkeit: 20, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
-      { id: "B", p: 0.2, sichtung: "gelb", fest: { verletzt: "ja", region: "extremitaet", fehlstellung: "ja" }, lage: "Langlieger mit Verdacht auf Schenkelhalsbruch links, unterkühlt, exsikkiert", bild: "{Er} liegt kalt und zittrig am Boden, ein Bein ist verkürzt und nach außen gedreht, jede Bewegung tut weh.", braucht: "NFS", reichtNicht: 0.25, symptom: "schenkelhalsfraktur", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
+      { id: "B", p: 0.2, sichtung: "gelb", fest: { verletzt: "ja", region: "extremitaet", fehlstellung: "ja" }, lage: "Langlieger mit Verdacht auf Schenkelhalsbruch links, unterkühlt, exsikkiert", bild: "{Er} liegt kalt und zittrig am Boden, das linke Bein ist verkürzt und nach außen gedreht, jede Bewegung tut weh.", braucht: "NFS", reichtNicht: 0.25, symptom: "schenkelhalsfraktur", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
     ],
   },
 
@@ -89,7 +90,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     geschehen: [
       "{P} ist {beim Obstpflücken|beim Heckenschneiden|beim Dachrinne-Putzen} von der Leiter gefallen, etwa aus zwei, drei Metern.",
       "Die Leiter ist weggerutscht.",
-      "[variante=A] {Er} liegt am Boden und hält sich das Handgelenk, der Arm schaut komisch aus.",
+      "[variante=A] {Er} sitzt am Boden und hält sich das rechte Handgelenk, der Arm schaut komisch aus.",
       "[variante=B] {Er} ist auf den Rücken gefallen und hat starke Schmerzen im Rücken, die Beine spürt {er} aber.",
       "[variante=C] {Er} ist mit dem Kopf aufgeschlagen, war kurz weg und kriegt jetzt schlecht Luft, die Seite tut weh.",
     ],
@@ -120,7 +121,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     jahreszeit: ["winter"],
     geschehen: [
       "{P} ist am Glatteis ausgerutscht und hat sich mit der Hand abgefangen.",
-      "Das Handgelenk tut sehr weh und schaut verbogen aus.",
+      "Das rechte Handgelenk tut sehr weh und schaut verbogen aus.",
       "Am Kopf hat {er} sich nicht angehaut, {er} ist ganz klar.",
     ],
     hergang: ["Da ist wer am Glatteis ausgerutscht, die Hand schaut ganz komisch aus!", "{P} ist auf dem Eis hingefallen und hat sich die Hand verletzt."],
@@ -289,7 +290,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     geschehen: [
       "{P} ist auf den steilen Stufen {zum Weinkeller|zu den Toiletten} ausgerutscht und ein paar Stufen hinuntergefallen.",
       "{Er} hat schon ein paar Vierterl getrunken.",
-      "[variante=A] {Er} hält sich den Knöchel, der ist dick geschwollen und schaut verdreht aus.",
+      "[variante=A] {Er} hält sich den rechten Knöchel, der ist dick geschwollen und schaut verdreht aus.",
       "[variante=B] {Er} hat sich den Kopf angeschlagen, blutet an der Stirn und ist ein bisschen verwirrt.",
     ],
     hergang: ["Bei uns ist ein Gast über die Kellerstiege gestürzt!", "Mein Mann ist die Stiege runtergefallen!"],
@@ -297,7 +298,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     fest: { schwer_pat: "nein", hoehe: "treppe", verletzt: "ja", blutung_stark: "nein", aelter6h: "nein", umstand: "oeffentlich", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Die Stiege ist eng und steil, ein Tragen wird schwierig.", "Es sind noch viele Gäste im Garten."],
     varianten: [
-      { id: "A", p: 0.65, sichtung: "gruen", fest: { region: "extremitaet", fehlstellung: "ja", ohnmacht: "nein" }, lage: "Sprunggelenksluxationsfraktur rechts, alkoholisiert, sonst unverletzt", bild: "{Er} sitzt angetrunken auf den Kellerstufen und hält sich den dick geschwollenen, verdrehten Knöchel.", braucht: "NFS", reichtNicht: 0.3, partner: [{ art: "fw", grund: "Tragehilfe, enge Kellerstiege" }], symptom: "sprunggelenksverletzung", dringlichkeit: 10, buchung: "bu_isolierte_extremitaetenverletzung" },
+      { id: "A", p: 0.65, sichtung: "gelb", fest: { region: "extremitaet", fehlstellung: "ja", ohnmacht: "nein" }, lage: "Sprunggelenksluxationsfraktur rechts, alkoholisiert, sonst unverletzt", bild: "{Er} sitzt angetrunken auf den Kellerstufen und hält sich den dick geschwollenen, verdrehten Knöchel.", braucht: "NFS", reichtNicht: 0.3, partner: [{ art: "fw", grund: "Tragehilfe, enge Kellerstiege" }], symptom: "sprunggelenksverletzung", dringlichkeit: 10, buchung: "bu_isolierte_extremitaetenverletzung" },
       { id: "B", p: 0.35, sichtung: "gelb", fest: { region: "kopf", fehlstellung: "nein", ohnmacht: "unbekannt", bw: "getruebt" }, lage: "Stirnplatzwunde, alkoholisiert, GCS 14 – Commotio nicht auszuschließen", bild: "{Er} sitzt angetrunken auf der Stiege, blutet an der Stirn und wirkt etwas durcheinander.", braucht: "RS", symptom: "kopfverletzung", dringlichkeit: 20, buchung: "bu_schweres_sht" },
     ],
   },
@@ -317,7 +318,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     tageszeit: "tag",
     geschehen: [
       "{P} ist mit der Rodel den Hang hinunter und unten gegen {einen Baum|den Zaun} gefahren.",
-      "[variante=A] {Er} weint und hält sich den Unterschenkel, auftreten kann {er} nicht.",
+      "[variante=A] {Er} weint und hält sich den rechten Unterschenkel, auftreten kann {er} nicht.",
       "[variante=B] {Er} ist mit dem Bauch gegen den Baum, hat starke Bauchschmerzen und ist ganz blass.",
     ],
     hergang: ["Mein Kind ist mit der Rodel gegen einen Baum gefahren!", "Ein Kind ist beim Rodeln verunglückt!"],
@@ -325,7 +326,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     fest: { schwer_pat: "nein", hoehe: "boden", verletzt: "ja", blutung_stark: "nein", ohnmacht: "nein", aelter6h: "nein", umstand: "wetter", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Ihr habt {ihn} auf eine Jacke gelegt.", "Es liegt viel Schnee, zufahren kann man bis zum Parkplatz."],
     varianten: [
-      { id: "A", p: 0.75, sichtung: "gelb", fest: { region: "extremitaet", fehlstellung: "ja" }, lage: "Unterschenkelfraktur rechts, Kind, Kreislauf stabil", bild: "Das Kind liegt weinend auf einer Jacke im Schnee und hält sich den Unterschenkel, auftreten kann {er} nicht.", braucht: "NFS", reichtNicht: 0.25, symptom: "unterschenkelverletzung", dringlichkeit: 20, buchung: "bu_verletztes_kind" },
+      { id: "A", p: 0.75, sichtung: "gelb", fest: { region: "extremitaet", fehlstellung: "ja" }, lage: "Unterschenkelfraktur rechts, Kind, Kreislauf stabil", bild: "Das Kind liegt weinend auf einer Jacke im Schnee und hält sich den rechten Unterschenkel, auftreten kann es nicht.", braucht: "NFS", reichtNicht: 0.25, symptom: "unterschenkelverletzung", dringlichkeit: 20, buchung: "bu_verletztes_kind" },
       { id: "B", p: 0.25, sichtung: "rot", fest: { region: "rumpf", fehlstellung: "nein" }, lage: "stumpfes Bauchtrauma, Verdacht auf Milzverletzung, Puls 140, blass", bild: "Das Kind liegt ganz blass und still auf einer Jacke im Schnee, hält sich den Bauch und wimmert vor Schmerzen.", braucht: "NA", symptom: "abdominalverletzung", dringlichkeit: 30, buchung: "bu_abdominaltrauma" },
     ],
   },
@@ -435,7 +436,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     geschehen: [
       "Ein Auto hat beim Abbiegen {P} auf dem Fahrrad übersehen und seitlich erwischt.",
       "{Er} hatte einen Helm auf.",
-      "[variante=A] {Er} sitzt am Gehsteig, die Schulter tut weh und der Arm hängt so runter.",
+      "[variante=A] {Er} sitzt am Gehsteig, die rechte Schulter tut weh und der Arm hängt so runter.",
       "[variante=B] {Er} liegt am Boden, hat starke Schmerzen in der Brust und kriegt schlecht Luft.",
     ],
     hergang: ["Ein Radfahrer ist von einem Auto erwischt worden!", "Da hat ein Auto einen Radler niedergefahren!"],
@@ -547,7 +548,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     jahreszeit: ["herbst", "winter", "fruehling"],
     tageszeit: "tag",
     geschehen: [
-      "{P} hat beim Holzschneiden die Kettensäge abgerutscht, sie hat {ihn} am Oberschenkel erwischt.",
+      "{P} ist beim Holzschneiden mit der Kettensäge abgerutscht, sie hat {ihn} am linken Oberschenkel erwischt.",
       "Eine Schnittschutzhose hatte {er} nicht an.",
       "[variante=A] Die Wunde ist lang, es blutet, aber mit einem Tuch draufgedrückt wird es weniger.",
       "[variante=B] Es blutet ganz stark, das Blut kommt im Schwall, {er} wird blass.",
@@ -587,7 +588,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     fest: { lage: "eingeklemmt", koerperteil: "klein", sicher_betroffen: "ja", schwer_verletzt: "nein", verletzt: "ja", anz_eingeklemmt: "1", anz_verletzt: "1", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Er trägt Sicherheitsschuhe.", "Der Staplerfahrer sitzt noch drauf und traut sich nicht weg."],
     verlauf: ["Wenn die Leitstelle sagt, ihr sollt den Stapler vorsichtig wegfahren, macht ihr das und sagst, dass der Fuß jetzt frei ist."],
-    varianten: [{ id: "A", p: 1, sichtung: "gelb", lage: "Quetschverletzung Vorfuß rechts, Verdacht auf Mittelfußfrakturen, Kreislauf stabil", bild: "{Er} sitzt am Boden neben dem Stapler, hält sich stöhnend den gequetschten Fuß im Sicherheitsschuh und ist sonst klar.", braucht: "NKV", reichtNicht: 0.3, symptom: "fussverletzung_ohne_amputation", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" }],
+    varianten: [{ id: "A", p: 1, sichtung: "gelb", lage: "Quetschverletzung Vorfuß rechts, Verdacht auf Mittelfußfrakturen, Kreislauf stabil", bild: "{Er} sitzt am Boden neben dem Stapler, hält sich stöhnend den gequetschten rechten Fuß im Sicherheitsschuh und ist sonst klar.", braucht: "NKV", reichtNicht: 0.3, symptom: "fussverletzung_ohne_amputation", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" }],
   },
 
   // ---------------------------------------------------------------- Hundebiss Kind
@@ -634,7 +635,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     geschehen: [
       "{P} hat Spiritus auf die Grillkohle geschüttet, da hat es eine Stichflamme gegeben.",
       "Das Feuer ist schon aus, {er} hat das T-Shirt runtergerissen.",
-      "[variante=A] Der Unterarm und die Hand sind rot und haben Blasen.",
+      "[variante=A] Der rechte Unterarm und die Hand sind rot und haben Blasen.",
       "[variante=B] Brust, Hals und Gesicht sind verbrannt, die Haare angesengt, die Stimme ist heiser.",
     ],
     hergang: ["Beim Grillen hat's eine Stichflamme gegeben, {P} ist verbrannt!", "Mein Mann hat sich am Griller verbrannt!"],
@@ -702,7 +703,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     anrufer: ["partner", "kind", "selbst"],
     hintergrund: [],
     geschehen: [
-      "{P} ist seit dem Nachmittag übel, sie hat einen Druck im Oberbauch, der bis in den Rücken zieht.",
+      "{P} hat seit ein paar Stunden Übelkeit und einen Druck im Oberbauch, der bis in den Rücken zieht.",
       "Sie ist ganz blass und schwitzt, obwohl ihr nicht heiß ist.",
       "Sie meint, es ist der Magen.",
       "[variante=B] Jetzt ist ihr auch ganz schwindlig, der Puls am Handgelenk ist ganz langsam.",
@@ -715,7 +716,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     vorerkrankungen: ["!Diabetes", "hoher Blutdruck"],
     anleitung: { oberkoerper_hoch: [] },
     varianten: [
-      { id: "A", p: 0.7, sichtung: "rot", lage: "NSTEMI-Verdacht, Troponin ausständig, EKG ST-Senkungen, Blutdruck 150 zu 90", bild: "{Er} sitzt blass und verschwitzt da, ist übel und drückt sich die Hand auf den Oberbauch.", braucht: "NKV", reichtNicht: 0.3, symptom: "akutes_koronarsyndrom_ohne_oder_unspezifische_st", dringlichkeit: 20, buchung: "bu_acs_ohne_st_hebung_unklarer_thoraxschmer" },
+      { id: "A", p: 0.7, sichtung: "rot", lage: "NSTEMI-Verdacht, Troponin ausständig, EKG ST-Senkungen, Blutdruck 150 zu 90", bild: "{Er} sitzt blass und verschwitzt da, {ihm} ist übel, und {er} drückt sich die Hand auf den Oberbauch.", braucht: "NKV", reichtNicht: 0.3, symptom: "akutes_koronarsyndrom_ohne_oder_unspezifische_st", dringlichkeit: 20, buchung: "bu_acs_ohne_st_hebung_unklarer_thoraxschmer" },
       { id: "B", p: 0.3, sichtung: "rot", lage: "Hinterwandinfarkt, ST-Hebungen II, III, aVF, Puls 52, Blutdruck 95 zu 60", bild: "{Er} sitzt grau und schweißnass da, ist sehr schwindlig und schwach und hält sich den Oberbauch.", braucht: "NA", symptom: "st_hebungsinfarkt_oder_stemi_aequivalent", dringlichkeit: 30, buchung: "bu_stemi" },
     ],
   },
@@ -830,6 +831,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     stelle: ["im Pflegebett im Wohnzimmer", "im Schlafzimmer"],
     anrufer: ["partner", "kind"],
     hintergrund: [],
+    vorerkrankungen: ["!Krebs im Endstadium"],
     geschehen: [
       "{P} hat Krebs im Endstadium und wird daheim gepflegt.",
       "Seit heute atmet {er} viel schwerer, es rasselt, {er} ist sehr unruhig.",
@@ -866,7 +868,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     details: ["{Er} hat ein Gebiss.", "Es war ein Schnitzel."],
     anleitung: { fremdkoerper: ["[variante=A] kommt_raus"] },
     varianten: [
-      { id: "A", p: 0.65, sichtung: "gelb", fest: { atemweg: "teilweise", at: "abnorm" }, lage: "Bolus ausgehustet, jetzt frei atmend, Sättigung 95", bild: "{Er} sitzt am Tisch, hustet und würgt noch, ist rot im Gesicht, kriegt aber wieder Luft.", braucht: "RS", verlauf: [{ nachMin: [1, 2], art: "besserung", at: "normal", sichtung: "gruen", lage: "Bolus ausgehustet, frei atmend", text: "Es ist rausgekommen! Er hustet noch, aber er kriegt wieder Luft!" }], revers: 0.5, symptom: "ersticken_durch_fremdkoerper", dringlichkeit: 20, buchung: "bu_starkes_nasenbluten_fremdkoerper_hno" },
+      { id: "A", p: 0.65, sichtung: "gelb", fest: { atemweg: "teilweise", at: "abnorm" }, lage: "Bolus ausgehustet, jetzt frei atmend, Sättigung 95", bild: "{Er} sitzt am Tisch, hustet noch nach und ist rot im Gesicht, bekommt aber wieder gut Luft.", braucht: "RS", verlauf: [{ nachMin: [1, 2], art: "besserung", at: "normal", sichtung: "gruen", lage: "Bolus ausgehustet, frei atmend", text: "Es ist rausgekommen! Er hustet noch, aber er kriegt wieder Luft!" }], revers: 0.5, symptom: "ersticken_durch_fremdkoerper", dringlichkeit: 20, buchung: "bu_starkes_nasenbluten_fremdkoerper_hno" },
       {
         id: "B",
         p: 0.35,
@@ -908,7 +910,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     details: ["[wissen=nah] {Er} hat schon lang einen hohen Blutdruck und nimmt die Tabletten nicht regelmäßig.", "Gehoben hat {er} nichts."],
     vorerkrankungen: ["!hoher Blutdruck"],
     varianten: [
-      { id: "A", p: 0.7, sichtung: "rot", lage: "Verdacht auf Aortendissektion, Blutdruckdifferenz rechts 190 zu links 140", bild: "{Er} sitzt grau und schweißgebadet da und stöhnt vor reißenden Schmerzen zwischen den Schulterblättern.", braucht: "NA", symptom: "rueckenschmerzen_nicht_traumatisch_ohne_neurolog", dringlichkeit: 20, buchung: "bu_aortendissektion" },
+      { id: "A", p: 0.7, sichtung: "rot", lage: "Verdacht auf Aortendissektion, Blutdruckdifferenz rechts 190 zu links 140", bild: "{Er} sitzt grau und schweißgebadet da und stöhnt vor reißenden Schmerzen zwischen den Schulterblättern. Der Blutdruck ist rechts 190, links nur 140.", braucht: "NA", symptom: "rueckenschmerzen_nicht_traumatisch_ohne_neurolog", dringlichkeit: 20, buchung: "bu_aortendissektion" },
       { id: "B", p: 0.3, sichtung: "rot", lage: "Aortendissektion mit Beinischämie links und Parese, Blutdruck 90 zu 50", bild: "{Er} liegt grau und schweißnass da, stöhnt vor Rückenschmerzen und kann das linke Bein kaum bewegen.", braucht: "NA", symptom: "rueckenschmerzen_nicht_traumatisch_mit_neurologi", dringlichkeit: 20, buchung: "bu_aortendissektion" },
     ],
   },
@@ -994,7 +996,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     seitMin: [600, 1800],
     fest: { hauptbeschwerde: "erbrechen", verwirrt: "nein", sonderdiagnose: "nein", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Fieber hat {er} leicht.", "Im Kindergarten haben das gerade mehrere.", "Die Kinderärztin hat heute zu."],
-    varianten: [{ id: "A", p: 1, sichtung: "gelb", lage: "Gastroenteritis mit mittelgradiger Exsikkose, Kind somnolent-müde, Rekapillarisierung verlängert", bild: "Das Kind liegt schlapp und müde im Arm der Eltern, weint ohne Tränen und hat trockene Lippen.", braucht: "RS", symptom: "uebelkeit_erbrechen", dringlichkeit: 20, buchung: "bu_internistischer_kindernotfall" }],
+    varianten: [{ id: "A", p: 1, sichtung: "gelb", lage: "Gastroenteritis mit mittelgradiger Exsikkose, Kind müde, aber weckbar, Rekapillarisierung verlängert", bild: "Das Kind liegt schlapp und müde im Arm der Eltern, weint ohne Tränen und hat trockene Lippen.", braucht: "RS", symptom: "uebelkeit_erbrechen", dringlichkeit: 20, buchung: "bu_internistischer_kindernotfall" }],
   },
 
   // ---------------------------------------------------------------- Urosepsis
@@ -1018,7 +1020,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     seitMin: [180, 720],
     fest: { hauptbeschwerde: "fieber", verwirrt: "ja", sonderdiagnose: "nein", bw: "getruebt", at: "normal", anzahl_patienten: "1" },
     details: ["Gemessen habt ihr 39,4.", "Getrunken hat {er} heute kaum was."],
-    vorerkrankungen: ["Diabetes", "Demenz (leicht)"],
+    vorerkrankungen: ["Diabetes", "beginnende Demenz"],
     varianten: [
       { id: "A", p: 0.7, sichtung: "gelb", lage: "Verdacht auf Urosepsis, Fieber 39,4, Blutdruck 110 zu 65, Puls 108, verwirrt", bild: "{Er} liegt fiebrig und zittrig da, wirkt verwirrt und erkennt die Angehörigen nicht richtig.", braucht: "RS", symptom: "fieber", dringlichkeit: 20, buchung: "bu_sepsis" },
       { id: "B", p: 0.3, sichtung: "rot", fest: { at: "abnorm" }, lage: "septischer Schock, Blutdruck 80 zu 45, Puls 128, Atemfrequenz 28, somnolent", bild: "{Er} liegt heiß und blass im Bett, ist kaum zu wecken und atmet schnell.", braucht: "NA", symptom: "sepsis", dringlichkeit: 30, buchung: "bu_sepsis" },
@@ -1063,7 +1065,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     auchGeschlossen: true,
     geschehen: [
       "Da sitzt eine ältere Person im Hausschlapfen und dünnem Gewand, die nicht weiß, wo sie ist und wie sie heimkommt.",
-      "{Er} sagt einen Namen, aber keine Adresse, und will zu {seiner|seinem} Mutter.",
+      "{Er} sagt einen Namen, aber keine Adresse, und will zu {seiner} Mutter.",
       "{Er} ist freundlich und redet, wirkt aber ganz durcheinander.",
     ],
     hergang: ["Da ist ein alter Herr, der völlig verwirrt ist und nicht heimfindet.", "Hier sitzt eine alte Frau, die weiß nicht, wo sie ist."],
@@ -1125,7 +1127,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     anleitung: { seitenlage: [] },
     varianten: [
       { id: "A", p: 0.8, sichtung: "gelb", lage: "postiktal nach generalisiertem Anfall bei bekannter Epilepsie, Zungenbiss, sonst unauffällig", bild: "{Er} liegt auf der Seite am Boden, ist noch schläfrig und benommen, aus dem Mund blutet es leicht.", braucht: "RS", revers: 0.3, symptom: "krampfanfall_bekannte_epilepsie", dringlichkeit: 20, buchung: "bu_erstmaliger_krampfanfall" },
-      { id: "B", p: 0.2, sichtung: "rot", fest: { krampft: "mehrere" }, lage: "Status epilepticus, erneuter Anfall ohne Wiedererlangen des Bewusstseins", bild: "{Er} liegt am Boden und zuckt erneut am ganzen Körper, ohne dazwischen aufgewacht zu sein.", braucht: "NKV", reichtNicht: 0.4, symptom: "status_epilepticus", dringlichkeit: 30, buchung: "bu_status_epilepticus" },
+      { id: "B", p: 0.2, sichtung: "rot", fest: { krampft: "mehrere", bw: "nein" }, lage: "Status epilepticus, erneuter Anfall ohne Wiedererlangen des Bewusstseins", bild: "{Er} liegt am Boden und zuckt erneut am ganzen Körper, ohne dazwischen aufgewacht zu sein.", braucht: "NKV", reichtNicht: 0.4, symptom: "status_epilepticus", dringlichkeit: 30, buchung: "bu_status_epilepticus" },
     ],
   },
 
@@ -1191,6 +1193,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     stelle: ["[ort=wohnung] im abgedunkelten Schlafzimmer", "[ort=arbeit] im Pausenraum"],
     anrufer: ["partner", "selbst", "kollege"],
     hintergrund: [],
+    vorerkrankungen: ["!Migräne"],
     geschehen: [
       "{P} hat seit dem Vormittag pochende Kopfschmerzen auf einer Seite, wie sie es von der Migräne kennt, aber diesmal viel stärker.",
       "Ihr ist übel, Licht und Lärm tun weh.",
@@ -1218,6 +1221,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     stelle: ["im Gastgarten", "in der Gaststube"],
     anrufer: ["begleiter", "wirt", "eltern"],
     hintergrund: ["stimmen?"],
+    allergie: "Nüsse",
     geschehen: [
       "{P} hat eine bekannte Nussallergie und hat beim Nachtisch offenbar Nüsse erwischt.",
       "Die Lippen und das Gesicht schwellen an, {er} hat rote Quaddeln am ganzen Körper.",
@@ -1261,7 +1265,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     details: ["Getrunken hat {er} auch, ein paar Bier.", "Ihr habt {ihm} Wasser gegeben."],
     varianten: [
       { id: "A", p: 0.7, sichtung: "gelb", fest: { at: "normal" }, lage: "Mischintoxikation mit Verdacht auf MDMA, Temperatur 38,9, Puls 140, agitiert", bild: "{Er} ist heiß, verschwitzt und völlig unruhig, hat riesige Pupillen und redet wirres Zeug.", braucht: "NKV", symptom: "vergiftung_oral_iv", dringlichkeit: 20, buchung: "bu_intoxikation" },
-      { id: "B", p: 0.3, sichtung: "rot", fest: { at: "abnorm", bw: "nein" }, lage: "schwere Amphetamin-Intoxikation mit Hyperthermie 40,5, Krampfanfall, GCS 7", bild: "{Er} liegt glühend heiß und verschwitzt am Boden und reagiert kaum noch, Freunde stehen aufgeregt herum.", braucht: "NA", symptom: "vergiftung_oral_iv", dringlichkeit: 30, buchung: "bu_intoxikation" },
+      { id: "B", p: 0.3, sichtung: "rot", fest: { at: "abnorm", bw: "nein" }, lage: "schwere Amphetamin-Intoxikation mit Hyperthermie 40,5, Puls 150, Atemfrequenz 28, Krampfanfall, GCS 7", bild: "{Er} liegt glühend heiß und verschwitzt am Boden und reagiert kaum noch, Freunde stehen aufgeregt herum.", braucht: "NA", symptom: "vergiftung_oral_iv", dringlichkeit: 30, buchung: "bu_intoxikation" },
     ],
   },
 
@@ -1277,7 +1281,8 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     anrufer: ["eltern"],
     hintergrund: ["p:kind_weint", "p:husten?"],
     geschehen: [
-      "{P} hat eine Flasche {Geschirrspülmittel|WC-Reiniger|Entkalker} erwischt und daraus getrunken, wie viel, weißt du nicht.",
+      "[variante=A] {P} hat eine Flasche Geschirrspülmittel erwischt und daraus getrunken, vermutlich nur einen Schluck.",
+      "[variante=B] {P} hat eine Flasche WC-Reiniger erwischt und daraus getrunken. Wie viel, ist nicht bekannt.",
       "{Er} hustet ein bisschen und weint.",
       "[variante=B] {Er} sabbert stark, will nicht schlucken und hat Rötungen im Mund.",
     ],
@@ -1318,8 +1323,8 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     details: ["Die Kinder sind acht und elf.", "Es riecht nach nichts.", "Ein CO-Melder ist nicht montiert."],
     verlauf: ["Wenn die Leitstelle sagt, ihr sollt Fenster aufmachen und rausgehen, macht ihr das."],
     varianten: [
-      { id: "A", p: 0.7, sichtung: "gelb", fest: { bw: "getruebt", at: "normal" }, lage: "CO-Vergiftung, vier Betroffene, COHb 22 % bei der Indexpatientin, Kinder mit Kopfschmerz", bild: "{Er} sitzt benommen in der warmen Wohnung und hat erbrochen, die ganze Familie klagt über Kopfweh und Übelkeit.", braucht: "NKV", partner: [{ art: "fw", grund: "Gefahrstoff CO, Messung und Belüftung", blockiert: true }], symptom: "vergiftung_inhalativ", dringlichkeit: 20, buchung: "bu_co_vergiftung_tauchunfall" },
-      { id: "B", p: 0.3, sichtung: "rot", fest: { bw: "nein", at: "abnorm", sprachschw: "unbekannt" }, lage: "schwere CO-Vergiftung, bewusstlos, COHb 38 %, weitere Betroffene leicht", bild: "{Er} liegt reglos am Boden im warmen Bad, die übrige Familie ist blass, benommen und klagt über Kopfweh.", braucht: "NA", partner: [{ art: "fw", grund: "Gefahrstoff CO, Menschenrettung aus dem Bad", blockiert: true }], symptom: "vergiftung_inhalativ", dringlichkeit: 30, buchung: "bu_co_vergiftung_tauchunfall" },
+      { id: "A", p: 0.7, sichtung: "gelb", fest: { bw: "getruebt", at: "normal" }, lage: "CO-Vergiftung, vier Betroffene, COHb 22 % bei der Indexpatientin, Kinder mit Kopfschmerz", bild: "{Er} sitzt benommen in der warmen Wohnung und hat erbrochen, die ganze Familie klagt über Kopfweh und Übelkeit. Der CO-Warner des Teams schlägt an.", braucht: "NKV", partner: [{ art: "fw", grund: "Gefahrstoff CO, Messung und Belüftung", blockiert: true }], symptom: "vergiftung_inhalativ", dringlichkeit: 20, buchung: "bu_co_vergiftung_tauchunfall" },
+      { id: "B", p: 0.3, sichtung: "rot", fest: { bw: "nein", at: "abnorm", sprachschw: "unbekannt" }, lage: "schwere CO-Vergiftung, bewusstlos, COHb 38 %, weitere Betroffene leicht", bild: "{Er} liegt reglos am Boden im warmen Bad, die übrige Familie ist blass, benommen und klagt über Kopfweh. Der CO-Warner des Teams schlägt an.", braucht: "NA", partner: [{ art: "fw", grund: "Gefahrstoff CO, Menschenrettung aus dem Bad", blockiert: true }], symptom: "vergiftung_inhalativ", dringlichkeit: 30, buchung: "bu_co_vergiftung_tauchunfall" },
     ],
   },
 
@@ -1341,6 +1346,7 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     geschehen: [
       "{P} war kurz unbeobachtet und ist in den {Gartenteich|Pool} gefallen.",
       "Du hast {ihn} mit dem Gesicht nach unten im Wasser gefunden und sofort herausgezogen.",
+      "Vermutlich war {er} ein bis zwei Minuten mit dem Gesicht im Wasser.",
       "[variante=A] {Er} hat Wasser gespuckt, hustet und weint jetzt.",
       "[variante=B] {Er} ist ganz blau, schlaff und atmet nicht.",
     ],
@@ -1356,8 +1362,8 @@ export const FAELLE_PAKET1: FallVorlage[] = [
         p: 0.4,
         sichtung: "rot",
         fest: { bw: "nein", at: "keine" },
-        lage: "Kreislaufstillstand nach Ertrinken, Kleinkind, Reanimation läuft",
-        bild: "Das Kind liegt klatschnass, blau und schlaff neben dem Wasser, ein Elternteil versucht verzweifelt zu helfen.",
+        lage: "Kreislaufstillstand nach Ertrinken, Asystolie, Kleinkind, Reanimation läuft",
+        bild: "Das Kind liegt klatschnass, blau und schlaff neben dem Wasser, ein Elternteil drückt auf den Brustkorb.",
         braucht: "NA",
         verlauf: [{ nachMin: [3, 6], art: "besserung", chance: 0.25, mitAnleitung: { typ: "reanimation", chance: 0.55 }, bw: "getruebt", at: "abnorm", sichtung: "rot", lage: "nach Beatmung und Herzdruckmassage Spontanatmung, eingetrübt, Sättigung 85", text: "{Er} hustet, {er} spuckt Wasser … {er} atmet wieder!" }],
         symptom: "ertrinkungsunfall", dringlichkeit: 30, buchung: "bu_kritisch_krankes_kind",

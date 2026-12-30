@@ -114,8 +114,10 @@ export interface SzenarioVorlage {
   fest?: Record<string, Wert | Wert[]>;
   /** Dinge, die der Anrufer sieht/weiß und auf Nachfrage erzählt */
   details?: string[];
-  /** passende Vorerkrankungen (eine oder keine wird gewählt), zusätzlich zu den altersüblichen */
+  /** passende Vorerkrankungen (eine oder keine wird gewählt, „!…“ immer; Bedingungen wie bei den Texten), zusätzlich zu den altersüblichen */
   vorerkrankungen?: string[];
+  /** Allergie, von der die Geschichte erzählt (sonst zufällig) */
+  allergie?: string;
   /** wie sich die Lage während des Gesprächs anfühlt (Stimmung, kleine Veränderungen) */
   verlauf?: string[];
   /** feste Umgebung (statt zufälligem Stock/Tür), z. B. „3. Stock, enges Stiegenhaus“ */
@@ -306,6 +308,11 @@ const KRANKHEITEN: Krankheit[] = [
   { name: "Diabetes, spritzt Insulin", medikamente: ["Insulin"], fakten: { diabetiker: "ja" }, ab: 999 },
   { name: "Krebs im Endstadium", medikamente: ["Morphin über eine Schmerzpumpe"], fakten: {}, ab: 999 },
   { name: "Leberzirrhose", medikamente: ["Entwässerungstabletten"], fakten: {}, ab: 999 },
+  { name: "koronare Herzkrankheit, zwei Stents", medikamente: ["Aspirin und Nitro-Spray"], fakten: { herz_vg: "ja", herzleiden: "ja", blutverduenner: "ja" }, ab: 999 },
+  { name: "Herzschwäche, nimmt einen Betablocker", medikamente: ["Bisoprolol (Betablocker)"], fakten: { herzleiden: "ja" }, ab: 999 },
+  { name: "Nierenversagen, geht dreimal in der Woche zur Dialyse", medikamente: ["Phosphatbinder"], fakten: {}, ab: 999 },
+  { name: "Migräne", medikamente: ["Triptan bei Bedarf"], fakten: {}, ab: 999 },
+  { name: "Angststörung", medikamente: [], fakten: { psych_vorerkrankung: "ja" }, ab: 999 },
   { name: "Magengeschwür", medikamente: ["Pantoloc (Magenschutz)"], fakten: {}, ab: 999 },
 ];
 
@@ -318,6 +325,9 @@ function profil(alter: number, a: Antworten, vorlage: string[] | undefined, rnd:
     if (vor.includes(k.name)) return;
     // widerspricht einer festen Antwort (z. B. diabetiker = nein)?
     for (const [id, w] of Object.entries(k.fakten)) if (a[id] !== undefined && a[id] !== w && a[id] !== "unbekannt") return;
+    // … oder einer schon gewählten Krankheit (COPD und Asthma, zweimal Diabetes)?
+    for (const [id, w] of Object.entries(k.fakten)) if (id === "lungenerkrankung" && fakten[id] !== undefined && fakten[id] !== w) return;
+    if (/^Diabetes/.test(k.name) && vor.some((x) => /^Diabetes/.test(x))) return;
     vor.push(k.name);
     if (k.medikamente.length) {
       // „Aspirin und Blutdrucktabletten“ + „Blutdrucktabletten“ → nichts doppelt
@@ -351,7 +361,7 @@ function profil(alter: number, a: Antworten, vorlage: string[] | undefined, rnd:
     nimm(alter >= 50 ? KRANKHEITEN[2] : KRANKHEITEN.find((x) => /Thrombose/.test(x.name))!);
     if (!med.some((m) => /Blutverd/.test(m))) med.push("Eliquis (Blutverdünner)");
   }
-  if (a.lungenerkrankung === "andere") vor.push("eine Lungenerkrankung (Lungenfibrose)");
+  if (a.lungenerkrankung === "andere" && !vor.some((v) => /^Krebs/.test(v))) vor.push("eine Lungenerkrankung (Lungenfibrose)");
   // passend zur Geschichte: „!…“ kommt immer vor (die Geschichte erzählt davon), sonst eine mit 70 %
   for (const n of (vorlage ?? []).filter((x) => x.startsWith("!")).map((x) => x.slice(1))) {
     const k = KRANKHEITEN.find((x) => x.name === n);
@@ -572,7 +582,7 @@ export function szenarioBauen(
   if (a.seit === "unter") eng(0, 260);
   if (a.seit === "ueber") eng(280, 1500);
   const seitMin = zwischen(smin, smax, rnd);
-  const pr = profil(alter, a, v.vorerkrankungen, rnd);
+  const pr = profil(alter, a, v.vorerkrankungen?.filter((t) => passtBedingung(t, { ...a, variante: a.variante ?? "" })).map(ohneBedingung), rnd);
   const zusatz: Antworten = { ...pr.fakten, ...(v.extra ?? {}) };
   const setze = (id: string, x: Wert) => {
     if (a[id] === undefined && zusatz[id] === undefined) zusatz[id] = x;
@@ -674,7 +684,7 @@ export function szenarioBauen(
       geschlecht: w ? "w" : "m",
       vorerkrankungen: pr.vor,
       medikamente: pr.med,
-      allergien: rnd() < 0.15 ? pick(["Penicillin", "Pflaster", "Nüsse", "Wespenstiche", "Kontrastmittel"], rnd) : "keine bekannt",
+      allergien: v.allergie ? v.allergie : rnd() < 0.15 ? pick(["Penicillin", "Pflaster", "Nüsse", "Wespenstiche", "Kontrastmittel"], rnd) : "keine bekannt",
       hausarzt: `${pick(["Dr. Huber", "Dr. Leitner", "Dr. Wagner", "Dr. Pichler", "Dr. Steiner", "Dr. Bauer"], rnd)} ${arztOrt}`,
       gewicht,
     },

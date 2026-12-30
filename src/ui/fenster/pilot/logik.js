@@ -256,7 +256,7 @@ export class PilotLogik extends DCLogic {
       const an = e.id === sel;
       const zielKurz = e.laeuft ? (gebucht ? "gebucht" : e.kt ? "Ziel fest" : "Zielort offen") : e.ziel ? (e.ziel === "Kein Transport" || e.ziel === "Übergabe" ? e.ziel : "→ " + e.ziel) : "beendet";
       return { ...e, mk: marke(e.stufe), klick: () => this.setState({ sel: e.id, buchen: false, tab: "einsaetze" }), cls: "pvn-e" + (an ? " an" : "") + (e.laeuft ? " laeuft" : ""), sCls: "pvn-s" + (an ? " an" : ""), aktuell: an ? "true" : "false",
-        zustand: e.laeuft ? "LÄUFT" : "BEENDET", zcls: "pvn-zu" + (e.laeuft ? " l" : ""), zielKurz, zielCls: "pvn-zk" + (e.laeuft ? (gebucht || e.kt ? " ok" : " offen") : "") };
+        zustand: e.laeuft ? "LÄUFT" : e.offen ? "LÄUFT NOCH" : "BEENDET", zcls: "pvn-zu" + (e.laeuft || e.offen ? " l" : ""), zielKurz, zielCls: "pvn-zk" + (e.laeuft ? (gebucht || e.kt ? " ok" : " offen") : e.offen ? " ok" : "") };
     });
     const vl = (arr) => (arr || []).map((v) => {
       if (!v.abf) return { ...v, text: true, abf: null };
@@ -300,9 +300,10 @@ export class PilotLogik extends DCLogic {
         buchbar: !!E, buchT: gebucht ? "Ändern" : "Zielort buchen",
         buchHinweis: E ? (gebucht ? "Ändern geht, solange ihr am Einsatzort seid." : "") : D.kt ? "" : D.gs && D.st.n === "3" ? "Buchen geht, sobald euch die Einsatzleitung einen Patienten zugeteilt hat." : gebucht ? "Ändern geht nur am Einsatzort (Status 3)." : "Buchen geht am Einsatzort (Status 3)." };
     } else if (it) {
-      d = { mk: marke(it.stufe), code: it.code, sw: it.sw, meta: "Nr. " + it.nr + " · " + it.datum + " " + it.zeit, zustand: "BEENDET", zcls: "pvn-zu", meldebild: it.meldebild, zi: false, ziB: "", ziS: "", ziT: "", gsText: "", fzs: null,
+      d = { mk: marke(it.stufe), code: it.code, sw: it.sw, meta: "Nr. " + it.nr + " · " + it.datum + " " + it.zeit, zustand: it.offen ? "LÄUFT NOCH" : "BEENDET", zcls: "pvn-zu" + (it.offen ? " l" : ""), meldebild: it.meldebild, zi: false, ziB: "", ziS: "", ziT: "", gsText: "", fzs: null,
         stufe: it.stufe || "–", gruppe: "", adr: it.adr, zusatz: it.zusatz, fl: "", nav: null, ortT: "Berufungsort", patZu: [it.patient ? "Patient " + it.patient : "", it.patText || ""].filter(Boolean).join(" · "), pats: null, patVerlauf: null, keinPat: !it.patient && !it.patText,
-        zeiten: zeitenL(it.zeiten), verlauf: vl(it.verlauf), zielT: it.ziel || "–", zielArt: it.zielArt || "", zielTag: "beendet", zielTagCls: "pvn-tag", zielCls: "pv-k pvn-ziel", blatt: null, zielEigen: true, notrufB: "", buchbar: false, buchT: "", buchHinweis: "" };
+        zeiten: zeitenL(it.zeiten), verlauf: vl(it.verlauf), zielT: it.ziel || "–", zielArt: it.zielArt || "", zielTag: it.offen ? "unterwegs" : "beendet", zielTagCls: "pvn-tag" + (it.offen ? " ok" : ""), zielCls: "pv-k pvn-ziel" + (it.offen ? " ok" : ""),
+        einh: it.offen ? it.fz.map((x, i) => ({ ...x, i, cls: "pvn-eh" + (x.funk ? " funk" : "") })) : null, einhN: String((it.fz || []).length), blatt: null, zielEigen: true, notrufB: "", buchbar: false, buchT: "", buchHinweis: "" };
     }
 
     // ---- Zielort buchen, Schritt für Schritt (Transportart oder Endegrund → Alter → Symptom → Dringlichkeit → Vorschläge)

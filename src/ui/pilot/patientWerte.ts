@@ -121,7 +121,7 @@ export function patientWerte(e: WerteEingabe): PatientWerte {
 
   // was man sieht, geht vor: „kommt wieder zu sich“, „redet durcheinander“
   if (e.bild && gcs < 9 && /kommt (?:\S+ )?(?:\S+ )?zu sich|blinzelt/i.test(e.bild)) gcs = 13;
-  if (e.bild && gcs === 15 && /durcheinander|immer wieder, was passiert|weiß nicht (?:recht|mehr),? was/i.test(e.bild)) gcs = 14;
+  if (e.bild && gcs === 15 && /durcheinander|immer wieder, was passiert|weiß nicht (?:recht|mehr),? was|\bverwirrt\b|\bbenommen\b/i.test(e.bild)) gcs = 14;
 
   // ---- Zustand
   const schmerz = auch(/Schmerz|Fraktur|bruch\b|Luxation|Kolik|Verbrenn|Verbrüh|Prellung|Trauma|Amputation/i);
@@ -133,7 +133,8 @@ export function patientWerte(e: WerteEingabe): PatientWerte {
   const fieber = !/fieberfrei/i.test(L) && hat(/Fieber|Seps|septisch|Meningitis|Pneumonie|fiebr|Infekt|Hitzschlag|Hyperthermie/i);
   if (fieber) (temp = 38.7 + z.temp), (hf += a < 12 ? 24 : 16), (af += 4);
   if (hat(/Hitzschlag|Hyperthermie/i)) temp = 40.4 + z.temp;
-  if (hat(/unterkühl|ausgekühlt|Hypothermie/i)) (temp = 34.2 + z.temp), (hf -= 12);
+  if (hat(/leicht (?:unterkühl|ausgekühl)/i)) temp = 35.4 + z.temp / 2;
+  else if (hat(/unterkühl|ausgekühlt|Hypothermie/i)) (temp = 34.2 + z.temp), (hf -= 12);
 
   const lunge = [
     [/Asthma|Bronchospas|obstruktiv|Status asthmaticus/i, 89, 30, 30, "hai"],
@@ -152,8 +153,8 @@ export function patientWerte(e: WerteEingabe): PatientWerte {
     af = Math.max(af, a < 12 ? Math.round(lu[2] * 1.35) : lu[2]) + z.af;
     et = lu[3] + z.et;
     form = lu[4];
-    hf += 18;
-  } else if (hat(/Atemnot|Dyspnoe|Zyanose|zyanotisch/i) || (e.at === "abnorm" && gcs > 8)) {
+    hf += lu === lunge[0] ? 38 : 18;
+  } else if (hat(/Atemnot|Dyspnoe|Zyanose|zyanotisch/i) || (e.at === "abnorm" && gcs > 8 && !/Kussmaul|Ketoazidose/i.test(L))) {
     spo2 = Math.min(spo2, 92 + z.spo2);
     af = Math.max(af, Math.round(n.af * 1.75)) + z.af;
     et = 32 + z.et;
@@ -220,6 +221,8 @@ export function patientWerte(e: WerteEingabe): PatientWerte {
   else if (rr) (sys = zahl(rr[1])), (dia = zahl(rr[2]));
   const pz = m(/(?:Puls|Herzfrequenz|\bHF|(?<!Atem)Frequenz|\w*[Tt]achykardie|\w*[Bb]radykardie)\s*(?:von |bei |um |nur )?(\d{2,3})\b/);
   if (pz) hf = zahl(pz[1]);
+  // niedriger Blutdruck als Zahl: Das Herz schlägt schneller (außer der Rhythmus oder die Ohnmacht ist schuld)
+  else if (rr && (!fall || fall === "vhf") && sys < n.sys * 0.8 && !hat(/vasovagal|Synkope|Bradykardie/i)) hf = Math.max(hf, Math.round(n.hf * 1.55) + z.hf);
   const sz = m(/(?:Sättigung|SpO2|SpO₂)\D{0,22}?(\d{2,3})/i);
   if (sz) spo2 = zahl(sz[1]);
   const gz = m(/\bGCS\s*(\d{1,2})/i);
@@ -253,7 +256,7 @@ export function patientWerte(e: WerteEingabe): PatientWerte {
   if (fall === "vhf") variante = hf > 110 ? "tachy" : hf < 52 ? "brady" : "normo";
   if (!fall) {
     if (hf > 100 && a >= 12) fall = "sinustachy";
-    else if (hf > 125) fall = "sinustachy";
+    else if (hf > (a < 1 ? 165 : a < 3 ? 145 : 125)) fall = "sinustachy";
     else if (hf < 50) (fall = "sinusknoten"), (variante = "brady");
     else if (temp < 34.5) (fall = "hypothermie"), (variante = "leicht");
     else (fall = "normal"), (variante = "sauber");

@@ -744,6 +744,14 @@ export function mithelfenOeffnen(opt: { reiter?: Reiter; hilfe?: HilfePunkt; obe
     if (reiter === "meine" && body.isConnected) meineZeigen();
   };
   const ab = [onTickets(auffrischen), onKonto(auffrischen), karte.aus];
-  const aus = () => ab.forEach((f) => f());
+  const aus = () => ab.splice(0).forEach((f) => f());
+  // auch bei Esc aufräumen
+  const weg = new MutationObserver(() => {
+    if (document.body.contains(dlg.root)) return;
+    weg.disconnect();
+    aus();
+    if (offen === dlg) offen = null;
+  });
+  weg.observe(document.body, { childList: true });
   zeigen();
 }

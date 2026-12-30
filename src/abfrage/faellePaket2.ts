@@ -21,7 +21,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     hintergrund: ["p:kind_weint?"],
     geschehen: [
       "{P} ist {von der Rutsche gefallen|gegen die Tischkante gelaufen|über einen Stein gestolpert} und hat sich die Stirn angehaut.",
-      "Jetzt hat {er} eine Platzwunde über der Augenbraue, die stark blutet, wie das am Kopf halt so ist.",
+      "Jetzt hat {er} eine Platzwunde über der rechten Augenbraue, die stark blutet, wie das am Kopf halt so ist.",
       "{Er} hat sofort geweint und war nie weg.",
     ],
     hergang: ["Mein Kind ist hingefallen und blutet am Kopf!", "{P} hat eine Platzwunde, es blutet so stark!"],
@@ -69,7 +69,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     anrufer: ["selbst", "partner", "kollege"],
     hintergrund: [],
     geschehen: [
-      "{P} hat sich {an der Brotschneidemaschine|beim Zwiebelschneiden|beim Öffnen einer Dose} tief in den Zeigefinger geschnitten.",
+      "{P} hat sich {an der Brotschneidemaschine|beim Zwiebelschneiden|beim Öffnen einer Dose} tief in den linken Zeigefinger geschnitten.",
       "Es blutet durch das Küchentuch durch.",
       "[variante=B] Ein Stück von der Fingerkuppe ist weg.",
     ],
@@ -101,7 +101,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     tageszeit: "tag",
     geschehen: [
       "{P} ist mit der Hand in den Holzspalter gekommen.",
-      "Zwei Finger sind ab bzw. hängen nur noch an Haut.",
+      "Zeigefinger und Mittelfinger der rechten Hand hängen nur noch an der Haut.",
       "Es blutet stark, {er} ist ganz blass, aber wach.",
     ],
     hergang: ["Mein Mann hat sich mit dem Holzspalter die Finger abgerissen!", "{P} ist mit der Hand in den Holzspalter gekommen!"],
@@ -125,7 +125,8 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     anrufer: ["eltern"],
     hintergrund: ["p:kind_weint", "wasser"],
     geschehen: [
-      "{P} hat am Tischtuch gezogen und sich eine Tasse heißen Tee über {den Arm|die Schulter und den Arm} geschüttet.",
+      "[variante=A] {P} hat am Tischtuch gezogen und sich eine Tasse heißen Tee über den linken Unterarm geschüttet.",
+      "[variante=B] {P} hat am Tischtuch gezogen und sich eine Kanne heißen Tee über Schulter, Arm und Brust geschüttet.",
       "Die Haut ist rot und es bilden sich Blasen.",
       "Du hast {ihm} das nasse Gewand ausgezogen.",
     ],
@@ -135,8 +136,8 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     details: ["{Er} schreit sehr.", "Du hältst den Arm unter lauwarmes Wasser."],
     verlauf: ["Wenn die Leitstelle sagt, nicht zu lang und nicht eiskalt kühlen und das Kind warm halten, machst du das."],
     varianten: [
-      { id: "A", p: 0.75, sichtung: "gruen", fest: { flaeche: "gering" }, lage: "Verbrühung 2. Grades Unterarm, ca. 3 % KOF, Kind sonst unauffällig", bild: "Das Kind weint laut, der Unterarm ist gerötet mit ein paar Blasen, die Eltern halten ihn unter Wasser.", braucht: "RS", symptom: "verbrennung_unter_10_koerperoberflaeche", dringlichkeit: 10, buchung: "bu_verletztes_kind" },
-      { id: "B", p: 0.25, sichtung: "gelb", fest: { flaeche: "mittel" }, lage: "Verbrühung 2. Grades Schulter, Arm und Brust, ca. 9 % KOF, Kleinkind", bild: "Das Kind schreit, Schulter, Arm und Brust sind rot mit vielen großen Blasen, die Eltern sind völlig aufgelöst.", braucht: "NKV", reichtNicht: 0.3, symptom: "verbrennung_unter_10_koerperoberflaeche", dringlichkeit: 20, buchung: "bu_schwere_verbrennung" },
+      { id: "A", p: 0.75, sichtung: "gruen", fest: { flaeche: "gering" }, lage: "Verbrühung 2. Grades Unterarm, ca. 3 % KOF, Kind sonst unauffällig", bild: "Das Kind weint laut, der Unterarm ist gerötet mit ein paar Blasen (etwa 3 % der Haut), die Eltern halten ihn unter Wasser.", braucht: "RS", symptom: "verbrennung_unter_10_koerperoberflaeche", dringlichkeit: 10, buchung: "bu_verletztes_kind" },
+      { id: "B", p: 0.25, sichtung: "gelb", fest: { flaeche: "mittel" }, lage: "Verbrühung 2. Grades Schulter, Arm und Brust, ca. 9 % KOF, Kleinkind", bild: "Das Kind schreit, Schulter, Arm und Brust sind rot mit vielen großen Blasen (etwa 9 % der Haut), die Eltern sind völlig aufgelöst.", braucht: "NKV", reichtNicht: 0.3, symptom: "verbrennung_unter_10_koerperoberflaeche", dringlichkeit: 20, buchung: "bu_schwere_verbrennung" },
     ],
   },
 
@@ -256,7 +257,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     hintergrund: [],
     geschehen: [
       "{P} ist barfuß in eine Glasscherbe gestiegen.",
-      "Die Fußsohle hat einen tiefen Schnitt und blutet ordentlich.",
+      "Die rechte Fußsohle hat einen tiefen Schnitt und blutet ordentlich.",
     ],
     hergang: ["Da ist wer in eine Glasscherbe gestiegen, das blutet stark!", "{P} hat sich den Fuß aufgeschnitten!"],
     seitMin: [3, 15],
@@ -279,7 +280,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     hintergrund: ["p:stoehnen?"],
     geschehen: [
       "{P} ist beim {Volleyball|Basketball|Handball} nach einem Sprung auf dem Fuß von jemand anderem gelandet und umgeknickt.",
-      "Der Knöchel ist dick und blau, auftreten geht nicht.",
+      "Der linke Knöchel ist dick und blau, auftreten geht nicht.",
     ],
     hergang: ["Bei uns hat sich einer den Knöchel verletzt, er kann nicht mehr auftreten.", "{P} ist umgeknickt, das schaut schlimm aus."],
     seitMin: [5, 20],
@@ -329,7 +330,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     jahreszeit: ["herbst", "winter", "fruehling"],
     geschehen: [
       "{P} ist verkühlt und in der Nacht mit starken Ohrenschmerzen aufgewacht.",
-      "{Er} weint ununterbrochen und hält sich das Ohr.",
+      "{Er} weint ununterbrochen und hält sich das rechte Ohr.",
       "Fieber hat {er} ein bisschen.",
     ],
     hergang: ["Mein Kind hat so starke Ohrenschmerzen und hört nicht auf zu weinen.", "{P} schreit seit einer Weile wegen dem Ohr."],
@@ -454,7 +455,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     anrufer: ["partner", "selbst"],
     hintergrund: ["p:stoehnen?"],
     geschehen: [
-      "{P} ist in der 39. Woche und hat regelmäßige Wehen, ungefähr alle zehn Minuten.",
+      "{P} ist in der 39. Woche und hat regelmäßige Wehen, ungefähr alle zehn Minuten. Es ist das erste Kind.",
       "Das Fruchtwasser ist noch nicht abgegangen.",
       "Ihr habt kein Auto bzw. der Mann hat getrunken und kann nicht fahren.",
     ],
@@ -507,7 +508,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     hintergrund: [],
     geschehen: [
       "Die Streife hat nach einer Rauferei einen Mann festgenommen.",
-      "Er hat eine Platzwunde an der Augenbraue, die etwas blutet, und ist alkoholisiert.",
+      "Er hat eine Platzwunde an der linken Augenbraue, die etwas blutet, und ist alkoholisiert.",
       "Er ist ruhig, ansprechbar und in Handfesseln.",
     ],
     hergang: ["Die Streife hat einen Festgenommenen mit einer Platzwunde, bitte um einen RTW zur Versorgung."],
@@ -531,7 +532,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     anrufer: ["polizei"],
     hintergrund: ["warnblinker?"],
     geschehen: [
-      "Die Streife nimmt einen Blechschaden auf.",
+      "Die Streife nimmt einen Blechschaden auf, ein Auto ist hinten aufgefahren.",
       "Eine Beteiligte klagt jetzt doch über Nacken- und Kopfschmerzen.",
       "Sie steht und geht, ist klar.",
     ],
@@ -556,7 +557,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     anrufer: ["kollege", "partner", "selbst"],
     hintergrund: [],
     geschehen: [
-      "{P} hat ohne Schutzbrille mit der Flex gearbeitet, da ist {ihm} was ins {rechte|linke} Auge geflogen.",
+      "{P} hat ohne Schutzbrille mit der Flex gearbeitet, da ist {ihm} was ins rechte Auge geflogen.",
       "Das Auge tränt, ist rot und brennt, {er} kann es kaum offen halten.",
       "Sehen kann {er} schon, aber verschwommen.",
     ],
@@ -583,7 +584,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     anrufer: ["eltern"],
     hintergrund: ["p:kind_weint"],
     geschehen: [
-      "{P} ist barfuß auf eine Biene gestiegen bzw. in die Hand gestochen worden.",
+      "{P} ist barfuß auf eine Biene gestiegen und in die rechte Fußsohle gestochen worden.",
       "Die Stelle ist rot und dick geschwollen, {er} weint.",
       "Sonst geht es {ihm} gut, Atmen und Schlucken sind normal.",
     ],
@@ -591,7 +592,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     seitMin: [5, 20],
     fest: { ursache: "anderes", atem_schluck: "nein", sprachschw: "nein", vorgeschichte: "nein", symptome: "nein", medikation: "nein", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["Den Stachel habt ihr rausgezogen.", "Eine Allergie ist nicht bekannt.", "Ausschlag am Körper hat {er} keinen."],
-    varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "lokale Reaktion nach Bienenstich, keine Allgemeinreaktion", bild: "Das Kind weint, die gestochene Stelle ist rot und dick geschwollen, sonst wirkt {er} munter und spielt schon wieder.", braucht: "RS", revers: 0.7, symptom: "allergische_reaktion", dringlichkeit: 10, buchung: "bu_hausaerztlich" }],
+    varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "lokale Reaktion nach Bienenstich, keine Allgemeinreaktion", bild: "Das Kind weint, die gestochene Stelle ist rot und dick geschwollen, sonst wirkt es munter und spielt schon wieder.", braucht: "RS", revers: 0.7, symptom: "allergische_reaktion", dringlichkeit: 10, buchung: "bu_hausaerztlich" }],
   },
 
   // ---------------------------------------------------------------- Kopf angeschlagen im Turnunterricht
@@ -608,7 +609,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     hintergrund: [],
     geschehen: [
       "{P} ist beim Fangenspielen mit einem anderen Kind mit dem Kopf zusammengestoßen und hingefallen.",
-      "{Er} hat eine Beule an der Stirn und Kopfweh, ist aber ganz klar.",
+      "{Er} hat eine Beule an der Stirn, Kopfweh und ein bisschen Übelkeit, ist aber ganz klar.",
       "Weg war {er} nicht, sagen die anderen.",
     ],
     hergang: ["Ein Schüler hat sich beim Turnen den Kopf angeschlagen.", "Zwei Kinder sind zusammengekracht, einer hat Kopfweh."],
@@ -685,9 +686,10 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     anrufer: ["pflege"],
     hintergrund: [],
     stunden: [20, 7],
+    vorerkrankungen: ["!beginnende Demenz"],
     geschehen: [
       "Die Bewohnerin {P} ist in der Nacht aus dem Bett gerutscht und am Boden gefunden worden.",
-      "Sie hat eine Rötung an der Hüfte, kann das Bein aber bewegen und hat kaum Schmerzen.",
+      "Sie hat eine Rötung an der rechten Hüfte, kann das Bein aber bewegen und hat kaum Schmerzen.",
       "Der Nachtdienst-Arzt ist nicht erreichbar, deshalb soll es abgeklärt werden.",
     ],
     hergang: ["Wir haben im Heim eine Bewohnerin, die aus dem Bett gerutscht ist, zur Abklärung bitte.", "Bei uns ist eine Bewohnerin gestürzt, scheint unverletzt, aber sie nimmt Blutverdünner."],
@@ -697,7 +699,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     wissen: { unbekannt: ["ohnmacht"] },
     details: ["Höchstens am {Knie|Ellbogen} ist eine kleine Rötung, sonst ist nichts.", "Sie ist dement, aber so wie immer.", "Wir haben sie ins Bett zurückgelegt.", "Vitalwerte: Blutdruck 140 zu 80, Puls 76."],
     verlauf: ["Du bist ruhig und sachlich, du hast die Pflegedokumentation vor dir."],
-    varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "Sturz aus dem Bett, Hüftprellung, keine Fraktur-Zeichen, Antikoagulation – Abklärung im Krankenhaus", bild: "{Er} liegt wieder im Bett, ist verwirrt wie immer, an der Hüfte eine Rötung, das Bein bewegt {er} aber.", braucht: "RS", symptom: "hueftverletzung", dringlichkeit: 10, buchung: "bu_isolierte_extremitaetenverletzung" }],
+    varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "Sturz aus dem Bett, desorientiert wie immer bei Demenz, Hüftprellung, keine Fraktur-Zeichen, Antikoagulation – Abklärung im Krankenhaus", bild: "{Er} liegt wieder im Bett, ist verwirrt wie immer, an der Hüfte eine Rötung, das Bein bewegt {er} aber.", braucht: "RS", symptom: "hueftverletzung", dringlichkeit: 10, buchung: "bu_isolierte_extremitaetenverletzung" }],
   },
 
   // ---------------------------------------------------------------- PEG-Sonde draußen
@@ -734,6 +736,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     stelle: ["im Zimmer", "im Speisesaal"],
     anrufer: ["pflege"],
     hintergrund: [],
+    vorerkrankungen: ["!Diabetes, spritzt Insulin"],
     geschehen: [
       "{P} hat in der Früh Insulin bekommen, aber kaum gefrühstückt.",
       "Jetzt ist {er} ganz schläfrig, schwitzt und reagiert nur langsam.",
@@ -744,7 +747,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     fest: { diabetiker: "ja", verhalten: "ja", gewalttaetig: "nein", bw: "getruebt", at: "normal", anzahl_patienten: "1" },
     details: ["Schlucken kann {er} nicht sicher.", "Glukagon haben wir im Haus nicht."],
     anleitung: { zucker: [] },
-    varianten: [{ id: "A", p: 1, sichtung: "gelb", lage: "Hypoglykämie 38 mg/dl unter Insulin, somnolent, nach Glukose i.v. wach", bild: "{Er} sitzt zusammengesunken und schweißnass im Sessel, ist kaum zu wecken und reagiert nur ganz langsam.", braucht: "NKV", revers: 0.4, symptom: "blutzuckerentgleisung", dringlichkeit: 20, buchung: "bu_blutzuckerentgleisung" }],
+    varianten: [{ id: "A", p: 1, sichtung: "gelb", lage: "Hypoglykämie 38 mg/dl unter Insulin, somnolent", bild: "{Er} sitzt zusammengesunken und schweißnass im Sessel, ist kaum zu wecken und reagiert nur ganz langsam.", braucht: "NKV", revers: 0.4, symptom: "blutzuckerentgleisung", dringlichkeit: 20, buchung: "bu_blutzuckerentgleisung" }],
   },
 
   // ---------------------------------------------------------------- Lungenentzündung im Heim
@@ -761,14 +764,15 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     jahreszeit: ["herbst", "winter", "fruehling"],
     geschehen: [
       "{P} hat seit gestern Fieber und hustet, heute atmet {er} schneller.",
-      "Die Sättigung ist 88, mit dem Sauerstoffgerät 92.",
+      "[variante=A] Die Sättigung ist 88, mit dem Sauerstoffgerät 92.",
+      "[variante=B] Die Sättigung ist trotz Sauerstoffgerät nur 86.",
       "[variante=B] {Er} ist nur noch schwer weckbar, der Blutdruck ist niedrig.",
     ],
     hergang: ["Wir haben einen Bewohner mit Fieber und einer Sättigung von 88, bitte um Transport.", "Unser Bewohner hat Fieber und kriegt schlecht Luft."],
     seitMin: [120, 600],
     fest: { anz_symptome: "mehrere", brust: "nein", sprachschw: "ja", hautfarbe: "nein", hochrisiko: "ja", bw: "ja", at: "abnorm", anzahl_patienten: "1" },
     details: ["Fieber 38,9.", "Der Hausarzt hat telefonisch die Einweisung gemacht.", "Eine Patientenverfügung gibt es nicht."],
-    vorerkrankungen: ["Demenz", "Herzschwäche"],
+    vorerkrankungen: ["beginnende Demenz", "Herzschwäche"],
     varianten: [
       { id: "A", p: 0.75, sichtung: "gelb", lage: "Pneumonie, Sättigung 92 mit 2 Litern Sauerstoff, Blutdruck 120 zu 70", bild: "{Er} liegt mit Sauerstoff im Bett, atmet schnell, hustet rasselnd und hat heiße Haut, ist aber wach.", braucht: "RS", symptom: "atemnot", dringlichkeit: 20, buchung: "bu_pneumonie_atemnot_copd" },
       { id: "B", p: 0.25, sichtung: "rot", fest: { bw: "getruebt" }, lage: "Pneumonie mit Sepsis, Blutdruck 85 zu 50, somnolent, Sättigung 86", bild: "{Er} liegt fahl und schwer atmend im Bett, glüht vor Fieber und ist kaum noch zu wecken.", braucht: "NA", symptom: "sepsis", dringlichkeit: 30, buchung: "bu_sepsis" },
@@ -793,7 +797,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     hintergrund: ["p:schreien"],
     geschehen: [
       "{P} ist beim Springen vom Trampolin gefallen und auf den ausgestreckten Arm gelandet.",
-      "Der Unterarm ist verbogen, {er} schreit vor Schmerzen.",
+      "Der linke Unterarm ist verbogen, {er} schreit vor Schmerzen.",
       "Am Kopf hat {er} sich nichts getan.",
     ],
     hergang: ["Mein Kind ist vom Trampolin gefallen, der Arm ist verbogen!", "{P} hat sich am Trampolin den Arm gebrochen!"],
@@ -809,14 +813,15 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     name: "Baby war kurz blau und schlaff",
     thema: "atemnot",
     haeufigkeit: 1,
-    alter: [0, 1],
+    alter: [0, 0],
     orte: ["wohnung", "haus"],
     stelle: ["im Kinderzimmer", "im Wohnzimmer am Wickeltisch"],
     anrufer: ["eltern"],
     hintergrund: ["p:baby?"],
     geschehen: [
       "{P} ist zwei Monate alt. Nach dem Trinken ist {er} plötzlich blass bis blau um den Mund und ganz schlaff geworden.",
-      "Du hast {ihn} hochgenommen und geschüttelt, nach ein paar Sekunden hat {er} wieder geatmet und geweint.",
+      "Du hast {ihn} hochgenommen und geschüttelt.",
+      "{Er} hat nach ein paar Sekunden wieder geatmet und geweint.",
       "Jetzt wirkt {er} wieder normal.",
     ],
     hergang: ["Mein Baby war gerade ganz blau und schlaff, jetzt geht's wieder!", "{P} hat kurz nicht geatmet!"],
@@ -824,7 +829,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     fest: { lungenerkrankung: "nein", tracheostoma: "nein", sprachschw: "nein", kaltschweiss: "nein", hautfarbe: "nein", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["{Er} hat davor gespuckt.", "Fieber hat {er} keines."],
     verlauf: ["Du bist völlig aufgelöst und hast Angst, dass es wieder passiert."],
-    varianten: [{ id: "A", p: 1, sichtung: "gelb", lage: "kurzes Ereignis mit Zyanose und Hypotonie beim Säugling (BRUE), jetzt unauffällig, stationäre Abklärung", bild: "Das Baby liegt rosig und wach im Arm der Eltern und trinkt wieder, die Eltern sind völlig aufgelöst.", braucht: "NA", symptom: "atemnot", dringlichkeit: 20, buchung: "bu_kritisch_krankes_neugeborenes" }],
+    varianten: [{ id: "A", p: 1, sichtung: "gelb", lage: "kurzes Ereignis mit Blauwerden und Schlaffheit beim Säugling (BRUE), jetzt unauffällig, Sättigung 98, stationäre Abklärung", bild: "Das Baby liegt rosig und wach im Arm der Eltern und trinkt wieder, die Eltern sind völlig aufgelöst.", braucht: "NA", symptom: "atemnot", dringlichkeit: 20, buchung: "bu_kritisch_krankes_neugeborenes" }],
   },
 
   // ---------------------------------------------------------------- Knopfzelle verschluckt
@@ -862,6 +867,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     stelle: ["in der Klasse", "im Turnsaal"],
     anrufer: ["lehrer"],
     hintergrund: [],
+    vorerkrankungen: ["!Diabetes, spritzt Insulin"],
     geschehen: [
       "{P} hat Diabetes und eine Insulinpumpe.",
       "Nach dem Turnen ist {er} zittrig, verschwitzt und ganz komisch, redet durcheinander.",
@@ -994,8 +1000,8 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     hintergrund: ["p:stoehnen"],
     geschehen: [
       "{P} ist am Steig auf nassem Fels ausgerutscht und ein paar Meter abgerutscht.",
-      "[variante=A] {Er} sitzt am Weg, der Knöchel ist dick und auftreten geht nicht.",
-      "[variante=B] {Er} ist über eine Felsstufe gefallen, war kurz weg und hat starke Schmerzen in der Hüfte.",
+      "[variante=A] {Er} sitzt am Weg, der rechte Knöchel ist dick und auftreten geht nicht.",
+      "[variante=B] {Er} ist etwa fünf Meter über eine Felsstufe gefallen, war kurz weg und hat starke Schmerzen in der Hüfte.",
     ],
     hergang: ["Mein Freund ist am Steig abgerutscht und kann nicht mehr gehen!", "{P} ist am Berg gestürzt, wir kommen nicht runter!"],
     seitMin: [5, 20],
@@ -1003,7 +1009,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     details: ["Mit dem Auto kommt man hier nicht hin.", "Das Handy hat schlechten Empfang."],
     varianten: [
       { id: "A", p: 0.65, sichtung: "gelb", fest: { verletzt: "ja" }, lage: "Sprunggelenksverletzung im alpinen Gelände, Bergung durch Bergrettung", bild: "{Er} sitzt am felsigen Steig, der Knöchel ist dick geschwollen, auftreten geht nicht, sonst ist {er} klar.", braucht: "RS", partner: [{ art: "berg", grund: "Bergung aus dem Steig", blockiert: true }], symptom: "sprunggelenksverletzung", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
-      { id: "B", p: 0.35, sichtung: "rot", fest: { verletzt: "ja" }, lage: "Absturz über Felsstufe, Verdacht auf Beckenfraktur und SHT, Hubschrauberbergung", bild: "{Er} liegt unter einer Felsstufe, ist blass, stöhnt vor Schmerzen in der Hüfte und wirkt benommen.", braucht: "NA", partner: [{ art: "berg", grund: "Bergung aus dem Steig", blockiert: true }], symptom: "polytrauma_mit_sht", dringlichkeit: 30, buchung: "bu_polytrauma" },
+      { id: "B", p: 0.35, sichtung: "rot", fest: { verletzt: "ja" }, lage: "Absturz über Felsstufe, Verdacht auf Beckenfraktur und SHT, GCS 14, Hubschrauberbergung", bild: "{Er} liegt unter einer Felsstufe, ist blass, stöhnt vor Schmerzen in der Hüfte und wirkt benommen.", braucht: "NA", partner: [{ art: "berg", grund: "Bergung aus dem Steig", blockiert: true }], symptom: "polytrauma_mit_sht", dringlichkeit: 30, buchung: "bu_polytrauma" },
     ],
   },
 
@@ -1023,7 +1029,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     hintergrund: ["p:stoehnen?"],
     geschehen: [
       "{P} ist im Klettersteig abgerutscht und ein paar Meter ins Seil gestürzt, dabei gegen den Fels geprallt.",
-      "{Er} hängt im Klettersteigset und hält sich den Oberarm.",
+      "{Er} hängt im Klettersteigset und hält sich den rechten Oberarm.",
       "Selbst weiterklettern kann {er} nicht.",
     ],
     hergang: ["Mein Freund ist im Klettersteig gestürzt und hängt im Seil!", "Da hängt einer im Klettersteig und kommt nicht weiter, er ist verletzt!"],
@@ -1104,17 +1110,17 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     geschehen: [
       "{P} ist seit heute ganz schwindlig und war beim Aufstehen kurz schwarz vor Augen.",
       "Das Blutdruckgerät zeigt einen Puls von 38.",
-      "[variante=B] Jetzt ist {er} kurz weggekippt und ganz grau.",
+      "[variante=B] Jetzt ist der Puls noch langsamer, {er} ist kurz weggekippt und ganz grau.",
     ],
     hergang: ["{P} ist so schwindlig, der Puls ist nur 38!", "Mein Mann hat so einen langsamen Puls und ist ganz schwach."],
     hergangIch: ["Mir ist so schwindlig, und mein Puls ist ganz langsam, 38."],
     seitMin: [30, 180],
     fest: { reanimiert: "nein", defi: "nein", brustschmerz: "nein", sprachschw: "nein", herzleiden: "ja", kokain: "nein", drogen_12h: "medikamente", puls: "langsam", kaltschweiss: "nein", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["[wissen=nah] {Er} nimmt einen Betablocker und was fürs Herz.", "Einen Schrittmacher hat {er} nicht."],
-    vorerkrankungen: ["!Vorhofflimmern", "hoher Blutdruck"],
+    vorerkrankungen: ["!Herzschwäche, nimmt einen Betablocker", "hoher Blutdruck"],
     varianten: [
       { id: "A", p: 0.7, sichtung: "gelb", fest: { hautfarbe: "nein" }, lage: "Bradykardie 38 unter Betablocker, Blutdruck 110 zu 60, symptomatisch Schwindel", bild: "{Er} sitzt blass in der Küche, ist schwindlig und wackelig, ist aber wach und redet klar.", braucht: "NKV", reichtNicht: 0.3, symptom: "herzrhythmusstoerung", dringlichkeit: 20, buchung: "bu_instabile_rhythmusstoerung" },
-      { id: "B", p: 0.3, sichtung: "rot", fest: { hautfarbe: "ja" }, lage: "AV-Block III mit Frequenz 30, Blutdruck 75 zu 40, Synkope", bild: "{Er} liegt grau im Gesicht am Boden, ist gerade wieder zu sich gekommen und kaum ansprechbar.", braucht: "NA", symptom: "herzrhythmusstoerung", dringlichkeit: 30, buchung: "bu_instabile_rhythmusstoerung" },
+      { id: "B", p: 0.3, sichtung: "rot", fest: { hautfarbe: "ja" }, lage: "AV-Block III mit Frequenz 30, Blutdruck 75 zu 40, Synkope", bild: "{Er} liegt grau im Gesicht am Boden, ist gerade wieder zu sich gekommen und sehr schwach, antwortet aber.", braucht: "NA", symptom: "herzrhythmusstoerung", dringlichkeit: 30, buchung: "bu_instabile_rhythmusstoerung" },
     ],
   },
 
@@ -1130,7 +1136,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     anrufer: ["partner", "selbst", "kind"],
     hintergrund: [],
     geschehen: [
-      "Bei {P} ist eine Krampfader am Unterschenkel aufgegangen, einfach so.",
+      "Bei {P} ist eine Krampfader am linken Unterschenkel aufgegangen, einfach so.",
       "Es blutet stark, am Boden ist schon eine Lacke.",
       "{Er} sitzt und ist wach.",
     ],
@@ -1155,8 +1161,9 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     stelle: ["im Wohnzimmer", "in der Küche"],
     anrufer: ["partner", "selbst"],
     hintergrund: [],
+    vorerkrankungen: ["!Nierenversagen, geht dreimal in der Woche zur Dialyse"],
     geschehen: [
-      "{P} war heute bei der Dialyse. Jetzt blutet der Shunt am Unterarm nach, durch den Verband durch.",
+      "{P} war heute bei der Dialyse. Jetzt blutet der Shunt am linken Unterarm nach, durch den Verband durch.",
       "[variante=B] Es spritzt im Strahl, {er} ist ganz blass.",
     ],
     hergang: ["Der Dialyse-Shunt von meinem Mann blutet!", "Mein Shunt blutet nach und hört nicht auf."],
@@ -1244,7 +1251,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     seitMin: [240, 1440],
     fest: { hauptbeschwerde: "schwaeche", verwirrt: "ja", sonderdiagnose: "nein", bw: "ja", at: "normal", anzahl_patienten: "1" },
     details: ["In der Wohnung hat es 31 Grad.", "{Er} nimmt Wassertabletten."],
-    vorerkrankungen: ["Herzschwäche", "Demenz (leicht)"],
+    vorerkrankungen: ["Herzschwäche", "beginnende Demenz"],
     varianten: [{ id: "A", p: 1, sichtung: "gelb", lage: "Exsikkose bei Hitze, Blutdruck 100 zu 60, Puls 104, verwirrt, Temperatur 37,9", bild: "{Er} liegt matt in der stickig heißen Wohnung, hat trockene Lippen, wirkt schläfrig und etwas durcheinander.", braucht: "RS", symptom: "exsikkose", dringlichkeit: 20, buchung: "bu_exsikkose_synkope_az_verschlechterung" }],
   },
 

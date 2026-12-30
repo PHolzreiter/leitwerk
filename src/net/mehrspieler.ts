@@ -106,6 +106,9 @@ export function meinePid(): string {
   return p;
 }
 
+/** Spielerliste vom Host: die Dienstkarte nur übernehmen, wenn sie sicher passt (sie wird als HTML gezeigt) */
+const spielerPruefen = (l: unknown): Spieler[] => (Array.isArray(l) ? (l as Spieler[]) : []).map((s) => ({ ...s, dienst: s.dienst ? kurzPruefen(s.dienst) : s.dienst }));
+
 export function meinName(): string {
   return lsGet("leitwerk.name") ?? "";
 }
@@ -592,7 +595,7 @@ class Mehrspieler {
         store.enterSession(m.store as Persisted);
         sim.mode = "client";
         zustandUebernehmen(m.state as SimState);
-        this.spieler = m.spieler as Spieler[];
+        this.spieler = spielerPruefen(m.spieler);
         this.status = { ...this.status, hostDa: true, hostVerlassen: false };
         this.letzterChat = sim.state.chat?.length ?? 0;
         this.dienstMelden();
@@ -610,7 +613,7 @@ class Mehrspieler {
         store.enterSession(m.data as Persisted);
         return;
       case "session": {
-        const neu = m.spieler as Spieler[];
+        const neu = spielerPruefen(m.spieler);
         for (const s of neu) {
           const alt = this.spieler.find((x) => x.pid === s.pid);
           if (s.pid === this.ich.pid) continue;

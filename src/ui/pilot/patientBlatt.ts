@@ -47,7 +47,24 @@ const VERDACHT_KLAR: Record<string, string> = {
   "ACS ohne EKG Diagnostik": "Akutes Koronarsyndrom",
   "Terminales Zustandsbild": "Endstadium einer schweren Krankheit",
   "UbG Einweisung": "Psychische Krise",
+  "Schwerwiegender Unfallmechanismus ohne offensichtliche Verletzung": "Schwerer Unfall, keine schwere Verletzung sichtbar",
 };
+
+/** Diagnosen, die nur bei Rot stimmen – sonst sagt das Symptom, was der Patient wirklich hat */
+const NUR_ROT = /^(?:Schweres (?:SHT|Schädel|Thorax)|Polytrauma|Instabile Rhythmus|Anaphylaxie)/;
+
+/** Verdacht, der sich aus dem Zustand ergibt und vor Diagnose und Symptom geht */
+function verdachtAusZustand(e: Einsatz, n: string): string {
+  const kern = e.wahr.lage?.fall?.kern ?? "";
+  const p0 = e.wahr.lage?.patienten[0];
+  if (/kein Notfall|Fehlalarm|versehentlich|aus Versehen/i.test(kern)) return "Kein Notfall";
+  if (/Suche (?:im|läuft|nach)/i.test(kern)) return "Ertrinkungsunfall";
+  if (/ROSC/.test(n) && /Kreislaufstillstand|Kammerflimmern/i.test(kern) && !/Kreislauf wieder da/i.test(kern)) return "Laufende Reanimation";
+  if (/ROSC/.test(n) && p0?.bw === "ja" && !/Kreislauf wieder da/i.test(kern)) return "Herzinfarkt mit ST-Hebung";
+  if (/^Neugeb/.test(n) && /Geburt läuft/i.test(kern)) return "Geburt";
+  if (/^Hypertensiv/i.test(n) && p0?.sichtung === "gruen") return "Stark erhöhter Blutdruck";
+  return "";
+}
 
 /** Verdacht in Worten: die Diagnose des Falls, sonst das Symptom der Zuweisung */
 export function verdachtText(e: Einsatz): string {
@@ -57,8 +74,13 @@ export function verdachtText(e: Einsatz): string {
   const d = e.wahr.diagnose;
   const n = d && !zuweisungLesen(d) ? buchungName(d) : "";
   const sym = zuweisungLesen(e.wahr.verdacht)?.s.name ?? "";
-  // Sammelbegriffe („Isolierte Extremitätenverletzung“): das Symptom sagt mehr
-  const t = (n && !(SAMMEL.test(n) && sym) ? n : sym).replace(/\s*\([^)]*\)/g, "").replace(/^hyper/, "Hyper");
+  const zustand = verdachtAusZustand(e, n || sym);
+  if (zustand) return zustand;
+  const rot = e.wahr.lage?.patienten[0]?.sichtung === "rot";
+  if (rot && /^Polytrauma/.test(n) && /^Wunde/.test(sym)) return "Lebensbedrohliche Blutung";
+  // Sammelbegriffe („Isolierte Extremitätenverletzung“) und zu schwere Diagnosen: das Symptom sagt mehr
+  const zuSchwer = NUR_ROT.test(n) && (!rot || (/^Polytrauma/.test(n) && !/^Polytrauma/.test(sym)));
+  const t = (n && !((SAMMEL.test(n) || zuSchwer) && sym) ? n : sym).replace(/\s*\([^)]*\)/g, "").replace(/^hyper/, "Hyper");
   return VERDACHT_KLAR[t] ?? (t || "Noch unklar");
 }
 
@@ -123,8 +145,18 @@ function passendesHaus(e: Einsatz): string {
   if (b?.platz === "stroke_unit") return "ein Krankenhaus mit Schlaganfall-Station";
   if (b?.platz === "kreisssaal") return "ein Krankenhaus mit Kreißsaal";
   if (b?.platz === "druckkammer") return "ein Krankenhaus mit Druckkammer";
+  // was das am besten passende Haus können muss (dieselbe Reihenfolge wie in der Krankenhausliste)
+  const erste = b?.optionen[0] ?? [];
+  if (erste.includes("ak_verbrennungszentrum")) return "ein Verbrennungszentrum";
+  if (erste.includes("ak_kinder_jugend_psychiatrie")) return "eine Kinder- und Jugendpsychiatrie";
   if (b?.optionen.some((alt) => alt.includes("ak_cardiac_arrest_center"))) return "ein Krankenhaus für Patienten nach Herzstillstand";
   if (b?.kind) return b.art === "trauma" ? "eine Kinder-Unfallchirurgie" : "eine Kinderabteilung";
+  if (erste.includes("ak_herzkatheter")) return "ein Krankenhaus mit Herzkatheter";
+  if (erste.includes("ak_augenheilkunde")) return "ein Krankenhaus mit Augenabteilung";
+  if (erste.includes("ak_psychiatrie")) return "ein Krankenhaus mit Psychiatrie";
+  if (erste.includes("ak_urologie")) return "ein Krankenhaus mit Urologie";
+  if (erste.includes("ak_neurochirurgie")) return "ein Krankenhaus mit Neurochirurgie";
+  if (erste.includes("ak_neurologie")) return "ein Krankenhaus mit Neurologie";
   if (b?.schock === "trauma") return "ein Unfallzentrum mit Schockraum";
   if (b?.schock === "intern") return "einen Schockraum";
   if (b?.art === "trauma") return "eine Unfallchirurgie";
@@ -142,7 +174,11 @@ export function buchVorschlag(e: Einsatz, rtw: boolean, km: number | null): Buch
   const P = !p0 ? "Der Patient" : p0.alter < 14 ? "Das Kind" : p0.geschlecht === "w" ? "Die Patientin" : "Der Patient";
   if (v?.tot || /verstorben|Todesfeststellung|erfolglos beendet/i.test(lf?.kern ?? "")) return { art: "kein", kein: "tot", warum: `${P} ist verstorben. Der Notarzt stellt den Tod fest.` };
   if (v?.fehleinsatz) return { art: "kein", kein: "fehleinsatz", warum: "Es gibt keinen Patienten, der Hilfe braucht." };
-  if (v?.revers) return { art: "kein", kein: "revers", warum: p0 && p0.alter < 14 ? "Die Eltern möchten nicht, dass das Kind mitfährt, und unterschreiben das." : `${P} möchte nicht mitfahren und unterschreibt das.` };
+  const kern = lf?.kern ?? "";
+  if (/kein Notfall|Fehlalarm|versehentlich|aus Versehen/i.test(kern)) return { art: "kein", kein: "fehleinsatz", warum: "Es gibt keinen Patienten, der Hilfe braucht." };
+  if (/Suche (?:im|läuft|nach)/i.test(kern)) return { art: "nah", warum: `${P} ist noch nicht gefunden. Entscheidet erst über den Transport, wenn die Person geborgen ist.` };
+  if (/außen am Brückengeländer/i.test(kern)) return { art: rtw ? "rtw" : "nah", warum: "Die Person ist noch in Gefahr, die Polizei spricht mit ihr. Erst wenn sie in Sicherheit ist, kann sie untersucht und transportiert werden." };
+  if (e.wahr.revers || (e.wahr.reversWunsch && p0?.bw === "ja" && p0.sichtung !== "rot")) return { art: "kein", kein: "revers", warum: p0 && p0.alter < 14 ? "Die Eltern möchten nicht, dass das Kind mitfährt, und unterschreiben das." : `${P} möchte nicht mitfahren und unterschreibt das.` };
   if (e.wahr.transport === false && v?.transport === false) return { art: "kein", kein: "kein", warum: "Die Behandlung vor Ort reicht, ein Transport ist nicht nötig." };
   const d = zuweisungLesen(e.wahr.verdacht)?.d ?? (p0?.sichtung === "rot" ? 30 : p0?.sichtung === "gruen" ? 10 : 20);
   const na = d === 30 || p0?.sichtung === "rot" || lf?.braucht === "NA" || v?.naBegleitet === true;

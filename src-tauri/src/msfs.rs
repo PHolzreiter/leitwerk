@@ -741,7 +741,8 @@ pub fn link_oeffnen(url: String) -> Result<(), String> {
         return Err("Diese Adresse öffnet LeitWerk nicht".into());
     }
     #[cfg(target_os = "windows")]
-    let r = std::process::Command::new("explorer").arg(&url).spawn();
+    // nicht über „explorer“: der trennt die Adresse am „=“ und öffnet dann einen Ordner statt des Browsers
+    let r = std::process::Command::new("rundll32").arg("url.dll,FileProtocolHandler").arg(&url).spawn();
     #[cfg(target_os = "macos")]
     let r = std::process::Command::new("open").arg(&url).spawn();
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]

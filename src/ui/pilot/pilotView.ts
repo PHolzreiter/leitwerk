@@ -1278,7 +1278,49 @@ function ausgang(fz: SimFahrzeug, e: Einsatz): { ziel: string; art: string } {
   return { ziel: "", art: "" };
 }
 /**
- * Einsätze dieser Sitzung für den eigenen Hubschrauber: der laufende zuerst, dann die vergangenen (neueste oben).
+ * Eigener Einsatz, den der Pilot schon verlassen hat, der aber weiterläuft (Paul 30.12.2026): Nach der Übergabe an den RTW
+ * bleibt er offen, bis der RTW fertig ist. Liefert die Fahrzeuge, die noch dabei sind (leer = beendet).
+ */
+function nachUebergabe(fz: SimFahrzeug, e: Einsatz): SimFahrzeug[] {
+  const g = e.endegrund?.[fz.id];
+  if (e.zustand === "abgeschlossen" || e.id === fz.einsatzId || (g && g !== "uebergabe") || (e.gs && !e.gs.aufgehoben)) return [];
+  // nur, wer beim Patienten war (nicht nach einem Storno auf der Anfahrt) und nicht selbst transportiert hat
+  const war = (s: string): boolean => (sim.state.statusLog ?? []).some((x) => x.fzId === fz.id && x.nach === s && x.einsatz === e.nummer);
+  if (!war("amBO") || war("zumZO")) return [];
+  const dabei = e.fahrzeuge.map((id) => sim.state.fahrzeuge[id]).filter((x): x is SimFahrzeug => !!x && x.id !== fz.id && x.einsatzId === e.id);
+  return dabei.some((x) => sim.transportfaehig(x)) ? dabei : [];
+}
+/** Fahrzeug, das den übergebenen Patienten hat: das mit dem Transport, sonst eines, das transportieren kann */
+function uebernehmer(dabei: SimFahrzeug[]): SimFahrzeug | undefined {
+  return dabei.find((x) => ["zumZO", "amZO"].includes(x.status) && sim.transportfaehig(x)) ?? dabei.find((x) => sim.transportfaehig(x));
+}
+/** Fahrzeuge aus noch laufenden Einsätzen nach der eigenen Übergabe – für die Karte */
+function uebergebeneFz(fz: SimFahrzeug): SimFahrzeug[] {
+  return sim.state.einsaetze.flatMap((e) => nachUebergabe(fz, e));
+}
+/** Restfahrzeit in Sekunden (0 = dort, sehr groß = unbekannt) */
+function restSekunden(x: SimFahrzeug): number {
+  if (x.status === "amBO" || x.status === "amZO") return 0;
+  return x.fahrt ? Math.max(0, x.fahrt.start / 1000 + x.fahrt.dauer - sim.state.zeit / 1000) : 9e9;
+}
+/** Zeile „Einheiten“: Status, Rufname, Typ, Statustext mit Wache, Ankunft */
+function einheitZeile(x: SimFahrzeug, ich: boolean, r: number) {
+  const d = sim.statusDef(x.status);
+  return {
+    s: d.nummer,
+    f: ZEILE_FARBE[d.nummer] ?? "#E6E7EA",
+    funk: d.nummer === "F" || d.nummer === "6",
+    ruf: ich ? x.kurzname || x.funkrufname : x.funkrufname,
+    typ: `${x.rmTyp}${ich ? " · du" : ""}`,
+    txt: `${d.name}${x.stationName && !ich ? ` · ${x.stationName}` : ""}`,
+    eta: r > 0 && r < 9e8 ? minuten(r) : "",
+    ich,
+    r,
+  };
+}
+/**
+ * Einsätze dieser Sitzung für den eigenen Hubschrauber: der laufende zuerst, dann die übergebenen, bei denen
+ * der RTW noch unterwegs ist („offen“), dann die vergangenen (neueste oben).
  * Kinder eines Großeinsatzes (Patient P-xx) zählen zum Großeinsatz. Vergangene bringen ihre Zeiten, den Verlauf und den
  * Ausgang gleich mit (zum Ansehen), der laufende kommt aus den übrigen Feldern der Ansicht.
  */
@@ -1300,7 +1342,15 @@ function meineEinsaetze(fz: SimFahrzeug | undefined, aktuell: Einsatz | undefine
     const c = findCode(basis.code ?? undefined);
     const gs = basis.gs;
     const kind = es.find((x) => x.gsKind) ?? es[es.length - 1];
+    const dabei = laeuft ? [] : nachUebergabe(fz, kind);
+    const offen = dabei.length > 0;
     const aus = laeuft ? { ziel: "", art: "" } : ausgang(fz, kind);
+    if (offen) {
+      const u = uebernehmer(dabei)!;
+      const min = u.status === "zumZO" ? restSekunden(u) : 9e9;
+      aus.art = `${u.funkrufname}: ${sim.statusDef(u.status).name}${min > 0 && min < 9e8 ? `, noch ${minuten(min)}` : ""}`;
+      if (!kind.kh) aus.ziel = "Übergabe";
+    }
     const kh = !laeuft ? null : aktuell?.kh ? store.get("hospitals", aktuell.kh.hospitalId) : null;
     out.push({
       id: basis.id,
@@ -1314,12 +1364,14 @@ function meineEinsaetze(fz: SimFahrzeug | undefined, aktuell: Einsatz | undefine
       datum: datumKurz(basis.erstellt),
       t: basis.erstellt,
       laeuft,
+      offen,
+      fz: dabei.map((x) => einheitZeile(x, false, restSekunden(x))),
       ziel: laeuft ? (kh ? kh.kurzname || kh.name : planText(fz.pilot?.plan) ? "" : "") : aus.ziel,
       zielArt: aus.art,
       meldebild: basis.meldung?.text ?? "",
       zusatz: basis.zusatz ?? "",
       zeiten: statusZeiten(fz, es.map((x) => x.nummer).concat(basis.nummer), !!gs),
-      verlauf: laeuft ? [] : verlaufVon(kind, 30),
+      verlauf: laeuft ? [] : offen ? verlaufVon(kind) : verlaufVon(kind, 30),
       patient: kind.gsKind ? `P-${String(kind.gsKind.nr).padStart(2, "0")}` : "",
       // vergangene: was am Einsatzort zu sehen war (nur wenn der Hubschrauber dort war)
       patText: laeuft || !(sim.state.statusLog ?? []).some((x) => x.fzId === fz.id && x.nach === "amBO" && es.some((k) => k.nummer === x.einsatz)) ? "" : patKurz(kind),
@@ -1346,7 +1398,7 @@ function meineEinsaetze(fz: SimFahrzeug | undefined, aktuell: Einsatz | undefine
       zeit: uhrzeit(kt.k.protokoll[0]?.zeit ?? sim.state.zeit), datum: datumKurz(sim.state.zeit), t: sim.state.zeit + 1, laeuft: true, ziel: d.nach?.label ?? "", zielArt: "Überstellung – das Ziel steht fest",
       meldebild: [d.grund, d.lage].filter(Boolean).join(" · "), zusatz: "", zeiten: statusZeiten(fz, [kt.k.nummer], false), verlauf: [], patient: "", kt: true });
   }
-  out.sort((a, b) => Number(b.laeuft) - Number(a.laeuft) || (b.t as number) - (a.t as number));
+  out.sort((a, b) => Number(b.laeuft) - Number(a.laeuft) || Number(!!b.offen) - Number(!!a.offen) || (b.t as number) - (a.t as number));
   return out.slice(0, 40);
 }
 
@@ -2321,7 +2373,8 @@ function kartenFahrzeuge(fz: SimFahrzeug, mit: SimFahrzeug[], alleZeigen: boolea
   );
 }
 /** Fahrzeuge für die Tablet-Karte (EFB, H145, X-Plane-Plugin): eigener Einsatz in Statusfarbe, andere grau */
-function tabletFz(fz: SimFahrzeug, mit: SimFahrzeug[]) {
+function tabletFz(fz: SimFahrzeug, eigene: SimFahrzeug[]) {
+  const mit = [...eigene, ...uebergebeneFz(fz)];
   // eigener Einsatz zuerst behalten, aber zuletzt zeichnen (liegt oben)
   return kartenFahrzeuge(fz, mit, tabletKarteAlle)
     .sort((a, b) => Number(mit.includes(b)) - Number(mit.includes(a)))
@@ -2533,25 +2586,10 @@ function tabletDaten(fz: SimFahrzeug | undefined, e: Einsatz | undefined, D: Rec
       const a = sim.pilotAnkunft(fz);
       return a ? a.min * 60 : x.status === "amBO" ? 0 : 9e9;
     }
-    if (x.status === "amBO" || x.status === "amZO") return 0;
-    return x.fahrt ? Math.max(0, x.fahrt.start / 1000 + x.fahrt.dauer - t / 1000) : 9e9;
+    return restSekunden(x);
   };
   const fzl = [...new Set(alle)]
-    .map((x) => {
-      const d = sim.statusDef(x.status);
-      const r = restSek(x);
-      return {
-        s: d.nummer,
-        f: ZEILE_FARBE[d.nummer] ?? "#E6E7EA",
-        funk: d.nummer === "F" || d.nummer === "6",
-        ruf: x === fz ? x.kurzname || x.funkrufname : x.funkrufname,
-        typ: `${x.rmTyp}${x === fz ? " · du" : ""}`,
-        txt: `${d.name}${x.stationName && x !== fz ? ` · ${x.stationName}` : ""}`,
-        eta: r > 0 && r < 9e8 ? minuten(r) : "",
-        ich: x === fz,
-        r,
-      };
-    })
+    .map((x) => einheitZeile(x, x === fz, restSek(x)))
     .sort((a, b) => a.r - b.r)
     .slice(0, gs ? 8 : 20);
   // Karte: eigener Hubschrauber, Ziel, Fahrzeuge (eigener Einsatz + andere NAH; auf Wunsch alle)
@@ -3077,7 +3115,7 @@ function karteAktualisieren(fz: SimFahrzeug | undefined, e: Einsatz | undefined)
   quelle("plt-heli")?.setData({ type: "FeatureCollection", features: fz ? [punkt(fz.lat, fz.lon, { farbe: st ? ST_FARBE[st.nummer] ?? "#3B8BFF" : "#3B8BFF", kurs: kursVon(fz) })] : [] });
   // Fahrzeuge: eigener Einsatz hervorgehoben, andere nur solange sie fahren
   if (fz) {
-    const mit = mitFahrzeuge(fz, e);
+    const mit = [...mitFahrzeuge(fz, e), ...uebergebeneFz(fz)];
     letzteFzKarte = kartenFahrzeuge(fz, mit, false).map((x) => {
         const d = sim.statusDef(x.status);
         const m = mit.includes(x);

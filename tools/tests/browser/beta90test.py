@@ -47,8 +47,9 @@ try:
         # 1) Monitor am PC
         w = A.evaluate("() => window.__pilot.daten().pats[0].blatt.w")
         hf = A.evaluate(FELD, "hf") or ""
-        check(w and hf.strip().isdigit() and abs(int(hf) - w["hf"]) <= 15, f"Monitor zeigt die Herzfrequenz des Patienten ({hf!r}, Fall {w and w['hf']})")
-        check(A.evaluate("() => { const e = window.__pilot.ekg(); return !!(e && e.ii && e.ii.length > 1000 && e.qrs.length > 3); }"), "EKG-Kurve für diesen Patienten berechnet")
+        rea = bool(w and w["still"])  # Wiederbelebung: kein Puls, kein Blutdruck, keine Kammerkomplexe
+        check(w and (hf.strip() in ("", "–", "0", "---") if rea else hf.strip().isdigit() and abs(int(hf) - w["hf"]) <= 15), f"Monitor zeigt die Herzfrequenz des Patienten ({hf!r}, Fall {w and w['hf']})")
+        check(A.evaluate("() => { const e = window.__pilot.ekg(); return !!(e && e.ii && e.ii.length > 1000 && (%s || e.qrs.length > 3)); }" % str(rea).lower()), "EKG-Kurve für diesen Patienten berechnet")
         A.click('.pvb-mon [data-lwt="int"]'); A.wait_for_timeout(300)
         check(A.locator('.pvb-mon .lwm-pop.auf').count() == 1, "RR-Intervall klappt auf")
         A.click('.pvb-mon [data-lwi="60"]'); A.wait_for_timeout(600)
@@ -65,7 +66,7 @@ try:
         A.keyboard.press("Escape"); A.wait_for_timeout(300)
         check(A.locator(".lwm-weg").count() == 0 and A.locator(".pvb").count() == 1, "Esc schließt nur den Ausdruck")
         A.wait_for_timeout(3000); rr = A.evaluate(FELD, "rr") or ""
-        check(re.search(r"\d{2,3}\s*/\s*\d{2,3}", rr) is not None, f"Blutdruck nach der Messung ({rr!r})")
+        check(rea or re.search(r"\d{2,3}\s*/\s*\d{2,3}", rr) is not None, f"Blutdruck nach der Messung ({rr!r})")
 
         texte = lambda s: s.evaluate("() => { const t = window.__texte.join('|'); window.__texte = []; return t; }")
         check("Systemauswertung" in texte(A), "„Mit Vorschlag“: Ausdruck mit Systemauswertung")

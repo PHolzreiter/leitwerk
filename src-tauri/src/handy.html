@@ -447,11 +447,11 @@ function listeHtml() {
   let h = "";
   if (!stand.heli) h += `<section class="karte leer-k"><b>Kein Hubschrauber</b><span class="leise">Wähle am PC deinen Hubschrauber – dann kommen die Einsätze hierher.</span></section>`;
   else if (!L.some((e) => e.laeuft)) h += `<section class="karte leer-k"><b>Kein Alarm</b><span class="leise">Bereitschaft. Neue Einsätze erscheinen hier von selbst – das Handy vibriert.</span></section>`;
-  if (L.length && !L.some((e) => e.laeuft)) h += `<div class="lbl">Vergangene Einsätze</div>`;
+  if (L.length && !L.some((e) => e.laeuft || e.offen)) h += `<div class="lbl">Vergangene Einsätze</div>`;
   for (const e of L) {
-    const ziel = e.laeuft ? (n.planT ? ["gebucht", "ok"] : e.kt ? ["Ziel fest", "ok"] : ["Zielort offen", "gelb"]) : [e.ziel ? (e.ziel === "Kein Transport" || e.ziel === "Übergabe" ? e.ziel : "→ " + e.ziel) : "beendet", ""];
+    const ziel = e.laeuft ? (n.planT ? ["gebucht", "ok"] : e.kt ? ["Ziel fest", "ok"] : ["Zielort offen", "gelb"]) : [e.ziel ? (e.ziel === "Kein Transport" || e.ziel === "Übergabe" ? e.ziel : "→ " + e.ziel) : "beendet", e.offen ? "ok" : ""];
     h += `<button class="ek${e.laeuft ? " laeuft" : ""}" data-e="${esc(e.id)}">
-      <div class="z" style="align-items:flex-start">${mkHtml(e.code, e.stufe)}<div style="text-align:right;line-height:1.35"><div class="zu${e.laeuft ? " l" : ""}"><i></i>${e.laeuft ? "LÄUFT" : "BEENDET"}</div><div class="leise" style="font-size:12px">${esc(e.datum)} | ${esc(e.zeit)} · ${esc(e.nr)}</div></div></div>
+      <div class="z" style="align-items:flex-start">${mkHtml(e.code, e.stufe)}<div style="text-align:right;line-height:1.35"><div class="zu${e.laeuft || e.offen ? " l" : ""}"><i></i>${e.laeuft ? "LÄUFT" : e.offen ? "LÄUFT NOCH" : "BEENDET"}</div><div class="leise" style="font-size:12px">${esc(e.datum)} | ${esc(e.zeit)} · ${esc(e.nr)}</div></div></div>
       <div><div class="t">${esc(e.sw)}</div>${e.stufe ? `<div style="font-size:13px;color:var(--text-2);margin-top:2px">${esc(e.stufe)}</div>` : ""}</div>
       ${e.meldebild ? `<div class="r"><div class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500">Meldebild</div><div>${esc(e.meldebild)}</div></div>` : ""}
       <div class="r z"><div style="min-width:0"><div class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500">Berufungsort</div><div style="text-transform:uppercase;font-size:14px">${esc(e.adr)}</div></div><span class="tag ${ziel[1]}">${esc(ziel[0])}</span></div>
@@ -480,7 +480,7 @@ function detailsHtml(it) {
     </section>`;
   }
   h += `<section class="karte">
-    <div class="z" style="align-items:flex-start">${mkHtml(it.code, it.stufe, true)}<div style="text-align:right;line-height:1.35"><div class="zu${akt ? " l" : ""}">${akt ? "LÄUFT" : "BEENDET"}</div><div class="leise" style="font-size:12px">${esc(it.datum)} | ${esc(it.zeit)}<br>${esc(it.nr)}</div></div></div>
+    <div class="z" style="align-items:flex-start">${mkHtml(it.code, it.stufe, true)}<div style="text-align:right;line-height:1.35"><div class="zu${akt || it.offen ? " l" : ""}">${akt ? "LÄUFT" : it.offen ? "LÄUFT NOCH" : "BEENDET"}</div><div class="leise" style="font-size:12px">${esc(it.datum)} | ${esc(it.zeit)}<br>${esc(it.nr)}</div></div></div>
     <div style="font-size:18px;font-weight:700;line-height:1.3">${esc(it.sw)}</div>
     ${it.meldebild ? `<div><div class="lbl" style="text-transform:none;letter-spacing:0;font-weight:500">Meldebild</div><div>${esc(it.meldebild)}</div></div>` : ""}
     ${e.zi ? `<div class="zi">${e.ziB ? `<b>${esc(e.ziB)}</b>` : ""}${esc(e.ziS)}${esc(e.ziT)}</div>` : ""}
@@ -488,13 +488,14 @@ function detailsHtml(it) {
     ${akt && (g?.gruppe || n.gruppe) ? `<div class="z"><span class="leise">Sprechgruppe</span><span class="gr">${esc(g?.gruppe || n.gruppe)}</span></div>` : ""}
     <div class="z"><span class="leise">Versorgungsstufe</span><b style="font-size:13px">${esc(it.stufe || "–")}</b></div>
     ${akt && (n.fzs || []).length ? `<div class="chips">${n.fzs.map((f) => `<span class="fz" title="${esc(f.tip)}"><b style="background:${esc(f.f)}">${esc(f.s)}</b><span>${esc(f.t)}</span></span>`).join("")}</div>` : ""}
+    ${it.offen ? `<div class="chips">${it.fz.map((f) => `<span class="fz" title="${esc(f.txt)}"><b style="background:${esc(f.f)}">${esc(f.s)}</b><span>${esc(f.ruf)}</span></span>`).join("")}</div>` : ""}
   </section>`;
   // Zielort
   const ent = akt ? n.ent : null;
   const gebucht = akt && !!n.planT;
   const zielT = akt ? n.planT || (n.kt ? it.ziel : "") : it.ziel || "–";
   const zielArt = akt ? (n.kt ? "Überstellung – das Ziel steht fest" : "") : it.zielArt || "";
-  const tag = akt ? (gebucht ? ["gebucht", "ok"] : n.kt ? ["Ziel fest", "ok"] : ["offen", "gelb"]) : ["beendet", ""];
+  const tag = akt ? (gebucht ? ["gebucht", "ok"] : n.kt ? ["Ziel fest", "ok"] : ["offen", "gelb"]) : it.offen ? ["unterwegs", "ok"] : ["beendet", ""];
   const hinweis = !akt ? "" : ent ? (gebucht ? "Ändern geht, solange ihr am Einsatzort seid." : "") : n.kt ? "" : n.gs && n.st?.n === "3" ? "Buchen geht, sobald euch die Einsatzleitung einen Patienten zugeteilt hat." : gebucht ? "Ändern geht nur am Einsatzort (Status 3)." : "Buchen geht am Einsatzort (Status 3).";
   const bl = akt ? (n.pats || [])[0]?.blatt : null;
   const bereit = akt && n.bereitIn > 0 ? Math.floor(n.bereitIn / 60) + ":" + String(n.bereitIn % 60).padStart(2, "0") : "";

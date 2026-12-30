@@ -1,6 +1,6 @@
 # Änderungen
 
-## 1.0.5-beta – Patientenblatt mit Monitor und EKG · Zielort mit Vorschlag · „Mit Freunden spielen“
+## 1.0.5-beta – Patientenblatt mit Monitor und EKG · Zielort mit Vorschlag · Mein Konto mit Discord
 - **Patientenblatt:** In der Pilotenansicht (Fenster, Handy und Tablet im Flugsimulator) steht der Patient jetzt auf einem Blatt statt unter „Dein Team berichtet“: oben, wie dringend es ist (Rot, Gelb, Grün), dann Monitor, Anamnese, Untersuchung mit GCS und Vorgeschichte. Alles ist da, sobald du am Einsatzort bist (Status 3).
 - **Patientenmonitor:** Ein Monitor mit laufenden Kurven, Werten und Tönen, passend zum Fall. Mit dem Knopf „EKG“ druckst du ein EKG aus und kannst es vergrößern.
 - **Zielort buchen – du entscheidest wie:** „Mit Vorschlag“ schlägt dir Transport, Grund und Dringlichkeit vor, sagt warum und zeigt die Verdachtsdiagnose. Das Krankenhaus wählst immer du. Bei „Selbst entscheiden“ siehst du nur Mann, Frau oder Kind und das Alter; Verdachtsdiagnose und EKG-Auswertung sind verdeckt, die Messwerte bleiben. Am EKG-Ausdruck deckt „Auflösung anzeigen“ die Auswertung auf. Umstellen: Einstellungen › Mein Platz › Pilot & Flugsimulator.
@@ -9,6 +9,11 @@
 - **„Mit Freunden spielen“:** Beim ersten Klick auf „Multiplayer“ oder „Beitreten“ erklärt ein kleines Fenster auf drei Seiten, wie ihr zusammen spielt. Wieder ansehen: Einstellungen › Mein Platz › Bedienung › Einführung.
 - **Testmodus für Piloten:** „Einsatz senden“ bringt jetzt Einsätze, zu denen wirklich ein Hubschrauber fliegt – mit Zusatztext, ausgefüllter Abfrage und weiteren alarmierten Kräften wie Feuerwehr oder Polizei.
 - **RTW bei „Kein Transport“:** Beendet ein Pilot den Einsatz ohne Transport, bleiben RTW und NEF im Einsatz, bis er selbst frei meldet. Sie bekommen denselben Endgrund wie er, zum Beispiel „NACA 7: Patient verstorben“. Bis dahin kann er sich noch anders entscheiden.
+- **Übergabe an den RTW:** Gibst du den Patienten an den RTW ab und meldest dich frei, steht der Einsatz bei dir als „LÄUFT NOCH“, bis der RTW im Krankenhaus fertig ist. Du siehst weiter, wohin er fährt und wie lange noch. Erst danach steht dort „BEENDET“.
+- **Fälle durchgesehen:** Anamnese, Untersuchung, Messwerte und Vorgeschichte passen in allen Fällen besser zusammen: verletzte Seite, Unfallhergang, Medikamente zur Krankheit, Puls bei niedrigem Blutdruck. Die Verdachtsdiagnose ist nicht mehr schwerer als der Zustand, und das Ziel nennt die passende Abteilung.
+- **Mitfahrt verweigern:** „Möchte nicht mitfahren“ schlägt dir das Spiel nur noch vor, wenn der Patient es in diesem Einsatz wirklich will und selbst entscheiden kann.
+- **Mein Konto mit Discord (freiwillig):** Melde dich im Spiel mit Discord an und sammle Dienstgrade, Abzeichen und Erfolge. Klick auf deinen Namen für die Einstellungen; dort bestimmst du auch, ob andere deinen Dienstgrad sehen. Ohne Konto spielst du wie bisher.
+- **Meine Tickets im Profil:** Unter „Meine Tickets“ schreibst du Tickets, siehst den Stand und beantwortest Rückfragen, ohne das Spiel zu verlassen.
 - **Pilotenansicht:** Der Einsatzverlauf steht am PC neben der Abfrage, die Zeiten darunter. Am Handy ist der Monitor zuerst zugeklappt und lässt sich aufklappen.
 - **Medizinischer Hinweis:** LeitWerk ist ein Spiel. Fälle, Werte und EKGs können medizinisch ungenau sein; das steht jetzt auch beim Patienten.
 

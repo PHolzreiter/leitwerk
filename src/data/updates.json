@@ -2,16 +2,19 @@
  {
   "version": "1.0.5-beta",
   "datum": "2026-12-23",
-  "titel": "Patientenblatt mit Monitor und EKG · Zielort mit Vorschlag · „Mit Freunden spielen“",
+  "titel": "Patientenblatt mit Monitor und EKG · Zielort mit Vorschlag · Mein Konto mit Discord",
   "punkte": [
    "Pilotenansicht: ein Patientenblatt mit Dringlichkeit, Monitor, Anamnese, Untersuchung und Vorgeschichte – am PC, Handy und Tablet",
    "Patientenmonitor mit laufenden Kurven und Tönen; EKG ausdrucken und vergrößern",
    "Zielort buchen „Mit Vorschlag“ oder „Selbst entscheiden“ (Verdachtsdiagnose verdeckt, EKG-Auswertung auf Knopfdruck)",
    "Zielort buchen öffnet sich als Pop-up; am Handy passen alle Statustasten ohne Scrollen auf eine Seite",
    "„Kein Transport“ als Pilot: RTW und NEF bleiben bis zu deinem Frei und bekommen denselben Endgrund",
+   "Übergabe an den RTW: Der Einsatz bleibt bei dir offen, bis der RTW im Krankenhaus fertig ist",
+   "Alle Fälle durchgesehen: Anamnese, Untersuchung, Messwerte und Vorgeschichte passen besser zusammen",
    "Einsatzverlauf neben der Abfrage; Monitor am Handy zum Aufklappen",
    "Kleines Fenster „Mit Freunden spielen“ beim ersten „Multiplayer“ oder „Beitreten“",
-   "Testmodus für Piloten: „Einsatz senden“ bringt typische Hubschrauber-Einsätze mit Zusatztext und ausgefüllter Abfrage"
+   "Testmodus für Piloten: „Einsatz senden“ bringt typische Hubschrauber-Einsätze mit Zusatztext und ausgefüllter Abfrage",
+   "Mein Konto mit Discord (freiwillig): Dienstgrade, Abzeichen, Erfolge und deine Tickets im Spiel"
   ]
  },
  {

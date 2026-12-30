@@ -306,7 +306,13 @@ export async function ticketSchicken(e: TicketEingabe): Promise<{ ergebnis: "ges
 }
 
 /** Wartende Tickets schicken (beim Start und bei jedem Abgleich) */
-export async function warteschlangeSenden(): Promise<number> {
+export function warteschlangeSenden(): Promise<number> {
+  // läuft schon einer, gilt der: sonst ginge dasselbe Ticket zweimal hinaus
+  return (sendetGerade ??= warteschlangeLeeren().finally(() => (sendetGerade = null)));
+}
+let sendetGerade: Promise<number> | null = null;
+
+async function warteschlangeLeeren(): Promise<number> {
   let gesendet = 0;
   for (const t of meineTickets().filter((x) => x.status === "wartet" && x.eingabe)) {
     const r = await senden(t.eingabe!);
