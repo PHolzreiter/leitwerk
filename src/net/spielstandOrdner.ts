@@ -16,6 +16,8 @@ export interface SpielstandInfo {
   wetter?: string;
   spieler?: string[];
   version?: string;
+  /** von LeitWerk selbst abgelegt, unter diesem Namen (siehe aufheben() in spielstand.ts) */
+  abgelegt?: string;
 }
 
 export interface SpielstandDatei {

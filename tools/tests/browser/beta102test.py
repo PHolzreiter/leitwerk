@@ -5,12 +5,14 @@
 #  3) Geladener Spielstand: Änderungen im Spiel nur dort, Änderungen im Hauptmenü in den eigenen Daten.
 #  4) Automatische Sicherung auch, wenn es nur Krankentransporte gibt.
 #  5) Eine gute Sicherung geht nie an ein leeres oder kaum begonnenes Spiel verloren: Daueraufträge allein zählen nicht, im
-#     Hauptmenü wird nicht gesichert, sonst bleibt das alte Spiel als „Vorheriges Spiel“. Der Code des Hosts bleibt in der Sicherung.
-#  6) Dasselbe Spiel noch einmal laden oder ihm noch einmal beitreten verdrängt das „Vorherige Spiel“ nicht. Geänderte Leitstelle in
+#     Hauptmenü wird nicht gesichert, sonst kommt das alte Spiel als eigene Datei „Vorheriges Spiel – …“ in die Liste. Der Code des
+#     Hosts bleibt in der Sicherung.
+#  6) Dasselbe Spiel noch einmal laden oder ihm noch einmal beitreten: Nichts Gespieltes geht verloren. Geänderte Leitstelle in
 #     einem Spielstand ohne Einsätze bleibt erhalten. Nach einem Host-Wechsel gibt es die Daueraufträge nicht doppelt (echtes Relay).
 #  7) Spielstände nur ansehen ersetzt nichts. Wer allein weiterspielt und dann wieder beitritt, behält das allein Gespielte.
+#  8) Es bleiben die 10 neuesten selbst angelegten Dateien, andere werden nie gelöscht. Geht das Ablegen nicht, bleibt die Sicherung.
 # Aufruf: python3 beta102test.py <arbeitsordner> <web-build>
-import copy, json, os, signal, subprocess, sys, tempfile, time
+import copy, json, os, re, signal, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
 S = sys.argv[1]; DIST = sys.argv[2]; PORT = 9003; PORT_RELAY = 9103
 RELAY = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "relay"))
@@ -32,10 +34,10 @@ AUTO = "() => { const t = localStorage.getItem('leitwerk.autosave') || Object.en
 try:
     with sync_playwright() as p:
         b = p.chromium.launch()
-        def seite(name):
+        def seite(name, init=INIT):
             ctx = b.new_context(viewport={"width": 1500, "height": 950}, accept_downloads=True)
             ctx.route("https://tickets.leitwerk.workers.dev/**", lambda r: r.abort())
-            pg = ctx.new_page(); pg.set_default_timeout(8000); pg.on("pageerror", lambda e: logs.append(f"{name}: {e}")); pg.add_init_script(INIT)
+            pg = ctx.new_page(); pg.set_default_timeout(8000); pg.on("pageerror", lambda e: logs.append(f"{name}: {e}")); pg.add_init_script(init)
             return pg
         def start_weg(pg):   # Startbild „beliebige Taste drücken“
             for _ in range(20):
@@ -187,7 +189,11 @@ try:
 
         # ---- 5) Die Sicherung des vorigen Spiels bleibt erhalten
         SICH = "() => { const d = JSON.parse(localStorage.getItem('leitwerk.autosave') || 'null'); return d && { ids: d.state.einsaetze.map((e) => e.id), kt: d.state.kt.length, zahl: d.info.einsaetze, tol: d.store.einstellungen?.toleranzMin, mp: d.multiplayer?.code ?? null }; }"
-        VORHER = "async () => { try { return JSON.parse(await window.__lw.spielstaende.lesen('Vorheriges Spiel.leitwerk')).state.einsaetze.map((e) => e.id); } catch { return null; } }"
+        # selbst angelegte Dateien, neueste zuerst; VORHER: die Einsätze der neuesten
+        EIGENE = "(await (async () => { const L = window.__lw, o = []; for (const d of await L.spielstaende.liste()) if (d.datei.startsWith('Vorheriges Spiel – ')) o.push({ name: d.datei.replace('.leitwerk', ''), d: JSON.parse(await L.spielstaende.lesen(d.datei)) }); return o; })())"
+        VORIGE = f"async () => {EIGENE}.map((x) => x.d.state.einsaetze.map((e) => e.id))"
+        VORHER = f"async () => {EIGENE}[0]?.d.state.einsaetze.map((e) => e.id) ?? null"
+        VORNAME = f"async () => {EIGENE}[0].name"
         # Notrufe anlegen (Uhr steht, damit nichts dazukommt); dispo: beim ersten ist ein Fahrzeug alarmiert
         SPIEL = """async ([n, dispo]) => { const s = window.__lw.sim; s.pause(); for (let i = 0; i < n; i++) await s.generiere('kritisch');
           if (dispo) { const e = s.state.einsaetze[0]; e.adresse = { lat: e.wahr.lat, lon: e.wahr.lon, label: e.wahr.adresse }; e.bo = e.adresse; e.code = e.wahr.code; for (const f of Object.values(s.state.fahrzeuge)) if (f.rmTyp === 'RTW' && !e.fahrzeuge.length) s.alarmiere(e.id, [f.id]); }
@@ -218,18 +224,20 @@ try:
             D.evaluate("(a) => { const s = window.__lw.sim; s.state.einsaetze = s.state.einsaetze.filter((e) => a.includes(e.id)); }", a); D.wait_for_timeout(2600)
             check(D.evaluate(SICH)["ids"] == [] and D.evaluate(VORHER) == a, "… nur angesehen: beide Spiele bleiben, wo sie sind")
             D.evaluate(TAT); D.wait_for_timeout(2600)
-            check(D.evaluate(SICH)["ids"] == a and D.evaluate(VORHER) == [], "… und tauscht den Platz mit dem anderen Spiel")
-            # A → kaum begonnenes Spiel B → Spiel C: „Vorheriges Spiel“ bleibt A
+            check(D.evaluate(SICH)["ids"] == a and D.evaluate(VORIGE) == [[], a], "… etwas getan: A ist wieder die Sicherung, das andere Spiel liegt in der Liste")
+            # A → Spiel B, in dem nichts getan wurde → Spiel C: B kommt nicht in die Liste
             zum_menue(D); neue_simulation(D); b_ = D.evaluate(SPIEL, [1, False]); zum_menue(D)
             check(D.evaluate(SICH)["ids"] == b_ and D.evaluate(VORHER) == a, f"Spiel B mit einem Notruf: A bleibt als „Vorheriges Spiel“ ({D.evaluate(SICH)['ids']} {b_} {D.evaluate(VORHER)} {a})")
             neue_simulation(D); c = D.evaluate(SPIEL, [1, True]); zum_menue(D)
-            check(D.evaluate(SICH)["ids"] == c and D.evaluate(VORHER) == a, "Spiel C: das kaum begonnene B verdrängt A nicht")
+            check(D.evaluate(SICH)["ids"] == c and D.evaluate(VORHER) == a, "Spiel C: B, in dem nichts getan wurde, kommt nicht in die Liste")
             neue_simulation(D); d = D.evaluate(SPIEL, [1, True]); zum_menue(D)
-            check(D.evaluate(SICH)["ids"] == d and D.evaluate(VORHER) == c, "Spiel D: jetzt ist das gespielte C das vorherige, es bleibt bei einem")
-            # Mitten im Spiel laden: gewählt ist D, das laufende Spiel E bleibt als „Vorheriges Spiel“ erhalten
+            check(D.evaluate(SICH)["ids"] == d and D.evaluate(VORIGE) == [c, a, [], a], f"Spiel D: das gespielte C kommt dazu, alle früheren bleiben ({D.evaluate(VORIGE)})")
+            s = D.evaluate("async () => (await window.__lw.spielstaende.liste()).map((x) => x.datei)")
+            check(len(set(s)) == 4 and all(re.fullmatch(r"Vorheriges Spiel – \d\d\.\d\d\.\d{4} \d\d\.\d\d Uhr( \(\d\))?\.leitwerk", x) for x in s), f"… Namen mit Zeitpunkt, jeder nur einmal ({s})")
+            # Mitten im Spiel laden: gewählt ist D (das neueste), das laufende Spiel E bleibt erhalten
             neue_simulation(D); e = D.evaluate(SPIEL, [1, True]); D.wait_for_timeout(2600); D.keyboard.press("Escape"); D.wait_for_selector(".smw-wurzel"); D.wait_for_timeout(500)
             D.click(".smw-wurzel button.sm-nav:has-text('Spielstand')"); D.wait_for_timeout(700)
-            D.evaluate("(w) => [...document.querySelectorAll('.smw-wurzel button')].filter((b) => b.textContent.trim() === 'Laden' && b.parentElement.textContent.includes(w)).pop().click()", "Vorheriges Spiel"); D.wait_for_timeout(500)
+            D.evaluate("(w) => [...document.querySelectorAll('.smw-wurzel button')].filter((b) => b.textContent.trim() === 'Laden' && b.parentElement.textContent.includes(w)).shift().click()", D.evaluate(VORNAME)); D.wait_for_timeout(500)
             D.click(".smw-wurzel button.sm-ja:has-text('Laden')"); D.wait_for_timeout(1200); im = D.evaluate("() => { window.__lw.sim.pause(); return window.__lw.sim.state.einsaetze.map((e) => e.id); }"); D.wait_for_timeout(2600)
             check(D.evaluate(SICH)["ids"] == e and D.evaluate(VORHER) == d, "mitten im Spiel laden, nur ansehen: das laufende Spiel ist die Sicherung"); D.evaluate(TAT); D.wait_for_timeout(2600)
             check(im[-1:] == d and D.evaluate(VORHER) == e, "mitten im Spiel „Vorheriges Spiel“ laden: D läuft, das laufende Spiel bleibt als „Vorheriges Spiel“")
@@ -274,49 +282,56 @@ try:
         def nochmal():
             F = seite("Noch einmal"); oeffnen(F); neue_simulation(F); a = F.evaluate(SPIEL, [2, True]); zum_menue(F)
             neue_simulation(F); b1 = F.evaluate(SPIEL, [1, True]); F.wait_for_timeout(2600); check(F.evaluate(VORHER) == a, "Spiel B läuft, A ist das vorherige")
-            spiel_laden(F, "Automatische Sicherung"); F.wait_for_timeout(2600); s = F.evaluate(STAENDE)
-            check(s["Vorheriges Spiel"]["ids"] == a, f"in B die automatische Sicherung laden: A bleibt als „Vorheriges Spiel“ ({list(s)})")
+            spiel_laden(F, "Automatische Sicherung"); F.wait_for_timeout(2600); s = F.evaluate(VORIGE)
+            check(s == [a], f"in B die automatische Sicherung laden: A bleibt, sonst kommt nichts dazu ({s})")
             # B von Hand speichern, weiterspielen, wieder laden (zweimal)
             F.evaluate("async () => { const L = window.__lw, st = structuredClone(L.sim.state); await L.spielstaende.schreiben('b102 hand', JSON.stringify({ format: 'leitwerk-spielstand', version: 1, info: { name: 'b102 hand' }, gespeichert: Date.now(), simZeit: st.zeit, state: st, store: L.store.snapshot(), multiplayer: null })); }")
-            weiter = F.evaluate(SPIEL, [2, False]); zum_menue(F); menue_laden(F, "b102 hand"); F.evaluate(TAT); F.wait_for_timeout(2600); s = F.evaluate(STAENDE)
-            check(s["Vorheriges Spiel"]["ids"] == a, "von Hand gespeicherten Stand desselben Spiels laden: A bleibt")
-            check(len(weiter) >= 3 and s.get("Stand vor dem Laden", {}).get("ids") == weiter, "… und was danach gespielt war, steht unter „Stand vor dem Laden“")
-            zum_menue(F); menue_laden(F, "b102 hand"); F.wait_for_timeout(2600); s = F.evaluate(STAENDE)
-            check(s["Vorheriges Spiel"]["ids"] == a and s["Stand vor dem Laden"]["ids"] == weiter and sorted(s) == ["Stand vor dem Laden", "Vorheriges Spiel", "b102 hand"], f"noch einmal laden: A und der Fortschritt bleiben, keine weiteren Dateien ({sorted(s)})")
-            F.evaluate(TAT); F.wait_for_timeout(2600); s = F.evaluate(STAENDE)
-            check(s["Stand vor dem Laden"]["ids"] == weiter and "Stand vor dem Laden (kürzer)" in s and s["Vorheriges Spiel"]["ids"] == a, f"zweiter Versuch gespielt: der Fortschritt bleibt, der erste Versuch liegt daneben ({sorted(s)})")
-            # ältere Spielstände haben keine Kennung
-            F.evaluate("async () => { const L = window.__lw, d = JSON.parse(await L.spielstaende.lesen('b102 hand.leitwerk')); delete d.state.spielId; d.info.name = 'b102 alt'; await L.spielstaende.schreiben('b102 alt', JSON.stringify(d)); }")
-            zum_menue(F); menue_laden(F, "b102 alt"); F.evaluate(TAT); F.wait_for_timeout(2600); v = F.evaluate(VORHER); zum_menue(F); menue_laden(F, "b102 alt"); F.evaluate(TAT); F.wait_for_timeout(2600)
-            check(v == b1 or v[-1:] == b1[-1:], "älterer Spielstand ohne Kennung: gilt als anderes Spiel"); check(F.evaluate(VORHER) == v, "… zweimal geladen ist er dasselbe Spiel")
+            weiter = F.evaluate(SPIEL, [2, False]); zum_menue(F); menue_laden(F, "b102 hand"); F.evaluate(TAT); F.wait_for_timeout(2600); s = F.evaluate(VORIGE)
+            check(len(weiter) >= 3 and s == [weiter, a], f"von Hand gespeicherten Stand desselben Spiels laden: A und das danach Gespielte liegen in der Liste ({s})")
+            zum_menue(F); menue_laden(F, "b102 hand"); F.wait_for_timeout(2600); check(F.evaluate(VORIGE) == s, "noch einmal laden, nur ansehen: keine weitere Datei")
+            F.evaluate(TAT); F.wait_for_timeout(2600); s = F.evaluate(VORIGE); check(len(s) == 3 and s[1:] == [weiter, a], f"zweiter Versuch gespielt: der erste kommt dazu, alles andere bleibt ({s})")
+            # ältere Spielstände haben keine Kennung und keinen Zähler: ein Stand mit 6 Einsätzen bleibt, auch wenn danach öfter etwas getan wird
+            F.evaluate("async () => { const L = window.__lw, d = JSON.parse(await L.spielstaende.lesen('b102 hand.leitwerk')); delete d.state.spielId; delete d.state.taten; d.info.name = 'b102 alt'; await L.spielstaende.schreiben('b102 alt', JSON.stringify(d)); }")
+            for _ in range(2):
+                zum_menue(F); menue_laden(F, "b102 alt")
+                for _ in range(12): F.evaluate(TAT)
+                F.wait_for_timeout(2600)
+            s = F.evaluate(VORIGE); check(len(s) == 5 and s[-2:] == [weiter, a], f"älterer Spielstand ohne Kennung, zweimal gespielt: nichts geht verloren ({s})")
             # Spielstand ohne Einsätze: nur eine geänderte Leitstelle bekommt eine eigene Datei
             F.evaluate("async () => { const L = window.__lw, st = structuredClone(L.sim.state); st.spielId = 'leer'; for (const f of Object.values(st.fahrzeuge)) f.einsatzId = null; await L.spielstaende.schreiben('b102 leer', JSON.stringify({ format: 'leitwerk-spielstand', version: 1, info: { name: 'b102 leer' }, gespeichert: Date.now(), simZeit: st.zeit, state: { ...st, einsaetze: [], kt: [], ktDauerTag: st.zeit + 9e8 }, store: L.store.snapshot(), multiplayer: null })); }")
             def leer(tol):
                 menue_laden(F, "b102 leer"); F.evaluate("(t) => { const L = window.__lw; L.sim.state.einsaetze = []; L.sim.state.kt = []; if (t) L.store.setSettings({ ...L.store.settings, toleranzMin: t }); }", tol); F.wait_for_timeout(2600); zum_menue(F)
                 neue_simulation(F); n = F.evaluate(SPIEL, [1, True]); F.wait_for_timeout(2600); return n, F.evaluate(STAENDE)
-            zum_menue(F); n, s = leer(None); check(not any("geändert" in x for x in s), f"Stand ohne Einsätze unverändert verlassen: keine zusätzliche Datei ({sorted(s)})"); v = F.evaluate(VORHER)
+            GEAENDERT = lambda s: sorted(v["tol"] for k, v in s.items() if k.startswith("Vorheriges Spiel – ") and v["ids"] == [])
+            zum_menue(F); n, s = leer(None); check(GEAENDERT(s) == [], f"Stand ohne Einsätze unverändert verlassen: keine zusätzliche Datei ({sorted(s)})")
             zum_menue(F); m, s = leer(9)
-            check(s.get("b102 leer (geändert)", {}).get("tol") == 9 and s["b102 leer"]["tol"] != 9, f"Leitstelle darin geändert, dann neues Spiel: Änderung steht in „b102 leer (geändert)“ ({sorted(s)})")
-            check(s["Vorheriges Spiel"]["ids"] == n, "… und das zuletzt gespielte Spiel ist das vorherige"); zum_menue(F); t = fortsetzen_liste(F); check("b102 leer (geändert)" in t, "… Fortsetzen bietet die Änderung an")
+            check(GEAENDERT(s) == [9] and s["b102 leer"]["tol"] != 9, f"Leitstelle darin geändert, dann neues Spiel: Die Änderung liegt in der Liste ({sorted(s)})")
+            check(F.evaluate(VORIGE)[:2] == [[], n], "… und das zuletzt gespielte Spiel auch"); name = F.evaluate(VORNAME); zum_menue(F); t = fortsetzen_liste(F); check(name in t, "… Fortsetzen bietet die Änderung an")
             # die abgelegte Änderung nur ansehen: keine weitere Datei; darin wieder etwas ändern: zählt
             oeffnen(F)
             def geaenderte(tol):
-                menue_laden(F, "b102 leer (geändert)"); F.evaluate("(t) => { const L = window.__lw; L.sim.state.einsaetze = []; L.sim.state.kt = []; if (t) L.store.setSettings({ ...L.store.settings, toleranzMin: t }); }", tol); F.wait_for_timeout(2600); zum_menue(F)
-                neue_simulation(F); F.evaluate(SPIEL, [1, True]); F.wait_for_timeout(2600); zum_menue(F); return {k: v["tol"] for k, v in F.evaluate(STAENDE).items() if "geändert" in k}
-            x = [geaenderte(None), geaenderte(None)]; check(x == [{"b102 leer (geändert)": 9}] * 2, f"„(geändert)“ zweimal nur angesehen: keine weitere Datei ({x})")
-            x = geaenderte(12); check(x == {"b102 leer (geändert)": 9, "b102 leer (geändert) (2)": 12}, f"… darin etwas geändert: eigene Datei ({x})")
+                menue_laden(F, name); F.evaluate("(t) => { const L = window.__lw; L.sim.state.einsaetze = []; L.sim.state.kt = []; if (t) L.store.setSettings({ ...L.store.settings, toleranzMin: t }); }", tol); F.wait_for_timeout(2600); zum_menue(F)
+                neue_simulation(F); F.evaluate(SPIEL, [1, True]); F.wait_for_timeout(2600); zum_menue(F); return GEAENDERT(F.evaluate(STAENDE))
+            x = [geaenderte(None), geaenderte(None)]; check(x == [[9]] * 2, f"abgelegte Änderung zweimal nur angesehen: keine weitere Datei ({x})")
+            x = geaenderte(12); check(x == [9, 12], f"… darin etwas geändert: eigene Datei ({x})")
             F.screenshot(path=f"{S}/b102_nochmal.png"); F.context.close()
+        def menue_text(pg):   # Frage bei „Zum Hauptmenü“, danach wieder zu
+            pg.keyboard.press("Escape"); pg.wait_for_selector(".smw-wurzel"); pg.wait_for_timeout(500); pg.click(".smw-wurzel button:has-text('Zum Hauptmenü')"); pg.wait_for_timeout(500)
+            t = pg.evaluate("() => document.querySelector('.smw-wurzel button.sm-ja').closest('.sm-strip').innerText"); pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+            if pg.locator(".smw-wurzel").count(): pg.keyboard.press("Escape")
+            pg.wait_for_selector(".smw-wurzel", state="detached"); return " ".join(t.split())
         def angesehen():
             HAND = "async (n) => { const L = window.__lw, st = structuredClone(L.sim.state); await L.spielstaende.schreiben(n, JSON.stringify({ format: 'leitwerk-spielstand', version: 1, info: { name: n }, gespeichert: Date.now(), simZeit: st.zeit, state: st, store: L.store.snapshot(), multiplayer: null })); }"
             I = seite("Angesehen"); oeffnen(I)
             for n in ("b102 y", "b102 z"): neue_simulation(I); I.evaluate(SPIEL, [1, True]); I.evaluate(HAND, n); zum_menue(I)
             neue_simulation(I); a = I.evaluate(SPIEL, [3, True]); zum_menue(I); v = I.evaluate(VORHER)
-            for n in ("b102 y", "b102 z"): menue_laden(I, n); I.wait_for_timeout(2300); zum_menue(I)
+            for n in ("b102 y", "b102 z"): menue_laden(I, n); I.wait_for_timeout(2300); m1 = menue_text(I); zum_menue(I)
+            check("nichts verändert" in m1 and "wird gesichert" not in m1, f"… das Spielmenü sagt es auch so ({m1})")
             check(I.evaluate(SICH)["ids"] == a and I.evaluate(VORHER) == v and len(v) == 1, "zwei Spielstände nur angesehen: Sicherung und „Vorheriges Spiel“ bleiben")
-            menue_laden(I, "b102 y"); I.evaluate(TAT); zum_menue(I); check(I.evaluate(VORHER) == a, "in einem davon etwas getan: das eigentliche Spiel ist das vorherige")
+            menue_laden(I, "b102 y"); I.evaluate(TAT); m1 = menue_text(I); check("Das Spiel wird gesichert" in m1, f"etwas getan: das Spielmenü verspricht das Sichern ({m1})"); zum_menue(I); check(I.evaluate(VORHER) == a, "in einem davon etwas getan: das eigentliche Spiel ist das vorherige")
             menue_laden(I, "b102 z"); zum_menue(I); check(I.evaluate(VORHER) == a, "… und bleibt es beim nächsten Ansehen")
             # Disposition über den Befehl der Oberfläche zählt sofort
-            menue_laden(I, "Vorheriges Spiel"); I.evaluate("() => { const s = window.__lw.sim; const f = Object.values(s.state.fahrzeuge).find((x) => x.rmTyp === 'RTW' && s.verfuegbar(x)); return s.call('alarmiere', s.state.einsaetze.at(-1).id, [f.id]); }"); zum_menue(I); x = I.evaluate(SICH)["ids"]
+            menue_laden(I, I.evaluate(VORNAME)); I.evaluate("() => { const s = window.__lw.sim; const f = Object.values(s.state.fahrzeuge).find((x) => x.rmTyp === 'RTW' && s.verfuegbar(x)); return s.call('alarmiere', s.state.einsaetze.at(-1).id, [f.id]); }"); zum_menue(I); x = I.evaluate(SICH)["ids"]
             check(x[-3:] == a, f"„Vorheriges Spiel“ geladen und gespielt: es ist wieder die Sicherung ({x} {a})"); I.context.close()
         def mitspieler():
             tmp = tempfile.mkdtemp(prefix="lw-relay-"); logf = os.path.join(tmp, "wrangler.log")
@@ -333,7 +348,7 @@ try:
                 bei(); check(G.evaluate(SICH)["mp"] == code and G.evaluate(VORHER) == a, "Anna tritt Pauls Spiel bei: ihr eigenes Spiel ist das vorherige")
                 G.keyboard.press("Escape"); G.wait_for_selector(".smw-wurzel"); G.wait_for_timeout(500); G.click(".smw-wurzel button:has-text('Zum Hauptmenü')"); G.wait_for_timeout(500)
                 G.evaluate("() => document.querySelector('.smw-wurzel button.sm-ja').click()"); G.wait_for_selector(".hm-wurzel button.l-nav"); G.wait_for_timeout(700); bei(); s = G.evaluate(STAENDE)
-                check(G.evaluate(SICH)["mp"] == code and s["Vorheriges Spiel"]["ids"] == a and len(s) == 1, f"… noch einmal beigetreten: es bleibt dabei ({list(s)})")
+                check(G.evaluate(SICH)["mp"] == code and G.evaluate(VORIGE) == [a] and len(s) == 1, f"… noch einmal beigetreten: es bleibt dabei ({list(s)})")
                 DAUER = "() => window.__lw.sim.state.kt.filter((k) => k.quelle === 'dauer').length"; n = H.evaluate(DAUER)
                 # nach 16 Uhr kommen die Daueraufträge für morgen dazu, Anna ist da schon dabei
                 H.evaluate("() => { const s = window.__lw.sim, d = new Date(s.state.zeit); d.setHours(17, 0, 0, 0); s.state.zeit = d.getTime(); s.start(); }"); H.wait_for_function("(n) => window.__lw.sim.state.kt.filter((k) => k.quelle === 'dauer').length > n + 5", arg=n); H.wait_for_timeout(2000); n = H.evaluate(DAUER)
@@ -350,21 +365,66 @@ try:
                 def allein(tun):
                     nav(H, "Spiel starten"); H.click("button.l-tab:has-text('Fortsetzen')"); H.wait_for_timeout(500); H.click(".l-save:has-text('Automatische Sicherung')"); H.locator("button.l-btn:text-is('Fortsetzen'), :text-is('Allein fortsetzen')").first.click()
                     H.wait_for_function("() => !window.__lw.hauptmenue.offen()"); H.wait_for_timeout(400); r = H.evaluate("() => window.__lw.sim.pause()"); r = H.evaluate(*tun); zu(H); return r
-                LADEN = "Stand vor dem Laden"
                 G.evaluate("() => window.__lw.sim.call('pause')"); vor = sorted(H.evaluate(STAENDE)); zu(H); paul_bei(); zu(H); check(sorted(H.evaluate(STAENDE)) == vor, f"Paul geht und tritt wieder bei: keine neue Datei ({vor})")
                 r = allein((SPIEL, [3, False])); check(H.evaluate(SICH)["ids"] == r and len(r) > 3, "Paul spielt allein weiter")
-                paul_bei(); s = H.evaluate(STAENDE); check(H.evaluate(SICH)["mp"] == code and s.get(LADEN, {}).get("ids") == r, f"… und tritt wieder bei: das allein Gespielte steht unter „Stand vor dem Laden“ ({sorted(s)})")
-                zu(H); paul_bei(); check(H.evaluate(STAENDE)[LADEN]["ids"] == r, "… noch einmal beigetreten: es bleibt")
+                paul_bei(); s = H.evaluate(STAENDE); check(H.evaluate(SICH)["mp"] == code and H.evaluate(VORHER) == r, f"… und tritt wieder bei: das allein Gespielte liegt in der Liste ({sorted(s)})")
+                zu(H); paul_bei(); check(sorted(H.evaluate(STAENDE)) == sorted(s), "… noch einmal beigetreten: es bleibt, keine neue Datei"); zu(H)
+                r2 = allein((SPIEL, [2, False])); paul_bei(); x = H.evaluate(VORIGE); check(x[:2] == [r2, r], f"zweiter Alleingang: beide liegen in der Liste ({x})")
                 # nur in einem schon vorhandenen Einsatz etwas getan (gleiche Einsätze auf beiden Seiten)
                 H.evaluate("async () => { const L = window.__lw; for (const d of await L.spielstaende.liste()) await L.spielstaende.loeschen(d.datei); }"); zu(H)
                 allein((TAT.replace("Hintereingang", "Paul allein"),)); paul_bei()
-                x = H.evaluate("async () => { try { return JSON.parse(await window.__lw.spielstaende.lesen('Stand vor dem Laden.leitwerk')).state.einsaetze[0].zusatz; } catch { return null; } }"); check(x == "Paul allein", f"… auch wenn er nur einen vorhandenen Einsatz bearbeitet hat ({x})")
+                x = H.evaluate(f"async () => {EIGENE}[0]?.d.state.einsaetze[0].zusatz ?? null"); check(x == "Paul allein", f"… auch wenn er nur einen vorhandenen Einsatz bearbeitet hat ({x})")
                 G.context.close(); H.context.close()
             finally:
                 try: os.killpg(relay.pid, signal.SIGTERM)
                 except Exception: relay.terminate()
 
-        for teil in (einstellungen, notruf, spielstand, voriges, verlassen, nochmal, angesehen, mitspieler):
+        # ---- 8) Höchstens 10 selbst angelegte Dateien; Ablegen geht nicht; beschädigte Sicherung
+        NAMEN = "async () => (await window.__lw.spielstaende.liste()).map((x) => x.datei.replace('.leitwerk', ''))"
+        # n selbst angelegte Dateien, „alt 01“ ist die älteste
+        SAEEN = """async (n) => { const L = window.__lw, st = structuredClone(L.sim.state); for (let i = 1; i <= n; i++) { const name = 'Vorheriges Spiel – alt ' + String(i).padStart(2, '0');
+          await L.spielstaende.schreiben(name, JSON.stringify({ format: 'leitwerk-spielstand', version: 1, info: { gespeichert: 1e12 + i, abgelegt: name }, gespeichert: 1e12 + i, simZeit: st.zeit, state: { ...st, spielId: 'alt' + i }, store: L.store.snapshot(), multiplayer: null })); } }"""
+        def ablegen():
+            K = seite("Ablegen"); oeffnen(K); neue_simulation(K); a = K.evaluate(SPIEL, [2, True]); K.evaluate(SAEEN, 12)
+            K.evaluate("async () => { const o = window.__lw.spielstaende; await o.umbenennen('Vorheriges Spiel – alt 01.leitwerk', 'Mein Lieblingsspiel'); await o.umbenennen('Vorheriges Spiel – alt 02.leitwerk', 'Vorheriges Spiel – behalten'); }")
+            zum_menue(K)
+            # von Hand unter genau dem Namen gespeichert, den LeitWerk nehmen würde
+            hand = K.evaluate("""async () => { const d = JSON.parse(localStorage.getItem('leitwerk.autosave')), z = new Date(d.gespeichert), p = (n) => String(n).padStart(2, '0');
+              const n = `Vorheriges Spiel – ${p(z.getDate())}.${p(z.getMonth() + 1)}.${z.getFullYear()} ${p(z.getHours())}.${p(z.getMinutes())} Uhr`; d.info = { name: n, gespeichert: 5 }; d.gespeichert = 5; d.state.einsaetze = []; await window.__lw.spielstaende.schreiben(n, JSON.stringify(d)); return n; }""")
+            neue_simulation(K); b_ = K.evaluate(SPIEL, [1, True]); K.wait_for_timeout(2600); n = K.evaluate(NAMEN); s = K.evaluate(STAENDE)
+            check(s.get(hand + " (2)", {}).get("ids") == a and s[hand]["ids"] == [], f"von Hand unter demselben Namen gespeichert: bleibt, das Spiel bekommt „(2)“ ({n[:3]})")
+            alt = sorted(x for x in n if " alt " in x); check(alt == [f"Vorheriges Spiel – alt {i:02d}" for i in range(4, 13)], f"die 10 neuesten selbst angelegten bleiben ({alt})")
+            check("Mein Lieblingsspiel" in n and "Vorheriges Spiel – behalten" in n and len(n) == 13, f"umbenannte und von Hand gespeicherte werden nie gelöscht ({n})")
+            # Ablegen geht nicht: Ordner nicht beschreibbar
+            zum_menue(K); neue_simulation(K); K.evaluate("""() => { window.__put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = () => { throw new Error('kein Platz'); };
+              window.__meldungen = []; new MutationObserver((l) => { for (const m of l) for (const x of m.addedNodes) if (x.classList?.contains('toast')) window.__meldungen.push(x.textContent); }).observe(document.body, { childList: true }); }""")
+            c = K.evaluate(SPIEL, [1, True]); K.wait_for_timeout(7000); m1 = K.evaluate("() => window.__meldungen"); K.screenshot(path=f"{S}/b102_ablegen.png")
+            check(K.evaluate(SICH)["ids"] == b_ and K.evaluate(NAMEN) == n, "Ablegen geht nicht: die Sicherung wird nicht überschrieben")
+            check(len(m1) == 1 and "vorheriges Spiel" in m1[0] and "Platz" in m1[0], f"… eine verständliche Meldung, nicht bei jedem Versuch ({m1})")
+            K.keyboard.press("Escape"); K.wait_for_selector(".smw-wurzel"); K.wait_for_timeout(500); K.click(".smw-wurzel button.sm-nav:has-text('Spielstand')"); K.wait_for_timeout(700)
+            K.evaluate("() => [...document.querySelectorAll('.smw-wurzel button')].filter((b) => b.textContent.trim() === 'Laden' && b.parentElement.textContent.includes('Mein Lieblingsspiel')).pop().click()"); K.wait_for_timeout(500)
+            K.click(".smw-wurzel button.sm-ja:has-text('Laden')"); K.wait_for_timeout(1000); m1 = text(K, ".smw-wurzel"); K.screenshot(path=f"{S}/b102_ablegen1.png")
+            check(K.evaluate("() => window.__lw.sim.state.einsaetze.map((e) => e.id)") == c and "vorheriges Spiel lässt sich nicht" in m1, "… ein anderer Spielstand wird dann nicht geladen, das Spielmenü sagt warum")
+            for _ in range(3):
+                if K.locator(".smw-wurzel").count(): K.keyboard.press("Escape"); K.wait_for_timeout(700)
+            K.keyboard.press("Escape"); K.wait_for_selector(".smw-wurzel"); K.wait_for_timeout(500); K.click(".smw-wurzel button:has-text('Zum Hauptmenü')"); K.wait_for_timeout(500); K.click(".smw-wurzel button.sm-ja:has-text('Zum Hauptmenü')"); K.wait_for_timeout(700)
+            m1 = text(K, ".dlg-overlay"); K.screenshot(path=f"{S}/b102_ablegen2.png"); check("Sichern hat nicht geklappt" in m1 and "Trotzdem" in m1, f"… „Zum Hauptmenü“ fragt nach ({m1[:160]!r})")
+            K.click(".dlg-overlay button:has-text('Abbrechen')"); K.wait_for_timeout(400); check(not K.evaluate("() => window.__lw.hauptmenue.offen()"), "… Abbrechen: das Spiel läuft weiter")
+            K.evaluate("() => { IDBObjectStore.prototype.put = window.__put; }"); K.wait_for_timeout(2600)
+            check(K.evaluate(SICH)["ids"] == c and K.evaluate(VORHER) == b_, "geht es wieder, wird abgelegt und gesichert"); K.context.close()
+            # beschädigte Sicherungen: zur Seite, weiter geht es
+            M = seite("Beschädigt"); oeffnen(M)
+            for i, kaputt in enumerate(('{"format":"leitwerk-spielstand","version":1,"sta', '{"format":"leitwerk-spielstand","version":1,"gespeichert":7,"state":{"spielId":"x"},"store":{}}')):
+                M.evaluate("(t) => localStorage.setItem('leitwerk.autosave', t)", kaputt); neue_simulation(M); d = M.evaluate(SPIEL, [1, True]); M.wait_for_timeout(2600)
+                x = M.evaluate("async () => { const o = window.__lw.spielstaende, r = []; for (const d of await o.liste()) if (d.datei.startsWith('Beschädigte Sicherung – ')) r.push(await o.lesen(d.datei)); return r; }")
+                check(M.evaluate(SICH)["ids"] == d and kaputt in x and len(x) == i + 1, f"beschädigte Sicherung {i + 1}: liegt zur Seite, das neue Spiel wird gesichert"); zum_menue(M)
+            M.context.close()
+            # die älteste Datei laden, während dabei eine neue dazukommt (Sicherung nur beim Laden, nicht im Takt): sie bleibt
+            N = seite("Älteste", INIT.split("const si =")[0] + "})()"); oeffnen(N); neue_simulation(N); N.evaluate(SPIEL, [1, True]); N.evaluate(SAEEN, 10); zum_menue(N)
+            neue_simulation(N); N.evaluate(SPIEL, [1, True]); spiel_laden(N, "alt 01"); n = N.evaluate(NAMEN)
+            check(st(N, "L.sim.state.spielId") == "alt1" and "Vorheriges Spiel – alt 01" in n and len(n) == 11, f"älteste Datei geladen: sie wird dabei nicht gelöscht ({len(n)})"); N.context.close()
+
+        for teil in (einstellungen, notruf, spielstand, voriges, verlassen, nochmal, angesehen, ablegen, mitspieler):
             try: teil()
             except Exception as e: check(False, f"Abschnitt „{teil.__name__}“ abgebrochen: {' '.join(str(e).split())[:400]}")
         b.close()

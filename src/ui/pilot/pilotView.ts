@@ -797,7 +797,7 @@ function testMenue(): void {
 export async function pilotVerlassen(): Promise<void> {
   const fz = meinFz();
   if (fz) await befehl(sim.call("pilotAbgeben", fz.id));
-  await jetztSichern(true).catch((e) => console.warn("Sichern vor dem Hauptmenü", e));
+  await jetztSichern().catch((e) => console.warn("Sichern vor dem Hauptmenü", e));
   pilotSchliessen();
   if (sim.pilotTest) sim.pilotTestBeenden();
   else mp.verlassen();

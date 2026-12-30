@@ -212,7 +212,8 @@ fn autosave_read(app: tauri::AppHandle) -> Result<Option<String>, String> {
     if !path.is_file() {
         return Ok(None);
     }
-    fs::read_to_string(&path).map(Some).map_err(|e| e.to_string())
+    // auch eine beschädigte Datei (kein gültiger Text) liefern: das Programm legt sie dann zur Seite
+    fs::read(&path).map(|b| Some(String::from_utf8_lossy(&b).into_owned())).map_err(|e| e.to_string())
 }
 
 /// Ort der gespeicherten Leitstelle (zur Anzeige).

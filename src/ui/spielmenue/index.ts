@@ -272,6 +272,7 @@ function bauen(): void {
         andere: andere.length > 1 ? `${andere.slice(0, -1).join(", ")} und ${andere[andere.length - 1]}` : andere[0] ?? "",
         andereN: andere.length,
         einsaetzeText: einsatzText(laufend),
+        nurAngesehen: spielstand.nurAngesehen(),
         verpasst: wartend,
         fgName: gruppenName(),
         heliName: fz ? fz.kurzname || fz.funkrufname : "",
@@ -444,11 +445,11 @@ function bauen(): void {
 
     async zumHauptmenue(): Promise<void> {
       try {
-        await spielstand.jetztSichern(true);
+        await spielstand.jetztSichern();
       } catch (e) {
         console.warn("Sichern vor dem Hauptmenü", e);
         // im Hauptmenü wird nicht mehr gesichert – dann wäre der Fortschritt weg
-        if (mp.status.rolle !== "client" && !(await confirmDialog("Sichern hat nicht geklappt", "Das Spiel konnte nicht gesichert werden. Gehst du jetzt ins Hauptmenü, ist alles seit dem letzten Speichern weg.", "Trotzdem zum Hauptmenü", true))) return;
+        if (mp.status.rolle !== "client" && !(await confirmDialog("Sichern hat nicht geklappt", `${fehlerText(e)} Gehst du jetzt ins Hauptmenü, ist alles seit dem letzten Speichern weg.`, "Trotzdem zum Hauptmenü", true))) return;
       }
       spielmenueSchliessen(false);
       if (pilotAktiv()) return void (await pilotVerlassen());
@@ -459,7 +460,11 @@ function bauen(): void {
       hauptmenueZeigen(() => void nebenfensterWiederherstellen(), { splash: false });
     },
     async beenden(): Promise<string | null> {
-      await spielstand.jetztSichern(true).catch(() => undefined);
+      try {
+        await spielstand.jetztSichern();
+      } catch (e) {
+        if (mp.status.rolle !== "client" && !(await confirmDialog("Sichern hat nicht geklappt", `${fehlerText(e)} Beendest du LeitWerk jetzt, ist alles seit dem letzten Speichern weg.`, "Trotzdem beenden", true))) return null;
+      }
       if (!inTauri()) return "Beenden geht nur im Programm – im Browser einfach das Fenster schließen";
       try {
         const fz = meinFz();

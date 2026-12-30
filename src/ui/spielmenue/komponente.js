@@ -123,10 +123,10 @@ export class SpielmenueKomponente {
     const ladeDatei = st.ladeFrage;
 
     // ---------- 06 Zum Hauptmenü, Beenden
-    const p5 = punkt('hauptmenue', pilot ? 'Hubschrauber abgeben und das Spiel verlassen' : solo ? 'Das Spiel wird vorher gesichert' : host ? 'Sichert das Spiel und schließt die Lobby' : 'Verlässt das Spiel bei ' + K.hostName);
+    const p5 = punkt('hauptmenue', pilot ? 'Hubschrauber abgeben und das Spiel verlassen' : solo ? (K.nurAngesehen ? 'Der Spielstand bleibt, wie er war' : 'Das Spiel wird vorher gesichert') : host ? 'Sichert das Spiel und schließt die Lobby' : 'Verlässt das Spiel bei ' + K.hostName);
     const hmGo = () => { if (st.hmLaeuft) return; this.setState({ hmLaeuft: true }); A.zumHauptmenue().finally(() => this.setState({ hmLaeuft: false })); };
     const hm = pilot ? { cls: 'sm-strip', text: 'Spiel verlassen? ' + K.heliName + ' geht zurück an die Leitstelle, der Computer fliegt weiter.', ja: 'Verlassen' } : solo
-      ? { cls: 'sm-strip', text: 'Zum Hauptmenü? Das Spiel wird gesichert (' + K.einsaetzeText + ') – mit „Fortsetzen“ geht es genau hier weiter.', ja: 'Zum Hauptmenü' }
+      ? { cls: 'sm-strip', text: 'Zum Hauptmenü? ' + (K.nurAngesehen ? 'Du hast in diesem Spielstand nichts verändert. Er bleibt, wie er war.' : 'Das Spiel wird gesichert (' + K.einsaetzeText + ') – mit „Fortsetzen“ geht es genau hier weiter.'), ja: 'Zum Hauptmenü' }
       : host
         ? { cls: 'sm-strip sm-rot', text: 'Zum Hauptmenü? ' + (K.andere ? K.andere + ' ' + (K.andereN === 1 ? 'wird' : 'werden') + ' getrennt. ' : '') + 'Das Spiel wird vorher gesichert.', ja: 'Lobby schließen und gehen' }
         : { cls: 'sm-strip', text: 'Spiel bei ' + K.hostName + ' verlassen? Deine Einsätze übernimmt der Host.', ja: 'Verlassen' };
@@ -199,7 +199,7 @@ export class SpielmenueKomponente {
         autoText: S.autoText(), ordnerDa: S.ordnerDa, ordner: () => S.ordner(),
         ladenGesperrt: gast,
         ladeKnopf: gast ? 'sm-ghost sm-k sm-aus' : 'sm-ghost sm-k',
-        ladeText: (host ? 'Laufendes Spiel für alle ' + K.spielerText + ' ersetzen?' : 'Laufendes Spiel ersetzen?') + ' „' + ((saves.find(s => s.datei === ladeDatei) || {}).name || 'Automatische Sicherung') + '“ laden – der aktuelle Stand wird vorher gesichert.',
+        ladeText: (host ? 'Laufendes Spiel für alle ' + K.spielerText + ' ersetzen?' : 'Laufendes Spiel ersetzen?') + ' „' + ((saves.find(s => s.datei === ladeDatei) || {}).name || 'Automatische Sicherung') + '“ laden – ' + (K.nurAngesehen ? 'am aktuellen hast du nichts verändert, er bleibt, wie er war.' : 'der aktuelle Stand wird vorher gesichert.'),
         fehlerDa: !!st.ladeFehler, fehler: st.ladeFehler || '',
       },
       saves: saves.map(s => ({ ...s, laden: () => { if (!gast) this.setState({ ladeFrage: s.datei, ladeFehler: null }); } })), savesLeer: saves.length === 0,
@@ -224,7 +224,7 @@ export class SpielmenueKomponente {
       helis: helis.map(h => ({ n: h.name, info: h.info, chip: h.chip, chipCls: h.chipCls, nCls: 'sm-sn', waehlbar: !h.chip, nichtWaehlbar: !!h.chip, waehle: () => this.setState({ heliWahl: h.id, heliFehler: null }) })),
       beendenCls: 'sm-beenden-frage' + (offen === 'beenden' ? ' sm-fragt' : ''),
       beendenExp: offen === 'beenden' ? 'true' : 'false',
-      beendenText: pilot ? 'LeitWerk beenden? ' + K.heliName + ' geht zurück an die Leitstelle.' : 'LeitWerk beenden? Das Spiel wird vorher gesichert.',
+      beendenText: pilot ? 'LeitWerk beenden? ' + K.heliName + ' geht zurück an die Leitstelle.' : 'LeitWerk beenden? ' + (K.nurAngesehen ? 'Du hast in diesem Spielstand nichts verändert. Er bleibt, wie er war.' : 'Das Spiel wird vorher gesichert.'),
       beenden: () => this.setState({ offen: offen === 'beenden' ? null : 'beenden', wechsel: false }),
       beendenJa: () => { A.beenden().then(t => { if (t) this.setState({ offen: null, toast: t }); }); },
     };
