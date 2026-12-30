@@ -14,29 +14,33 @@ const STARK = "(?:auf|unter) (?:gar )?keinen (?:fall|umständen)|niemals|nie|kei
 const NICHT = `ja nicht|gar nicht|nicht|net|ned|${STARK}`;
 const NICHTS = "nichts|nix";
 /** steht zwischen „… Sie“ und „nicht“ */
-const VOR = `${wort("ihm|ihr|ihn|sie|es|ihnen|sich|das|bitte|jetzt|ja|auch|aber|doch|noch|einfach|lieber|besser|vorerst|erstmal|momentan|derzeit|wirklich|halt|bloß|nur|dann|sofort|wieder|danach|gleich|(?:dem|der|den) (?:frau|mann|herrn|kind|kleinen|patienten|patientin|baby|mutter|vater|oma|opa|sohn|tochter)")}*`;
+const VOR = `${wort("ihm|ihr|ihn|sie|es|ihnen|sich|das|bitte|jetzt|ja|auch|aber|doch|noch|einfach|lieber|besser|vorerst|erstmal|momentan|derzeit|wirklich|halt|bloß|nur|dann|sofort|wieder|danach|gleich|überhaupt|(?:dem|der|den) (?:frau|mann|herrn|kind|kleinen|patienten|patientin|baby|mutter|vater|oma|opa|sohn|tochter)")}*`;
 /** steht zwischen „nicht“ und dem Tun („nur“, „so“, „zu“, „erst“ nicht: „nicht so fest drücken“ ist kein Verbot) */
 const NACH = `${wort("mehr|weiter|jetzt|noch|bitte|ja|gar|auch|wieder|länger|ihm|ihr|ihn|sie|es|ihnen|sich|einfach|irgendwie")}*`;
-const HAUPTWORT = "(?:den|dem|die|der|das|ihre[nmr]?|seine[nmr]?|sein|ihr|diese[nmrs]?|vom|am|an der|an dem|einen?|etwas|was|irgendwas|irgendetwas) (?!(?:sie|zu|zum|nicht|nichts|bitte|jetzt) )[a-zäöüß-]+";
-const VOR_H = `(?:${VOR.slice(0, -1)}|${wort(HAUPTWORT)}){0,6}`;
-const NACH_H = `(?:${NACH.slice(0, -1)}|${wort(HAUPTWORT)}){0,5}`;
-/** danach ist der Gedanke zu Ende („drücken Sie nicht mehr | er atmet“) */
-const ENDE = "(?= (?:(?:bitte |mehr |weiter |jetzt |und |oder )*[|.!?,]|und (?:[^ ]+ )?[a-zäöüß]+(?:en|ern|eln|tun) sie ))";
-
-const SATZWORT = "aber|sondern|jedoch|sonst|dann|danach|stattdessen|außer|und|oder|wenn|falls|solange|sobald|bis|bevor|ob|weil|damit|obwohl|dass|denn";
+/** nach „nicht … drücken“ ohne „Sie“: mit „einfach“, „bitte“, „jetzt“ fängt schon das Nächste an („beatmen nicht, einfach drücken“) */
+const NACH_INF = `${wort("mehr|weiter|noch|gar|auch|wieder|länger|ihm|ihr|ihn|sie|es|ihnen|sich|irgendwie")}*`;
 const HILFSVERB = "darf|soll|sollte|muss|braucht|dürfen|sollen|sollten|müssen|brauchen|können|könnten";
 /** Verb einer Aussage („atmet“, „ist“, „hat“): ein „nicht“ dahinter gehört dazu und verbietet nichts */
-const AUSSAGE = "(?!(?:jetzt|nicht|nichts|erst|fest|mit|gut|sofort|weit|leicht|selbst|sonst|laut|dort|unbedingt|überhaupt|direkt|brust|seit|haut|hart|sanft|zeit|luft|saft|bereit|patient|dicht|zuerst|zuletzt|konstant|verletzt|konzentriert|braucht|halt)\\b)[a-zäöüß]{2,}t|kann|will|bin|sind|haben|habe|hab|weiß|wissen|kriegen|schaffen|atmen|reagieren";
+const AUSSAGE = "(?!(?:jetzt|nicht|nichts|erst|fest|mit|gut|sofort|weit|leicht|selbst|sonst|laut|dort|unbedingt|überhaupt|direkt|brust|seit|haut|hart|sanft|zeit|luft|[a-zäöüß-]*saft|bereit|patient|dicht|zuerst|zuletzt|konstant|verletzt|konzentriert|braucht|halt|moment|medikament|bett|gerät|arzt|notarzt|brot|obst|blut|gesicht)\\b)[a-zäöüß]{2,}t|kann|will|bin|sind|haben|habe|hab|weiß|wissen|kriegen|schaffen|atmen|reagieren|war|waren|(?:hatte|wurde|wollte|durfte|musste|konnte|brauchte|mochte)n?|nahm|gab|trank|aß|bekam|kam|ging|lag|blieb|ließ|atmete|reagierte|könnte|würde|hätte|wäre";
+const HAUPTWORT = `(?:den|dem|die|der|das|ihre[nmr]?|seine[nmr]?|sein|ihr|diese[nmrs]?|vom|am|an der|an dem|einen?|etwas|was|irgendwas|irgendetwas) (?!(?:er|sie|es|ihm|ihr|ihn|wir|ich|man|der|die|das|den|dem|auf|in|zu|zum|nicht|nichts|bitte|jetzt|${AUSSAGE}|${HILFSVERB}) )[a-zäöüß-]+`;
+const VOR_H = `(?:${VOR.slice(0, -1)}|${wort(HAUPTWORT)}){0,6}`;
+const NACH_H = (nach: string) => `(?:${nach.slice(0, -1)}|${wort(HAUPTWORT)}){0,5}`;
+/** danach ist der Gedanke zu Ende („drücken Sie nicht mehr | er atmet“) */
+const ENDE = "(?= (?:(?:bitte |danke |mehr |weiter |jetzt |und |oder )*[|.!?,]|und (?:[^ ]+ )?[a-zäöüß]+(?:en|ern|eln|tun) sie ))";
+
+const SATZWORT = "aber|sondern|jedoch|sonst|dann|danach|stattdessen|außer|und|oder|wenn|falls|solange|sobald|bis|bevor|ob|weil|damit|obwohl|dass|denn";
 const VERB = `(?:${AUSSAGE}|${HILFSVERB})`;
 
 /** Hier beginnt ohne Satzzeichen etwas Neues */
 const GRENZEN: RegExp[] = [
   // „wenn er nicht mehr husten kann | klopfen Sie“
-  new RegExp(`(?<= (?:wenn|falls|solange|sobald|weil) (?:[^ |.!?,]+ ){1,9}(?:${AUSSAGE}|aufhört))(?= )`, "g"),
+  new RegExp(`(?<= (?:wenn|falls|solange|sobald|weil|bis|bevor) (?:[^ |.!?,]+ ){1,9}(?:${AUSSAGE}|aufhört))(?= )`, "g"),
   new RegExp(`(?= (?:aber|sondern|jedoch|sonst|dann|danach|stattdessen|außer|wenn|falls|solange|sobald|bis|bevor|ob|weil|damit|obwohl|denn) )`, "g"),
   // „drücken Sie weiter | er atmet noch nicht“, „… | die Rettung ist noch nicht da“
-  new RegExp(`(?<! (?:${SATZWORT}))(?= (?:(?:er|sie|es|das|da) (?:${VERB})|ich [a-zäöüß]+|(?:wir|man) [a-zäöüß]+) )`, "g"),
+  new RegExp(`(?<! (?:${SATZWORT}|brauchen|müssen))(?= (?:(?:er|sie|es|das|da) (?:${VERB})|ich [a-zäöüß]+|(?:wir|man) [a-zäöüß]+) )`, "g"),
   new RegExp(`(?<! (?:${SATZWORT}|auf|in|an|mit|zwischen|über|unter|von|bei|zu|neben))(?= (?:der|die|das) [a-zäöüß-]+ (?:${AUSSAGE}|darf|soll|muss) )`, "g"),
+  // „einen Saft | der schadet nicht“, „den Spray | den er sonst nimmt“
+  new RegExp(`(?<! (?:${SATZWORT}|auf|in|an|mit|zwischen|über|unter|von|bei|zu|neben))(?= (?:(?:der|die) (?:${AUSSAGE})|(?:der|die|das|den|dem) (?:er|sie|es|ihm|ihr|ihn|wir|ich|man)) )`, "g"),
   // „nichts zu trinken geben | legen Sie ihn auf die Seite“
   new RegExp(`(?<! (?:${STARK}|und|oder|warum|wieso|weshalb))(?= (?!(?:${HILFSVERB}) )[a-zäöüß]+(?:en|ern|eln|tun) sie (?!${VERB} ))`, "g"),
 ];
@@ -63,7 +67,7 @@ interface Regel {
 }
 
 const BRUST = "auf (?:die |den |das |seine |seinen |ihre |ihren )?(?:brust|brustkorb|brustbein|brustmitte)";
-const WUNDE = "(?:direkt )?(?:auf|in) (?:die|den|das|seine|ihre) (?:wunde|schnittwunde|schnitt|verletzung|stelle)";
+const WUNDE = "(?:direkt )?(?:auf|in) (?:die|den|das|der|dem|seine[rm]?|ihre[rm]?) (?:wunde|schnittwunde|schnitt|verletzung|stelle)";
 const MASSAGE = "herzdruckmassage|herzmassage|massage|reanimation|wiederbelebung";
 const TRANK = "wasser|saft|[a-zäöüß]+saft|light-saft|cola|limo|limonade|tee|kaffee|zucker|traubenzucker|getränke?|alkohol|schnaps|bier|milch|essen|trinken|süßes";
 const SPRAY = "spray|[a-zäöüß]+spray|hub|hübe|sprühstoß";
@@ -79,7 +83,8 @@ const REGELN: [Schluessel, Regel][] = [
   ["spray", { inf: "geben|nehmen|verwenden|benutzen|inhalieren|sprühen", sie: [["geben|nehmen|verwenden|benutzen"]], braucht: / (?:\S*spray|hub|hübe|inhalieren) /, sache: SPRAY, nichts: true }],
   ["medikamente", { inf: "geben|nehmen|einnehmen", sie: [["geben|nehmen"]], braucht: new RegExp(` (?:${ARZNEI}) `), sache: ARZNEI }],
   ["abbinden", { inf: "abbinden", sie: [["binden", "ab"]], nichts: true, sache: "abbinden" }],
-  ["druck_wunde", { inf: "drücken|draufdrücken|greifen|fassen|pressen", sie: [["drücken|greifen|fassen|pressen"]], ziel: WUNDE, braucht: / (?:wunde|schnittwunde|schnitt|verletzung|stelle) / }],
+  ["druck_wunde", { inf: "drücken|draufdrücken|greifen|fassen|pressen", sie: [["drücken|greifen|fassen|pressen"]], ziel: WUNDE, braucht: / (?:wunde|schnittwunde|schnitt|verletzung|stelle) /,
+    extra: [`hören sie${VOR} auf(?: ,)?${VOR} ${WUNDE} zu (?:drücken|pressen)`, `hören sie${VOR} ${WUNDE}${VOR} auf(?: ,)? zu (?:drücken|pressen)`, `hören sie${VOR} (?:auf(?: ,)?${VOR} )?(?:mit dem|zum) (?:drücken|druck) ${WUNDE}(?: auf)?`] }],
   ["reanimation", { inf: "drücken|draufdrücken|weiterdrücken|pumpen|reanimieren|wiederbeleben", sie: [["drücken|pumpen|reanimieren"]], ziel: BRUST, sache: `${MASSAGE}|drücken|pumpen|reanimieren`, streng: true,
     extra: [
       `machen sie${VOR} (?:die|eine) (?:${MASSAGE})${VOR} (?:${NICHT})(?= )${NACH}${ENDE}`,
@@ -104,9 +109,10 @@ const REGELN: [Schluessel, Regel][] = [
 /** „nicht drücken aufhören“, „nicht so drücken, dass …“: da wird etwas anderes verneint */
 const NICHT_DANACH = "(?! (?:aufhören|aufzuhören|nachlassen|unterbrechen|vergessen|stoppen|beenden|pausieren|anfangen))";
 
-function muster(r: Regel): RegExp[] {
+function muster(r: Regel): { re: RegExp; inf: boolean }[] {
   const vor = r.streng ? VOR : VOR_H;
-  const nach = r.streng ? NACH : NACH_H;
+  const nach = r.streng ? NACH : NACH_H(NACH);
+  let inf = "";
   const nein = r.nichts ? `(?:gar )?(?:${NICHTS})|${NICHT}` : NICHT;
   // vorangestellt: „den Spray | nehmen Sie bitte nicht mehr“, „auf die Brust | drücken Sie nicht“
   const voran = r.ziel || r.sache ? `(?: (?:bitte )?(?:${r.ziel ?? "(?!)"}|(?:den |die |das |vom )?(?:${r.sache ?? "(?!)"})) \\|)?` : "";
@@ -122,7 +128,8 @@ function muster(r: Regel): RegExp[] {
   if (r.inf) {
     // „nicht (mehr) (auf den Rücken) klopfen“, „die Beine bitte nicht hochlagern“
     const ding = r.streng ? undefined : r.ding ?? r.sache;
-    out.push(`${ding ? `(?:(?: den| die| das| der)? (?:${ding})${VOR}(?= (?:${NICHT}) ))?` : ""} (?:${nein})(?= )${nach}(?: ${r.ziel ?? "(?!)"})?(?:(?: etwas| was)?(?: zu| zum)?) (?:${r.inf})(?: geben| lassen| werden)?(?= )(?! sie (?!${VERB} ))${NICHT_DANACH}(?: ${r.ziel ?? "(?!)"}(?= ))?`);
+    inf = `${ding ? `(?:(?: den| die| das| der)? (?:${ding})${VOR}(?= (?:${NICHT}) ))?` : ""} (?:${nein})(?= )${r.streng ? NACH_INF : NACH_H(NACH_INF)}(?: ${r.ziel ?? "(?!)"})?(?:(?: etwas| was)?(?: zu| zum)?) (?:${r.inf})(?: geben| lassen| werden)?(?= )(?! sie (?!${VERB} ))${NICHT_DANACH}(?: ${r.ziel ?? "(?!)"}(?= ))?`;
+    out.push(inf);
     // „drücken brauchen Sie jetzt nicht mehr“
     out.push(`(?<=[|.!?,])(?: bitte| und| ${r.ziel ?? "(?!)"})* (?:${r.inf}) (?:brauchen|müssen|sollen|dürfen) (?:sie|wir)${VOR} (?:${NICHT})(?= )${NACH}${ENDE}`);
   }
@@ -146,7 +153,7 @@ function muster(r: Regel): RegExp[] {
     if (r.streng) out.push(`(?<=[|.!?,])(?: bitte| das| die| eine)* (?:${s}) (?:(?:ist|wäre)${VOR} (?:${NICHT})(?= )${NACH} (?:nötig|notwendig|erforderlich)|brauchen (?:sie|wir)${VOR} (?:${NICHT})(?= )${NACH}${ENDE})`);
   }
   for (const e of r.extra ?? []) out.push(` ${e}(?= )`);
-  return out.map((x) => new RegExp(x, "g"));
+  return out.map((x) => ({ re: new RegExp(x, "g"), inf: x === inf }));
 }
 const MUSTER = REGELN.map(([typ, r]) => ({ typ, r, re: muster(r) }));
 
@@ -174,19 +181,40 @@ const ANDERES_TUN = / (?:[a-zäöüß]+(?:en|ern|eln) sie|(?:auf|in) (?:die|den|
 /** „Er hat also keine Medikamente genommen“, „Sie kann leider nicht aufstehen“: eine Feststellung */
 const WER = "(?:er|sie|es|ich|wir|man|der|die|das|(?:der|die|das|ihr|ihre|sein|seine) [a-zäöüß-]+)";
 const BEIWORT = wort("also|heute|gerade|bisher|leider|eh|schon|immer|meistens|normalerweise|eigentlich|anscheinend|offenbar|zurzeit|sonst|selber|selbst|allein|alleine|daheim|zuhause|ohnehin|sicher|wohl|seit gestern");
-const FESTSTELLUNG = new RegExp(`^(?: (?:okay|ok|gut|ja|also|dann|aha|und|aber))*(?: ${WER} (?:(?:${AUSSAGE})(?:${VOR.slice(0, -1)}|${BEIWORT}|${wort(`${NICHT}|${HAUPTWORT}`)})*|(?:kann|will|möchte|mag|konnte|wollte)(?: [^ ]+)*)| (?:${AUSSAGE}) (?:er|sie|es)(?:${VOR.slice(0, -1)}|${BEIWORT})*| (?:sie|wir) (?!(?:${HILFSVERB}) )[a-zäöüß]+en(?:${VOR.slice(0, -1)}|${BEIWORT})*) $`);
+const FESTSTELLUNG = new RegExp(`^(?: (?:okay|ok|gut|ja|also|dann|aha|und|aber))*(?: ${WER} (?:(?:${AUSSAGE})(?:${VOR.slice(0, -1)}|${BEIWORT}|${wort(`${NICHT}|${HAUPTWORT}`)})*|(?:kann|will|möchte|mag|(?:hatte|wurde|wollte|durfte|musste|konnte|brauchte)n?|bekam|nahm|war)(?: [^ ]+)*)| (?:${AUSSAGE}) (?:er|sie|es)(?:${VOR.slice(0, -1)}|${BEIWORT})*| (?:sie|wir) (?!(?:${HILFSVERB}) )[a-zäöüß]+en(?:${VOR.slice(0, -1)}|${BEIWORT})*) $`);
 /** „Keine Medikamente.“ allein sagt nur, was ist; ein Verbot braucht „bitte“ oder ein Tun dabei */
 const AUFTRAG = / (?:bitte|geben|nehmen|lassen|trinken|essen|verwenden|benutzen|machen|darf|soll|sollte|[a-zäöüß]+(?:en|ern|eln|tun) sie|sie (?:dürfen|sollen|müssen)) /;
+/**
+ * Das darf vor „nicht … drücken“ (ohne „Sie“ dazwischen) stehen: Füllwörter, Personen und Sachen, „Sie dürfen“, „jetzt müssen Sie“, „lassen Sie ihn“.
+ * Steht dort etwas anderes, gehört das „nicht“ dazu („beatmen müssen Sie nicht | weiter drücken“, „warten Sie nicht | auf die Seite legen“).
+ */
+const FUELLWORT = "nein|stopp?|okay|ok|gut|moment|achtung|also|und|oder|sondern|danke|hier|heute|vorher|inzwischen|derweil|weiterhin|trotzdem|deshalb|deswegen|unbedingt|vorsichtshalber|ab jetzt|ab sofort|beim [a-zäöüß]+|bis dahin|auf die (?:brust|wunde|seite)|auf den rücken";
+const FUELLE = `(?:${VOR.slice(0, -1)}|${wort(FUELLWORT)})`;
+const MIT_SACHE = `(?:${FUELLE}|${wort(`${HAUPTWORT}|(?:auf|in) (?:den|die|das|der|dem) (?!(?:brust|wunde|seite|rücken) )[a-zäöüß]+|(?:${NICHTS})(?: mehr)?(?: zu| zum)? (?:essen|trinken)`)})*`;
+const PERSON = "(?:sie|er|es|wir|man|(?:der|die|das|ihre?|seine?) [a-zäöüß-]+)";
+const ZUM_TUN = new RegExp([
+  `^(?:.* (?:und|aber|sondern))?${MIT_SACHE} $`,
+  `^(?:.* (?:und|aber|sondern))?(?! das (?:${HILFSVERB}))${FUELLE}*(?: ${PERSON} (?:${HILFSVERB})| (?:${HILFSVERB}) ${PERSON}| (?:lassen|tun) sie)${MIT_SACHE} $`,
+  ` dass ${PERSON}${MIT_SACHE} $`,
+  // „er atmet wieder bitte nicht drücken“
+  ` (?:${AUSSAGE})(?: (?![^ ]+(?:en|ern|eln) )[^ ]+)* bitte${FUELLE}* $`,
+].join("|"));
+/** „die Beine dürfen Sie nicht hochlagern“: das Tun steht gleich nach „nicht“ */
+const SACHE_VORN = new RegExp(`^${wort(HAUPTWORT)} (?:${HILFSVERB}) ${PERSON}${VOR} (?:${NICHT})(?: mehr)? [^ ]+ $`);
+/** eindeutig, egal was davor steht: „nichts mehr“, „nichts zu trinken“, „nichts essen“ */
+const EINDEUTIG = new RegExp(`(?: bitte (?:${NICHT}) mehr| (?:${NICHTS}) (?:mehr|zu|zum|trinken|essen)) `);
+/** „darf er nichts trinken“, „sollte er keine Tabletten nehmen“ am Satzanfang: eine Frage ohne Fragezeichen */
+const FRAGE_DAVOR = new RegExp(`^(?: (?:okay|ok|aha|und|hm|bitte))* (?:${HILFSVERB}) ${PERSON} `);
 /** hier darf ein strenges Verbot anfangen */
 const STRENG_DAVOR = new RegExp(`^(?: (?:nein|stopp?|halt|okay|gut|ja|moment|achtung|also|und|oder|aber|sondern|dann|danach|jetzt|sie|er|wir|ihn|auch|nur|lieber|besser|einfach|bitte))* $| bitte${VOR} $|(?: (?:sie|er|wir) (?:${HILFSVERB})| (?:${HILFSVERB}|machen|beginnen|starten) (?:sie|er|wir))${VOR} $`);
 /** „drücken Sie nicht“, „drücken brauchen Sie nicht“: hier ist klar, wozu das „nicht“ gehört */
-const SIE_FORM = / (?:drücken|pumpen|reanimieren|machen|beginnen|starten|fangen|brauchen|müssen|sollen|dürfen) sie /;
+const SIE_FORM = / (?:drücken|pumpen|reanimieren|machen|beginnen|starten|fangen|brauchen|müssen|sollen|dürfen) sie | und (?:[^ ]+ )?(?:hören|stoppen|beenden|lassen) sie /;
 /** „mit den Fingern | drücken Sie nicht“: ohne Verb davor gehört das Stück noch zum selben Satz */
 const EIGENER_SATZ = new RegExp(` (?:${AUSSAGE}|[a-zäöüß]+(?:en|ern|eln|tun) sie)(?= )|^(?: (?:nein|stopp?|halt|okay|gut|ja|moment|achtung|also|und|aber|dann|jetzt|nur|lieber|besser|einfach|bitte|${BRUST}|das|die ${MASSAGE.replace(/\|/g, "|die ")}))* $`);
 const BEDINGT = /^ (?:(?:und|aber|auch|nur|erst|dann|außer) )*(?:wenn|falls|sobald|solange|während|sofern) /;
 
 /** „… aufhören, wenn die Rettung da ist“ heißt weitermachen */
-const HILFE_DA = / (?:wir|ich|jemand|rettung|kollegen|sanitäter|notarzt|helfer|feuerwehr|hubschrauber|team|defi) /;
+const HILFE_DA = / (?:wir|ich|jemand|rettung|rettungswagen|kollegen|mannschaft|leute|sanitäter(?:in)?|(?:not)?arzt|(?:not)?ärztin|helfer|feuerwehr|hubschrauber|team|defi|übernimmt|übernehmen|abgelöst|ablöst|ablösen) /;
 
 interface Zerlegt {
   /** der Satz ohne die verbotenen Stücke (davon bleibt ein Punkt) */
@@ -203,7 +231,7 @@ function strengErlaubt(vorher: string, davor: string, stueck: string, danach: st
   const vorigesStueck = (satz[satz.length - 1].split("|").slice(0, -1).filter((x) => x.trim()).pop() ?? "").trim();
   if (!davor.trim() && vorigesStueck && !EIGENER_SATZ.test(` ${vorigesStueck} `)) return false;
   if (/^ (?:bitte )?aufhören /.test(stueck) && !davor.trim() && VERNEINT_DAVOR.test(satz.join(" "))) return false;
-  return SIE_FORM.test(stueck) || STRENG_DAVOR.test(davor);
+  return SIE_FORM.test(davor.slice(-5, -1) + stueck) || STRENG_DAVOR.test(davor);
 }
 
 /** „nicht auf die Brust links, sondern in der Mitte“, „nicht weiter drücken als …“: verboten ist nur die Art, nicht das Tun */
@@ -229,18 +257,24 @@ export function verbotZerlegen(satz: string): Zerlegt | null {
   t = ` |${t}`;
   const verboten = new Set<Schluessel>();
   for (const { typ, r, re } of MUSTER) {
-    for (const x of re) {
+    for (const { re: x, inf } of re) {
+      let vorn = "";
       t = t.replace(x, (m: string, ...a: unknown[]) => {
         const i = a.find((y) => typeof y === "number") as number;
         const stueck = `${m} `;
-        if (r.braucht && !r.braucht.test(stueck)) return m;
         const davor = `${t.slice(0, i).split(/[|.!?,]/).pop() ?? ""} `;
+        const sacheVorn = inf && !r.streng && SACHE_VORN.test(davor.slice(0, -1) + stueck);
+        if (r.braucht && !r.braucht.test(sacheVorn ? davor + stueck : stueck)) return m;
         const danach = t.slice(i + m.length);
         const nein = new RegExp(` (?:${NICHT}|${NICHTS}|kein[a-z]*|weder) `).test(stueck);
         if (nein) {
+          // „wurde ihm nichts zu trinken gegeben“: das ist schon vorbei
+          if (/^ (?:ge[a-zäöüß]+(?:en|t)|bekommen|verabreicht|worden) /.test(danach)) return m;
           // „Warum drücken Sie nicht?“ ist weder Anleitung noch Verbot
           if (/ (?:warum|wieso|weshalb) /.test(davor)) return " ~";
-          if (GEHOERT_DAVOR.test(davor) || NEBENSATZ_DAVOR.test(davor)) return m;
+          const klar = EINDEUTIG.test(`${davor.slice(-7, -1)}${stueck}`);
+          if (inf && !klar && !sacheVorn && !ZUM_TUN.test(davor)) return m;
+          if ((!klar && GEHOERT_DAVOR.test(davor)) || FRAGE_DAVOR.test((t.slice(0, i).split(/[.!?]/).pop() ?? "").replace(/^ \|/, "") + stueck) || NEBENSATZ_DAVOR.test(davor)) return m;
           if (!/ bitte $/.test(davor) && FESTSTELLUNG.test(davor)) return m;
           if (BITTE_DAVOR.test(davor) && !/ (?:nichts|nix|kein[a-z]*|nicht mehr) /.test(stueck) && !/ bitte $/.test(davor)) return m;
           if (!r.streng && /^ kein/.test(m) && !AUFTRAG.test(`${t.slice(0, i).split(/[.!?]/).pop()}${m}${danach.split(/[.!?]/)[0]}`)) return m;
@@ -254,14 +288,17 @@ export function verbotZerlegen(satz: string): Zerlegt | null {
         const nebensatz = [teile[teile.length - (davor.trim() ? 2 : 1)] ?? "", danach.replace(/^[ |,]+/, " ").split(/[|.!?,]/)[0]].find((y) => BEDINGT.test(y));
         if (nebensatz && (r.streng || !nein)) return HILFE_DA.test(nebensatz) ? m : " ~";
         verboten.add(typ);
+        if (sacheVorn) vorn = davor.slice(0, -1);
         return " .";
       });
+      // „die Nabelschnur dürfen Sie | nicht abschneiden“: der Anfang gehört zum Verbot
+      if (vorn) t = t.replace(`${vorn} .`, " .");
     }
   }
   // „nichts zu essen | und zu trinken“, „keinen Saft | oder Cola“: das Verbot gilt weiter
   if (verboten.has("trinken")) t = t.replace(new RegExp(` \\.(?:(?:(?: ,| und| oder| noch| auch| zu| zum| was| etwas)* (?:trinken|essen|rauchen))+|(?: ,)? oder(?: auch| einen?| eine| etwas)* (?:${TRANK}))(?= )`, "g"), " .");
   // Hände weg von der Brust ist keine Anleitung zum Drücken
-  t = t.replace(/ (?:die |ihre )?hände(?: jetzt| bitte| wieder| sofort)*(?: weg)? von (?:der|seiner|ihrer) brust(?= )/g, (m: string, i: number) => (VERNEINT_DAVOR.test(`${t.slice(0, i).split(/[|.!?,]/).pop() ?? ""} `) || !NACHSATZ.test(t.slice(i + m.length)) || AUFHOEREN_SPAETER.test(t.slice(i + m.length).replace(NACHSATZ, "")) ? m : " ~"));
+  t = t.replace(/ (?:die |ihre )?hände(?: jetzt| bitte| wieder| sofort)*(?: weg| runter| herunter)? von (?:der|seiner|ihrer) brust(?= )/g, (m: string, i: number) => (VERNEINT_DAVOR.test(`${t.slice(0, i).split(/[|.!?,]/).pop() ?? ""} `) || (!verboten.has("reanimation") && (!NACHSATZ.test(t.slice(i + m.length)) || AUFHOEREN_SPAETER.test(t.slice(i + m.length).replace(NACHSATZ, "")))) ? m : " ~"));
   if (!/ ~/.test(t) && !verboten.size) return null;
   const haupt = t.replace(/(?<=[|.!?,~]) (?:(?:und|aber|auch|nur|erst|dann) )*(?:wenn|falls|solange|sobald|weil) [^|.!?,~]*/g, " ");
   const glatt = (x: string) => x.replace(/~/g, ".").replace(/ \|/g, "").replace(/ (?=[,.!?])/g, "").trim();

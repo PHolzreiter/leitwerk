@@ -498,7 +498,138 @@ SAETZE = [
     ("Sie können aufhören zu drücken, aber nicht jetzt.", "", ""),
     ("Hören Sie auf zu drücken, während der Defi analysiert, dann machen Sie weiter.", "reanimation", ""),
     ("Drücken Sie nicht mehr und legen Sie ihn auf die Seite.", "seitenlage", "reanimation"),
+    # Dritte Nachprüfung: das „nicht“ gehört zum Tun davor („beatmen müssen sie nicht | weiter drücken“), „der schadet nicht“, Vergangenes, „Hände von der Brust und …“
+    # (leer und leer: Mitteilung wie früher, der Anrufer macht einfach weiter)
+    ("beatmen müssen sie nicht einfach weiter drücken", "", ""),
+    ("Beatmen müssen Sie nicht, einfach weiterdrücken.", "", ""),
+    ("beatmen müssen sie nicht einfach auf die brust drücken", "", ""),
+    ("aufhören dürfen sie nicht weiter drücken", "", ""),
+    ("aufhören dürfen sie jetzt nicht weiterdrücken", "", ""),
+    ("Aufhören dürfen Sie jetzt nicht weiter drücken bis wir da sind.", "", ""),
+    ("nachlassen dürfen sie nicht weiterdrücken", "", ""),
+    ("aufgeben dürfen sie nicht bitte weiter drücken", "reanimation", ""),
+    ("warten dürfen sie nicht jetzt drücken", "reanimation", ""),
+    ("ausziehen müssen sie ihn nicht einfach drücken", "", ""),
+    ("umdrehen müssen sie ihn nicht einfach auf die brust drücken", "", ""),
+    ("beatmen brauchen sie ihn nicht bitte weiter drücken", "reanimation", ""),
+    ("zählen müssen sie nicht einfach weiterdrücken", "reanimation", ""),
+    ("fürchten müssen sie sich nicht einfach drücken", "", ""),
+    ("pause machen dürfen sie nicht weiter drücken", "", ""),
+    ("hände wegnehmen dürfen sie nicht weiter drücken", "", ""),
+    ("das müssen sie nicht einfach weiter drücken", "", ""),
+    ("fürchten müssen sie sich nicht einfach auf die seite drehen", "", ""),
+    ("warten dürfen sie nicht bitte auf den rücken klopfen", "fremdkoerper", ""),
+    ("warten sie nicht bitte auf die seite legen", "seitenlage", ""),
+    ("beatmen nicht einfach weiter drücken", "", ""),
+    ("geben sie ihm einen saft der schadet nicht", "zucker", ""),
+    ("geben sie ihr eine cola die schadet nicht", "zucker", ""),
+    ("geben sie ihm den spray der schadet ihm nicht", "spray", ""),
+    ("geben sie ihm seinen asthmaspray der schadet nicht", "spray", ""),
+    ("er atmet normal nehmen sie die hände von der brust und drücken sie nicht mehr", "", "reanimation"),
+    ("nehmen sie die hände von der brust und hören sie auf zu drücken", "", "reanimation"),
+    ("Nehmen Sie die Hände von der Brust und drücken Sie nicht mehr.", "", "reanimation"),
+    ("Nehmen Sie sofort die Hände von der Brust und hören Sie auf zu drücken!", "", "reanimation"),
+    ("drücken müssen sie nicht mehr", "", "reanimation"),
+    ("wollte er nichts trinken", "", ""),
+    ("er wurde also noch nicht auf die seite gelegt", "", ""),
+    ("durfte er nichts trinken", "", ""),
+    ("musste er keinen spray nehmen", "", ""),
+    ("sollte er keine tabletten nehmen", "", ""),
+    ("sie wurde nicht auf den rücken gelegt", "", ""),
+    ("wurde ihm nichts zu trinken gegeben", "", None),
+    ("hören sie auf auf die wunde zu drücken", "", "druck_wunde"),
+    ("hören sie bitte auf auf die wunde zu drücken", "", "druck_wunde"),
+    ("Hören Sie auf, auf die Wunde zu drücken.", "", "druck_wunde"),
+    ("hören sie auf auf der wunde zu drücken", "", "druck_wunde"),
+    ("hören sie auf der wunde auf zu drücken", "", "druck_wunde"),
+    ("hören sie nicht auf auf die wunde zu drücken", "druck_blutung", ""),
+    ("hören sie erst auf auf die wunde zu drücken wenn wir da sind", "druck_blutung", ""),
+    ("die herzdruckmassage brauchen wir nicht mehr", "", "reanimation"),
+    ("die beine dürfen sie nicht hochlagern", "", "beine_hoch"),
+    ("er lebt ja bitte nicht mehr drücken", "", "reanimation"),
+    ("auf den puls achten müssen sie nicht weiter drücken", "", ""),
+    ("zum defi laufen sollen sie nicht weiter drücken", "", ""),
+    ("warten hilft nicht drücken", "reanimation", ""),
+    ("die rippen sind nicht wichtig bitte weiter drücken", "reanimation", ""),
+    ("sie dürfen das handy nicht weglegen bitte weiter drücken", "reanimation", ""),
+    ("nicht zu weit oben drücken bitte", "reanimation", ""),
+    ("über das hemd macht nichts drücken sie weiter", "reanimation", ""),
+    ("keine müdigkeit vorschützen bitte weiter drücken", "reanimation", ""),
+    ("der defi ist noch nicht da drücken sie bitte weiter", "reanimation", ""),
+    ("bitte wechseln sie sich beim drücken ab damit sie nicht müde werden", "reanimation", ""),
+    ("sie müssen nicht sofort beatmen nur drücken bitte", "reanimation", ""),
+    ("hören sie bitte auf zu telefonieren und drücken sie auf die brust", "reanimation", ""),
+    ("denken sie nicht nach drücken sie einfach", "reanimation", ""),
+    ("drücken sie auf die brust die rippen halten das aus keine sorge", "reanimation", ""),
+    ("drücken sie weiter solange kein puls da ist", "reanimation", ""),
+    ("drücken sie und zählen sie laut nicht leise", "reanimation", ""),
+    ("drücken sie nicht am hals drücken sie auf die brust", "reanimation", ""),
+    ("drücken sie nicht im sitzen knien sie sich hin", "reanimation,oberkoerper_hoch", ""),
+    ("loslassen dürfen sie nicht weiter auf die wunde drücken", "", ""),
+    ("drücken sie auf die wunde das brennt nicht", "druck_blutung", ""),
+    ("hören sie auf mich und drücken sie auf die wunde", "druck_blutung", ""),
+    ("keine salbe auf die wunde bitte fest drücken", "druck_blutung", ""),
+    ("er kriegt keine luft bitte auf den rücken klopfen", "fremdkoerper", ""),
+    ("klopfen sie nicht zu leicht auf den rücken", "fremdkoerper", ""),
+    ("er ist nicht ansprechbar bitte auf die seite legen", "seitenlage", ""),
+    ("legen sie sie auf die seite nichts in den mund stecken", "seitenlage", ""),
+    ("geben sie ihm den spray den er immer nimmt nicht den anderen", "spray", ""),
+    ("nehmen sie ihren spray der kann nicht schaden", "spray", ""),
+    ("geben sie ihm einen saft der hilft nicht sofort aber bald", "zucker", ""),
+    ("geben sie ihm einen traubenzucker der tut ihm nichts", "zucker", ""),
+    ("geben sie ihm einen saft der muss nicht kalt sein", "zucker", ""),
+    ("geben sie ihm cola keine cola light", "zucker", ""),
+    ("hinlegen soll er sich nicht bitte aufrecht hinsetzen", "oberkoerper_hoch", ""),
+    ("legen sie die beine hoch der kreislauf ist nicht stabil", "beine_hoch", ""),
+    ("kühlen müssen sie nicht einfach zudecken", "", ""),
+    ("bitte sofort aufhören mit der herzdruckmassage er bewegt sich", "", "reanimation"),
+    ("den patienten bitte nicht auf die seite drehen", "", "seitenlage"),
+    ("sie sollen ihm nichts zu trinken geben", "", "trinken"),
+    ("bitte den fuß nicht abbinden", "", "abbinden"),
+    ("geben sie ihm bitte keine schmerzmittel", "", "medikamente"),
+    ("er durfte nichts essen", "", ""),
+    ("sie trank nichts", "", ""),
+    ("war er nicht auf der seite", "", None),
+    ("sie wurde bisher nicht reanimiert", "", ""),
+    ("sie hatten keinen spray dabei", "", ""),
+    ("sie wollten nicht drücken", "", ""),
+    ("es gab nichts zu trinken", "", ""),
+    ("den arm dürfen sie nicht abbinden", "", "abbinden"),
+    ("Lassen Sie bitte die Hände von der Brust und drücken Sie nicht mehr.", "", "reanimation"),
+    ("bitte überhaupt nicht drücken", "", "reanimation"),
+    ("geben sie ihr keinen saft und kein wasser", "", "trinken"),
+    ("nichts trinken lassen bitte", "", "trinken"),
+    ("wenn er durst hat darf er trotzdem nichts trinken", "", "trinken"),
+    ("klopfen sie nicht auf den rücken er kann ja reden", "", "ruecken"),
+    ("legen sie sie nicht auf die seite wegen der hüfte", "", "seitenlage"),
+    ("die nabelschnur dürfen sie nicht abschneiden", "", "nabelschnur"),
+    ("sie machen das nicht falsch weiter drücken bitte", "reanimation", ""),
+    ("um die tür müssen sie sich nicht kümmern weiter drücken bitte", "reanimation,tuer", ""),
+    ("der arzt braucht nicht mehr lang bitte weiter drücken", "reanimation", ""),
+    ("sie müssen nicht fester drücken das passt so", "reanimation", ""),
+    ("sie dürfen nicht aufhören bitte drücken", "reanimation", ""),
+    ("ewig müssen sie nicht mehr drücken die rettung ist gleich da", "", ""),
+    ("es ist nicht mehr weit bitte weiter drücken", "reanimation", ""),
+    ("wollen sie nicht lieber auf die brust drücken", "", None),
+    ("bis wir da sind bitte nicht aufhören zu drücken", "reanimation", ""),
+    ("wenn der defi nichts sagt weiter drücken bitte", "reanimation", ""),
+    ("beim schock nicht angreifen dann sofort weiter drücken bitte", "reanimation", ""),
+    ("sie brauchen keine angst haben bitte auf die seite drehen", "seitenlage", ""),
+    ("sie dürfen ihn nicht hinlegen bitte auf den rücken klopfen", "fremdkoerper", ""),
+    ("vergessen sie den spray nicht", "spray", ""),
+    ("er hat heute nichts gegessen geben sie ihm bitte einen saft", "zucker", ""),
+    ("sie dürfen ihn nicht umkippen lassen bitte zucker geben", "zucker", ""),
+    ("nachschauen dürfen sie nicht einfach fest auf die wunde drücken", "", ""),
+    ("aufsetzen soll sie sich nicht bitte die beine hochlagern", "oberkoerper_hoch,beine_hoch", ""),
+    ("kann er nicht auf der seite liegen", "", None),
+    ("er verträgt keinen saft", "", ""),
+    ("er ist nicht auf den rücken gefallen", "", ""),
+    ("haben sie keinen spray", "", None),
 ]
+# Anderes Tun mit „nicht“ + Anleitung ohne Satzzeichen: nie ein Verbot
+KEIN_VERBOT = [f"{a.format(v)} {b}" for v in ("beatmen", "aufhören", "warten", "fürchten", "ausziehen", "loslassen", "reden", "umdrehen") for a in ("{} müssen sie nicht", "{} dürfen sie jetzt nicht", "{} brauchen sie ihn nicht", "sie sollen nicht {}", "{} sie nicht", "bitte nicht {}", "{} muss er nicht")
+               for b in ("einfach weiter drücken", "weiter drücken", "bitte auf die brust drücken", "einfach auf die seite drehen", "bitte auf den rücken klopfen", "jetzt fest auf die wunde drücken", "bitte den spray geben", "einfach etwas zu trinken geben")]
+KEIN_VERBOT += [f"{a} {b} {c}" for a in ("geben sie ihm einen saft", "geben sie ihr den spray", "drücken sie weiter", "legen sie ihn auf die seite", "drücken sie auf die wunde", "klopfen sie ihm auf den rücken") for b in ("der", "die", "das", "er", "ihr mann") for c in ("schadet nicht", "schadet ihm nicht", "macht nichts", "ist nicht schlimm", "kann nichts passieren", "wirkt nicht sofort", "hat nichts dagegen")]
 ERKANNT = """(l) => l.map((t) => { const f = { anleitungen: {} }; window.__lw.sim.testAnleitung({ wahr: { lage: { fall: f } } }, t); return Object.keys(f.anleitungen).sort().join(','); })"""
 VERBOTEN = """([l, id]) => { const L = window.__lw, k = L.kontext(L.sim.einsatz(id)); return l.map((t) => (L.verstehen.anweisungKern(k, t).verbote || []).join(',')); }"""
 NEU = """async ([fall, v, selbst]) => { const L = window.__lw, s = L.sim; for (let i = 0; i < 30; i++) { const e = await s.generiereFall(fall, v); const a = e.wahr.abfrage.anrufer;
@@ -539,14 +670,21 @@ try:
         for t in ["Hören Sie bitte mit der Herzdruckmassage nicht auf.", "Hören Sie mit dem Drücken nicht auf!", "drücken sie weiter er atmet noch nicht", "Unterbrechen Sie das Drücken nicht.",
                   "Beenden Sie die Herzdruckmassage erst, wenn die Rettung da ist.", "stoppen sie die herzdruckmassage deswegen nicht", "Stoppen Sie das Drücken nur kurz und dann gleich weiter.",
                   "Sie dürfen auf keinen Fall auch nur für ein paar Sekunden aufhören zu drücken.", "aufhören zu drücken dürfen sie auf keinen fall", "bitte nicht wegen dem knacken in den rippen aufhören zu drücken",
-                  "drücken sie nicht auf die brust links sondern genau in der mitte", "bitte nicht weiter drücken als sechs zentimeter", "Nehmen Sie die Hände von der Brust nicht weg."]:
+                  "drücken sie nicht auf die brust links sondern genau in der mitte", "bitte nicht weiter drücken als sechs zentimeter", "Nehmen Sie die Hände von der Brust nicht weg.",
+                  "beatmen müssen sie nicht einfach weiter drücken", "aufhören dürfen sie nicht weiter drücken", "fürchten müssen sie sich nicht einfach drücken", "das müssen sie nicht einfach weiter drücken"]:
             r = sagen(h, t); check(any("Herzdruckmassage" in x for x in r["m"]) and "hör auf" not in r["a"] and "drück nicht" not in r["a"], f"„{t}“: drückt weiter ({r['a']})")
         r = sagen(h, "Die Herzdruckmassage können Sie jetzt beenden."); check("hör auf" in r["a"] and not r["m"], f"„können Sie jetzt beenden“: hört auf ({r['a']}, {r['m']})")
+        for _ in range(3):
+            if any("Herzdruckmassage" in x for x in sagen(h, "Drücken Sie fest auf die Brust und zählen Sie laut mit.")["m"]): break
+        r = sagen(h, "er atmet normal nehmen sie die hände von der brust und drücken sie nicht mehr"); check(not r["m"], f"„Hände von der Brust und drücken sie nicht mehr“: hört auf ({r['a']}, {r['m']})")
         for _ in range(3):
             if any("Herzdruckmassage" in x for x in sagen(h, "Drücken Sie fest auf die Brust und zählen Sie laut mit.")["m"]): break
         r = sagen(h, "Hören Sie auf zu drücken."); check("hör auf" in r["a"] and not r["m"], f"„Hören Sie auf“: hört auf ({r['a']}, {r['m']})")
 
         r = sagen(h, "Er hat also keine Medikamente genommen."); check("ich geb" not in r["a"] and "mach ich" not in r["a"], f"Feststellung mit „keine“ ist kein Verbot ({r['a']})")
+
+        z2 = A.evaluate(NEU, ["hypoglykaemie", "A", False]); A.wait_for_timeout(500); r = sagen(z2, "geben sie ihm einen saft der schadet nicht"); check(r["anl"] == ["zucker"] and "nichts zu trinken" not in r["a"], f"„einen saft der schadet nicht“: gibt den Saft ({r['a']})")
+        r = sagen(z2, "wollte er nichts trinken"); check("ich geb" not in r["a"], f"Rückfrage ist kein Verbot ({r['a']})")
 
         # 2) Satzliste: Verbote, Anleitungen, Mischsätze, Fragen
         ist = A.evaluate(ERKANNT, [x[0] for x in SAETZE]); falsch = [(x[0], x[1], i) for x, i in zip(SAETZE, ist) if i != ",".join(sorted(y for y in x[1].split(",") if y))]
@@ -556,6 +694,9 @@ try:
             l = [x for x in SAETZE if x[2] is not None]; ist = A.evaluate(VERBOTEN, [[x[0] for x in l], z]); falsch = [(x[0], x[2], i) for x, i in zip(l, ist) if i != x[2]]
             for f in falsch: print("     Verbot:", f)
             check(not falsch, f"Verbote in {len(l)} Sätzen richtig erkannt ({len(falsch)} falsch)")
+            falsch = [(x, i) for x, i in zip(KEIN_VERBOT, A.evaluate(VERBOTEN, [KEIN_VERBOT, z])) if i]
+            for f in falsch[:20]: print("     Verbot:", f)
+            check(not falsch, f"{len(KEIN_VERBOT)} Anleitungen mit fremdem „nicht“: kein Verbot ({len(falsch)} falsch)")
             # Vorgabe für die KI (lokal und Gemini) und Prüfung ihrer Antwort
             r = A.evaluate("""(id) => { const L = window.__lw, e = L.sim.einsatz(id), k = L.kontext(e), t = 'Geben Sie ihm nichts zu trinken.', an = L.verstehen.anweisungKern(k, t), v = L.kiVerlauf(e, k, t, undefined, false, an.saetze);
               return { v: v[v.length - 1].content, p: ['Okay, ich geb ihm einen Saft … er trinkt.', 'Okay, ich geb ihm nichts.', 'Gut, ich lass das Glas stehen.'].map((a) => L.verstehen.anweisungPruefen(an, a).length) }; }""", z)
