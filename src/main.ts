@@ -92,7 +92,7 @@ import { kontoDialog, kontoStil } from "./ui/kontoDialog";
 import { ticketDienstStarten, _test as ticketTest } from "./net/tickets";
 import { abgleichen as kontoAbgleichen, kontoDienstStarten, offeneTage, onAbgleich, pruefsummeUndCode } from "./net/konto";
 import { ablageAbgleichen } from "./ui/ablageStart";
-import { teileBereinigen } from "./ui/codesaetze";
+import { eingebautAktivieren, teileBereinigen } from "./ui/codesaetze";
 import * as ablage from "./net/ablage";
 import * as spielstandOrdner from "./net/spielstandOrdner";
 import { updateDienstStarten, updateInstallieren, updateTesten } from "./ui/updateDienst";
@@ -157,6 +157,49 @@ function statusFarbenAnwenden(): void {
     return { ...d, farbe: statusFarbe(d.key) };
   }) as typeof sim.statusDef;
   statusFarbenStarten();
+}
+
+/** Beim Start: unlesbare Leitstelle oder fehlerhafte Notruf-Datei – LeitWerk läuft mit den eingebauten Daten, der Spieler erfährt es */
+function ladeFehlerMelden(): void {
+  const dialog = (title: string, absaetze: string[], actions: Parameters<typeof openDialog>[0]["actions"]) => {
+    const body = document.createElement("div");
+    for (const a of absaetze) {
+      const p = document.createElement("p");
+      p.style.cssText = "margin:0 0 10px;overflow-wrap:anywhere";
+      p.textContent = a;
+      body.appendChild(p);
+    }
+    openDialog({ title, body, actions });
+  };
+  const f = store.ladeFehler;
+  if (f)
+    dialog(
+      "Deine gespeicherte Leitstelle ist beschädigt",
+      [
+        "LeitWerk konnte deine gespeicherten Daten nicht lesen und ist deshalb mit den eingebauten Daten gestartet. Deine Spielstände sind davon nicht betroffen.",
+        f.kopie
+          ? `Eine Kopie der beschädigten Datei ist aufgehoben: ${f.kopie}`
+          : "Damit nichts verloren geht, wird die Datei nicht überschrieben. Was du jetzt an Einstellungen und Leitstellendaten änderst, wird deshalb nicht gespeichert. Starte LeitWerk noch einmal. Kommt die Meldung wieder, melde es uns über „Mithelfen“.",
+        ...(f.kopie ? ["Deine eigenen Dateien kannst du unter Einstellungen › Eigene Dateien wieder auswählen."] : []),
+      ],
+      [{ label: "Verstanden", kind: "primary" }],
+    );
+  if (store.schemaDefekt)
+    dialog(
+      "Deine Notruf-Datei hat einen Fehler",
+      [
+        "LeitWerk kann deine eigene Notruf-Datei nicht verwenden. Gespielt wird deshalb mit dem eingebauten Codesystem.",
+        "Deine Datei wurde nicht gelöscht. Lade eine verbesserte Datei unter Einstellungen › Eigene Dateien › Notruf (RD) hoch, oder bleib beim eingebauten Codesystem.",
+      ],
+      [{ label: "Später" }, { label: "Beim eingebauten bleiben", kind: "primary", onClick: () => eingebautAktivieren("rd") }],
+    );
+  // Spielstand oder Spiel des Hosts mit fehlerhafter Notruf-Datei
+  let war = store.schemaDefekt;
+  store.onChange(() => {
+    const ist = store.schemaDefekt;
+    if (ist && !war && store.inSession) toast("Die Notruf-Datei in diesem Spiel hat einen Fehler. Es gilt das eingebaute Codesystem.", "error");
+    war = ist;
+  });
 }
 
 function kuerzelEinrichten(): void {
@@ -315,6 +358,7 @@ async function init(): Promise<void> {
         void nebenfensterWiederherstellen();
       });
     else void nebenfensterWiederherstellen();
+    ladeFehlerMelden();
   }
 }
 

@@ -34,6 +34,7 @@ export class SpielmenueKomponente {
   seitenOpt() {
     return {
       imSpiel: true, gross: true,
+      nurSpielstand: this.app.nurSpielstand(),
       gesperrt: this.app.gesperrt(), angefragt: this.app.angefragt('einstellungen'),
       anfragen: () => this.app.anfragen('einstellungen'),
       tab: t => { if (t === 'fort') this.oeffne('spielstand'); }

@@ -54,8 +54,9 @@ function kapitelTeile(k: string): [number, string] {
 export function allCodes(): Einsatzcode[] {
   if (cache) return cache;
   cache = store.list("codes").map((c) => {
-    const [gruppe, gruppenname] = kapitelTeile(c.kapitel);
-    return { code: c.code, gruppe, gruppenname, beschreibung: c.name, stufe: c.kategorie };
+    // Angaben können in einer eigenen Datei fehlen
+    const [gruppe, gruppenname] = kapitelTeile(String(c.kapitel ?? ""));
+    return { code: c.code, gruppe, gruppenname, beschreibung: String(c.name ?? c.code), stufe: String(c.kategorie ?? "") };
   });
   // ACN-Codes gibt es immer (sofern eine eigene Codeliste geladen ist und sie nicht selbst enthält)
   if (cache.length) for (const c of ACN_CODES) if (!cache.some((x) => x.code === c.code)) cache.push(c);

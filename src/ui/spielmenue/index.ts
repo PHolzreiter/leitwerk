@@ -33,6 +33,7 @@ import { merkeHeli, pilotAktiv, pilotVerlassen } from "../pilot/pilotView";
 import { hauptmenueOffen, hauptmenueZeigen } from "../hauptmenue";
 import { spielmenueAnmelden } from "./oeffnen";
 import { toast } from "../dom";
+import { confirmDialog } from "../dialog";
 import { kontoKnopf } from "../kontoDialog";
 import { onKonto } from "../../net/kontoSpeicher";
 import { onTickets } from "../../net/tickets";
@@ -229,6 +230,8 @@ function bauen(): void {
     zeilen: ((seite, b) => (zeilen ? zeilen(seite, b) : undefined)) as ZeilenQuelle,
     feldWert: (key: string, v: unknown) => feldWert?.(key, v),
     version: () => versionText,
+    /** geladener Spielstand (nicht als Mitspieler): Änderungen gelten nur dort */
+    nurSpielstand: () => store.inSession && mp.status.rolle !== "client",
     /** Mitspieler ohne Recht „Einstellungen & Daten“: Spiel & Simulation und Leitstelle nur ansehen */
     gesperrt: () => mp.status.rolle === "client" && !mp.darf("einstellungen"),
     angefragt: (r: string) => angefragt.has(r),
@@ -251,7 +254,7 @@ function bauen(): void {
       } catch {
         wetter = "";
       }
-      const laufend = st.einsaetze.filter((e) => e.zustand !== "abgeschlossen" && !e.fremd).length;
+      const laufend = st.einsaetze.filter((e) => e.zustand !== "abgeschlossen" && !e.fremd).length + (st.kt ?? []).filter((x) => x.status !== "erledigt" && x.status !== "storniert").length;
       const wartend = st.einsaetze.filter((e) => e.anruf && !e.fremd && ["klingelt", "gehalten", "verpasst"].includes(e.anruf.status)).length;
       const host = mp.spieler.find((p) => p.host);
       const andere = mp.spieler.filter((p) => !p.host && p.pid !== mp.ich.pid && p.online).map((p) => p.name);
@@ -446,6 +449,8 @@ function bauen(): void {
         await spielstand.jetztSichern();
       } catch (e) {
         console.warn("Sichern vor dem Hauptmenü", e);
+        // ein geladener Spielstand wird im Hauptmenü verlassen – dann wäre der Fortschritt weg
+        if (store.inSession && mp.status.rolle !== "client" && !(await confirmDialog("Sichern hat nicht geklappt", "Das Spiel konnte nicht gesichert werden. Gehst du jetzt ins Hauptmenü, ist alles seit dem letzten Speichern weg.", "Trotzdem zum Hauptmenü", true))) return;
       }
       spielmenueSchliessen(false);
       if (pilotAktiv()) return void (await pilotVerlassen());

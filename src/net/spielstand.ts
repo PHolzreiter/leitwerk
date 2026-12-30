@@ -27,6 +27,9 @@ export interface Spielstand {
   multiplayer: { code: string; spieler: string[] } | null;
 }
 
+/** Einsätze und Transporte (KT/SEK) zusammen; 0 = es gibt noch nichts zu sichern */
+const anzahl = (st: SimState): number => st.einsaetze.length + (st.kt?.length ?? 0);
+
 function erstellen(name?: string): Spielstand {
   const st = sim.state;
   const jetzt = Date.now();
@@ -38,8 +41,8 @@ function erstellen(name?: string): Spielstand {
       gespeichert: jetzt,
       simZeit: st.zeit,
       funkgruppe: store.settings.funkgruppe ?? "NÖ-03",
-      einsaetze: st.einsaetze.length,
-      offen: st.einsaetze.filter((e) => e.zustand !== "abgeschlossen").length,
+      einsaetze: anzahl(st),
+      offen: st.einsaetze.filter((e) => e.zustand !== "abgeschlossen").length + (st.kt ?? []).filter((k) => k.status !== "erledigt" && k.status !== "storniert").length,
       wetter: st.wetter ? WETTER_LABEL[lageVon(st.wetter.lage)] : undefined,
       spieler: mp.aktiv ? mp.spieler.map((x) => x.name) : undefined,
       version: (document.getElementById("app-version")?.textContent ?? "").replace(/^v/, "") || undefined,
@@ -76,8 +79,17 @@ function pruefen(text: string): Spielstand {
 
 function anwenden(d: Spielstand): void {
   if (mp.status.rolle === "client") throw new Error("Als Mitspieler kann kein Spielstand geladen werden – zuerst das Spiel verlassen");
+  const vorher = store.inSession ? store.snapshot() : null;
   store.enterSession(d.store);
-  sim.ladeZustand(d.state);
+  try {
+    sim.ladeZustand(d.state);
+  } catch (e) {
+    // Spielstand kaputt: keine fremden Daten zurücklassen
+    if (vorher) store.enterSession(vorher);
+    else store.leaveSession();
+    console.error("Spielstand laden", e);
+    throw new Error("Der Spielstand ist beschädigt und lässt sich nicht laden");
+  }
   if (mp.status.rolle === "host") mp.neuSynchronisieren();
 }
 
@@ -121,7 +133,7 @@ export async function autosaveInfo(): Promise<{ gespeichert: number; einsaetze: 
     const t = await autosaveRead();
     if (!t) return null;
     const d = pruefen(t);
-    return { gespeichert: d.gespeichert, einsaetze: d.state.einsaetze.length, code: d.multiplayer?.code ?? null };
+    return { gespeichert: d.gespeichert, einsaetze: anzahl(d.state), code: d.multiplayer?.code ?? null };
   } catch {
     return null;
   }
@@ -140,9 +152,21 @@ export function schliessen(): void {
   sim.neu();
 }
 
+/**
+ * Geladenen Spielstand verlassen (Hauptmenü, neue Simulation): noch einmal sichern, dann gelten wieder die eigenen Daten.
+ * Was man danach ändert, landet in den eigenen Daten; was im Spiel geändert wurde, steht im Spielstand.
+ */
+export function sitzungVerlassen(): void {
+  if (!store.inSession || mp.status.rolle === "client") return;
+  void jetztSichern().catch((e) => console.warn("Sichern vor dem Verlassen des Spielstands", e));
+  store.leaveSession();
+  // Fahrzeuge und Einsätze gehören zum Spielstand – sonst würde er mit den eigenen Daten vermischt weiter gesichert
+  sim.neu();
+}
+
 /** Sofort automatisch sichern (z. B. vor einem Update) */
 export async function jetztSichern(): Promise<void> {
-  if (sim.state.einsaetze.length === 0 || sim.pilotTest) return;
+  if (!anzahl(sim.state) || sim.pilotTest) return;
   await autosaveWrite(JSON.stringify(erstellen()));
   sicherungsZeit = Date.now();
 }
@@ -158,7 +182,7 @@ let letzteSicherung = "";
 export function autosaveStarten(): void {
   window.setInterval(() => {
     // Testmodus für Piloten: nichts sichern (sonst wäre das eigentliche Spiel überschrieben)
-    if (sim.state.einsaetze.length === 0 || sim.pilotTest) return;
+    if (!anzahl(sim.state) || sim.pilotTest) return;
     const json = JSON.stringify(erstellen());
     // nur wenn sich etwas geändert hat (gespeichert-Zeit ausgenommen)
     const kern = json.replace(/"gespeichert":\d+,/, "");

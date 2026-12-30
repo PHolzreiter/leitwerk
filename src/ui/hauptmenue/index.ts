@@ -10,6 +10,7 @@ import { ansicht } from "./laufzeit";
 import { anbindungBauen, type Anbindung } from "./anbindung";
 import { pers } from "../ws/persoenlich";
 import { vollbildStart } from "../startseite";
+import { sitzungVerlassen } from "../../net/spielstand";
 
 // Einstellungsseiten kommen aus einstellungen/ (gemeinsam mit dem Spielmenü)
 const vorlage = mitSeiten(vorlageRoh);
@@ -39,6 +40,8 @@ export function hauptmenueOffen(): boolean {
 /** Menü zeigen. fertig() läuft, wenn ein Spiel beginnt (Menü schließt sich dann selbst). */
 export function hauptmenueZeigen(fertig?: () => void, opt: { splash?: boolean; seite?: string } = {}): void {
   if (offen) return;
+  // Im Hauptmenü gelten immer die eigenen Daten, nicht die eines geladenen Spielstands
+  sitzungVerlassen();
   // Wie bisher die Startseite: im Programm Vollbild, beim Spielstart wieder die Fenstergröße von vorher
   // Vollbild nur beim ersten Öffnen (Programmstart). Danach bleibt das Fenster, wie es ist – Hauptmenü und Spiel
   // wechseln im selben Fenster (am Mac: im selben Space), ohne dass ein neues Vollbild-Fenster aufgeht.

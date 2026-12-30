@@ -4,10 +4,81 @@
  * und Zusammenführen mit der aktuell geladenen Codeliste zum Speichern.
  */
 import type { Einsatzcode } from "../data/model";
-import { pruefe, type Bedingung, type Frage, type Schema } from "./schema";
+import { uebersetzeSchema } from "./normalisieren";
+import { bestimmeCode, ergaenzeSchema, fragenImAblauf, pruefe, type Bedingung, type Frage, type Schema } from "./schema";
 import { THEMEN } from "./themen";
 
 export const FORMAT = "leitwerk-codesystem";
+
+const geprueft = new WeakMap<Schema, { fehler: unknown } | null>();
+/** Probeweise auswerten, wie es der Datenspeicher tut: null = geht, sonst der Fehler (je Schema gemerkt) */
+export function schemaFehler(s: Schema, standard: Schema): { fehler: unknown } | null {
+  let r = geprueft.get(s);
+  if (r === undefined) {
+    try {
+      ergaenzeSchema(uebersetzeSchema(s, s === standard ? null : standard).schema);
+      r = null;
+    } catch (fehler) {
+      console.error("Codesystem lässt sich nicht auswerten", fehler);
+      r = { fehler };
+    }
+    geprueft.set(s, r);
+  }
+  return r;
+}
+
+/** Aufbau der Datei: alles, womit das Spiel ohne weitere Prüfung rechnet */
+function aufbauFehler(s: Schema): string[] {
+  const fehler: string[] = [];
+  const objekt = (x: unknown) => !!x && typeof x === "object" && !Array.isArray(x);
+  const text = (x: unknown) => typeof x === "string" && !!x.trim();
+  const fragen = (l: unknown, wo: string) => {
+    if (!Array.isArray(l)) return void fehler.push(`${wo}: muss eine Liste von Fragen sein.`);
+    l.forEach((f: Frage, i) => {
+      if (!objekt(f)) return void fehler.push(`${wo}: Frage ${i + 1} muss ein Objekt mit „id“, „text“ und „typ“ sein.`);
+      if (!text(f.id) || !text(f.text)) return void fehler.push(`${wo}: eine Frage ohne „id“ oder „text“.`);
+      if (f.optionen === undefined || f.optionen === null) return;
+      if (!Array.isArray(f.optionen) || !f.optionen.every((o) => objekt(o) && o.wert !== undefined && o.wert !== null && typeof o.wert !== "object" && typeof o.label === "string"))
+        fehler.push(`${wo}, Frage „${f.id}“: jede Antwort in „optionen“ braucht „wert“ und „label“, z. B. { "wert": "ja", "label": "Ja" }.`);
+    });
+  };
+  for (const [k, l] of Object.entries(s.globale_fragen)) fragen(l, `globale_fragen, ${k}`);
+  for (const [k, K] of Object.entries(s.kapitel)) {
+    const wo = `Kapitel ${k}`;
+    if (!objekt(K)) {
+      fehler.push(`${wo}: kein Objekt.`);
+      continue;
+    }
+    fragen(K.fragen, `${wo}, fragen`);
+    if (Array.isArray(K.regeln) && !K.regeln.every(objekt)) fehler.push(`${wo}: jede Regel in „regeln“ muss ein Objekt sein.`);
+    if (K.stichworte !== undefined && (!Array.isArray(K.stichworte) || !K.stichworte.every((x) => typeof x === "string"))) fehler.push(`${wo}: „stichworte“ muss eine Liste von Wörtern sein.`);
+  }
+  for (const [c, v] of Object.entries(s.codes)) if (!objekt(v)) fehler.push(`Code „${c}“: braucht „name“, „kategorie“ und „kapitel“.`);
+  if (s.einsatzstufen !== undefined && s.einsatzstufen !== null && !Array.isArray(s.einsatzstufen)) fehler.push("„einsatzstufen“ muss eine Liste sein.");
+  return [...new Set(fehler)];
+}
+
+/**
+ * Vor dem Übernehmen einer Notruf-Datei: erster Grund, warum sie nicht verwendbar ist (null = verwendbar).
+ * Prüft den Aufbau und wertet jedes Kapitel einmal probeweise aus.
+ */
+export function schemaUnbrauchbar(s: Schema, standard: Schema): string | null {
+  const a = !s.codes || typeof s.codes !== "object" ? ["„codes“ fehlt."] : aufbauFehler(s);
+  if (a.length) return a[0];
+  const allgemein = "lässt sich nicht auswerten – bitte mit der Beispieldatei vergleichen.";
+  if (schemaFehler(s, standard)) return `Die Datei ${allgemein}`;
+  const fertig = ergaenzeSchema(uebersetzeSchema(s, s === standard ? null : standard).schema);
+  for (const k of Object.keys(fertig.kapitel)) {
+    try {
+      bestimmeCode(fertig, k, {});
+      fragenImAblauf(fertig, k, {}, { alle: true });
+    } catch (e) {
+      console.warn(`Kapitel ${k}`, e);
+      return `Kapitel ${k} ${allgemein}`;
+    }
+  }
+  return null;
+}
 
 /** Fehler (Datei unbrauchbar) und Hinweise (läuft, aber unvollständig) */
 export function pruefeCodesystem(s: Schema): { fehler: string[]; hinweise: string[] } {
@@ -18,6 +89,9 @@ export function pruefeCodesystem(s: Schema): { fehler: string[]; hinweise: strin
   if (!s.globale_fragen || typeof s.globale_fragen !== "object") fehler.push("„globale_fragen“ fehlt.");
   if (!s.codes || typeof s.codes !== "object" || !Object.keys(s.codes).length) fehler.push("„codes“ fehlt oder ist leer.");
   if (fehler.length) return { fehler, hinweise };
+  const kurz = (l: string[]) => (l.length > 25 ? [...l.slice(0, 25), `… und ${l.length - 25} weitere`] : l); // nicht zu viele Meldungen
+  const aufbau = aufbauFehler(s);
+  if (aufbau.length) return { fehler: kurz(aufbau), hinweise };
 
   const codes = s.codes;
   const prim = s.globale_fragen.phase_4_primaerabfrage ?? [];
@@ -57,6 +131,7 @@ export function pruefeCodesystem(s: Schema): { fehler: string[]; hinweise: strin
     const ids = new Set([...(K.fragen ?? []).map((f: Frage) => f.id), ...Object.values(s.globale_fragen).flat().map((f) => f.id)]);
     const fragenIn = (b: Bedingung | null | undefined, w: string) => {
       if (!b) return;
+      if (typeof b !== "object" || ("all" in b && !Array.isArray(b.all)) || ("any" in b && !Array.isArray(b.any))) return void fehler.push(`${w}: Bedingung ist nicht lesbar.`);
       if ("all" in b) b.all.forEach((x) => fragenIn(x, w));
       else if ("any" in b) b.any.forEach((x) => fragenIn(x, w));
       else if ("not" in b) fragenIn(b.not, w);
@@ -107,8 +182,6 @@ export function pruefeCodesystem(s: Schema): { fehler: string[]; hinweise: strin
     else kats.add(v.kategorie);
     if (st && !st.test(c)) hinweise.push(`Code „${c}“ passt nicht zu stufen.muster.`);
   }
-  // nicht zu viele Meldungen
-  const kurz = (l: string[]) => (l.length > 25 ? [...l.slice(0, 25), `… und ${l.length - 25} weitere`] : l);
   return { fehler: kurz([...new Set(fehler)]), hinweise: kurz([...new Set(hinweise)]) };
 }
 

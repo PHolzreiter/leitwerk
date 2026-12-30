@@ -7,7 +7,7 @@
  * Eine getrennte Codeliste oder eine eigene KT-Abfrage gibt es nicht (mehr). Im Multiplayer lädt jeder selbst.
  */
 import { istSchema, type Schema } from "../abfrage/schema";
-import { pruefeCodesystem } from "../abfrage/codesystem";
+import { pruefeCodesystem, schemaUnbrauchbar } from "../abfrage/codesystem";
 import type { Einsatzcode } from "../data/model";
 import { store } from "../data/store";
 import { standardCodesystem } from "../data/standard";
@@ -41,6 +41,8 @@ function lsLesen(k: string): string | null {
   }
 }
 function lsSetzen(k: string, v: string | null): void {
+  // geladener Spielstand oder Spiel des Hosts: der Merker gehört zu den eigenen Daten
+  if (store.inSession) return;
   try {
     if (v) localStorage.setItem(k, v);
     else localStorage.removeItem(k);
@@ -90,11 +92,14 @@ export async function teilListe(t: Teil): Promise<TeilDatei[]> {
 export function aktivDatei(t: Teil): string | null {
   if (t === "notruf") {
     if (store.schemaIstStandard) return null;
+    // geladener Spielstand: Name aus dessen Daten (der Merker gilt für die eigenen)
+    if (store.inSession) return store.list("codes").find((c) => c.herkunft === "import" && c.herkunftDetail)?.herkunftDetail ?? (store.schemaRoh?.name ? `${store.schemaRoh.name}.json` : "Eigene Datei");
     const alt = lsLesen(LS_AKTIV);
     return lsLesen(lsTeil(t)) ?? lsLesen("lw.aktiv.rdAbfrage") ?? (alt ? `${alt}.json` : null) ?? (store.schemaRoh?.name ? `${store.schemaRoh.name}.json` : "Eigene Datei");
   }
   const k = store.ktSatzRoh;
   if (!k?.codes?.length) return null;
+  if (store.inSession) return `${k.name || "Eigene Datei"}.json`;
   return lsLesen(lsTeil(t)) ?? lsLesen("lw.aktiv.ktCodes") ?? `${k.name || "Eigene Datei"}.json`;
 }
 
@@ -145,9 +150,9 @@ export function schemaAnwenden(schema: Schema, dateiname: string): number {
   const liste: Einsatzcode[] = Object.entries(schema.codes ?? {}).map(([code, x]) => ({
     id: vorhanden.get(code.toUpperCase()) ?? code,
     code,
-    name: x.name,
-    kategorie: x.kategorie,
-    kapitel: x.kapitel,
+    name: x.name ?? code,
+    kategorie: x.kategorie ?? "",
+    kapitel: x.kapitel ?? "",
     hinweis: "",
     herkunft: "import",
     herkunftDetail: dateiname,
@@ -172,8 +177,10 @@ export function schemaAnwenden(schema: Schema, dateiname: string): number {
   return neu.length;
 }
 
-/** Notruf neu setzen: erst eingebaut, dann die Datei */
+/** Notruf neu setzen: erst eingebaut, dann die Datei (vorher geprüft – sonst bleibt alles, wie es ist) */
 function rdAnwenden(schema: { datei: string; schema: Schema } | null): number {
+  const grund = schema && schemaUnbrauchbar(schema.schema, standardCodesystem());
+  if (grund) throw new Error(`${schema.datei}: ${grund}`);
   eingebautAktivieren("rd");
   const stufen = schema ? schemaAnwenden(schema.schema, schema.datei) : 0;
   lsSetzen(lsTeil("notruf"), schema?.datei ?? null);
@@ -215,6 +222,8 @@ export async function teilHochladen(t: Teil, dateiname: string, text: string): P
     const s = rdSchemaLesen(text, dateiname);
     const p = pruefeCodesystem(s);
     if (p.fehler.length) throw new Error(`${dateiname}: ${p.fehler[0]}${p.fehler.length > 1 ? ` (und ${p.fehler.length - 1} weitere Fehler)` : ""}`);
+    const grund = schemaUnbrauchbar(s, standardCodesystem());
+    if (grund) throw new Error(`${dateiname}: ${grund}`);
     delete (s as { anleitung_fuer_ki?: unknown }).anleitung_fuer_ki;
     inhalt = JSON.stringify(s);
   } else {
@@ -248,7 +257,7 @@ export function eingebauteKtCodes(): KtCodeDef[] {
  * abschalten (die Dateien bleiben im Ordner) und einmal Bescheid sagen.
  */
 export function teileBereinigen(): void {
-  if (store.inSession) return;
+  if (store.inSession || store.schemaDefekt) return;
   const was: string[] = [];
   const liste = store.list("codes").filter((c) => c.herkunft !== "standard" && /\.(csv|txt)$/i.test(c.herkunftDetail ?? ""));
   if (liste.length) {

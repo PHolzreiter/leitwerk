@@ -9,7 +9,7 @@
 import { partnerArtVonTyp } from "../sim/partner";
 import { einrichtungenAusAlt } from "./klinik";
 import { categoryFromType, streuung } from "./schema";
-import { loadStore, saveStore } from "../platform";
+import { loadStore, saveStore, storeKopie } from "../platform";
 import { namenErsetzer, type NamensRegel } from "./namen";
 import {
   emptyPersisted,
@@ -25,6 +25,7 @@ import { mergeSettings, type Settings } from "../sim/settings";
 import { ergaenzeSchema, istSchema, type Schema } from "../abfrage/schema";
 import { uebersetzeSchema, type Uebersetzung } from "../abfrage/normalisieren";
 import { themenSchema } from "../abfrage/themen";
+import { schemaFehler } from "../abfrage/codesystem";
 
 type Listener = () => void;
 
@@ -48,6 +49,8 @@ export class Store {
   private saveTimer: number | undefined;
   private effectiveCache: Records | null = null;
   lastError: string | null = null;
+  /** Die gespeicherte Leitstelle war beim Start unbrauchbar: Ort der Kopie (null = keine Kopie möglich, dann wird nichts gespeichert) */
+  ladeFehler: { kopie: string | null } | null = null;
   /** Im Multiplayer als Mitspieler: Änderungen gehen an den Host */
   remote: ((name: StoreBefehl, args: unknown[]) => void) | null = null;
   /** Eigene Daten, solange Daten einer Sitzung (Host/Spielstand) verwendet werden */
@@ -81,8 +84,9 @@ export class Store {
   }
 
   async load(): Promise<void> {
+    let json: string | null = null;
     try {
-      const json = await loadStore();
+      json = await loadStore();
       if (json) {
         const parsed = JSON.parse(json) as Partial<Persisted>;
         const base = emptyPersisted();
@@ -157,10 +161,31 @@ export class Store {
         }
       }
     } catch (e) {
-      this.lastError = `Gespeicherte Leitstelle konnte nicht gelesen werden: ${String(e)}`;
-      console.error(e);
+      await this.unlesbar(json, e);
     }
-    this.changed(false);
+    // Einstellungen können schon vor dem Laden gelesen worden sein (dann stehen dort die Standardwerte)
+    this.settingsCache = null;
+    try {
+      this.changed(false);
+    } catch (e) {
+      await this.unlesbar(json, e);
+      this.changed(false);
+    }
+  }
+
+  /** Gespeicherte Leitstelle ist unbrauchbar: mit den eingebauten Daten starten, das Original vorher als Kopie aufheben */
+  private async unlesbar(json: string | null, fehler: unknown): Promise<void> {
+    this.lastError = `Gespeicherte Leitstelle konnte nicht gelesen werden: ${String(fehler)}`;
+    console.error(fehler);
+    this.data = emptyPersisted();
+    this.settingsCache = null;
+    const kopie = json
+      ? await storeKopie(json).catch((e) => {
+          console.error("Kopie der Leitstelle", e);
+          return null;
+        })
+      : null;
+    this.ladeFehler = { kopie };
   }
 
   onChange(fn: Listener): () => void {
@@ -176,9 +201,12 @@ export class Store {
   }
 
   private scheduleSave(): void {
+    // unlesbares Original ohne Kopie: nie überschreiben
+    if (this.ladeFehler && !this.ladeFehler.kopie) return;
     window.clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => {
-      saveStore(JSON.stringify(this.data)).catch((e) => {
+      // inzwischen kann eine Sitzung (Host/Spielstand) begonnen haben: immer die eigenen Daten speichern
+      saveStore(JSON.stringify(this.eigeneSicherung ?? this.data)).catch((e) => {
         this.lastError = `Speichern fehlgeschlagen: ${String(e)}`;
         console.error(e);
       });
@@ -207,15 +235,22 @@ export class Store {
     this.changed();
   }
 
+  /** Eigenes Codesystem ist da, lässt sich aber nicht auswerten (es gilt dann das eingebaute; die Daten bleiben erhalten) */
+  get schemaDefekt(): boolean {
+    const s = this.data.abfrageschema;
+    return istSchema(s) && schemaFehler(s, standardCodesystem()) !== null;
+  }
+
   /** Importiertes Abfrageschema (oder null) */
   /** Codesystem so, wie es geladen wurde (ohne Ergänzungen des Spiels) */
   get schemaRoh(): Schema | null {
-    return istSchema(this.data.abfrageschema) ? this.data.abfrageschema : null;
+    const s = this.data.abfrageschema;
+    return istSchema(s) && !this.schemaDefekt ? s : null;
   }
 
   /** Ist das mitgelieferte LeitWerk-Codesystem aktiv (kein eigenes geladen)? */
   get schemaIstStandard(): boolean {
-    return !istSchema(this.data.abfrageschema);
+    return !this.schemaRoh;
   }
 
   get schema(): Schema | null {
@@ -226,8 +261,8 @@ export class Store {
 
   /** Übersetzung des geladenen Codesystems auf die neutralen Merkmale (Zuordnung Frage → Merkmal) */
   get uebersetzung(): Uebersetzung {
-    const roh = istSchema(this.data.abfrageschema) ? this.data.abfrageschema : standardCodesystem();
     const std = standardCodesystem();
+    const roh = this.schemaRoh ?? std;
     return uebersetzeSchema(roh, roh === std ? null : std);
   }
 
@@ -274,6 +309,7 @@ export class Store {
   }
 
   setSchema(s: Schema | null): void {
+    if (s && schemaFehler(s, standardCodesystem())) throw new Error("Die Notruf-Datei lässt sich nicht auswerten");
     if (this.remote) return this.remote("setSchema", [s]);
     this.data.abfrageschema = s ?? undefined;
     this.changed();
@@ -312,12 +348,15 @@ export class Store {
     const std = standardRecords();
     const hidden = new Set(this.data.ausgeblendet);
     const out = {} as Records;
+    const defekt = this.schemaDefekt;
     for (const kind of KINDS) {
-      const own = this.data.eigene[kind] as KindMap[Kind][];
+      let own = this.data.eigene[kind] as KindMap[Kind][];
+      // Codes aus einer Notruf-Datei, die nicht gilt, zählen auch nicht
+      if (kind === "codes" && defekt) own = own.filter((r) => r.herkunft === "standard");
       const ownIds = new Set(own.map((r) => r.id));
       const base =
         kind === "codes"
-          ? istSchema(this.data.abfrageschema)
+          ? this.schemaRoh
             ? []
             : std.codes.filter((r) => !hidden.has(r.id) && !ownIds.has(r.id))
           : this.data.standardAktiv

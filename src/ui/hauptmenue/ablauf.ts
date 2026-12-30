@@ -152,6 +152,7 @@ export function ablaufBauen(neuZeichnen: () => void, schliessen: () => void) {
       const t = zeitText ? new Date(zeitText).getTime() : Date.now();
       if (!Number.isFinite(t)) return "Startzeit verstehe ich nicht";
       try {
+        spielstand.sitzungVerlassen();
         await sim.call("neuesSpiel", t);
         insSpiel();
         return null;

@@ -226,6 +226,7 @@ export function ergaenzeSchema(s: Schema): Schema {
   // Kapitel mit „Grund der Anforderung“ (Anforderung durch Arzt/Einrichtung): der gewählte Grund bestimmt
   // den Code. Bewusstsein/Atmung des Patienten zählen nur, wenn kein bestimmter Grund gewählt ist.
   for (const kap of Object.values(p.kapitel)) {
+    kap.stichworte ??= []; // Suche und Hinweise brauchen eine Liste
     if (!kap.fragen.some((f) => f.id === "grund")) continue;
     const zurueck: Regel[] = [];
     kap.regeln = kap.regeln.map((r) => {

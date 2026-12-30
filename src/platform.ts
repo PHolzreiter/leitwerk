@@ -29,6 +29,23 @@ export async function saveStore(json: string): Promise<void> {
   await invoke("store_save", { json });
 }
 
+/**
+ * Eine unlesbare Leitstellen-Datei neben dem Original aufheben (gleicher Inhalt = gleiche Kopie).
+ * Gibt den Ort der Kopie zurück; Fehler gehen an den Aufrufer (dann darf das Original nicht überschrieben werden).
+ */
+export async function storeKopie(json: string): Promise<string> {
+  let h = 5381;
+  for (let i = 0; i < json.length; i++) h = ((h * 33) ^ json.charCodeAt(i)) >>> 0;
+  const name = `leitstelle-defekt-${h.toString(16)}.json`;
+  if (!inTauri()) {
+    localStorage.setItem(name, json);
+    return name;
+  }
+  const pfad = (await storeLocation()).replace(/[^/\\]+$/, name);
+  await invoke("write_text_file", { path: pfad, content: json });
+  return pfad;
+}
+
 export async function storeLocation(): Promise<string> {
   if (!inTauri()) return "Browser-Speicher";
   return invoke<string>("store_location");

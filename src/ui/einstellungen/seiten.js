@@ -1,7 +1,7 @@
 // Einstellungsseiten – eine Definition für Hauptmenü (hauptmenue/komponente.js) und Spielmenü (spielmenue/).
 // Aus dem Design „LeitWerk Hauptmenü“ (settingsData) und „LeitWerk Spielmenü“ (Einstellungsseiten: neue Seiten und Bausteine).
 // SeitenBasis wird in die Komponenten gemischt (seitenEinmischen). Die Komponente hat this.app (Anbindung) und kann
-// seitenOpt() liefern: { imSpiel, gesperrt, gross, angefragt, anfragen(), tab(t) }.
+// seitenOpt() liefern: { imSpiel, nurSpielstand, gesperrt, gross, angefragt, anfragen(), tab(t) }.
 // Eigene Bausteine (KH-Aufnahme, Dienstplan, Karte, Einrichtungen, CSV-Import, Zuordnung, Textfeld) zeichnet bausteine.js.
 /* eslint-disable */
 import { setzePers } from '../ws/persoenlich';
@@ -751,7 +751,8 @@ export class SeitenBasis {
     const data = this.settingsData();
     const opt = this.seitenOpt ? this.seitenOpt() : {};
     const gast = !!opt.gesperrt;
-    if (opt.imSpiel) data.forEach(g => { if (g.id === 'sim') g.scope = gast ? 'Vom Host · nur ansehen' : 'Gilt sofort im laufenden Spiel · für alle'; if (g.id === 'daten') g.scope = gast ? 'Vom Host · nur ansehen' : 'Daten für alle im Spiel · gilt sofort'; });
+    const nurHier = opt.nurSpielstand ? 'Gilt sofort · nur für diesen Spielstand (für alle Spiele: im Hauptmenü ändern)' : '';
+    if (opt.imSpiel) data.forEach(g => { if (g.id === 'sim') g.scope = gast ? 'Vom Host · nur ansehen' : nurHier || 'Gilt sofort im laufenden Spiel · für alle'; if (g.id === 'daten') g.scope = gast ? 'Vom Host · nur ansehen' : nurHier || 'Daten für alle im Spiel · gilt sofort'; if (g.id === 'real' && nurHier) g.scope = nurHier; });
     const all = [];
     data.forEach(g => g.pages.forEach(p => all.push({ ...p, gid: g.id, glabel: g.label, scope: g.scope, isSim: !!g.sim })));
     const norm = x => String(x).toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss');
