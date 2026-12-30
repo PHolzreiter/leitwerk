@@ -172,7 +172,7 @@ export function ablaufBauen(neuZeichnen: () => void, schliessen: () => void) {
       for (const s of saves) {
         const i = s.info ?? {};
         const teile = [i.funkgruppe, i.simZeit ? `Spielzeit ${zeit(i.simZeit)} · ${tageszeit(i.simZeit)}` : "", i.spieler?.length ? `mit ${i.spieler.join(", ")}` : ""].filter(Boolean);
-        liste.push({ datei: s.datei, name: i.name || s.datei.replace(/\.leitwerk$/, ""), info: teile.join(" · "), offen: i.offen != null ? `${i.offen} offen` : "", wann: wann(s.geaendert), auto: false });
+        liste.push({ datei: s.datei, name: i.name || s.datei.replace(/\.leitwerk$/, ""), info: teile.join(" · "), offen: i.offen != null ? `${i.offen} offen` : "", wann: wann(i.gespeichert ?? s.geaendert), auto: false });
       }
       return liste;
     },

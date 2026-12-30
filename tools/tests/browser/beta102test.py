@@ -4,6 +4,8 @@
 #     Eine unlesbare Speicherdatei wird vor dem Weiterspielen kopiert.
 #  3) Geladener Spielstand: Änderungen im Spiel nur dort, Änderungen im Hauptmenü in den eigenen Daten.
 #  4) Automatische Sicherung auch, wenn es nur Krankentransporte gibt.
+#  5) Eine gute Sicherung geht nie an ein leeres oder kaum begonnenes Spiel verloren: Daueraufträge allein zählen nicht, im
+#     Hauptmenü wird nicht gesichert, sonst bleibt das alte Spiel als „Vorheriges Spiel“. Der Code des Hosts bleibt in der Sicherung.
 # Aufruf: python3 beta102test.py <arbeitsordner> <web-build>
 import copy, json, os, subprocess, sys, time
 from playwright.sync_api import sync_playwright
@@ -179,7 +181,78 @@ try:
             oeffnen(C); nav(C, "Spiel starten"); C.click("button.l-tab:has-text('Fortsetzen')"); C.wait_for_timeout(500); C.click(".l-save:has-text('b102 defekt')"); C.click("button.l-btn:has-text('Fortsetzen')"); C.wait_for_timeout(1000)
             check(st(C, "!s.inSession && s.namen.length === 2") is True, "Laden misslungen: eigene Daten gelten weiter")
 
-        for teil in (einstellungen, notruf, spielstand):
+        # ---- 5) Die Sicherung des vorigen Spiels bleibt erhalten
+        SICH = "() => { const d = JSON.parse(localStorage.getItem('leitwerk.autosave') || 'null'); return d && { ids: d.state.einsaetze.map((e) => e.id), kt: d.state.kt.length, zahl: d.info.einsaetze, tol: d.store.einstellungen?.toleranzMin, mp: d.multiplayer?.code ?? null }; }"
+        VORHER = "async () => { try { return JSON.parse(await window.__lw.spielstaende.lesen('Vorheriges Spiel.leitwerk')).state.einsaetze.map((e) => e.id); } catch { return null; } }"
+        # Notrufe anlegen (Uhr steht, damit nichts dazukommt); dispo: beim ersten ist ein Fahrzeug alarmiert
+        SPIEL = """async ([n, dispo]) => { const s = window.__lw.sim; s.pause(); for (let i = 0; i < n; i++) await s.generiere('kritisch');
+          if (dispo) { const e = s.state.einsaetze[0]; e.adresse = { lat: e.wahr.lat, lon: e.wahr.lon, label: e.wahr.adresse }; e.bo = e.adresse; e.code = e.wahr.code; for (const f of Object.values(s.state.fahrzeuge)) if (f.rmTyp === 'RTW' && !e.fahrzeuge.length) s.alarmiere(e.id, [f.id]); }
+          return s.state.einsaetze.map((e) => e.id); }"""
+        def neue_simulation(pg):
+            if not pg.locator("button.l-tab:has-text('Neues Spiel')").is_visible(): nav(pg, "Spiel starten")
+            pg.click("button.l-tab:has-text('Neues Spiel')"); pg.wait_for_timeout(400); pg.click("button:has-text('Neue Simulation starten')"); pg.wait_for_function("() => !window.__lw.hauptmenue.offen()"); pg.wait_for_timeout(300)
+        def fortsetzen_liste(pg):
+            nav(pg, "Spiel starten"); pg.click("button.l-tab:has-text('Fortsetzen')"); pg.wait_for_timeout(500); return text(pg)
+        def voriges():
+            D = seite("Voriges Spiel"); oeffnen(D); neue_simulation(D)
+            a = D.evaluate(SPIEL, [3, True]); zum_menue(D); check(D.evaluate(SICH)["ids"] == a, "Spiel A mit 3 Einsätzen: beim Verlassen gesichert")
+            # Neue Simulation: nur die Daueraufträge vom Start, der erste Notruf ist noch nicht da
+            neue_simulation(D); D.evaluate("() => { window.__lw.sim.settings.rdAktiv = false; }")
+            D.wait_for_function("() => window.__lw.sim.state.kt.length > 5"); D.evaluate("() => { const s = window.__lw.sim; s.pause(); s.state.einsaetze = []; s.state.kt = s.state.kt.filter((k) => k.quelle === 'dauer'); }")
+            D.wait_for_timeout(2600); check(D.evaluate(SICH)["ids"] == a, "neue Simulation ohne Notruf: die Sicherung von A bleibt")
+            zum_menue(D); D.wait_for_timeout(2300); check(D.evaluate(SICH)["ids"] == a, "… auch nach „Zum Hauptmenü“")
+            t = fortsetzen_liste(D); check("3 Einsätze" in t and "Vorheriges Spiel" not in t, "… und Fortsetzen bietet A an")
+            # nur Krankentransporte: ein disponierter Dauerauftrag zählt, die unberührten nicht
+            neue_simulation(D); D.wait_for_function("() => window.__lw.sim.state.kt.length > 5")
+            D.evaluate("async () => { const s = window.__lw.sim; s.pause(); s.state.einsaetze = []; s.state.kt = s.state.kt.filter((k) => k.quelle === 'dauer'); const k = s.state.kt.find((x) => x.d.von && x.d.nach); const f = Object.values(s.state.fahrzeuge).find((x) => x.rmTyp === 'KTW' && s.verfuegbar(x)); await s.ktVormerken(k.id, f.id); }")
+            D.wait_for_timeout(2600); x = D.evaluate(SICH); check(x["ids"] == [] and x["kt"] > 5 and x["zahl"] == 1, f"nur Krankentransporte, einer disponiert: gesichert, gezählt wird 1 ({x})")
+            check(D.evaluate(VORHER) == a, "… A ist als „Vorheriges Spiel“ aufgehoben")
+            zum_menue(D); t = fortsetzen_liste(D); D.screenshot(path=f"{S}/b102_vorheriges.png"); check("Vorheriges Spiel" in t and "1 Einsatz" in t, "Fortsetzen: „Automatische Sicherung“ und „Vorheriges Spiel“")
+            D.click(".l-save:has-text('Vorheriges Spiel')"); D.click("button.l-btn:has-text('Fortsetzen')"); D.wait_for_timeout(1500); D.evaluate("() => window.__lw.sim.pause()")
+            check(st(D, "L.sim.state.einsaetze.slice(0, 50).map((e) => e.id)")[-3:] == a, "Vorheriges Spiel laden: A läuft weiter")
+            D.evaluate("(a) => { const s = window.__lw.sim; s.state.einsaetze = s.state.einsaetze.filter((e) => a.includes(e.id)); }", a); D.wait_for_timeout(2600)
+            check(D.evaluate(SICH)["ids"] == a and D.evaluate(VORHER) == [], "… und tauscht den Platz mit dem anderen Spiel")
+            # A → kaum begonnenes Spiel B → Spiel C: „Vorheriges Spiel“ bleibt A
+            zum_menue(D); neue_simulation(D); b_ = D.evaluate(SPIEL, [1, False]); zum_menue(D)
+            check(D.evaluate(SICH)["ids"] == b_ and D.evaluate(VORHER) == a, f"Spiel B mit einem Notruf: A bleibt als „Vorheriges Spiel“ ({D.evaluate(SICH)['ids']} {b_} {D.evaluate(VORHER)} {a})")
+            neue_simulation(D); c = D.evaluate(SPIEL, [1, True]); zum_menue(D)
+            check(D.evaluate(SICH)["ids"] == c and D.evaluate(VORHER) == a, "Spiel C: das kaum begonnene B verdrängt A nicht")
+            neue_simulation(D); d = D.evaluate(SPIEL, [1, True]); zum_menue(D)
+            check(D.evaluate(SICH)["ids"] == d and D.evaluate(VORHER) == c, "Spiel D: jetzt ist das gespielte C das vorherige, es bleibt bei einem")
+            # Mitten im Spiel laden: gewählt ist D, das laufende Spiel E bleibt als „Vorheriges Spiel“ erhalten
+            neue_simulation(D); e = D.evaluate(SPIEL, [1, True]); D.wait_for_timeout(2600); D.keyboard.press("Escape"); D.wait_for_selector(".smw-wurzel"); D.wait_for_timeout(500)
+            D.click(".smw-wurzel button.sm-nav:has-text('Spielstand')"); D.wait_for_timeout(700)
+            D.evaluate("(w) => [...document.querySelectorAll('.smw-wurzel button')].filter((b) => b.textContent.trim() === 'Laden' && b.parentElement.textContent.includes(w)).pop().click()", "Vorheriges Spiel"); D.wait_for_timeout(500)
+            D.click(".smw-wurzel button.sm-ja:has-text('Laden')"); D.wait_for_timeout(1200); im = D.evaluate("() => { window.__lw.sim.pause(); return window.__lw.sim.state.einsaetze.map((e) => e.id); }"); D.wait_for_timeout(2600)
+            check(im[-1:] == d and D.evaluate(VORHER) == e, "mitten im Spiel „Vorheriges Spiel“ laden: D läuft, das laufende Spiel bleibt als „Vorheriges Spiel“")
+            D.context.close()
+        def verlassen():
+            E = seite("Verlassen"); oeffnen(E); neue_simulation(E); a = E.evaluate(SPIEL, [2, True]); zum_menue(E)
+            nav(E, "Spiel starten"); E.click("button.l-tab:has-text('Fortsetzen')"); E.wait_for_timeout(400); E.click(".l-save:has-text('Automatische Sicherung')"); E.click("button.l-btn:has-text('Fortsetzen')"); E.wait_for_timeout(1200)
+            E.evaluate("(a) => { const s = window.__lw.sim; s.pause(); s.state.einsaetze = s.state.einsaetze.filter((e) => a.includes(e.id)); }", a)
+            # Notruf und Krankentransport entstehen genau beim Verlassen
+            E.evaluate("() => { const L = window.__lw, s = L.sim, neu = s.neu.bind(s); s.neu = () => { window.__gen = [s.generiere('kritisch'), s.generiereKt('online')]; neu(); }; }")
+            zum_menue(E); erg = E.evaluate("async () => (await Promise.all(window.__gen ?? []))[0] === null"); E.wait_for_timeout(2600)
+            check(erg is True and st(E, "L.sim.state.einsaetze.length + L.sim.state.kt.length") == 0, f"Notruf mitten im Verlassen landet nicht im leeren Spiel ({erg})")
+            check(E.evaluate(SICH)["ids"] == a, "… und die Sicherung bleibt")
+            E.evaluate("() => { const s = window.__lw.sim; delete s.neu; return s.generiere('kritisch'); }"); E.wait_for_timeout(2600)
+            check(E.evaluate(SICH)["ids"] == a, "im offenen Hauptmenü wird nicht gesichert")
+            # Host (ohne Verbindung nachgestellt) in einem geladenen Spielstand: der Code bleibt in der Sicherung
+            nav(E, "Spiel starten"); E.click("button.l-tab:has-text('Fortsetzen')"); E.wait_for_timeout(400); E.click(".l-save:has-text('Automatische Sicherung')"); E.click("button.l-btn:has-text('Fortsetzen')"); E.wait_for_timeout(1200)
+            E.evaluate("() => { const L = window.__lw; L.sim.pause(); localStorage.setItem('leitwerk.host.123456', 'x'); L.mp.status = { ...L.mp.status, rolle: 'host', code: '123456', verbunden: true, hostDa: true }; L.mp.spieler = [{ ...L.mp.ich, host: true, online: true, rechte: {} }]; }")
+            E.keyboard.press("Escape"); E.wait_for_selector(".smw-wurzel"); E.wait_for_timeout(500); E.click(".smw-wurzel button:has-text('Zum Hauptmenü')"); E.wait_for_timeout(500)
+            E.evaluate("() => document.querySelector('.smw-wurzel button.sm-ja').click()"); E.wait_for_selector(".hm-wurzel button.l-nav"); E.wait_for_timeout(2600)
+            check(E.evaluate(SICH)["mp"] == "123456", "Host geht ins Hauptmenü: die Sicherung behält den Code")
+            t = fortsetzen_liste(E); check("Als Host mit Code" in t, "… und er kann unter demselben Code weitermachen")
+            # geladener Spielstand ohne Einsätze: Änderungen gehen nicht verloren, das gute Spiel bleibt
+            E.evaluate("async () => { const L = window.__lw, st = structuredClone(L.sim.state); await L.spielstaende.schreiben('b102 leer', JSON.stringify({ format: 'leitwerk-spielstand', version: 1, gespeichert: Date.now(), simZeit: st.zeit, state: { ...st, einsaetze: [], kt: [], ktDauerTag: st.zeit + 9e8 }, store: L.store.snapshot(), multiplayer: null })); }")
+            oeffnen(E); nav(E, "Spiel starten"); E.click("button.l-tab:has-text('Fortsetzen')"); E.wait_for_timeout(500); E.click(".l-save:has-text('b102 leer')"); E.click("button.l-btn:has-text('Fortsetzen')"); E.wait_for_function("() => window.__lw.store.inSession")
+            E.evaluate("() => { const L = window.__lw; L.sim.pause(); L.sim.state.einsaetze = []; L.sim.state.kt = []; L.store.setSettings({ ...L.store.settings, toleranzMin: 9 }); }"); E.wait_for_timeout(900); zum_menue(E); x = E.evaluate(SICH)
+            check(x["ids"] == [] and x["tol"] == 9, f"geladener Spielstand ohne Einsätze: Änderung gesichert ({x})")
+            check(E.evaluate(VORHER) == a, "… das Spiel mit Einsätzen bleibt als „Vorheriges Spiel“")
+            E.context.close()
+
+        for teil in (einstellungen, notruf, spielstand, voriges, verlassen):
             try: teil()
             except Exception as e: check(False, f"Abschnitt „{teil.__name__}“ abgebrochen: {' '.join(str(e).split())[:400]}")
         b.close()

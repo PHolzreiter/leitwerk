@@ -1730,9 +1730,16 @@ export class Simulation extends GsKern {
     };
   }
 
+  /**
+   * Zählt bei jedem Spielwechsel hoch. Einsätze und Aufträge entstehen mit Wartezeit (Adresssuche): ist inzwischen ein
+   * anderes Spiel da, wird das Ergebnis verworfen.
+   */
+  private spielNr = 0;
+
   /** Neue, leere Leitstelle (z. B. nach dem Verlassen eines Spiels). */
   neu(): void {
     this.pause();
+    this.spielNr++;
     this.state = Simulation.leererZustand();
     this.syncVehicles();
     this.planGenerator(true);
@@ -1807,6 +1814,7 @@ export class Simulation extends GsKern {
   /** Ersetzt den ganzen Zustand (Spielstand laden, Daten vom Host). */
   ladeZustand(st: SimState): void {
     this.pause();
+    this.spielNr++;
     st.chat ??= [];
     for (const fz of Object.values(st.fahrzeuge)) {
       // Routenberechnung lief beim Speichern gerade: Fahrzeug fährt zur Wache
@@ -4853,6 +4861,7 @@ export class Simulation extends GsKern {
     const g = this.funkgruppe();
     const acns = Object.values(this.state.fahrzeuge).filter((f) => f.rmTyp === "ACN" && inFunkgruppe(g, f.heim.lat, f.heim.lon) && (!stationId || f.stationId === stationId));
     if (!acns.length) return null;
+    const nr = this.spielNr;
     const basis = pick(acns).heim;
     let adr: Awaited<ReturnType<typeof randomAddresses>>[number] | null = null;
     for (let i = 0; i < 6 && !adr; i++) {
@@ -4861,7 +4870,7 @@ export class Simulation extends GsKern {
       const hits = (await randomAddresses([p.lon - d, p.lat - d, p.lon + d, p.lat + d], 6)).filter((h) => !h.place && inFunkgruppe(g, h.lat, h.lon));
       adr = hits[0] ?? null;
     }
-    if (!adr) return null;
+    if (!adr || nr !== this.spielNr) return null;
     const gew: [string, number][] = [["ACN-O1", 25], ["ACN-O3", 20], ["ACN-O2", 12], ["ACN-O4", 12], ["ACN-O7", 10], ["ACN-O5", 8], ["ACN-O8", 7], ["ACN-O6", 6]];
     let r = Math.random() * gew.reduce((a, [, w]) => a + w, 0);
     let wahl = gew[0][0];
@@ -4900,6 +4909,7 @@ export class Simulation extends GsKern {
   async generiereFremd(): Promise<Einsatz | null> {
     if (this.fremdLaeuft || !hasCodes()) return null;
     this.fremdLaeuft = true;
+    const nr = this.spielNr;
     try {
       const g = this.funkgruppe();
       // Ausgangspunkt: ein freies eigenes Fahrzeug (meist NEF) – der Einsatz liegt ein Stück außerhalb der Zone
@@ -4930,6 +4940,7 @@ export class Simulation extends GsKern {
       if (!code) return null;
       const stufe = this.stufeDef(code.stufe);
       const liste = await this.vorschlaegeAn(adr, stufe?.sondersignal ? this.settings.sondersignalFaktor : 1);
+      if (nr !== this.spielNr) return null;
       // Kräfte der Nachbarzone (simuliert): wer langsamer wäre, fährt nicht
       const grenzeRm = rnd(8, 15) * 60;
       const grenzeNa = rnd(12, 22) * 60;
@@ -5004,8 +5015,9 @@ export class Simulation extends GsKern {
   /** Erzeugt sofort einen Einsatz (Kategorie zufällig, wenn nicht angegeben). */
   async generiere(k?: Kategorie): Promise<Einsatz | null> {
     const s = this.settings;
+    const nr = this.spielNr;
     await stellenLaden();
-    if (!hasCodes()) return null;
+    if (!hasCodes() || nr !== this.spielNr) return null;
     const schema = s.anrufe ? store.schema : null;
     if (s.generatorQuelle === "vorlagen") {
       const vorlagen = store.list("templates");
@@ -5119,7 +5131,7 @@ export class Simulation extends GsKern {
     // Ort hat gerade zu (nur bei Fällen, die das erlauben): es passiert draußen davor
     if (fall && vAuchZu && (poiAdr?.geschlossen || (!poiAdr && fall.ortArt && !ortArtOffen(fall.ortArt, this.state.zeit)))) fall.geschlossen = true;
     let adr = wasserAdr ?? poiAdr ?? (await this.adresseImGebiet());
-    if (!adr) return null;
+    if (!adr || nr !== this.spielNr) return null;
     // Einsatzstelle ohne Hausnummer (Autobahn-Kilometer, Landstraße, Wald, Berg …): genau dort, der Anrufer beschreibt sie
     const stelleOhne = (adr as { stelle?: Einsatzstelle }).stelle;
     if (fall && stelleOhne && adr.number === "" && !adr.postcode) {
@@ -5146,6 +5158,7 @@ export class Simulation extends GsKern {
       const andere = (await searchAddress(`${adr.street} ${adr.city}`, 40)).filter(
         (h) => !h.place && distanceM(h, adr!) > s.verortungRadius * 1.5,
       );
+      if (nr !== this.spielNr) return null;
       if (andere.length) gemeldet = pick(andere).label;
     }
     this.seitFalscherAdresse = gemeldet !== adr.label ? 0 : this.seitFalscherAdresse + 1;
@@ -5166,6 +5179,7 @@ export class Simulation extends GsKern {
             return this.erstelleEinsatz({ lat: adr.lat, lon: adr.lon, adresse: adr.label, code, gemeldeteAdresse: gemeldet, fall, patientAlter: alter });
           }
         }
+        if (nr !== this.spielNr) return null;
         draussen = fuellen(pick(vorlage.wo), { w: fall!.antworten.geschlecht === "w", bezug: "", ort: adr.city || gemeindeVon(adr.label), name: "" }, Math.random);
       }
     } else if (fall) draussen = ortUnbekanntBeschreibung(fall.kapitel, adr.city || adr.label);
@@ -8952,6 +8966,7 @@ export class Simulation extends GsKern {
   /** Neuer zufälliger Krankentransport (online angemeldet oder über die Hotline) */
   // (Ziele: das nächste passende Haus, siehe khMit – höchstens 70 km)
   async generiereKt(quelle?: "online" | "hotline"): Promise<KtAuftrag | null> {
+    const nr = this.spielNr;
     let d: KtDaten | null = this.ktVonEinrichtung();
     for (let i = 0; i < 4 && !d; i++) {
       const adr = await this.wohnadresseImGebiet();
@@ -8959,7 +8974,7 @@ export class Simulation extends GsKern {
       const heim: KtOrt = { lat: adr.lat, lon: adr.lon, label: adr.label };
       d = zufallsDaten({ heim, khMit: (b) => this.khMit(b, heim) }, this.state.zeit);
     }
-    if (!d) return null;
+    if (!d || nr !== this.spielNr) return null;
     const k = this.ktNeu(d, quelle ?? (Math.random() < 0.45 ? "hotline" : "online"));
     this.emit();
     return k;
@@ -9001,6 +9016,7 @@ export class Simulation extends GsKern {
   private async ktDauer(tag0: number): Promise<void> {
     if (this.ktDauerLaeuft) return;
     this.ktDauerLaeuft = true;
+    const nr = this.spielNr;
     try {
       const g = this.funkgruppe();
       const imGebiet = (h: { lat: number; lon: number }) => inFunkgruppe(g, h.lat, h.lon);
@@ -9018,6 +9034,7 @@ export class Simulation extends GsKern {
         const n = Math.round(mit.length * jeKh);
         if (!n) continue;
         const adressen = (await randomAddresses(g.bbox, n * 4)).filter((a) => inFunkgruppe(g, a.lat, a.lon) && this.istWohnadresse(a)).slice(0, n);
+        if (nr !== this.spielNr) return;
         for (const a of adressen) {
           const heim: KtOrt = { lat: a.lat, lon: a.lon, label: a.label };
           const kh = mit.slice().sort((x, y) => distanceM(x, heim) - distanceM(y, heim))[0];
@@ -10853,6 +10870,7 @@ export class Simulation extends GsKern {
    * Partnern laufen weiter: Vorlesen, Funkfenster und Mitspieler erkennen neue Sprüche an der fortlaufenden Nummer.
    */
   reset(): void {
+    this.spielNr++;
     this.state.einsaetze = [];
     this.state.partnerFz = [];
     this.state.funk = [];

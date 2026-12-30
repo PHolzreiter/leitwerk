@@ -493,7 +493,10 @@ export function pilotOeffnen(): void {
       // Spiel verlassen (z. B. Fehler beim Beitritt): zurück zur Startseite
       if (mp.status.rolle === "aus" && root && !sim.pilotTest) {
         pilotSchliessen();
-        void import("../hauptmenue").then((m) => m.hauptmenueZeigen(undefined, { splash: false }));
+        void jetztSichern()
+          .catch((e) => console.warn("Sichern vor dem Hauptmenü", e))
+          .then(() => import("../hauptmenue"))
+          .then((m) => m.hauptmenueZeigen(undefined, { splash: false }));
         return;
       }
       planen();
@@ -794,6 +797,7 @@ function testMenue(): void {
 export async function pilotVerlassen(): Promise<void> {
   const fz = meinFz();
   if (fz) await befehl(sim.call("pilotAbgeben", fz.id));
+  await jetztSichern().catch((e) => console.warn("Sichern vor dem Hauptmenü", e));
   pilotSchliessen();
   if (sim.pilotTest) sim.pilotTestBeenden();
   else mp.verlassen();

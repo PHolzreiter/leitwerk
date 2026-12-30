@@ -295,7 +295,7 @@ function bauen(): void {
         if (auto) l.push({ datei: "", name: "Automatische Sicherung", info: `${einsatzText(auto.einsaetze)} · ${wann(auto.gespeichert)}` });
         for (const s of saves) {
           const i = s.info ?? {};
-          const teile = [i.einsaetze != null ? einsatzText(i.einsaetze) : "", i.simZeit ? `Spielzeit ${uhrzeit(i.simZeit)}` : "", wann(s.geaendert)].filter(Boolean);
+          const teile = [i.einsaetze != null ? einsatzText(i.einsaetze) : "", i.simZeit ? `Spielzeit ${uhrzeit(i.simZeit)}` : "", wann(i.gespeichert ?? s.geaendert)].filter(Boolean);
           l.push({ datei: s.datei, name: i.name || s.datei.replace(/\.leitwerk$/, ""), info: teile.join(" · ") });
         }
         return l;
@@ -306,9 +306,7 @@ function bauen(): void {
       async laden(datei: string): Promise<string | null> {
         if (mp.status.rolle === "client") return "Laden kann nur der Host";
         try {
-          await spielstand.jetztSichern().catch(() => undefined);
-          if (datei) await spielstand.ladenDatei(datei);
-          else await spielstand.autosaveLaden();
+          await spielstand.wechselnZu(datei);
           warLaufend = true;
           toast("Spielstand geladen");
           await savesLaden();
@@ -449,8 +447,8 @@ function bauen(): void {
         await spielstand.jetztSichern();
       } catch (e) {
         console.warn("Sichern vor dem Hauptmenü", e);
-        // ein geladener Spielstand wird im Hauptmenü verlassen – dann wäre der Fortschritt weg
-        if (store.inSession && mp.status.rolle !== "client" && !(await confirmDialog("Sichern hat nicht geklappt", "Das Spiel konnte nicht gesichert werden. Gehst du jetzt ins Hauptmenü, ist alles seit dem letzten Speichern weg.", "Trotzdem zum Hauptmenü", true))) return;
+        // im Hauptmenü wird nicht mehr gesichert – dann wäre der Fortschritt weg
+        if (mp.status.rolle !== "client" && !(await confirmDialog("Sichern hat nicht geklappt", "Das Spiel konnte nicht gesichert werden. Gehst du jetzt ins Hauptmenü, ist alles seit dem letzten Speichern weg.", "Trotzdem zum Hauptmenü", true))) return;
       }
       spielmenueSchliessen(false);
       if (pilotAktiv()) return void (await pilotVerlassen());
