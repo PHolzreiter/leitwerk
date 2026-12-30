@@ -92,6 +92,7 @@ export class DeltaBauer {
     const funkKey = JSON.stringify(funkTop);
     const d: Nachricht = {
       t: "delta",
+      spielId: st.spielId,
       zeit: st.zeit,
       tempo: st.tempo,
       laeuft: st.laeuft,
@@ -152,6 +153,8 @@ export class DeltaBauer {
       c.ktIds = ktIds;
     }
     d.ktZaehler = st.ktZaehler;
+    // wer die Host-Rolle übernimmt, darf die Daueraufträge nicht noch einmal anlegen
+    d.ktDauerTag = st.ktDauerTag ?? null;
     // Partner-Fahrzeuge (wenige): ohne Route, nur Position und Phase
     const pf = (st.partnerFz ?? []).map((u) => ({ ...u, fahrt: null }));
     const pKey = JSON.stringify(pf);
@@ -184,6 +187,7 @@ export class DeltaBauer {
 export function deltaAnwenden(d: Nachricht): void {
   const st = sim.state;
   Object.assign(st, {
+    spielId: d.spielId,
     zeit: d.zeit,
     tempo: d.tempo,
     laeuft: d.laeuft,
@@ -252,6 +256,7 @@ export function deltaAnwenden(d: Nachricht): void {
     st.kt = ids.map((id) => nachId.get(id)).filter((k): k is NonNullable<typeof k> => !!k);
   }
   if (typeof d.ktZaehler === "number") st.ktZaehler = d.ktZaehler;
+  if (d.ktDauerTag !== undefined) st.ktDauerTag = (d.ktDauerTag as number | null) ?? undefined;
   if (d.partnerFz) st.partnerFz = d.partnerFz as SimState["partnerFz"];
   if (d.khBelegung) st.khBelegung = d.khBelegung as SimState["khBelegung"];
   if (d.chat) st.chat = d.chat as SimState["chat"];

@@ -1180,7 +1180,12 @@ export interface Funkmeldung {
   quittiert: boolean;
 }
 
+/** Eigene Kennung für jedes Spiel (nicht über Math.random, das ist im Test festgelegt) */
+const neueSpielId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+
 export interface SimState {
+  /** Kennung des Spiels: bleibt beim Speichern, Laden und Beitreten gleich, jedes neue Spiel bekommt eine eigene */
+  spielId?: string;
   zeit: number;
   tempo: number;
   /** Spielhilfen (Voreinstellung Standard/Stressig): Zeitpunkt des letzten Notrufs bzw. des letzten fordernden Einsatzes */
@@ -1712,6 +1717,7 @@ export class Simulation extends GsKern {
   static leererZustand(): SimState {
     const now = Date.now();
     return {
+      spielId: neueSpielId(),
       zeit: now,
       tempo: 1,
       laeuft: false,
@@ -10871,6 +10877,7 @@ export class Simulation extends GsKern {
    */
   reset(): void {
     this.spielNr++;
+    this.state.spielId = neueSpielId();
     this.state.einsaetze = [];
     this.state.partnerFz = [];
     this.state.funk = [];

@@ -6,10 +6,13 @@
 #  4) Automatische Sicherung auch, wenn es nur Krankentransporte gibt.
 #  5) Eine gute Sicherung geht nie an ein leeres oder kaum begonnenes Spiel verloren: Daueraufträge allein zählen nicht, im
 #     Hauptmenü wird nicht gesichert, sonst bleibt das alte Spiel als „Vorheriges Spiel“. Der Code des Hosts bleibt in der Sicherung.
+#  6) Dasselbe Spiel noch einmal laden oder ihm noch einmal beitreten verdrängt das „Vorherige Spiel“ nicht. Geänderte Leitstelle in
+#     einem Spielstand ohne Einsätze bleibt erhalten. Nach einem Host-Wechsel gibt es die Daueraufträge nicht doppelt (echtes Relay).
 # Aufruf: python3 beta102test.py <arbeitsordner> <web-build>
-import copy, json, os, subprocess, sys, time
+import copy, json, os, signal, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
-S = sys.argv[1]; DIST = sys.argv[2]; PORT = 9003
+S = sys.argv[1]; DIST = sys.argv[2]; PORT = 9003; PORT_RELAY = 9103
+RELAY = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "relay"))
 srv = subprocess.Popen([sys.executable, "-m", "http.server", str(PORT), "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1); fails = 0; logs = []
 os.makedirs(S, exist_ok=True)
@@ -20,7 +23,7 @@ def datei(name, text):
     p = os.path.join(S, name)
     with open(p, "w", encoding="utf-8") as f: f.write(text)
     return p
-INIT = """(() => { localStorage.setItem('leitwerk.persoenlich', JSON.stringify({ einfuehrung: true, statistikHinweis: true }));
+INIT = """(() => { localStorage.setItem('leitwerk.relayUrl', 'ws://127.0.0.1:9103'); localStorage.setItem('leitwerk.persoenlich', JSON.stringify({ einfuehrung: true, statistikHinweis: true }));
   const si = window.setInterval; window.setInterval = (f, ms, ...a) => si(f, ms === 60000 ? 2000 : ms, ...a); })()"""   # Autosicherung im Test alle 2 s
 PLATTE = "() => JSON.parse(localStorage.getItem('leitwerk.leitstelle') || 'null')"
 AUTO = "() => { const t = localStorage.getItem('leitwerk.autosave') || Object.entries(localStorage).find(([k, v]) => /autosave/i.test(k) && v.startsWith('{'))?.[1]; if (!t) return null; const d = JSON.parse(t); return { e: d.state.einsaetze.length, kt: (d.state.kt || []).length, info: d.info, tol: d.store.einstellungen?.toleranzMin ?? null, namen: (d.store.namen || []).length }; }"
@@ -252,7 +255,73 @@ try:
             check(E.evaluate(VORHER) == a, "… das Spiel mit Einsätzen bleibt als „Vorheriges Spiel“")
             E.context.close()
 
-        for teil in (einstellungen, notruf, spielstand, voriges, verlassen):
+        # ---- 6) Dasselbe Spiel noch einmal: das vorherige bleibt
+        STAENDE = "async () => { const L = window.__lw, o = {}; for (const d of await L.spielstaende.liste()) { const x = JSON.parse(await L.spielstaende.lesen(d.datei)); o[d.datei.replace('.leitwerk', '')] = { ids: x.state.einsaetze.map((e) => e.id), tol: x.store.einstellungen?.toleranzMin }; } return o; }"
+        def menue_laden(pg, name):
+            nav(pg, "Spiel starten"); pg.click("button.l-tab:has-text('Fortsetzen')"); pg.wait_for_timeout(500); pg.click(f".l-save:has-text('{name}')"); pg.click("button.l-btn:text-is('Fortsetzen')")
+            pg.wait_for_function("() => !window.__lw.hauptmenue.offen()"); pg.wait_for_timeout(400); pg.evaluate("() => window.__lw.sim.pause()")
+        def spiel_laden(pg, name):   # mitten im Spiel: Esc › Spielstand
+            pg.keyboard.press("Escape"); pg.wait_for_selector(".smw-wurzel"); pg.wait_for_timeout(500); pg.click(".smw-wurzel button.sm-nav:has-text('Spielstand')"); pg.wait_for_timeout(700)
+            pg.evaluate("(w) => [...document.querySelectorAll('.smw-wurzel button')].filter((b) => b.textContent.trim() === 'Laden' && b.parentElement.textContent.includes(w)).pop().click()", name); pg.wait_for_timeout(500)
+            pg.click(".smw-wurzel button.sm-ja:has-text('Laden')"); pg.wait_for_timeout(1000)
+            if pg.locator(".smw-wurzel").count(): pg.keyboard.press("Escape"); pg.wait_for_timeout(700)
+            pg.evaluate("() => window.__lw.sim.pause()")
+        def nochmal():
+            F = seite("Noch einmal"); oeffnen(F); neue_simulation(F); a = F.evaluate(SPIEL, [2, True]); zum_menue(F)
+            neue_simulation(F); b1 = F.evaluate(SPIEL, [1, True]); F.wait_for_timeout(2600); check(F.evaluate(VORHER) == a, "Spiel B läuft, A ist das vorherige")
+            spiel_laden(F, "Automatische Sicherung"); F.wait_for_timeout(2600); s = F.evaluate(STAENDE)
+            check(s["Vorheriges Spiel"]["ids"] == a, f"in B die automatische Sicherung laden: A bleibt als „Vorheriges Spiel“ ({list(s)})")
+            # B von Hand speichern, weiterspielen, wieder laden (zweimal)
+            F.evaluate("async () => { const L = window.__lw, st = structuredClone(L.sim.state); await L.spielstaende.schreiben('b102 hand', JSON.stringify({ format: 'leitwerk-spielstand', version: 1, info: { name: 'b102 hand' }, gespeichert: Date.now(), simZeit: st.zeit, state: st, store: L.store.snapshot(), multiplayer: null })); }")
+            weiter = F.evaluate(SPIEL, [2, False]); zum_menue(F); menue_laden(F, "b102 hand"); F.wait_for_timeout(2600); s = F.evaluate(STAENDE)
+            check(s["Vorheriges Spiel"]["ids"] == a, "von Hand gespeicherten Stand desselben Spiels laden: A bleibt")
+            check(len(weiter) >= 3 and s.get("Stand vor dem Laden", {}).get("ids") == weiter, "… und was danach gespielt war, steht unter „Stand vor dem Laden“")
+            zum_menue(F); menue_laden(F, "b102 hand"); F.wait_for_timeout(2600); s = F.evaluate(STAENDE)
+            check(s["Vorheriges Spiel"]["ids"] == a and sorted(s) == ["Stand vor dem Laden", "Vorheriges Spiel", "b102 hand"], f"noch einmal laden: A bleibt, keine weiteren Dateien ({sorted(s)})")
+            # ältere Spielstände haben keine Kennung
+            F.evaluate("async () => { const L = window.__lw, d = JSON.parse(await L.spielstaende.lesen('b102 hand.leitwerk')); delete d.state.spielId; d.info.name = 'b102 alt'; await L.spielstaende.schreiben('b102 alt', JSON.stringify(d)); }")
+            zum_menue(F); menue_laden(F, "b102 alt"); F.wait_for_timeout(2600); v = F.evaluate(VORHER); zum_menue(F); menue_laden(F, "b102 alt"); F.wait_for_timeout(2600)
+            check(v == b1 or v[-1:] == b1[-1:], "älterer Spielstand ohne Kennung: gilt als anderes Spiel"); check(F.evaluate(VORHER) == v, "… zweimal geladen ist er dasselbe Spiel")
+            # Spielstand ohne Einsätze: nur eine geänderte Leitstelle bekommt eine eigene Datei
+            F.evaluate("async () => { const L = window.__lw, st = structuredClone(L.sim.state); st.spielId = 'leer'; for (const f of Object.values(st.fahrzeuge)) f.einsatzId = null; await L.spielstaende.schreiben('b102 leer', JSON.stringify({ format: 'leitwerk-spielstand', version: 1, info: { name: 'b102 leer' }, gespeichert: Date.now(), simZeit: st.zeit, state: { ...st, einsaetze: [], kt: [], ktDauerTag: st.zeit + 9e8 }, store: L.store.snapshot(), multiplayer: null })); }")
+            def leer(tol):
+                menue_laden(F, "b102 leer"); F.evaluate("(t) => { const L = window.__lw; L.sim.state.einsaetze = []; L.sim.state.kt = []; if (t) L.store.setSettings({ ...L.store.settings, toleranzMin: t }); }", tol); F.wait_for_timeout(2600); zum_menue(F)
+                neue_simulation(F); n = F.evaluate(SPIEL, [1, True]); F.wait_for_timeout(2600); return n, F.evaluate(STAENDE)
+            zum_menue(F); n, s = leer(None); check(not any("geändert" in x for x in s), f"Stand ohne Einsätze unverändert verlassen: keine zusätzliche Datei ({sorted(s)})"); v = F.evaluate(VORHER)
+            zum_menue(F); m, s = leer(9)
+            check(s.get("b102 leer (geändert)", {}).get("tol") == 9 and s["b102 leer"]["tol"] != 9, f"Leitstelle darin geändert, dann neues Spiel: Änderung steht in „b102 leer (geändert)“ ({sorted(s)})")
+            check(s["Vorheriges Spiel"]["ids"] == n, "… und das zuletzt gespielte Spiel ist das vorherige"); zum_menue(F); t = fortsetzen_liste(F); check("b102 leer (geändert)" in t, "… Fortsetzen bietet die Änderung an")
+            F.screenshot(path=f"{S}/b102_nochmal.png"); F.context.close()
+        def mitspieler():
+            tmp = tempfile.mkdtemp(prefix="lw-relay-"); logf = os.path.join(tmp, "wrangler.log")
+            relay = subprocess.Popen(["npx", "--yes", "wrangler@3", "dev", "--port", str(PORT_RELAY), "--inspector-port", "9203", "--local", "--persist-to", tmp], cwd=RELAY, stdout=open(logf, "w"), stderr=subprocess.STDOUT, start_new_session=True)
+            try:
+                bis = time.time() + 180
+                while time.time() < bis and "Ready on" not in open(logf).read(): time.sleep(1)
+                G = seite("Anna"); oeffnen(G); neue_simulation(G); a = G.evaluate(SPIEL, [2, True]); zum_menue(G)
+                H = seite("Paul"); oeffnen(H); neue_simulation(H)
+                H.evaluate("async () => { const s = window.__lw.sim; s.pause(); const d = new Date(s.state.zeit); d.setHours(6, 0, 0, 0); await s.call('neuesSpiel', d.getTime()); }"); H.wait_for_function("() => window.__lw.sim.state.kt.filter((k) => k.quelle === 'dauer').length > 5"); H.wait_for_timeout(1500)
+                h = H.evaluate(SPIEL, [2, True]); code = H.evaluate("() => { window.__lw.sim.lobbySetzen(false); return window.__lw.mp.hosten('Paul'); }")
+                def bei():
+                    G.evaluate("(c) => window.__lw.mp.beitreten(c, 'Anna')", code); G.wait_for_function("() => window.__lw.mp.status.standDa && window.__lw.sim.state.einsaetze.length > 1"); G.evaluate("() => window.__lw.hauptmenue.schliessen(true)"); G.wait_for_timeout(2600)
+                bei(); check(G.evaluate(SICH)["mp"] == code and G.evaluate(VORHER) == a, "Anna tritt Pauls Spiel bei: ihr eigenes Spiel ist das vorherige")
+                G.keyboard.press("Escape"); G.wait_for_selector(".smw-wurzel"); G.wait_for_timeout(500); G.click(".smw-wurzel button:has-text('Zum Hauptmenü')"); G.wait_for_timeout(500)
+                G.evaluate("() => document.querySelector('.smw-wurzel button.sm-ja').click()"); G.wait_for_selector(".hm-wurzel button.l-nav"); G.wait_for_timeout(700); bei(); s = G.evaluate(STAENDE)
+                check(G.evaluate(SICH)["mp"] == code and s["Vorheriges Spiel"]["ids"] == a and len(s) == 1, f"… noch einmal beigetreten: es bleibt dabei ({list(s)})")
+                DAUER = "() => window.__lw.sim.state.kt.filter((k) => k.quelle === 'dauer').length"; n = H.evaluate(DAUER)
+                # nach 16 Uhr kommen die Daueraufträge für morgen dazu, Anna ist da schon dabei
+                H.evaluate("() => { const s = window.__lw.sim, d = new Date(s.state.zeit); d.setHours(17, 0, 0, 0); s.state.zeit = d.getTime(); s.start(); }"); H.wait_for_function("(n) => window.__lw.sim.state.kt.filter((k) => k.quelle === 'dauer').length > n + 5", arg=n); H.wait_for_timeout(2000); n = H.evaluate(DAUER)
+                H.evaluate("(p) => window.__lw.mp.hostUebergeben(p)", G.evaluate("() => window.__lw.mp.ich.pid")); G.wait_for_function("() => window.__lw.mp.status.rolle === 'host'"); G.evaluate("() => window.__lw.sim.call('start')"); G.wait_for_timeout(4000)
+                check(n > 5 and G.evaluate(DAUER) == n and H.evaluate(DAUER) == n, f"Anna übernimmt den Host: gleich viele Daueraufträge ({n} → {G.evaluate(DAUER)})")
+                # Neues Spiel des Hosts, ohne dass alle neu verbinden: bei Paul (jetzt Mitspieler) bleibt das alte als vorheriges
+                vor = H.evaluate(SICH)["ids"]; G.evaluate("() => window.__lw.sim.call('neuesSpiel', window.__lw.sim.state.zeit)"); G.evaluate(SPIEL, [1, True]); H.wait_for_timeout(3000)
+                check(H.evaluate("() => window.__lw.sim.state.spielId") == G.evaluate("() => window.__lw.sim.state.spielId") and (H.evaluate(VORHER) or [])[-2:] == h[-2:], f"Host beginnt ein neues Spiel: auch beim Mitspieler bleibt das alte als „Vorheriges Spiel“ ({vor})")
+                G.context.close(); H.context.close()
+            finally:
+                try: os.killpg(relay.pid, signal.SIGTERM)
+                except Exception: relay.terminate()
+
+        for teil in (einstellungen, notruf, spielstand, voriges, verlassen, nochmal, mitspieler):
             try: teil()
             except Exception as e: check(False, f"Abschnitt „{teil.__name__}“ abgebrochen: {' '.join(str(e).split())[:400]}")
         b.close()
