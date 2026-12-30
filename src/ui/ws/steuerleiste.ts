@@ -13,6 +13,7 @@
 import "./kopfleiste.css";
 import { spielmenueEinstellungen, spielmenueEscEinrichten, spielmenueOeffnen } from "../spielmenue";
 import { store } from "../../data/store";
+import { kontoVerbunden } from "../../net/kontoSpeicher";
 import { mp } from "../../net/mehrspieler";
 import { sim } from "../../sim/engine";
 import { bilderWaehlen, fehlerBerichtSpeichern, fehlerTicketSenden } from "../fehlerMelden";
@@ -632,7 +633,7 @@ export function steuerleisteBauen(kopf: HTMLElement): void {
   function fehlerHtml(): string {
     const kopfZ = `<div class="kl-wk kl-z"><span class="kl-wsym">${ic(IC.kaefer, "ic")}</span><div><div class="kl-wt">Fehler melden</div><div class="kl-ws">Geht als Ticket an das LeitWerk-Team – mit Bericht und Protokoll.</div></div></div>`;
     if (fehlerNr)
-      return `${kopfZ}<div class="kl-fok kl-z" style="--d:1">${ic(IC.haken, "ic")}<div><b>Ticket #${fehlerNr} gesendet</b><span>Danke! Stand und Antwort siehst du unter Mithelfen › Meine Tickets.</span></div></div>
+      return `${kopfZ}<div class="kl-fok kl-z" style="--d:1">${ic(IC.haken, "ic")}<div><b>Ticket #${fehlerNr} gesendet</b><span>Danke! Stand und Antwort siehst du ${kontoVerbunden() ? "in deinem Profil unter „Meine Tickets“" : "in deinem Profil, sobald du dich mit Discord anmeldest"}.</span></div></div>
         <div class="kl-uknopf kl-z" style="--d:2"><button type="button" class="kn sm" data-aktion="fehler-nochmal">Noch einen melden</button><button type="button" class="kn sm prim" data-aktion="zu">Fertig</button></div>`;
     if (fehlerDatei)
       return `${kopfZ}<div class="kl-fok kl-z" style="--d:1">${ic(IC.haken, "ic")}<div><b>Fehlerbericht gespeichert</b><code>${esc(fehlerDatei)}</code><span>Schick die Datei an den Entwickler. Danke!</span></div></div>

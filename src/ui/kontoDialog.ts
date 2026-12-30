@@ -1,5 +1,6 @@
 /** Fenster „Mein Konto“: anmelden und auf die Bestätigung im Browser warten. Mit Konto füllt der Schaukasten (schaukasten.ts) das ganze Fenster. Dazu die Karte für „Meine Tickets“. */
 import {
+  SEITE,
   SEITE_DATENSCHUTZ,
   SEITE_DISCORD,
   SEITE_KONTO,
@@ -16,6 +17,7 @@ import {
 import { KONTO_STIL, gradName, grad } from "../konto/dienstgrade.js";
 import { konto, onKonto } from "../net/kontoSpeicher";
 import { kontoProfil } from "../net/kontoWerte";
+import { ungelesen } from "../net/tickets";
 import { confirmDialog, openDialog, type DialogHandle } from "./dialog";
 import { el, toast } from "./dom";
 import { fotoLaden, ohneBewegung, schaukasten } from "./schaukasten";
@@ -74,7 +76,7 @@ function inhalt(): HTMLElement[] {
       el("p", { class: "dk-verbunden" }, `Verbunden als ${kontoName()}`),
       el("p", { class: "muted" }, "Tickets und Spielwerte gehen automatisch in dein Konto. Ohne Internet werden sie später nachgeschickt."),
       reihe(
-        knopf("Mein Konto", kontoDialog, "primary"),
+        knopf("Mein Konto", () => kontoDialog(), "primary"),
         beitreten(),
       ),
     ];
@@ -189,19 +191,22 @@ function einstellungen(): DialogHandle {
 export function kontoKnopf(): Record<string, unknown> {
   const p = kontoProfil();
   if (p) fotoLaden();
+  const neu = p ? ungelesen() : 0;
   return {
-    titel: p ? `Mein Konto: ${p.name}, ${gradName(grad(p))}` : "Mit Discord anmelden",
+    titel: p ? `Mein Konto: ${p.name}, ${gradName(grad(p))}${neu ? ". Neues zu deinen Tickets" : ""}` : "Mit Discord anmelden",
     bild: p?.bild ?? "",
     bildDa: !!p?.bild,
     buchstabe: (p?.name.trim()[0] || "?").toUpperCase(),
     buchstabeDa: !!p && !p.bild,
     ohne: !p,
-    go: kontoDialog,
+    neu: neu > 0,
+    go: () => kontoDialog(),
   };
 }
 
 let offen: DialogHandle | null = null;
-export function kontoDialog(): void {
+/** tickets: gleich „Meine Tickets“ zeigen */
+export function kontoDialog(tickets = false): void {
   offen?.close();
   kontoStil();
   const body = el("div", {});
@@ -218,7 +223,7 @@ export function kontoDialog(): void {
     fenster.classList.toggle("dk-voll", mitKonto);
     fenster.classList.toggle("dk-kommt", mitKonto);
     if (mitKonto) window.setTimeout(() => fenster.classList.remove("dk-kommt"), 550);
-    teil = mitKonto ? schaukasten({ profil: kontoProfil, zu: () => d.close(), einstellungen }) : kontoKarte();
+    teil = mitKonto ? schaukasten({ profil: kontoProfil, zu: () => d.close(), einstellungen, seite: (weg) => void oeffnen(SEITE + weg), tickets }) : kontoKarte();
     body.replaceChildren(teil.root);
   };
   zeichnen();

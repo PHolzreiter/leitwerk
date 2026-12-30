@@ -1119,11 +1119,11 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   function kontoZeilen(b: Bausteine): Zeile[] {
     if (kontoVerbunden())
       return [
-        b.B("Discord-Konto", [knopf("Mein Konto", kontoDialog)], "Tickets und Spielwerte gehen automatisch in dein Konto", { chip: kontoName(), dot: OK }),
+        b.B("Discord-Konto", [knopf("Mein Konto", () => kontoDialog())], "Tickets und Spielwerte gehen automatisch in dein Konto", { chip: kontoName(), dot: OK }),
       ];
     const wartet = !!laufenderVersuch();
     return [
-      b.B("Discord-Konto", [knopf(wartet ? "Code zeigen" : "Mit Discord anmelden", kontoDialog)], "Stand und Antworten zu deinen Tickets sehen, Dienstgrade, Abzeichen und Erfolge sammeln. Freiwillig", {
+      b.B("Discord-Konto", [knopf(wartet ? "Code zeigen" : "Mit Discord anmelden", () => kontoDialog())], "Stand und Antworten zu deinen Tickets sehen, Dienstgrade, Abzeichen und Erfolge sammeln. Freiwillig", {
         chip: wartet ? "wartet auf den Browser" : "nicht verbunden",
         dot: wartet ? GELB : GRAU,
       }),

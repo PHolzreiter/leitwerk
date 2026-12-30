@@ -35,6 +35,7 @@ import { spielmenueAnmelden } from "./oeffnen";
 import { toast } from "../dom";
 import { kontoKnopf } from "../kontoDialog";
 import { onKonto } from "../../net/kontoSpeicher";
+import { onTickets } from "../../net/tickets";
 
 const vorlage = mitSeiten(vorlageRoh);
 const fehlerText = (e: unknown): string => String((e as Error)?.message ?? e).replace(/^Error:\s*/, "");
@@ -494,7 +495,7 @@ function bauen(): void {
   window.addEventListener("resize", groesse);
   const taste = (e: KeyboardEvent) => k.escTaste(e);
   document.addEventListener("keydown", taste, true);
-  aus.push(onKonto(neu), sim.onChange(bald), store.onChange(neu), mp.onChange(() => {
+  aus.push(onKonto(neu), onTickets(neu), sim.onChange(bald), store.onChange(neu), mp.onChange(() => {
     // Lobby/Spiel verlassen oder Host gewechselt: neu zeichnen
     neu();
   }));

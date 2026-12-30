@@ -457,8 +457,9 @@ export class Komponente {
         ph: typeof x === 'string' ? x : '', val, set: e => setz(e.target.value), hint: hint || '', hasHint: !!hint };
     }) : [];
     const TST = { gesendet: ['gesendet', '#9AA3B5'], eingegangen: ['offen', '#9AA3B5'], wartet: ['wird gesendet', '#9AA3B5'], in_arbeit: ['in Arbeit', '#3B8BFF'], rueckfrage: ['Rückfrage', '#FFC72C'], eingebaut: ['eingebaut', '#4CC38A'], erledigt: ['erledigt', '#4CC38A'], abgelehnt: ['abgelehnt', '#E5484D'] };
-    const tickets = this.app.ablauf.tickets().slice(0, 8).map(t => { const z = TST[t.status] || ['offen', '#9AA3B5']; const tage = Math.floor((Date.now() - t.erstellt) / 86400000); return { titel: t.titel, wann: tage <= 0 ? 'heute' : tage === 1 ? 'gestern' : 'vor ' + tage + ' Tagen', st: z[0], c: z[1] }; });
-    const konto = this.app.ablauf.konto();
+    const konto = this.app.ablauf.konto(), alleTickets = this.app.ablauf.tickets(), offeneTickets = alleTickets.filter(t => !["eingebaut", "erledigt", "abgelehnt"].includes(t.status)).length;
+    // Mit Konto stehen sie im Profil (Mein Konto › Meine Tickets)
+    const tickets = (konto.verbunden ? [] : alleTickets).slice(0, 8).map(t => { const z = TST[t.status] || ['offen', '#9AA3B5']; const tage = Math.floor((Date.now() - t.erstellt) / 86400000); return { titel: t.titel, wann: tage <= 0 ? 'heute' : tage === 1 ? 'gestern' : 'vor ' + tage + ' Tagen', st: z[0], c: z[1] }; });
     const WT = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
     // Alles vor 1.0 und jede „-beta“-Version gilt als Beta (Paul 11.12.2026)
     const istBetaVersion = (v) => /^0\./.test(v) || /-beta/.test(v);
@@ -494,10 +495,10 @@ export class Komponente {
       fortschritt, melden, bw,
       hilfe: hilfeAlle.slice(0, st.hilfeMehr ? 99 : 3).map((h, i) => ({ ...h, go: () => this.setState({ mh: 'H' + i, mhF: {}, mhFehlt: null }) })),
       hilfeMehr: !st.hilfeMehr && hilfeAlle.length > 3, hilfeMehrText: (hilfeAlle.length - 3) + ' weitere anzeigen', hilfeMehrGo: () => set('hilfeMehr', true),
-      tickets, keineTickets: !tickets.length,
+      tickets, keineTickets: !konto.verbunden && !tickets.length,
       kk: konto.knopf,
-      dkText: konto.verbunden ? 'Verbunden als ' + konto.name : 'Mit deinem Discord-Konto siehst du den Stand und die Antworten',
-      dkKnopf: konto.verbunden ? 'Mein Konto' : 'Mit Discord anmelden', dkGo: () => konto.oeffnen(),
+      dkText: konto.verbunden ? (alleTickets.length ? alleTickets.length + (alleTickets.length === 1 ? ' Ticket, ' : ' Tickets, ') + (offeneTickets ? offeneTickets + ' davon offen' : 'alle abgeschlossen') : 'Du hast noch keine Tickets geschickt') : 'Mit deinem Discord-Konto siehst du den Stand und die Antworten',
+      dkKnopf: konto.verbunden ? 'Ansehen' : 'Mit Discord anmelden', dkGo: () => konto.oeffnen(true),
       neuVersion: (this.app.ablauf.changelog()[0] || {}).version || '', neuTitel: (this.app.ablauf.changelog()[0] || {}).titel || '',
       arbTitel: arb ? arb.titel : '–', arbPz: arb ? arb.prozent : 0,
       hilfeAnzahl: hilfeAlle.length,
