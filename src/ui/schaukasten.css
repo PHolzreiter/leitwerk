@@ -1,0 +1,72 @@
+/* „Mein Konto“ füllt das ganze Fenster, auf dem Foto des Hauptmenüs. --e = 1 Pixel im Entwurf (1280 × 800), wächst mit dem Fenster */
+.dlg-overlay:has(> .dk-voll) { padding: 0; }
+.dlg.dk-dlg.dk-voll { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; background: #111216; box-shadow: none; animation: ska-auf 0.25s ease-out both; }
+@keyframes ska-auf { from { opacity: 0; } }
+.dk-voll > :is(.dlg-head, .dlg-foot) { display: none; }
+.dk-voll > .dlg-body { flex: 1; min-height: 0; padding: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); }
+.dk-voll > .dlg-body > div { min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+
+.dg.ska {
+  --e: clamp(0.62px, min(100vw / 1280, 100vh / 800), 2px);
+  --klein: max(13px, calc(var(--e) * 14));
+  min-height: 0; display: flex; flex-direction: column; color: #f5f7fa; font-size: var(--klein);
+  background: linear-gradient(rgba(17, 18, 22, 0.76), rgba(17, 18, 22, 0.64) 45%, rgba(17, 18, 22, 0.95) 78%), var(--foto) 60% 50% / cover #111216;
+}
+.dg.ska small { color: #b1b8c5; font-size: var(--klein); }
+.ska button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+.ska button:focus-visible { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+
+.ska > header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: calc(var(--e) * 26) calc(var(--e) * 56) 0; }
+.ska > header .dg-kopf b { font-size: max(16px, calc(var(--e) * 21)); }
+.ska button.ska-text { display: flex; align-items: center; gap: 8px; justify-self: start; padding: 10px 0; font-size: max(14px, calc(var(--e) * 15)); color: #d0d5de; }
+.ska button.ska-text:last-child { justify-self: end; }
+.ska-text svg { width: max(16px, calc(var(--e) * 16)); }
+.ska .dg-av { width: max(40px, calc(var(--e) * 42)) !important; height: max(40px, calc(var(--e) * 42)) !important; font-size: max(17px, calc(var(--e) * 18)) !important; }
+.ska :is(.ska-text, .ska-pfeil) path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ska :is(.ska-text, .ska-pfeil):hover { color: #fff; }
+
+.ska-mitte { flex: 1; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+.ska button.ska-pfeil { width: calc(var(--e) * 110); min-width: 44px; display: grid; place-items: center; color: #a0a8b7; }
+.ska-pfeil svg { width: max(22px, calc(var(--e) * 30)); }
+.ska-schau { container-type: inline-size; overflow: hidden auto; scrollbar-width: none; display: grid; grid-template-columns: minmax(0, 1fr); align-items: safe center; padding: 14px 0; }
+
+.ska-karte { width: calc(var(--e) * 600); max-width: 100%; margin: 0 auto; }
+.ska-grad > p { margin: calc(var(--e) * 16) 0 calc(var(--e) * 18); text-align: center; font-size: max(16px, calc(var(--e) * 18)); }
+.ska-grad .dg-bahn { max-width: max(720px, calc(var(--e) * 920)); margin: 0 auto; }
+.ska .dg-bahn b { font-size: max(12px, calc(var(--e) * 12)); }
+.ska .dg-bahn small { font-size: max(12px, calc(var(--e) * 12)); }
+
+.ska-ab { display: grid; grid-template-columns: calc(var(--e) * 330) minmax(0, 1fr); gap: calc(var(--e) * 50); align-items: center; width: 100%; max-width: calc(var(--e) * 900); margin: 0 auto; }
+.ska-ab > div:first-child { display: grid; justify-items: center; }
+.ska-ab > div > svg { width: calc(var(--e) * 280); height: calc(var(--e) * 280); }
+.ska h2 { margin: 0; font-size: max(30px, calc(var(--e) * 52)); font-weight: 700; letter-spacing: -0.035em; line-height: 1.1; overflow-wrap: anywhere; }
+.ska-ab p { margin: calc(var(--e) * 10) 0 0; font-size: max(16px, calc(var(--e) * 20)); color: #d0d5de; }
+.ska .ska-episch { color: #c9a7ff; font-weight: 600; }
+.ska-weg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: calc(var(--e) * 34) 0 0; padding: 0; list-style: none; }
+.ska-weg span { display: block; height: calc(var(--e) * 8); min-height: 6px; border-radius: 4px; margin-bottom: 11px; overflow: hidden; background: rgba(255, 255, 255, 0.2); }
+.ska-weg i { display: block; height: 100%; border-radius: 4px; background: var(--f); }
+.ska-weg b { font-size: max(14px, calc(var(--e) * 15)); color: #b1b8c5; }
+.ska-weg .da b { color: var(--f); }
+.ska-weg small { font-size: var(--klein); }
+.ska-umriss circle { fill: rgba(255, 255, 255, 0.03); stroke: #7b8292; stroke-width: 1.5; stroke-dasharray: 4 4; }
+
+.ska-reihe { position: relative; flex: none; display: flex; gap: calc(var(--e) * 32); overflow-x: auto; scrollbar-width: none; padding: calc(var(--e) * 16) calc(var(--e) * 56) calc(var(--e) * 28); border-top: 1px solid rgba(255, 255, 255, 0.13); }
+.ska-reihe > div { flex: none; }
+.ska-reihe > div:first-child { margin-left: auto; }
+.ska-reihe > div:last-child { margin-right: auto; }
+.ska h3 { margin: 0 0 10px 6px; font-size: var(--klein); font-weight: 600; color: #d0d5de; }
+.ska h3 small { display: inline; margin-left: 5px; }
+.ska-reihe button { display: inline-grid; place-items: center; width: calc(var(--e) * 78); height: calc(var(--e) * 82); min-width: 56px; min-height: 60px; border-radius: 12px; }
+.ska-reihe button > svg { width: 82%; height: auto; }
+.ska-reihe button > .dg-klappe { width: 44%; }
+.ska-reihe button:hover { background: rgba(255, 255, 255, 0.08); }
+.ska-reihe button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 -3px #3b8bff; }
+.ska-reihe button:focus-visible { outline-offset: -2px; }
+
+@media (max-width: 760px) {
+  .ska > header { grid-template-columns: 1fr 1fr; padding: 10px 16px 0; }
+  .ska > header .dg-kopf { grid-row: 2; grid-column: 1 / -1; }
+  .ska-ab { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .ska-reihe { padding: 12px 16px 18px; gap: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .dlg.dk-dlg.dk-voll { animation: none; } }

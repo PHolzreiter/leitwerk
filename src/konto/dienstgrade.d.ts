@@ -6,6 +6,8 @@ export interface Abzeichen {
   name: string;
   bild: string;
   ziele: number[];
+  /** nur bei Erfolgen, die es einmal gibt: wofür */
+  einmal?: string;
   wert(w: Werte): number;
 }
 export interface Profil {
@@ -52,6 +54,21 @@ export function gradNeu(alt: GradStand, jetzt: GradStand): Grad | null;
 export function abzeichenBild(a: Abzeichen, s: number, groesse?: number): string;
 export function bildOderBuchstabe(name: string, bild?: string | null, groesse?: number): string;
 export function leistung(a: Abzeichen, n: number): string;
-export function kontoAnsicht(p: Profil): string;
+export function html(s: unknown): string;
+export function zahl(n: number): string;
+export function seitText(p: Profil): string;
+export function stand(a: Abzeichen, w: Werte): { n: number; s: number; ziel: number | undefined; teile: number[] };
+export function zielStufe(a: Abzeichen, i: number): number;
+export interface Bereich {
+  name: string;
+  liste: Abzeichen[];
+  /** wie viele davon man hat */
+  hat: number;
+  /** Erfolge: nur die entdeckten stehen in der Liste */
+  geheim?: boolean;
+}
+export function bereiche(p: Profil): Bereich[];
+export function rangKarte(p: Profil): string;
+export function naechsterRang(p: Profil): { text: string; teil: number };
+export function laufbahn(p: Profil, breite?: number): string;
 export function kurzKarte(name: string, k: Kurz | null, bild?: string | null): string;
-export function kontoBedienen(wurzel: HTMLElement): void;

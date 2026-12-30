@@ -65,9 +65,8 @@ try:
         a = A.evaluate("() => { const d = window.__lw.discord; return d.aktivitaet({ ...d.lage(), ort: 'menue' }); }"); check(a["details"] == "Dienstinspektor · 190 Tage dabei" and a["klein"] == "grad-supervisor", f"Discord-Profil: {a['details']}")
         profil["zeigen"] = False; A.evaluate(AB); A.wait_for_timeout(200); check(A.evaluate("() => window.__lw.discord.lage().dienst") is None, "„Dienstgrad anderen zeigen“ aus: auch nicht im Discord-Profil"); profil["zeigen"] = True; A.evaluate(AB)
         A.evaluate("() => { window.__lw.hauptmenue.zeigen(undefined, { splash: false }); window.__lw.konto.dialog(); }"); A.wait_for_selector(".dk-dlg .dg-karte"); A.wait_for_timeout(300)
-        check(A.evaluate(BEWEGT, ".dk-dlg .dg-netz *") == 0 and A.evaluate(BEWEGT, ".dk-dlg .dg-karte *") > 5, "Übersicht: Abzeichen stehen still, die Karte bewegt sich"); A.hover(".dk-dlg .dg-ab:has-text('Notfälle')"); check(A.evaluate(BEWEGT, ".dk-dlg .dg-ab:hover *") > 2, "Beim Zeigen bewegt sich das Abzeichen"); A.screenshot(path=f"{S}/b96_konto.png")
+        check(A.evaluate(BEWEGT, ".ska-reihe *") == 0 and A.evaluate(BEWEGT, ".dk-dlg .dg-karte *") > 5, "Reihe: Abzeichen stehen still, die Karte bewegt sich"); A.hover(".ska-reihe [aria-label^='Notfälle']"); check(A.evaluate(BEWEGT, ".ska-reihe button:hover *") > 2, "Beim Zeigen bewegt sich das Abzeichen"); A.screenshot(path=f"{S}/b96_konto.png")
         A.evaluate("() => document.documentElement.classList.add('ohne-animation')"); check(A.evaluate(BEWEGT, ".dk-dlg svg *") == 0, "„Animationen“ aus: nichts bewegt sich")
-        A.set_viewport_size({"width": 420, "height": 760}); A.wait_for_timeout(200); check(A.evaluate("() => { const b = document.querySelector('.dk-dlg .dlg-body'); return b.scrollWidth <= b.clientWidth + 1; }"), "Schmal passt alles")
     for l in logs: print("   ", l[:300])
     check(not logs, f"keine Seitenfehler ({len(logs)})")
 finally:

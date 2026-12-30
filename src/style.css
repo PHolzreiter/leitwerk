@@ -4054,7 +4054,8 @@ input.ausr-zahl { width: 64px !important; min-width: 0; }
 
 /* Mein Konto: immer dunkel, wie auf leitwerk.org (Farben in modern.css) */
 .dk-dlg { width: min(700px, 100%); }
-.dk-schalter { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); cursor: pointer; }
+.dk-ein { width: min(560px, 100%); }
+.dk-schalter { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center; margin-bottom: 18px; cursor: pointer; }
 .dk-schalter[hidden] { display: none; }
 .dk-schalter small { grid-column: 2; font-size: 13px; color: var(--text-dim); }
 .dk-knopf { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 38px; height: 38px; border-radius: 19px; color: #f5f7fa; background: #2a3242; font-size: 14px; font-weight: 500; cursor: pointer; flex: none; }

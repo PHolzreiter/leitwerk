@@ -100,7 +100,7 @@ try:
         n = len(rufe); A.evaluate(AB); check(not von("tickets", n) and not set(tage(von("spielwerte", n))) - {tag(0)}, "Unverändertes geht nicht noch einmal hinaus")
 
         # 5) Oberfläche mit Konto
-        A.click(".dlg button:has-text('Schließen')"); t = einstellungen("Meine Statistik"); check("disponiert" in t.lower() and "auch in dein Discord-Konto" in t, "Meine Statistik zeigt Werte"); A.screenshot(path=f"{S}/b93_statistik_mit.png")
+        A.click(".ska [data-zu]"); t = einstellungen("Meine Statistik"); check("disponiert" in t.lower() and "auch in dein Discord-Konto" in t, "Meine Statistik zeigt Werte"); A.screenshot(path=f"{S}/b93_statistik_mit.png")
         discordseite(); A.screenshot(path=f"{S}/b93_einst_mit.png")
         check(A.evaluate("() => window.__lw.konto.tickets.meine()[0].antwort") == "Danke, ist drin.", "Stand und Antwort geholt")
 
@@ -110,7 +110,7 @@ try:
         netz["da"] = True; n = len(rufe); A.evaluate(AB); check(tage(von("spielwerte", n)).get(tag(1), {}).get("n", {}).get("nf") == 6, "Mit Internet wird die Tagessumme nachgeholt")
 
         # 7) Trennen und anderes Konto: nur Neues, nichts doppelt
-        A.click(".l-srow button:visible:has-text('Mein Konto')"); A.click(".dk button:has-text('Trennen')"); A.click(".dlg button.danger"); A.wait_for_selector(".dk button:has-text('Mit Discord anmelden')")
+        A.click(".l-srow button:visible:has-text('Mein Konto')"); A.click(".ska [data-ein]"); A.click(".dk button:has-text('Trennen')"); A.click(".dlg button.danger"); A.wait_for_selector(".dk button:has-text('Mit Discord anmelden')")
         check(not geraete and A.evaluate(KONTO)["konto"] is None, "Trennen: auf der Website und hier weg")
         A.evaluate(SPIELEN, [tag(1), {"nf": 7}]); n = len(rufe); A.evaluate(AB); check(len(rufe) == n, "Getrennt geht nichts hinaus")
         A.evaluate("() => { const t = window.__lw.konto.tickets; t.setzen([...t.meine(), { id: 't13', nr: 13, geheim: 'g13', art: 'idee', titel: 'Wunsch 13', erstellt: 1, status: 'eingegangen' }]); }")
@@ -125,7 +125,7 @@ try:
         check(r == "getrennt" and A.evaluate(KONTO)["konto"] is None and A.locator(".dk button:has-text('Mit Discord anmelden')").count() == 1, "Auf der Website getrennt: hier nicht mehr verbunden")
 
         # 9) Trennen ohne Internet
-        anmelden("Bauli", "LW-001"); netz["da"] = False; A.click(".dk button:has-text('Trennen')"); A.click(".dlg button:text-is('Trennen') >> nth=-1"); A.wait_for_selector("text=Kein Internet")
+        anmelden("Bauli", "LW-001"); netz["da"] = False; A.click(".ska [data-ein]"); A.click(".dk button:has-text('Trennen')"); A.click(".dlg button:text-is('Trennen') >> nth=-1"); A.wait_for_selector("text=Kein Internet")
         check(A.evaluate(KONTO)["konto"] is not None, "Trennen ohne Internet fragt zuerst"); A.click("button:has-text('Trotzdem trennen')"); A.wait_for_timeout(500)
         check(A.evaluate(KONTO)["konto"] is None, "Trotzdem trennen"); netz["da"] = True
 

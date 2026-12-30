@@ -1,4 +1,4 @@
-/** Fenster „Mein Konto“: anmelden, auf die Bestätigung im Browser warten, Dienstgrad und Abzeichen, trennen. Dazu die Karte für „Meine Tickets“. */
+/** Fenster „Mein Konto“: anmelden und auf die Bestätigung im Browser warten. Mit Konto füllt der Schaukasten (schaukasten.ts) das ganze Fenster. Dazu die Karte für „Meine Tickets“. */
 import {
   SEITE_DATENSCHUTZ,
   SEITE_DISCORD,
@@ -13,11 +13,12 @@ import {
   verbindenAbbrechen,
   zeigenSetzen,
 } from "../net/konto";
-import { KONTO_STIL, gradName, grad, kontoAnsicht, kontoBedienen } from "../konto/dienstgrade.js";
+import { KONTO_STIL, gradName, grad } from "../konto/dienstgrade.js";
 import { konto, onKonto } from "../net/kontoSpeicher";
 import { kontoProfil } from "../net/kontoWerte";
 import { confirmDialog, openDialog, type DialogHandle } from "./dialog";
 import { el, toast } from "./dom";
+import { schaukasten } from "./schaukasten";
 
 /** „Bauli | LW-001“ oder nur der Name */
 export function kontoName(): string {
@@ -147,11 +148,9 @@ export function kontoStil(): void {
   document.head.append(el("style", {}, KONTO_STIL));
 }
 
-/** Verbunden: Dienstgrad, Abzeichen und Erfolge, darunter der Schalter */
-function kontoSeite(): { root: HTMLElement; aus: () => void } {
+/** Einstellungen zum Konto: anderen zeigen, Website, Server, trennen */
+function einstellungen(): DialogHandle {
   const root = el("div", { class: "dk" });
-  const seite = el("div", {});
-  kontoBedienen(seite);
   const schalter = el("input", { type: "checkbox" });
   const zeile = el("label", { class: "dk-schalter" });
   zeile.append(schalter, el("span", {}, "Dienstgrad anderen zeigen"), el("small", {}, "In der Mehrspieler-Lobby, in deinem Discord-Profil und auf unserem Discord-Server. Dort werden auch neue Abzeichen, Erfolge und Dienstgrade gemeldet."));
@@ -169,24 +168,21 @@ function kontoSeite(): { root: HTMLElement; aus: () => void } {
     beitreten(),
     knopf("Trennen", trennenFragen),
   );
-  root.append(seite, zeile, reihe);
-  let alt = "";
+  root.append(zeile, reihe);
+  const d = openDialog({ title: "Einstellungen zum Konto", body: root, actions: [{ label: "Fertig", kind: "primary" }] });
+  d.root.closest(".dlg")?.classList.add("dk-dlg", "dk-ein");
   const zeichnen = () => {
-    const p = kontoProfil();
-    if (!p) return;
+    if (!konto() || !document.body.contains(root)) {
+      ab();
+      return d.close();
+    }
     const web = konto()?.profil;
     zeile.hidden = !web; // ohne Antwort der Website gibt es nichts zu schalten
     if (web && !schalter.disabled) schalter.checked = web.zeigen;
-    const neu = kontoAnsicht(p);
-    const ohneNummern = neu.replace(/dg\d+/g, "");
-    if (ohneNummern === alt) return;
-    alt = ohneNummern;
-    const auf = !!seite.querySelector("details[open]");
-    seite.innerHTML = neu;
-    if (auf) seite.querySelector("details")!.open = true;
   };
+  const ab = onKonto(zeichnen);
   zeichnen();
-  return { root, aus: onKonto(zeichnen) };
+  return d;
 }
 
 /** Werte für den Knopf oben rechts in Haupt- und Pausenmenü */
@@ -211,12 +207,15 @@ export function kontoDialog(): void {
   let teil: { root: HTMLElement; aus: () => void } | null = null;
   let mitKonto: boolean | null = null;
   const d = (offen = openDialog({ title: "Mein Konto", body, actions: [{ label: "Schließen" }] }));
-  d.root.closest(".dlg")?.classList.add("dk-dlg");
+  const fenster = d.root.closest(".dlg")!;
+  fenster.classList.add("dk-dlg");
+  fenster.setAttribute("aria-label", "Mein Konto");
   const zeichnen = () => {
     if (mitKonto === !!konto()) return;
     mitKonto = !!konto();
     teil?.aus();
-    teil = mitKonto ? kontoSeite() : kontoKarte();
+    fenster.classList.toggle("dk-voll", mitKonto);
+    teil = mitKonto ? schaukasten({ profil: kontoProfil, zu: () => d.close(), einstellungen }) : kontoKarte();
     body.replaceChildren(teil.root);
   };
   zeichnen();

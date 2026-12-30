@@ -1,4 +1,5 @@
-// Dienstgrade, Abzeichen und Erfolge: Regeln und die Ansicht „Mein Konto“. Die Bilder zeichnet dienstbilder.js.
+// Dienstgrade, Abzeichen und Erfolge: Regeln und Bausteine für „Mein Konto“. Die Bilder zeichnet dienstbilder.js.
+// Die Seite selbst steht im Spiel in ui/schaukasten.ts und auf der Website in kontoseite.js.
 // Diese Datei gibt es zweimal, im Spiel (src/konto/) und auf der Website (tickets-seite/). Sie muss in beiden gleich sein.
 
 import { BILD_STIL, FARBEN, abzeichen, karte, klappe } from "./dienstbilder.js";
@@ -90,40 +91,46 @@ const spanne = (tage) => ({ 0: "ab Tag 1", 7: "1 Woche", 30: "1 Monat", 91: "3 M
 /** Karte zum neuen Dienstgrad (Meldung im Spiel und auf Discord) */
 export const neueKarte = (g) => karte(g, VERLIEHEN[g] ? "Besonderer Dienstgrad" : "Neuer Dienstgrad", gradName(g), VERLIEHEN[g] ? "Verliehen vom LeitWerk-Team" : g ? `${spanne(RAENGE[g][1])} dabei` : "Willkommen bei LeitWerk");
 
-// ---- Ansicht „Mein Konto“ ----
+// ---- Bausteine für „Mein Konto“ ----
 
-const html = (s) => String(s ?? "").replace(/[&<>"']/g, (z) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[z]);
+export const html = (s) => String(s ?? "").replace(/[&<>"']/g, (z) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[z]);
 export const zahl = (n) => n.toLocaleString("de-AT", { maximumFractionDigits: 1 });
 const datum = (seit) => new Date(`${seit}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long", year: "numeric" });
 const tageText = (n) => `${zahl(n)} Tag${n === 1 ? "" : "e"}`;
-const balken = (teil) => `<span class="dg-balken"><i style="width:${Math.max(0, Math.min(100, Math.floor(teil * 100)))}%"></i></span>`;
 export const bildOderBuchstabe = (name, bild, groesse = 40) => bildPruefen(bild) ? `<img class="dg-av" src="${bild}" alt="" width="${groesse}" height="${groesse}">`
   : `<span class="dg-av" style="width:${groesse}px;height:${groesse}px;font-size:${Math.round(groesse * 0.42)}px" aria-hidden="true">${html((String(name).trim()[0] || "?").toUpperCase())}</span>`;
 
 /** Was man dafür getan hat, z. B. „5 Geburten disponiert“ */
 export const leistung = (a, n) => a.einmal ?? `${zahl(n)} ${n === 1 && a.eins ? a.eins : a.text}`;
+/** „LW-001, dabei seit 11. Oktober 2026“ */
+export const seitText = (p) => [p.nummer && html(p.nummer), p.seit && `dabei seit ${datum(p.seit)}`].filter(Boolean).join(", ");
 
-function knopf(a, werte) {
-  const n = a.wert(werte), s = stufe(a, werte), naechste = a.ziele[erreicht(a, n)];
-  const mehr = naechste ? `${balken(n / naechste)}<small>${STUFEN[s + 1]} ab ${zahl(naechste)}</small>` : a.einmal ? "" : "<small>Höchste Stufe erreicht</small>";
-  return `<button type="button" class="dg-ab dg-s${s}" aria-pressed="false">${abzeichenBild(a, s)}<b>${html(a.name)}</b><small>${s ? STUFEN[s] : `${zahl(n)} / ${zahl(naechste)}`}</small><span class="dg-mehr" hidden><b>${html(a.name)}${s ? ` · ${STUFEN[s]}` : ""}</b><span>${html(leistung(a, n))}</span>${mehr}</span></button>`;
+/** Stand bei einem Abzeichen: n = Wert, s = Stufe, ziel = nächstes Ziel (fehlt nach dem letzten), teile = wie voll jede Stufe ist (0 bis 1) */
+export function stand(a, werte) {
+  const n = a.wert(werte);
+  return { n, s: stufe(a, werte), ziel: a.ziele[erreicht(a, n)], teile: a.ziele.map((z, i) => { const ab = a.ziele[i - 1] ?? 0; return Math.max(0, Math.min(1, (n - ab) / (z - ab))); }) };
+}
+/** Farbe zum i-ten Ziel. Einmalige Erfolge sind gleich EPISCH */
+export const zielStufe = (a, i) => (a.ziele.length > 1 ? i + 1 : 4);
+
+/** Alle Bereiche der Sammlung. Ein neuer entsteht von selbst, sobald ein Abzeichen eine neue gruppe hat. Von den Erfolgen nur die entdeckten */
+export function bereiche(p) {
+  const hat = (l) => l.filter((a) => stufe(a, p.werte));
+  return [...[...new Set(ABZEICHEN.map((a) => a.gruppe))].map((name) => { const liste = ABZEICHEN.filter((a) => a.gruppe === name); return { name, liste, hat: hat(liste).length }; }),
+    { name: "Erfolge", geheim: true, liste: hat(ERFOLGE), hat: hat(ERFOLGE).length }];
 }
 
-/** p = { name, nummer, bild, seit: "2026-08-12", rolle, werte } */
-export function kontoAnsicht(p) {
-  const g = grad(p), tage = tageSeit(p.seit), r = rangNach(tage), weiter = RAENGE[r + 1];
-  const fort = VERLIEHEN[g] ? "<small>Verliehen vom LeitWerk-Team</small>"
-    : weiter ? `${balken((tage - RAENGE[r][1]) / (weiter[1] - RAENGE[r][1]))}<small>Noch ${tageText(weiter[1] - tage)} bis ${weiter[0]}</small>` : "<small>Höchster Dienstgrad erreicht</small>";
-  const entdeckt = ERFOLGE.filter((a) => stufe(a, p.werte));
-  const gruppen = [...new Set(ABZEICHEN.map((a) => a.gruppe))];
-  return `<div class="dg">
-<div class="dg-kopf">${bildOderBuchstabe(p.name, p.bild, 56)}<div><b>${html(p.name)}</b><small>${[p.nummer && html(p.nummer), p.seit && `dabei seit ${datum(p.seit)}`].filter(Boolean).join(" · ")}</small></div></div>
-<div class="dg-rang">${karte(g, VERLIEHEN[g] ? "Besonderer Dienstgrad" : "Dein Dienstgrad", gradName(g), `${tageText(tage)} dabei`)}${fort}</div>
-<details class="dg-alle"><summary>Alle Dienstgrade</summary><div>${RAENGE.map(([name, ab], i) => `<span${i === g ? ' class="ist"' : ""}>${klappe(i, 40)}${name}<small>${spanne(ab)}</small></span>`).join("")}${Object.keys(VERLIEHEN).map((k) => `<span${k === g ? ' class="ist"' : ""}>${klappe(k, 40)}${VERLIEHEN[k]}<small>verliehen</small></span>`).join("")}</div></details>
-${gruppen.map((x) => `<h3>${x}</h3><div class="dg-netz">${ABZEICHEN.filter((a) => a.gruppe === x).map((a) => knopf(a, p.werte)).join("")}</div>`).join("")}
-<h3>Erfolge${entdeckt.length ? ` <span>${entdeckt.length} entdeckt</span>` : ""}</h3>${entdeckt.length ? `<div class="dg-netz">${entdeckt.map((a) => knopf(a, p.werte)).join("")}</div>` : ""}
-<p class="dg-leer">${entdeckt.length ? "Es gibt noch mehr zu entdecken." : "Noch keine entdeckt. Erfolge sind geheim, bis du sie beim Spielen erreichst."}</p>
-<div class="dg-info" aria-live="polite" hidden></div></div>`;
+export const rangKarte = (p) => { const g = grad(p); return karte(g, VERLIEHEN[g] ? "Besonderer Dienstgrad" : "Dein Dienstgrad", gradName(g), `${tageText(tageSeit(p.seit))} dabei`); };
+/** Der Weg zum nächsten Dienstgrad: Text und wie viel davon schon geschafft ist */
+export function naechsterRang(p) {
+  const t = tageSeit(p.seit), r = rangNach(t), w = RAENGE[r + 1];
+  return w ? { text: `Noch ${tageText(w[1] - t)} bis ${w[0]}`, teil: (t - RAENGE[r][1]) / (w[1] - RAENGE[r][1]) } : { text: "Höchster Dienstgrad erreicht", teil: 1 };
+}
+/** Laufbahn mit allen Dienstgraden. Ein verliehener erscheint erst, wenn man ihn hat, und verlängert die Linie in Gold */
+export function laufbahn(p, breite = 34) {
+  const r = rangNach(tageSeit(p.seit)), v = VERLIEHEN[grad(p)], weg = r === RAENGE.length - 1 ? r : r + naechsterRang(p).teil;
+  const punkt = (g, name, unten, klasse) => `<li class="${klasse}">${klappe(g, breite)}<i></i><b>${name.replace(/(?=meister|direktor|inspektor)/, "&shy;")}</b><small>${unten}</small></li>`;
+  return `<ol class="dg-bahn" style="--n:${RAENGE.length + (v ? 1 : 0)};--x:${Math.round(weg * 1000) / 1000};--by:${Math.round(breite * 1.7) + 17}px">${v ? '<li class="dg-gold" aria-hidden="true"></li>' : ""}${RAENGE.map(([name, ab], i) => punkt(i, name, i ? spanne(ab) : "Tag 1", i > r ? "" : i === r && !v ? "da ist" : "da")).join("")}${v ? punkt(grad(p), v, "Verliehen", "da vl") : ""}</ol>`;
 }
 
 /** Kompakte Karte für andere (Lobby). k = Kurzfassung oder null */
@@ -131,51 +138,49 @@ export function kurzKarte(name, k, bild) {
   return `<div class="dg dg-kurz"><div class="dg-kopf">${bildOderBuchstabe(name, bild, 44)}<div><b>${html(name)}</b><small>${k ? `${gradName(k.g)} · ${tageText(k.t)} dabei` : "Zeigt keinen Dienstgrad"}</small></div>${k ? klappe(k.g, 28) : ""}</div>${k?.b.length ? `<div class="dg-beste">${k.b.map(([id, s]) => { const a = ABZEICHEN.find((x) => x.id === id); return `<span>${abzeichenBild(a, s, 46)}${html(a.name)}<small>${STUFEN[s]}</small></span>`; }).join("")}</div>` : ""}</div>`;
 }
 
-/** Details beim Zeigen, Antippen oder mit der Tastatur. Wird auf der Website als Text ausgeliefert, daher ohne Bezug nach außen */
-export function kontoBedienen(wurzel) {
-  const zeig = (e) => {
-    const k = e.target.closest?.(".dg-ab"), info = wurzel.querySelector(".dg-info");
-    if (!k || !info) return;
-    for (const x of wurzel.querySelectorAll(".dg-ab")) x.setAttribute("aria-pressed", String(x === k));
-    info.innerHTML = k.querySelector(".dg-mehr").innerHTML;
-    info.hidden = false;
-  };
-  for (const art of ["mouseover", "focusin", "click"]) wurzel.addEventListener(art, zeig);
-}
-
-/** In der Übersicht stehen die Abzeichen still und bewegen sich, sobald man hinzeigt oder tippt */
+/** Laufbahn: --n Stationen, --x eigener Stand, --by Höhe der Linie. In einem schmalen Behälter (container-type) läuft sie von oben nach unten.
+ *  dg-still: Abzeichen stehen still und bewegen sich, sobald man hinzeigt */
 export const KONTO_STIL = `${BILD_STIL}.dg{color:#e9f0fb;font-size:14px;line-height:1.45;text-align:left}
 .dg small{display:block;font-size:13px;color:#a9b8cd;font-weight:400}
 .dg b{font-weight:600}
 .dg svg{flex:none}
+.dg-av{border-radius:50%;background:#2f7cf6;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:600;flex:none;object-fit:cover}
 .dg-kopf{display:flex;align-items:center;gap:14px}
 .dg-kopf>div{flex:1;min-width:0}
-.dg-kopf b{display:block;font-size:20px;line-height:1.25;overflow-wrap:anywhere}
-.dg-av{border-radius:50%;background:#2f7cf6;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:600;flex:none;object-fit:cover}
-.dg-rang{max-width:520px;margin:18px 0 10px}
-.dg-rang>small{margin-top:8px}
-.dg-balken{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.14);margin:9px 0 5px;overflow:hidden}
-.dg-balken i{display:block;height:100%;background:#3b8bff;border-radius:3px}
-.dg-alle summary{cursor:pointer;color:#8fb8ff;font-size:14px;padding:6px 0;width:fit-content}
-.dg-alle>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:16px 8px;padding:12px 0 6px;text-align:center;font-size:13px}
-.dg-alle>div span{padding:8px 2px;border-radius:10px}
-.dg-alle>div .ist{background:rgba(59,139,255,.16)}
-.dg-alle svg{display:block;margin:0 auto 6px}
-.dg h3{font-size:14px;font-weight:600;color:#c4d0e2;margin:20px 0 6px;padding:0;border:0}
-.dg h3 span{color:#a9b8cd;font-weight:400;margin-left:6px}
-.dg-netz{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
-.dg-ab{font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:12px;padding:12px 4px 10px;cursor:pointer;text-align:center;min-width:0}
-.dg-ab>b{display:block;font-size:13px}
-.dg-ab .dg-bild{display:block;margin:0 auto 8px}
-.dg-ab:hover,.dg-ab[aria-pressed=true]{background:rgba(59,139,255,.14);border-color:rgba(59,139,255,.7)}
-.dg-ab:focus-visible{outline:2px solid #8fb8ff;outline-offset:2px}
-.dg-s4>small{color:#d9c2ff;font-weight:600}
-.dg .dg-leer{margin:8px 0 0;color:#a9b8cd;font-size:14px}
-.dg-info{position:sticky;bottom:0;margin-top:14px;padding:12px 16px;border-radius:12px;background:#1a2333;border:1px solid rgba(150,185,235,.28)}
-.dg-info>span{display:block}
-.dg-kurz .dg-kopf b{font-size:16px}
+.dg-kopf b{display:block;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
 .dg-beste{display:flex;gap:6px;margin-top:12px}
 .dg-beste span{flex:1;text-align:center;font-size:12px}
 .dg-beste svg{display:block;margin:0 auto 4px}
-.dg-ab:not(:hover,:focus,[aria-pressed=true]) .dg-bild *,.dg-beste span:not(:hover) .dg-bild *{animation:none}
+.dg-still:not(:hover,:focus-visible) .dg-bild *,.dg-beste span:not(:hover) .dg-bild *{animation:none}
+.dg-bahn{display:grid;grid-template-columns:repeat(var(--n),1fr);position:relative;text-align:center;list-style:none;margin:0;padding:0}
+.dg-bahn>li:not(.dg-gold){display:flex;flex-direction:column;align-items:center;min-width:0;margin:0;padding:0 5px}
+.dg-bahn svg{opacity:.3}
+.dg-bahn .da svg{opacity:1}
+.dg-bahn i{width:12px;height:12px;border-radius:50%;background:#2d3a52;margin:12px 0 10px;z-index:1}
+.dg-bahn .da>i{background:#3b8bff}
+.dg-bahn .ist>i{box-shadow:0 0 0 4px rgba(59,139,255,.3)}
+.dg-bahn b{font-size:12px;line-height:1.35;font-weight:550;color:#a3b0c5;-webkit-hyphens:manual;hyphens:manual}
+.dg-bahn .da b{color:#fff}
+.dg-bahn small{font-size:12px;line-height:1.45;color:#a9b4c6}
+.dg-bahn:before,.dg-bahn:after,.dg-gold{content:"";position:absolute;height:3px;margin:-.5px 0 0;left:calc(50%/var(--n));top:var(--by)}
+.dg-bahn:before{width:calc((var(--n) - 1)*100%/var(--n));background:#2d3a52}
+.dg-bahn:after{width:calc(var(--x)*100%/var(--n));background:#3b8bff}
+.dg-gold{left:calc((var(--x) + .5)*100%/var(--n));width:calc((var(--n) - 1 - var(--x))*100%/var(--n));background:linear-gradient(90deg,#3b8bff,#f0c14b 22%);overflow:hidden;z-index:1}
+.dg-gold:after{content:"";position:absolute;inset:0;width:70px;background:linear-gradient(90deg,transparent,#fff3c9,transparent);animation:dg-gold 4.8s linear infinite}
+@keyframes dg-gold{0%{transform:translateX(-80px)}60%,100%{transform:translateX(1000px)}}
+.dg-gold~li:not(.da)>i{background:#141b2b;box-shadow:inset 0 0 0 2px #a98a3c}
+.dg-bahn .vl>i{background:#f0c14b;box-shadow:0 0 0 4px rgba(240,193,75,.28);z-index:2}
+.dg-bahn .vl b{color:#f0c14b}
+@container (max-width:700px){.dg-bahn{grid-template-columns:1fr}
+.dg-bahn>li:not(.dg-gold){display:grid;grid-template-columns:30px 12px 1fr auto;gap:14px;text-align:left;height:58px;align-items:center;padding:0}
+.dg-bahn svg{width:26px;height:44px;justify-self:center}
+.dg-bahn i{margin:0}
+.dg-bahn b{font-size:15px}
+.dg-bahn small{font-size:13px}
+.dg-bahn:before,.dg-bahn:after,.dg-gold{left:49px;top:29px;width:2px;height:calc((var(--n) - 1)*58px);margin:0}
+.dg-bahn:after{height:calc(var(--x)*58px)}
+.dg-gold{top:calc((var(--x) + .5)*58px);height:calc((var(--n) - 1 - var(--x))*58px);background:linear-gradient(#3b8bff,#f0c14b 22%)}
+.dg-gold:after{display:none}}
+@media (prefers-reduced-motion:reduce){.dg-gold:after{display:none}}
+.ohne-animation .dg-gold:after{display:none}
 `;

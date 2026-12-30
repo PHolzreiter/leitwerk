@@ -35,7 +35,9 @@ export function openDialog(opts: {
     overlay.remove();
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape" && overlay.style.display !== "none") close();
+    // liegt noch ein Dialog darüber, schließt Esc nur den
+    const oben = [...document.querySelectorAll<HTMLElement>(".dlg-overlay")].filter((o) => o.style.display !== "none").at(-1);
+    if (e.key === "Escape" && overlay === oben) close();
   };
 
   for (const a of opts.actions) {

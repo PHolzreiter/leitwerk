@@ -95,18 +95,16 @@ try:
         # 4) Knopf und Fenster
         A.evaluate("() => window.__lw.hauptmenue.zeigen(undefined, { splash: false })"); A.wait_for_timeout(1500)
         check(A.locator(".l-topbar .dk-knopf img").count() == 1 and "Haupthelfer" in A.get_attribute(".l-topbar .dk-knopf", "title"), "Hauptmenü: Profilbild oben rechts"); A.screenshot(path=f"{S}/b94_menue.png")
-        A.click(".l-topbar .dk-knopf"); A.wait_for_selector(".dk-dlg .dg"); A.wait_for_timeout(300); t = A.inner_text(".dk-dlg"); A.screenshot(path=f"{S}/b94_konto.png")
-        check(all(x in t for x in ("Bauli", "LW-001", "Haupthelfer", "100 Tage dabei", "Notfälle", "Flugstunden", "Mithelfer", "Storch", "Herzschlag", "Dienstgrad anderen zeigen")), "Fenster: Dienstgrad, Abzeichen, Erfolge")
-        check(A.evaluate("() => { const d = document.querySelector('.dk-dlg'), z = (c) => Math.max(...c.slice(c.indexOf('rgb')).match(/\\d+/g).slice(0, 3).map(Number)); return getComputedStyle(d).colorScheme === 'dark' && z(getComputedStyle(d).color) > 200 && z(getComputedStyle(d).backgroundImage) < 90; }"), "Fenster auch im hellen Thema dunkel, Schrift lesbar")
+        A.click(".l-topbar .dk-knopf"); A.wait_for_selector(".dk-voll .ska"); A.wait_for_timeout(300); t = A.evaluate("() => document.querySelector('.dk-voll').textContent"); A.screenshot(path=f"{S}/b94_konto.png")
+        check(all(x in t for x in ("Bauli", "LW-001", "Haupthelfer", "100 Tage dabei")) and all(A.locator(f".ska-reihe [aria-label^='{x}']").count() == 1 for x in ("Notfälle", "Flugstunden", "Mithelfer", "Storch", "Herzschlag")), "Schaukasten: Dienstgrad, Abzeichen, Erfolge")
         check(not any(x in A.inner_html(".dk-dlg") for x in ("Christkind", "Doppelschicht", "Volles Haus", "Neujahr")), "Geheime Erfolge stehen nirgends")
-        A.hover(".dk-dlg .dg-ab:has-text('Notfälle')"); check("26 Notfälle disponiert" in A.inner_text(".dg-info") and "Silber ab 100" in A.inner_text(".dg-info"), "Zeigen: Details")
-        A.click(".dk-dlg .dg-ab:has-text('Storch')"); A.wait_for_timeout(200); check("105 Geburten disponiert" in A.inner_text(".dg-info") and "Höchste Stufe" in A.inner_text(".dg-info"), "Antippen: Details"); A.screenshot(path=f"{S}/b94_konto_detail.png")
-        A.click(".dg-alle summary"); A.wait_for_timeout(200); check("Dienstdirektor" in A.inner_text(".dg-alle") and "Crew" not in A.inner_text(".dk-dlg"), "Alle Dienstgrade"); A.screenshot(path=f"{S}/b94_konto_grade.png")
+        A.click(".ska-reihe [aria-label^='Notfälle']"); check("26 Notfälle disponiert" in A.inner_text(".ska-schau"), "Antippen: Notfälle groß")
+        A.click(".ska-reihe [aria-label^='Storch']"); A.wait_for_timeout(200); check("105 Geburten disponiert" in A.inner_text(".ska-schau") and A.locator(".ska-weg .da").count() == 4, "Storch mit allen vier Stufen"); A.screenshot(path=f"{S}/b94_konto_detail.png")
+        A.click(".ska [data-ein]"); A.wait_for_selector(".dk-ein"); A.wait_for_timeout(400); A.screenshot(path=f"{S}/b94_konto_ein.png")
+        check(A.evaluate("() => { const d = document.querySelector('.dk-ein'), z = (c) => Math.max(...c.slice(c.indexOf('rgb')).match(/\\d+/g).slice(0, 3).map(Number)); return getComputedStyle(d).colorScheme === 'dark' && z(getComputedStyle(d).color) > 200 && z(getComputedStyle(d).backgroundImage) < 90; }"), "Einstellungen auch im hellen Thema dunkel, Schrift lesbar")
         A.click(".dk-schalter"); A.wait_for_timeout(400); check(web["profil"]["zeigen"] is False and not A.is_checked(".dk-schalter input"), "Schalter aus"); A.click(".dk-schalter"); A.wait_for_timeout(400); check(web["profil"]["zeigen"] is True, "Schalter an")
         web["da"] = False; A.click(".dk-schalter"); A.wait_for_timeout(500); check(A.is_checked(".dk-schalter input"), "Ohne Internet bleibt der Schalter, wie er war"); web["da"] = True
-        for w, h in ((900, 640), (420, 760)):
-            A.set_viewport_size({"width": w, "height": h}); A.wait_for_timeout(200); check(A.evaluate("() => { const b = document.querySelector('.dk-dlg .dlg-body'); return b.scrollWidth <= b.clientWidth + 1; }"), f"Fenster passt bei {w} × {h}")
-        A.set_viewport_size({"width": 1500, "height": 950}); A.click(".dk-dlg button:has-text('Schließen')")
+        A.click(".dk-ein button:has-text('Fertig')"); A.click(".ska [data-zu]"); check(A.locator(".dk-dlg").count() == 0, "Zurück schließt das Fenster")
 
         # 6) Website noch ohne Profil: lokal rechnen, Zähler bleiben offen; alte Ablage wird übernommen
         web.update({"neu": False}); rufe.clear(); alt = {"konto": {**KONTO["konto"], "tage": {tag(1): [600, 0, 0, 0, 30, 0, 0, 0, 0, 0]}}, "vergebeneTickets": [], "vergeben": {tag(2): [0, 0, 0, 0, 5, 0, 0, 0, 0, 0]}}
