@@ -1186,6 +1186,11 @@ const neueSpielId = (): string => Array.from(crypto.getRandomValues(new Uint8Arr
 export interface SimState {
   /** Kennung des Spiels: bleibt beim Speichern, Laden und Beitreten gleich, jedes neue Spiel bekommt eine eigene */
   spielId?: string;
+  /**
+   * Was die Spieler schon getan haben, je Zweig gezählt: Ein geladener oder übernommener Stand geht als neuer Zweig weiter.
+   * So erkennt man, ob ein Stand die Fortsetzung eines anderen ist oder ob beide verschieden weitergegangen sind.
+   */
+  taten?: Record<string, number>;
   zeit: number;
   tempo: number;
   /** Spielhilfen (Voreinstellung Standard/Stressig): Zeitpunkt des letzten Notrufs bzw. des letzten fordernden Einsatzes */
@@ -1373,6 +1378,12 @@ export const BEFEHLE = {
   /** Pilot (Spieler-NAH): jeder darf, geprüft wird, ob er diesen Hubschrauber fliegt */
   pilot: ["pilotUebernehmen", "pilotAbgeben", "pilotStatus", "pilotPlan", "pilotFliegen", "pilotPosition", "pilotZeit", "pilotTestEinsatz"],
 } as const;
+/** Befehle, mit denen der Spieler im Spiel nichts weiterbringt (ansehen, Uhr, Wetter, Chat, Vorlesen) */
+const KEINE_TAT = new Set<string>([
+  ...["start", "pause", "setTempo", "setWetter", "wetterUebernehmen", "neuPlanen", "reset", "neuesSpiel"],
+  ...["oeffne", "quittiere", "funkMitgehoert", "funkTippt", "funkEnde"],
+  ...BEFEHLE.immer,
+]);
 export type Befehl = (typeof BEFEHLE)[keyof typeof BEFEHLE][number];
 export type Berechtigung = "disponieren" | "steuern" | "einstellungen" | "kt";
 
@@ -1742,6 +1753,21 @@ export class Simulation extends GsKern {
    */
   private spielNr = 0;
 
+  /** Zweig, unter dem die Taten gezählt werden */
+  private zweig = neueSpielId();
+
+  /** Ein anderer Stand gilt (geladen, vom Host): ab hier geht es als neuer Zweig weiter */
+  neuerZweig(): void {
+    this.zweig = neueSpielId();
+  }
+
+  /** Gleich beim Befehl zählen: manche dauern (Route berechnen), gesichert wird vielleicht vorher */
+  private tatZaehlen(name: string): void {
+    if (KEINE_TAT.has(name)) return;
+    const t = (this.state.taten ??= {});
+    t[this.zweig] = (t[this.zweig] ?? 0) + 1;
+  }
+
   /** Neue, leere Leitstelle (z. B. nach dem Verlassen eines Spiels). */
   neu(): void {
     this.pause();
@@ -1784,6 +1810,7 @@ export class Simulation extends GsKern {
    * Die Oberfläche ruft Änderungen immer hierüber auf.
    */
   async call<K extends Befehl>(name: K, ...args: Parameters<Simulation[K]>): Promise<Awaited<ReturnType<Simulation[K]>>> {
+    if (!this.remote && !(this.mode === "host" && this.ich)) this.tatZaehlen(name);
     const r = (
       this.remote
         ? await this.remote(name, args)
@@ -1806,6 +1833,7 @@ export class Simulation extends GsKern {
     try {
       const fn = this[name] as (...a: unknown[]) => unknown;
       if (typeof fn !== "function") throw new Error(`Unbekannter Befehl ${name}`);
+      this.tatZaehlen(name);
       // Wer an einem Einsatz arbeitet, wird als Bearbeiter vermerkt
       const eid = typeof args[0] === "string" ? this.einsatz(args[0]) : undefined;
       if (eid && name !== "schliesse" && name !== "oeffne" && (BEFEHLE.disponieren as readonly string[]).includes(name)) {
@@ -1855,6 +1883,7 @@ export class Simulation extends GsKern {
       }
     }
     this.state = st;
+    this.neuerZweig();
     this.state.laeuft = false;
     this.emit();
   }
@@ -10878,6 +10907,7 @@ export class Simulation extends GsKern {
   reset(): void {
     this.spielNr++;
     this.state.spielId = neueSpielId();
+    this.state.taten = undefined;
     this.state.einsaetze = [];
     this.state.partnerFz = [];
     this.state.funk = [];

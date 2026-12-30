@@ -93,6 +93,7 @@ export class DeltaBauer {
     const d: Nachricht = {
       t: "delta",
       spielId: st.spielId,
+      taten: st.taten,
       zeit: st.zeit,
       tempo: st.tempo,
       laeuft: st.laeuft,
@@ -188,6 +189,7 @@ export function deltaAnwenden(d: Nachricht): void {
   const st = sim.state;
   Object.assign(st, {
     spielId: d.spielId,
+    taten: d.taten,
     zeit: d.zeit,
     tempo: d.tempo,
     laeuft: d.laeuft,
@@ -276,4 +278,5 @@ export function zustandUebernehmen(neu: SimState): void {
   const altEin = new Map(alt.einsaetze.map((e) => [e.id, e]));
   const ein = neu.einsaetze.map((e) => (altEin.has(e.id) ? Object.assign(altEin.get(e.id)!, e) : e));
   sim.state = { ...neu, fahrzeuge: fz, einsaetze: ein, chat: neu.chat ?? [] };
+  sim.neuerZweig();
 }

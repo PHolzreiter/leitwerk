@@ -444,7 +444,7 @@ function bauen(): void {
 
     async zumHauptmenue(): Promise<void> {
       try {
-        await spielstand.jetztSichern();
+        await spielstand.jetztSichern(true);
       } catch (e) {
         console.warn("Sichern vor dem Hauptmenü", e);
         // im Hauptmenü wird nicht mehr gesichert – dann wäre der Fortschritt weg
@@ -459,7 +459,7 @@ function bauen(): void {
       hauptmenueZeigen(() => void nebenfensterWiederherstellen(), { splash: false });
     },
     async beenden(): Promise<string | null> {
-      await spielstand.jetztSichern().catch(() => undefined);
+      await spielstand.jetztSichern(true).catch(() => undefined);
       if (!inTauri()) return "Beenden geht nur im Programm – im Browser einfach das Fenster schließen";
       try {
         const fz = meinFz();

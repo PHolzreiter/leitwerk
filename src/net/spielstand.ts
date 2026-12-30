@@ -29,17 +29,53 @@ export interface Spielstand {
   multiplayer: { code: string; spieler: string[] } | null;
   /** nur automatische Sicherung: Name des geladenen Spielstands, wenn seine Leitstelle seither geändert wurde */
   geaendert?: string;
+  /** nur automatische Sicherung: aus einer Datei geladen, die es noch gibt, und seither hat niemand etwas getan */
+  nurGeladen?: boolean;
 }
 
 /** Zu welchem Spiel gehört der Stand? Ältere Spielstände haben noch keine Kennung. */
 const kennung = (d: Spielstand): string => d.state.spielId ?? `alt-${d.gespeichert}`;
 
-/** Der zuletzt geladene Spielstand: so sah seine Leitstelle beim Laden aus */
-let geladen: { spiel: string; name: string; leitstelle: string; geaendert: boolean } | null = null;
-
-function geladenMerken(name: string, geaendert = false): void {
-  geladen = { spiel: sim.state.spielId ?? "", name: name.replace(/ \(geändert\)( \(\d+\))?$/, ""), leitstelle: JSON.stringify(store.snapshot()), geaendert };
+/** Was die Spieler in einem Stand getan haben (alarmiert zählt auch ohne Zähler – ältere Spielstände haben noch keinen) */
+interface Taten {
+  zahl: Record<string, number>;
+  alarme: string[];
 }
+function taten(st: SimState): Taten {
+  const aus = (id: string, p: { zeit: number; text: string }[]) => p.filter((x) => / (alarmiert$|(zugeteilt|vorgemerkt)( \(|$))/.test(x.text)).map((x) => `${id}|${x.zeit}|${x.text}`);
+  return {
+    zahl: { ...st.taten },
+    alarme: [...st.einsaetze.filter((e) => !e.fremd), ...(st.kt ?? [])].flatMap((x) => aus(x.id, x.protokoll)),
+  };
+}
+/** Steckt in a etwas, das es in b nicht gibt? */
+function mehrGetan(a: Taten, b: Taten): boolean {
+  const da = new Set(b.alarme);
+  return Object.entries(a.zahl).some(([z, n]) => n > (b.zahl[z] ?? 0)) || a.alarme.some((x) => !da.has(x));
+}
+/** Wie weit ist ein Stand gespielt? (Vergleich zweier Stände desselben Spiels) */
+const summe = (st: SimState): number => Object.values(st.taten ?? {}).reduce((x, n) => x + n, 0) + anzahl(st);
+
+/**
+ * Der zuletzt geladene Spielstand, so wie er beim Laden aussah.
+ * ausDatei: aus dem Ordner der Spielstände (nicht die automatische Sicherung); nurGeladen: siehe Spielstand
+ */
+let geladen: { spiel: string; name: string; leitstelle: string; geaendert: boolean; ausDatei: boolean; nurGeladen: boolean; taten: Taten } | null = null;
+
+function geladenMerken(name: string, o: { geaendert?: boolean; ausDatei?: boolean; nurGeladen?: boolean } = {}): void {
+  geladen = {
+    spiel: sim.state.spielId ?? "",
+    name: name.replace(/ \(geändert\)( \(\d+\))?$/, ""),
+    leitstelle: JSON.stringify(store.snapshot()),
+    geaendert: !!o.geaendert,
+    ausDatei: !!o.ausDatei,
+    nurGeladen: !!o.nurGeladen,
+    taten: taten(sim.state),
+  };
+}
+
+/** Seit dem Laden hat noch niemand etwas getan (nur angesehen) */
+const unberuehrt = (): boolean => !!geladen && geladen.spiel === sim.state.spielId && !mehrGetan(taten(sim.state), geladen.taten);
 
 /** Name des geladenen Spielstands, wenn im Spiel etwas an seiner Leitstelle geändert wurde */
 function leitstelleGeaendert(): string | undefined {
@@ -78,8 +114,8 @@ function erstellen(name?: string): Spielstand {
     state: sim.state,
     store: store.snapshot(),
     multiplayer: mp.aktiv ? { code: mp.status.code, spieler: mp.spieler.map((s) => s.name) } : null,
-    // gebraucht wird das nur, solange noch nichts disponiert ist (siehe aufheben)
-    geaendert: name || gespielt(st) ? undefined : leitstelleGeaendert(),
+    geaendert: name ? undefined : leitstelleGeaendert(),
+    nurGeladen: (!name && mp.status.rolle !== "client" && geladen?.nurGeladen && unberuehrt()) || undefined,
   };
 }
 
@@ -105,7 +141,8 @@ function pruefen(text: string): Spielstand {
   return d;
 }
 
-function anwenden(d: Spielstand, datei = ""): void {
+/** datei: Name der Datei; quelle: Ordner der Spielstände, automatische Sicherung oder eine Datei von woanders */
+function anwenden(d: Spielstand, datei: string, quelle: "ordner" | "auto" | "extern"): void {
   if (mp.status.rolle === "client") throw new Error("Als Mitspieler kann kein Spielstand geladen werden – zuerst das Spiel verlassen");
   const vorher = store.inSession ? store.snapshot() : null;
   d.state.spielId = kennung(d);
@@ -119,9 +156,15 @@ function anwenden(d: Spielstand, datei = ""): void {
     console.error("Spielstand laden", e);
     throw new Error("Der Spielstand ist beschädigt und lässt sich nicht laden");
   }
-  geladenMerken(d.geaendert ?? d.info?.name ?? (datei.replace(/\.(leitwerk|json)$/i, "") || "Spielstand"), !!d.geaendert);
+  const ausDatei = quelle === "ordner";
+  geladenMerken(d.geaendert ?? d.info?.name ?? (datei.replace(/\.(leitwerk|json)$/i, "") || "Spielstand"), {
+    // eine Datei hat ihre Änderung schon, da zählt erst eine neue
+    geaendert: quelle === "auto" && !!d.geaendert,
+    ausDatei,
+    // die zwei selbst angelegten Dateien werden wieder ersetzt – dieser Stand zählt darum als eigenes Spiel
+    nurGeladen: ausDatei ? ![VORHERIGES, VOR_DEM_LADEN].some((n) => datei.startsWith(n)) : quelle === "auto" && !!d.nurGeladen,
+  });
   gesichert = null;
-  ausDatei = true;
   if (mp.status.rolle === "host") mp.neuSynchronisieren();
 }
 
@@ -137,14 +180,14 @@ export async function speichernAls(name: string, ersetzen = false): Promise<stri
   const n = name.trim() || standardName();
   const datei = await ordner.schreiben(n, JSON.stringify(erstellen(n)), ersetzen);
   // geänderte Leitstelle ist damit gespeichert
-  if (leitstelleGeaendert()) geladenMerken(n);
+  if (leitstelleGeaendert()) geladenMerken(n, { ausDatei: true, nurGeladen: true });
   return datei;
 }
 
 /** Spielstand aus dem Ordner laden */
 export async function ladenDatei(datei: string): Promise<Spielstand> {
   const d = pruefen(await ordner.lesen(datei));
-  anwenden(d, datei);
+  anwenden(d, datei, "ordner");
   return d;
 }
 
@@ -153,8 +196,8 @@ export async function wechselnZu(datei: string): Promise<void> {
   const t = datei ? await ordner.lesen(datei) : await autosaveLesen();
   if (!t) throw new Error("Keine automatische Sicherung vorhanden");
   const d = pruefen(t);
-  await jetztSichern().catch((e) => console.warn("Sichern vor dem Laden", e));
-  anwenden(d, datei);
+  await jetztSichern(true).catch((e) => console.warn("Sichern vor dem Laden", e));
+  anwenden(d, datei, datei ? "ordner" : "auto");
 }
 
 /** Eine Datei aus dem Ordner woanders hin speichern (z. B. zum Weitergeben) */
@@ -167,7 +210,7 @@ export async function laden(): Promise<Spielstand | null> {
   const f = await pickTextFile(".leitwerk,.json");
   if (!f) return null;
   const d = pruefen(f.text);
-  anwenden(d, f.name);
+  anwenden(d, f.name, "extern");
   return d;
 }
 
@@ -186,10 +229,9 @@ export async function autosaveInfo(): Promise<{ gespeichert: number; einsaetze: 
 export async function autosaveLaden(): Promise<void> {
   const t = await autosaveLesen();
   if (!t) throw new Error("Keine automatische Sicherung vorhanden");
-  anwenden(pruefen(t));
+  anwenden(pruefen(t), "", "auto");
   // die Sicherung geht nahtlos weiter
-  gesichert = sim.state.spielId ?? null;
-  ausDatei = false;
+  gesichert = { spiel: sim.state.spielId ?? "", state: sim.state };
 }
 
 /** Zurück zur eigenen Leitstelle (nach einem geladenen Spielstand). */
@@ -215,10 +257,12 @@ const VORHERIGES = "Vorheriges Spiel";
 const VOR_DEM_LADEN = "Stand vor dem Laden";
 /** Im offenen Hauptmenü wird nicht gesichert: das Spiel ist verlassen und beim Verlassen schon gesichert */
 let imMenue = false;
-/** Kennung des Spiels, zu dem die automatische Sicherung gehört (null = nachsehen, bevor sie ersetzt wird) */
-let gesichert: string | null = null;
-/** Seit der letzten Sicherung wurde ein Spielstand geladen – auch im selben Spiel geht es dann woanders weiter */
-let ausDatei = false;
+/**
+ * Spiel, zu dem die automatische Sicherung gehört (null = nachsehen, bevor sie ersetzt wird). Auch im selben Spiel kann ein
+ * anderer Stand kommen (vom Host nach einem Wechsel) – dann ist state ein anderes Objekt.
+ */
+let gesichert: { spiel: string; state: SimState } | null = null;
+const schonGesichert = (): boolean => gesichert?.state === sim.state && gesichert.spiel === sim.state.spielId;
 /** Sicherungen der Reihe nach schreiben */
 let kette: Promise<void> = Promise.resolve();
 
@@ -227,8 +271,11 @@ export function menueOffen(an: boolean): void {
   imMenue = an;
   if (!an) return;
   gesichert = null;
-  ausDatei = false;
+  geladen = null;
 }
+
+/** Ein Spielstand aus dem Ordner, nur angesehen: Er steht unverändert in seiner Datei, die Sicherung bleibt beim zuletzt gespielten Spiel */
+const nurAngesehen = (): boolean => !!geladen?.ausDatei && !mp.aktiv && !schonGesichert() && unberuehrt() && !leitstelleGeaendert();
 
 /**
  * Gibt es etwas zu sichern? Ein geladener Spielstand immer (darin geänderte Einstellungen stehen sonst nirgends).
@@ -241,40 +288,58 @@ async function autosaveLesen(): Promise<string | null> {
   return autosaveRead();
 }
 
+/** Einsätze und Aufträge, die es nur in a gibt */
+function nurIn(a: SimState, b: SimState): boolean {
+  const ids = (st: SimState) => [...st.einsaetze.filter((e) => !e.fremd), ...(st.kt ?? []).filter(zaehlt)].map((x) => x.id);
+  const da = new Set(ids(b));
+  return ids(a).some((id) => !da.has(id));
+}
+
+/** Von LeitWerk angelegte Datei ersetzen. Von Hand unter diesem Namen gespeichert (nur dann steht ein Name in der Datei): behalten */
+async function ablegen(name: string, json: string): Promise<void> {
+  const da = (await ordner.liste()).find((x) => x.datei === `${name}.leitwerk`);
+  if (da?.info?.name) await ordner.umbenennen(da.datei, `${name} (von Hand)`);
+  await ordner.schreiben(name, json, true);
+}
+
 /**
- * Bevor die Sicherung ersetzt wird, die bisherige aufheben – je Name gibt es nur eine:
- * - anderes Spiel → „Vorheriges Spiel“
- * - dasselbe Spiel, aber ein anderer Stand davon wurde geladen → „Stand vor dem Laden“ (das vorherige Spiel bleibt)
+ * Bevor die Sicherung ersetzt wird, die bisherige aufheben:
+ * - anderes Spiel → „Vorheriges Spiel“ (davon gibt es nur eines)
+ * - dasselbe Spiel, aber der neue Stand ist nicht die Fortsetzung (älterer Stand geladen, allein weitergespielt und dann der
+ *   Runde wieder beigetreten) → „Stand vor dem Laden“. Der am weitesten gespielte bleibt, ein kürzerer Versuch kommt daneben.
  * - dasselbe Spiel geht weiter (z. B. wieder beigetreten) → nichts
- * Ein kaum begonnenes Spiel verdrängt dabei kein anderes. Wurde darin die Leitstelle geändert, bekommt es einen eigenen Namen.
+ * Ein kaum begonnenes oder nur angesehenes Spiel verdrängt dabei kein anderes. Wurde darin die Leitstelle geändert, bekommt es
+ * einen eigenen Namen.
  */
-async function aufheben(spiel: string, neuGeladen: boolean): Promise<void> {
+async function aufheben(neu: Spielstand): Promise<void> {
   const t = await autosaveRead();
   if (!t) return;
   const alt = pruefen(t);
-  const gleich = kennung(alt) === spiel;
-  if (gleich && !neuGeladen) return;
-  const kaum = !gespielt(alt.state);
-  if (kaum && alt.geaendert) {
+  const gleich = kennung(alt) === kennung(neu);
+  const getan = !gleich || mehrGetan(taten(alt.state), taten(neu.state));
+  const geaendert = !!alt.geaendert && (!gleich || JSON.stringify(alt.store) !== JSON.stringify(neu.store));
+  if (!getan && !geaendert && !nurIn(alt.state, neu.state)) return;
+  const kaum = !gespielt(alt.state) || !!alt.nurGeladen;
+  if (kaum && geaendert) {
     await ordner.schreiben(`${alt.geaendert} (geändert)`, t);
     return;
   }
   const name = gleich ? VOR_DEM_LADEN : VORHERIGES;
   const da = (await ordner.liste()).find((x) => x.datei === `${name}.leitwerk`);
-  if (da && kaum) return;
-  // von Hand unter diesem Namen gespeichert (nur dann steht ein Name in der Datei): nicht ersetzen
-  if (da?.info?.name) await ordner.umbenennen(da.datei, `${name} (2)`);
-  await ordner.schreiben(name, t, true);
+  if (da && (kaum || (!getan && !geaendert))) return;
+  if (gleich && da) {
+    const d = pruefen(await ordner.lesen(da.datei));
+    const mehr = mehrGetan(taten(d.state), taten(alt.state)) || nurIn(d.state, alt.state);
+    if (kennung(d) === kennung(alt) && mehr && summe(d.state) > summe(alt.state)) return ablegen(`${name} (kürzer)`, t);
+  }
+  await ablegen(name, t);
 }
 
 function schreiben(d: Spielstand, json: string): Promise<void> {
-  const spiel = kennung(d);
-  const neuGeladen = ausDatei;
-  const erst = gesichert !== spiel;
-  gesichert = spiel;
-  ausDatei = false;
+  const erst = !schonGesichert();
+  gesichert = { spiel: kennung(d), state: sim.state };
   const p = kette.then(async () => {
-    if (erst) await aufheben(spiel, neuGeladen).catch((e) => console.warn("Vorheriges Spiel aufheben", e));
+    if (erst) await aufheben(d).catch((e) => console.warn("Vorheriges Spiel aufheben", e));
     await autosaveWrite(json);
     sicherungsZeit = Date.now();
   });
@@ -282,9 +347,9 @@ function schreiben(d: Spielstand, json: string): Promise<void> {
   return p;
 }
 
-/** Sofort automatisch sichern (z. B. vor einem Update) */
-export async function jetztSichern(): Promise<void> {
-  if (!zuSichern()) return;
+/** Sofort automatisch sichern (z. B. vor einem Update). verlassen: Danach geht es nicht hier weiter, nur Angesehenes braucht es dann nicht */
+export async function jetztSichern(verlassen = false): Promise<void> {
+  if (!zuSichern() || (verlassen && nurAngesehen())) return;
   const d = erstellen();
   await schreiben(d, JSON.stringify(d));
 }
@@ -299,7 +364,7 @@ let letzteSicherung = "";
 /** Jede Minute sichern, solange es etwas zu sichern gibt */
 export function autosaveStarten(): void {
   window.setInterval(() => {
-    if (!zuSichern()) return;
+    if (!zuSichern() || nurAngesehen()) return;
     const d = erstellen();
     const json = JSON.stringify(d);
     // nur wenn sich etwas geändert hat (gespeichert-Zeit ausgenommen)
