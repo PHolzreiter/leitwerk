@@ -162,7 +162,8 @@ export function oeffneSpielDialog(): void {
       if (r === "client" && !mp.status.hostDa) {
         const ueb = el("button", { class: "btn primary" }, "Als Host übernehmen");
         ueb.addEventListener("click", () => mp.hostUebernehmen());
-        reihe.prepend(ueb);
+        // erst mit dem Stand der Runde (siehe setupSpielStatus)
+        if (mp.status.standDa) reihe.prepend(ueb);
       } else if (r === "client") {
         const anf = el("button", { class: "btn" }, "Host-Rolle anfragen");
         anf.addEventListener("click", () => {
@@ -284,9 +285,12 @@ export function setupSpielStatus(): void {
     if (hostWeg) {
       overlay.innerHTML = "";
       const box = el("div", { class: "host-weg-box" });
-      box.innerHTML = s.hostVerlassen
-        ? `<h2>Der Host hat das Spiel verlassen</h2><p>Du kannst den Stand speichern, selbst Host werden oder das Spiel verlassen.</p>`
-        : `<h2>Host getrennt – Spiel pausiert</h2><p>Sobald der Host wieder da ist, geht es genau hier weiter. Du kannst den Stand auch speichern oder selbst Host werden.</p>`;
+      // Erst beigetreten, als der Host schon weg war: ohne Stand gibt es nichts zu speichern oder zu übernehmen
+      box.innerHTML = !s.standDa
+        ? `<h2>Der Host ist gerade nicht da</h2><p>Bitte warte, bis er zurück ist oder ein Mitspieler übernimmt. Dann geht es hier von selbst weiter.</p>`
+        : s.hostVerlassen
+          ? `<h2>Der Host hat das Spiel verlassen</h2><p>Du kannst den Stand speichern, selbst Host werden oder das Spiel verlassen.</p>`
+          : `<h2>Host getrennt – Spiel pausiert</h2><p>Sobald der Host wieder da ist, geht es genau hier weiter. Du kannst den Stand auch speichern oder selbst Host werden.</p>`;
       const r = el("div", { class: "spiel-row" });
       const sp = el("button", { class: "btn" }, "Spielstand speichern …");
       sp.addEventListener("click", () => void speichernDialog());
@@ -302,7 +306,8 @@ export function setupSpielStatus(): void {
           hm.hauptmenueZeigen(() => void nf.nebenfensterWiederherstellen(), { splash: false });
         });
       });
-      r.append(sp, ueb, weg);
+      if (s.standDa) r.append(sp, ueb);
+      r.append(weg);
       box.appendChild(r);
       overlay.appendChild(box);
     }

@@ -1067,7 +1067,16 @@ select.l-select.dd-auf{border-color:#3B8BFF}
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;"><button class="l-ghost sm" onClick="{{saveRenAuf}}">Umbenennen</button><button class="l-ghost sm" onClick="{{saveExport}}">Exportieren …</button><button class="l-ghost sm" onClick="{{saveDelAuf}}">Löschen</button></div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;"><button class="l-ghost sm" onClick="{{saveImport}}">Spielstand importieren …</button><button class="l-ghost sm" onClick="{{saveOrdner}}">Ordner öffnen</button></div>
                 <sc-if value="{{fortFehlerDa}}" hint-placeholder-val="{{false}}"><p class="l-jerr" style="margin: 0;">{{fortFehler}}</p></sc-if>
-                <button class="{{fortCls}}" style="margin-top: auto;" onClick="{{fortGo}}">Fortsetzen <span class="l-kbd">Enter</span></button>
+                <sc-if value="{{fortSolo}}" hint-placeholder-val="{{true}}"><button class="{{fortCls}}" style="margin-top: auto;" onClick="{{fortGo}}">Fortsetzen <span class="l-kbd">Enter</span></button></sc-if>
+                <sc-if value="{{fortHost}}" hint-placeholder-val="{{false}}">
+                  <button class="l-ghost sm" style="margin-top: auto; align-self: flex-start;" onClick="{{fortGo}}">Allein fortsetzen</button>
+                  <button class="{{fortCls}}" onClick="{{fortHostGo}}">{{fortHostText}}</button>
+                </sc-if>
+                <sc-if value="{{fortVergeben}}" hint-placeholder-val="{{false}}">
+                  <p style="margin: 0; font-size: 14px; color: #E8DDB8; line-height: 1.5;">{{fortVergebenText}}</p>
+                  <button class="l-ghost sm" style="margin-top: auto; align-self: flex-start;" onClick="{{fortGo}}">Allein fortsetzen</button>
+                  <button class="{{fortCls}}" onClick="{{fortMit}}">Als Mitspieler beitreten</button>
+                </sc-if>
               </div>
             </div>
           </sc-if>

@@ -363,6 +363,8 @@ export class Komponente {
     const saves = A.saves();
     const saveSel = Math.min(st.save ?? 0, Math.max(0, saves.length - 1));
     const umbenennen = () => { const sv = saves[saveSel]; const n = (st.saveRenWert ?? '').trim(); this.setState({ saveRen: false }); if (sv && n && n !== sv.name) A.umbenennen(sv.datei, n).then(f => this.setState({ fortFehler: f })); };
+    // Automatische Sicherung eines eigenen Mehrspieler-Spiels: unter demselben Code als Host weiter
+    const hostCode = saves[saveSel] && saves[saveSel].auto ? A.hostCode() : '';
     // Bereitschafts-Check aus der App
     const bereit = this.bereitschaft(st);
     const checks = bereit.map(b => ({ name: b.kurz, text: b.text, dot: b.dot, tc: b.stufe === 'ok' || b.stufe === 'aus' ? '#9AA3B5' : b.dot, fix: b.stufe === 'warn' || b.stufe === 'fehler', go: () => this.einstellungOeffnen(b.g, b.p) }));
@@ -611,7 +613,7 @@ export class Komponente {
       lzuText: st.lzu === 'solo' ? 'Zurück zu Solo? Die Lobby wird geschlossen und alle Mitspieler werden getrennt.' : 'Lobby schließen? Alle Mitspieler werden getrennt.', lzuJaText: st.lzu === 'solo' ? 'Zu Solo' : 'Schließen',
       // Fortsetzen: Umbenennen und Löschen direkt hier (kein Dialog); die automatische Sicherung kann man nicht umbenennen
       savesLeer: !saves.length,
-      saves: saves.map((x, i) => ({ name: x.name, info: x.info, open: x.offen, when: x.wann, cls: 'l-save' + (saveSel === i ? ' on' : ''), pick: () => this.setState({ save: i, saveRen: false, saveDel: false, fortFehler: null }) })),
+      saves: saves.map((x, i) => ({ name: x.name, info: x.info, open: x.offen, when: x.wann, cls: 'l-save' + (saveSel === i ? ' on' : ''), pick: () => this.setState({ save: i, saveRen: false, saveDel: false, fortFehler: null, fortVergeben: null }) })),
       saveName: (saves[saveSel] || {}).name || '',
       saveRen: !!st.saveRen, saveDel: !!st.saveDel,
       saveRenWert: st.saveRenWert ?? ((saves[saveSel] || {}).name || ''),
@@ -628,6 +630,11 @@ export class Komponente {
       saveOrdner: () => A.ordnerOeffnen(),
       fortFehlerDa: !!st.fortFehler, fortFehler: st.fortFehler || '',
       fortCls: 'l-btn' + (saves.length && !st.fortLaeuft ? '' : ' off'),
+      fortHost: !!hostCode && !st.fortVergeben, fortSolo: !hostCode, fortVergeben: !!hostCode && !!st.fortVergeben,
+      fortHostText: 'Als Host mit Code ' + hostCode.slice(0, 3) + ' ' + hostCode.slice(3) + ' fortsetzen',
+      fortVergebenText: (st.fortVergeben || '') + ' hat das Spiel inzwischen als Host übernommen. Du kannst als Mitspieler beitreten oder deine Sicherung allein fortsetzen.',
+      fortHostGo: () => { if (st.fortLaeuft) return; this.setState({ fortLaeuft: true, fortFehler: null }); A.hostFortsetzen().then(r => this.setState({ fortLaeuft: false, fortFehler: r.fehler || null, fortVergeben: r.vergeben || null })); },
+      fortMit: () => { this.setState({ fortVergeben: null }); this.beitrittVorbelegen(hostCode); },
       fortGo: () => { const s = saves[saveSel]; if (!s || st.fortLaeuft) return; this.setState({ fortLaeuft: true, fortFehler: null }); A.laden(s.datei).then(f => this.setState({ fortLaeuft: false, fortFehler: f })); },
 
       code,

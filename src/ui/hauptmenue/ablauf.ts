@@ -29,7 +29,9 @@ export function ablaufBauen(neuZeichnen: () => void, schliessen: () => void) {
   const aus: (() => void)[] = [];
   let checks: Check[] | null = null;
   let saves: ordner.SpielstandDatei[] = [];
-  let autosave: { gespeichert: number; einsaetze: number } | null = null;
+  let autosave: Awaited<ReturnType<typeof spielstand.autosaveInfo>> = null;
+  /** Spiel, dessen Host inzwischen ein anderer ist (dann nicht mehr „Als Host fortsetzen“ vorschlagen) */
+  let hostVergeben = "";
   let fortschritt: FortschrittPunkt[] = [];
   let hilfe = hilfeLokal();
   let version = "";
@@ -186,6 +188,32 @@ export function ablaufBauen(neuZeichnen: () => void, schliessen: () => void) {
         return fehlerText(e);
       }
     },
+    /** Code, unter dem die automatische Sicherung als Host weitergehen kann (nach einem Absturz oder Neustart), sonst "" */
+    hostCode(): string {
+      const c = autosave?.code;
+      return c && !mp.aktiv && mp.letztesSpiel().hostCode(c) ? c : "";
+    },
+    /** Dasselbe Spiel unter demselben Code als Host fortsetzen – vergeben: Name dessen, der schon übernommen hat */
+    async hostFortsetzen(): Promise<{ fehler?: string; vergeben?: string }> {
+      const c = this.hostCode();
+      if (!c) return { fehler: "Dieses Spiel kann nicht mehr als Host fortgesetzt werden" };
+      try {
+        await spielstand.autosaveLaden();
+        sim.lobbySetzen(false);
+        await mp.hostFortsetzen(c, meinName());
+        sim.start();
+        insSpiel();
+        return {};
+      } catch (e) {
+        // nichts halb Geladenes stehen lassen, die Sicherung bleibt
+        if (!mp.aktiv) spielstand.schliessen();
+        const t = fehlerText(e);
+        const wer = /^(.*) hat bereits den Host übernommen/.exec(t);
+        if (!wer) return { fehler: t };
+        hostVergeben = c;
+        return { vergeben: wer[1] };
+      }
+    },
     async umbenennen(datei: string, name: string): Promise<string | null> {
       try {
         await ordner.umbenennen(datei, name);
@@ -285,6 +313,11 @@ export function ablaufBauen(neuZeichnen: () => void, schliessen: () => void) {
         if (mp.status.rolle === "host") return "Du bist gerade Host einer Lobby – zuerst schließen";
         if (mp.status.rolle === "client" && mp.status.code !== c) mp.verlassen();
         if (mp.status.rolle !== "client") await mp.beitreten(c, name);
+        // Der fehlende Host bin ich selbst (Neustart): nicht auf mich warten, sondern fortsetzen
+        if (!mp.status.hostDa && c !== hostVergeben && c === autosave?.code && mp.letztesSpiel().hostCode(c)) {
+          mp.verlassen();
+          return "Du bist der Host dieses Spiels – weiter geht es bei „Spiel starten“ › „Fortsetzen“";
+        }
         return null;
       } catch (e) {
         const t = fehlerText(e);

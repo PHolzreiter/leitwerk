@@ -341,7 +341,7 @@ function bauen(): void {
         ichPlatz: s.rolle === "client" ? platz(mp.ich.pid) : `${platz(mp.ich.pid)} · Host`,
         host: mp.spieler.find((p) => p.host)?.name ?? "–",
         verbText: `${!s.verbunden ? "Verbindung unterbrochen – verbinde neu …" : !s.hostDa ? "Host nicht verbunden" : typeof ich?.ping === "number" ? `Verbindung ${ich.ping} ms` : "verbunden"} · ${mp.spieler.length} Spieler`,
-        hostWegDa: s.rolle === "client" && !s.hostDa,
+        hostWegDa: s.rolle === "client" && !s.hostDa && s.standDa,
         hostUebernehmen: () => mp.hostUebernehmen(),
         spieler: mp.spieler.map((p) => {
           const ichSelbst = p.pid === mp.ich.pid;

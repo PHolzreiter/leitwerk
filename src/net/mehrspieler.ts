@@ -69,6 +69,8 @@ export interface Status {
   hostDa: boolean;
   /** Host hat das Spiel absichtlich verlassen */
   hostVerlassen: boolean;
+  /** nur Mitspieler: hat den Spielstand der Runde (erst dann darf er Host werden, sonst ginge sein leerer Stand an alle) */
+  standDa: boolean;
   fehler: string | null;
 }
 
@@ -114,7 +116,7 @@ export function meinName(): string {
 }
 
 class Mehrspieler {
-  status: Status = { rolle: "aus", code: "", verbunden: false, hostDa: false, hostVerlassen: false, fehler: null };
+  status: Status = { rolle: "aus", code: "", verbunden: false, hostDa: false, hostVerlassen: false, standDa: false, fehler: null };
   spieler: Spieler[] = [];
   ich: Bearbeiter = { pid: meinePid(), name: meinName() || "Disponent" };
   ungeleseneChats = 0;
@@ -273,13 +275,12 @@ class Mehrspieler {
       store.leaveSession();
       sim.neu();
     }
-    this.status = { rolle: "aus", code: "", verbunden: false, hostDa: false, hostVerlassen: false, fehler: null };
+    this.status = { rolle: "aus", code: "", verbunden: false, hostDa: false, hostVerlassen: false, standDa: false, fehler: null };
     this.spieler = [];
     lsSet("leitwerk.letztesSpiel", null);
     this.emit();
   }
 
-  /** Mitspieler übernimmt die Host-Rolle (wenn der Host weg ist). */
   /** Mitspieler bittet den (anwesenden) Host um die Host-Rolle */
   hostAnfragen(): void {
     if (this.status.rolle !== "client" || !this.status.hostDa) return;
@@ -312,7 +313,7 @@ class Mehrspieler {
     window.clearInterval(this.deltaTimer);
     sim.pause();
     if (!store.inSession) store.enterSession(store.snapshot());
-    this.status = { ...this.status, rolle: "client", hostDa: true, hostVerlassen: false };
+    this.status = { ...this.status, rolle: "client", hostDa: true, hostVerlassen: false, standDa: true };
     this.clientModus();
     this.emit();
   }
@@ -327,8 +328,9 @@ class Mehrspieler {
     };
   }
 
+  /** Mitspieler übernimmt die Host-Rolle (wenn der Host weg ist und er den Stand der Runde hat). */
   hostUebernehmen(): void {
-    if (this.status.rolle !== "client" || !this.ws) return;
+    if (this.status.rolle !== "client" || !this.ws || !this.status.standDa) return;
     this.token = zufallsId();
     this.sendeRoh({ t: "claim-host", token: this.token });
   }
@@ -413,6 +415,8 @@ class Mehrspieler {
       verbunden: true,
       hostDa: rolle === "host" || Boolean(m.hostPresent),
       hostVerlassen: false,
+      // nach einem Verbindungsabbruch bleibt der Stand, beim ersten Beitritt kommt er erst vom Host
+      standDa: this.status.standDa,
       fehler: null,
     };
     if (rolle === "host") {
@@ -596,7 +600,7 @@ class Mehrspieler {
         sim.mode = "client";
         zustandUebernehmen(m.state as SimState);
         this.spieler = spielerPruefen(m.spieler);
-        this.status = { ...this.status, hostDa: true, hostVerlassen: false };
+        this.status = { ...this.status, hostDa: true, hostVerlassen: false, standDa: true };
         this.letzterChat = sim.state.chat?.length ?? 0;
         this.dienstMelden();
         sim.notify();
@@ -685,6 +689,8 @@ class Mehrspieler {
     this.voll();
     this.dienstMelden();
     if (uebernommen) {
+      // Der Stand sagt „läuft“, die Uhr lief aber nur beim alten Host: hier weiterlaufen lassen
+      if (sim.state.laeuft) sim.start();
       lsSet(`leitwerk.host.${this.status.code}`, this.token);
       sim.call("chat", `${this.ich.name} hat das Spiel als Host übernommen`);
     }
