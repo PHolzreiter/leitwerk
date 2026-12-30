@@ -973,6 +973,12 @@ export interface Einsatz {
   /** vom Calltaker aufgenommene Rückrufnummer */
   telefon?: string;
   adressePruefen: boolean;
+  /** so oft hat eine Besatzung an der eingetragenen Adresse keinen Patienten gefunden */
+  adresseFalsch?: number;
+  /** ein Patient: Fahrzeug (ID), das ihn vom Einsatzort weggebracht hat – für die anderen ist niemand mehr da */
+  patientWeg?: string | null;
+  /** der Notarzt hat den Tod festgestellt (Zeitpunkt) */
+  todFestgestellt?: number | null;
   fahrzeuge: string[];
   protokoll: Protokoll[];
   bearbeiter?: Bearbeiter | null;
@@ -1488,6 +1494,11 @@ export interface Fussweg {
 /** Gehgeschwindigkeit in m/s: mit Ausrüstung hin, mit Patient (Trage/Tragesessel) zurück */
 const GEHEN = 1.1;
 const TRAGEN = 0.7;
+
+/** Ein Patient, mehrere abfahrbereite Fahrzeuge: das höherwertige übernimmt (RTW-C/NAW vor RTW vor KTW) */
+function transportRang(x: SimFahrzeug): number {
+  return ["RTW-C", "NAW", "SNAW"].includes(x.rmTyp) ? 3 : ["RTW", "SRTW", "BIT"].includes(x.rmTyp) ? 2 : 1;
+}
 /** ab dieser Entfernung meldet die Besatzung den Fußweg */
 const FUSS_MELDEN_M = 300;
 /** Fahrten, nach denen das Fahrzeug auf der Straße stehen bleibt (nicht ins Haus fährt) */
@@ -1672,6 +1683,8 @@ export class Simulation extends GsKern {
   /** Testmodus: Funkgruppe um den Stützpunkt des Hubschraubers (statt der Einstellung) */
   private pilotTestFg: string | null = null;
   private listeners = new Set<Listener>();
+  /** Fahrzeuge, deren Route zum Einsatzort gerade berechnet wird */
+  private anfahrtRechnet = new Set<string>();
   private routingBusy = new Set<string>();
   /** Warnung „funkt in 09/10 ohne Großeinsatz“ höchstens einmal pro Minute je Hubschrauber */
   private grWarnUm = new Map<string, number>();
@@ -1804,6 +1817,13 @@ export class Simulation extends GsKern {
     // ältere Spielstände: Partner waren sofort vor Ort
     for (const e of st.einsaetze) {
       if (e.khAnfrage && !e.khAnfrage.verdacht) e.khAnfrage.verdacht = "";
+      // ältere Spielstände: Patient ist unterwegs oder schon im Krankenhaus – kein zweites Fahrzeug holt ihn noch einmal
+      if (e.patientWeg === undefined && e.zustand !== "abgeschlossen" && this.einPatient(e)) {
+        const traeger = e.fahrzeuge.map((id) => st.fahrzeuge[id]).find((x) => x && x.einsatzId === e.id && ["zumZO", "amZO"].includes(x.status) && this.bringtPatient(e, x));
+        const fertig = e.fahrzeuge.map((id) => st.fahrzeuge[id]).find((x) => x && x.einsatzId !== e.id && this.transportfaehig(x) && e.protokoll.some((p) => p.text === `${x.funkrufname}: Übergabe abgeschlossen`));
+        if (traeger ?? fertig) e.patientWeg = (traeger ?? fertig)!.id;
+      }
+      if (e.todFestgestellt === undefined && e.zustand !== "abgeschlossen" && Object.values(e.endegrund ?? {}).includes("verstorben")) this.todFeststellen(e, st.zeit);
       if (e.partner && !e.partnerDa) {
         e.partnerDa = { ...e.partner };
         e.boSicher ??= e.partner.pol ?? null;
@@ -2546,6 +2566,8 @@ export class Simulation extends GsKern {
     // jede neue Fahrt (bzw. Halten) macht eine noch laufende Routenberechnung ungültig
     const nr = (this.fahrtNr.get(fz.id) ?? 0) + 1;
     this.fahrtNr.set(fz.id, nr);
+    if (phase === "anfahrt") this.anfahrtRechnet.add(fz.id);
+    else this.anfahrtRechnet.delete(fz.id);
     fz.phase = "routing";
     // KTW-B (Zivildienst) fährt nie mit Blaulicht
     if (fz.ohneBlaulicht) sondersignal = false;
@@ -2566,6 +2588,7 @@ export class Simulation extends GsKern {
     void p.then((r) => {
       if (this.fahrtNr.get(fz.id) !== nr) return;
       this.routingBusy.delete(fz.id);
+      this.anfahrtRechnet.delete(fz.id);
       // inzwischen hat ein Pilot übernommen: er fliegt selbst
       if (fz.pilot) return;
       const wf = !fliegt(fz) && this.settings.wetterAktiv ? fahrFaktor(this.state.wetter.lage, this.temperatur()) : 1;
@@ -2780,7 +2803,7 @@ export class Simulation extends GsKern {
         fz.fahrt = null;
         if (!e) return this.freigeben(fz);
         this.setStatus(fz, "amBO");
-        if (!e.adresse) return;
+        if (!e.adresse || this.niemandMehrDa(fz, e)) return;
         const d = distanceM(e.adresse, e.wahr);
         // Stimmt die Adresse (Anrufer hat sie richtig genannt) und liegt der Patient nur ein Stück weiter (Hinterhaus,
         // großes Gelände, Nachbarhaus), findet die Besatzung ihn nach kurzer Suche – „bitte Adresse prüfen“ nur, wenn
@@ -2793,11 +2816,13 @@ export class Simulation extends GsKern {
         }
         if (!nahGenug) {
           fz.phase = "suche";
-          fz.phaseEnde = null;
+          fz.phaseEnde = t + 5 * MIN;
           if (!e.adressePruefen) {
             e.adressePruefen = true;
-            this.log(e, `${fz.funkrufname}: kein Patient an der angegebenen Adresse`);
-            this.fzRuft(fz, e, "adresse", "kein Patient an der angegebenen Adresse, bitte Adresse prüfen");
+            e.adresseFalsch = (e.adresseFalsch ?? 0) + 1;
+            const auch = e.adresseFalsch > 1 ? "auch hier " : "";
+            this.log(e, `${fz.funkrufname}: ${auch}kein Patient an der angegebenen Adresse`);
+            this.fzRuft(fz, e, "adresse", `${auch}kein Patient an der angegebenen Adresse, bitte Adresse prüfen`);
           }
         } else if (e.wahr.fehleinsatz && !e.gs && !e.gsKind) {
           // Fehleinsatz: kurz suchen, dann über Funk melden und einrücken
@@ -2831,7 +2856,7 @@ export class Simulation extends GsKern {
           this.eintreffenLage(fz, e);
           this.ktHilfeDa(e, fz);
           const p0 = e.wahr.lage?.patienten[0];
-          if (p0 && istStillstand(p0)) fz.phaseEnde = t + rnd(30, 45) * MIN;
+          if (p0 && istStillstand(p0)) fz.phaseEnde = t + (this.fallVar(e)?.tot ? rnd(8, 15) : rnd(30, 45)) * MIN;
           // Fahrzeug steht auf der Straße: zu Fuß zum Patienten
           this.zuFuss(fz, e.wahr, t, e);
         }
@@ -2845,6 +2870,7 @@ export class Simulation extends GsKern {
           fz.phaseEnde = null;
           break;
         }
+        if (this.niemandMehrDa(fz, e)) return;
         // ohne Feuerwehr/Polizei/Berg-/Wasserrettung geht es nicht weiter (Befreiung, Eigenschutz, Suche)
         // Spieler-NAH ist mit Status 4 los (Patient an Bord bzw. bereit): niemand wartet mehr auf Feuerwehr/Polizei
         const warten = this.pilotPatientLos(e) ? [] : this.partnerBlockiert(e);
@@ -2875,11 +2901,18 @@ export class Simulation extends GsKern {
       case "warteKH":
         break;
       case "suche": {
-        // Fehleinsatz: nach der Suche melden, alle Fahrzeuge des Einsatzes werden frei
-        if (!e?.wahr.fehleinsatz) {
-          fz.phaseEnde = null;
+        if (!e) return this.freigeben(fz);
+        // falsche Adresse: warten auf eine neue; die Besatzung erinnert (nur ein Fahrzeug)
+        if (e.adressePruefen || !e.wahr.fehleinsatz) {
+          if (this.niemandMehrDa(fz, e)) return;
+          fz.phaseEnde = t + 10 * MIN;
+          if (e.adressePruefen && this.einsatzFz(e).find((x) => x.phase === "suche") === fz) {
+            this.log(e, `${fz.funkrufname}: weiterhin kein Patient gefunden`);
+            this.fzRuft(fz, e, "adresse", "finden hier weiterhin keinen Patienten, bitte Adresse prüfen");
+          }
           break;
         }
+        // Fehleinsatz: nach der Suche melden, alle Fahrzeuge des Einsatzes werden frei
         const grund = e.wahr.fehleinsatz;
         const fg: Endegrund = /kein Einsatzgrund|aus Versehen/i.test(grund) ? "fehleinsatz" : "nichtAngetroffen";
         e.wahr.fehleinsatz = null;
@@ -3060,6 +3093,67 @@ export class Simulation extends GsKern {
     return this.stufeVon(e)?.kategorie === "kritisch";
   }
 
+  /** Tod durch den Notarzt festgestellt: einmal je Einsatz gemerkt – danach braucht niemand mehr einen Notarzt */
+  private todFeststellen(e: Einsatz, t: number): void {
+    if (this.fallVar(e)?.tot && this.einPatient(e)) e.todFestgestellt ??= t;
+  }
+
+  /** Genau ein Patient, den eigene Fahrzeuge vom Einsatzort wegbringen (auch ein einzelner Patient im Großeinsatz)? */
+  private einPatient(e: Einsatz): boolean {
+    return !(e.gs && !e.gs.aufgehoben) && !e.fremd && !e.ktHilfe && (e.wahr.lage?.patienten.length ?? 1) <= 1;
+  }
+
+  /** Fährt bzw. fliegt dieses Fahrzeug den Patienten selbst (nicht nur der Notarzt begleitet)? */
+  private bringtPatient(e: Einsatz, fz: SimFahrzeug): boolean {
+    if (this.transportfaehig(fz)) return true;
+    return fliegt(fz) && (fz.pilot?.plan ? fz.pilot.plan.art === "transport" : e.nahEntscheid === fz.id);
+  }
+
+  /** Dieses Fahrzeug ist mit dem Patienten weg: merken, die anderen am Einsatzort warten nicht ihre volle Versorgungszeit ab */
+  private patientAbtransportiert(e: Einsatz, fz: SimFahrzeug): void {
+    if (this.einPatient(e)) e.patientWeg = fz.id;
+    if (!e.gs && !e.gsKind) this.amOrtBaldFertig(e, fz, true);
+  }
+
+  /** Fahrzeuge am Einsatzort sind in Kürze fertig (ohnePatient: sie melden sich frei, sonst fährt der RTW mit dem Patienten los) */
+  private amOrtBaldFertig(e: Einsatz, ausser: SimFahrzeug, ohnePatient: boolean): void {
+    const t = this.state.zeit;
+    for (const x of this.einsatzFz(e)) {
+      if (x === ausser || x.phase !== "vorOrt") continue;
+      let bis = t + (ohnePatient ? 60 + Math.random() * 60 : 20 + Math.random() * 40) * 1000;
+      // zu Fuß beim Patienten: der Rückweg zum Fahrzeug beginnt jetzt
+      if (x.fuss) {
+        if (x.fuss.zurueckAb === undefined) {
+          x.fuss.zurueckSek = x.fuss.m / (ohnePatient ? GEHEN : TRAGEN);
+          x.fuss.zurueckAb = Math.max(t, x.fuss.ab + x.fuss.hinSek * 1000);
+        }
+        bis = Math.max(bis, x.fuss.zurueckAb + (x.fuss.zurueckSek ?? 0) * 1000);
+      }
+      if (x.phaseEnde === null || x.phaseEnde === undefined || x.phaseEnde > bis) x.phaseEnde = bis;
+    }
+  }
+
+  /** Der einzige Patient ist schon weg bzw. der Tod schon festgestellt: das Fahrzeug wird frei (true) */
+  private niemandMehrDa(fz: SimFahrzeug, e: Einsatz): boolean {
+    if (fz.begleitet) return false;
+    if (e.todFestgestellt && fz.phase !== "vorOrt") {
+      this.log(e, `${fz.funkrufname}: Tod wurde schon festgestellt, frei`);
+      this.endegrund(e, fz, "verstorben");
+      this.freigeben(fz);
+      return true;
+    }
+    if (!e.patientWeg || (e.patientWeg === fz.id && fz.phase === "vorOrt")) return false;
+    const weg = this.state.fahrzeuge[e.patientWeg];
+    // war schon beim Patienten, der RTW ist eben los: Notarzt bzw. ACN entscheidet selbst, ob er nachfährt
+    if (fz.phase === "vorOrt" && weg?.einsatzId === e.id && !fliegt(weg) && !fliegt(fz) && !this.transportfaehig(fz)) return false;
+    const wer = weg?.funkrufname ?? "einem anderen Fahrzeug";
+    this.log(e, fz.phase === "vorOrt" ? `${fz.funkrufname}: Patient an ${wer} übergeben${weg && fliegt(weg) ? " – Transport mit dem Hubschrauber" : ""}` : `${fz.funkrufname}: kein Patient mehr vor Ort, ${wer} hat ihn schon abtransportiert`);
+    this.endegrund(e, fz, "uebergabe");
+    if (!e.gsKind) this.funk(fz.funkrufname, e.id, fz.phase === "vorOrt" ? `Patient an ${wer} übergeben, sind frei` : `Patient ist schon mit ${wer} weg, sind frei`, "info");
+    this.fertigBeimPatienten(fz, e);
+    return true;
+  }
+
   private entscheideTransport(fz: SimFahrzeug, e: Einsatz, t: number): void {
     // Spieler-NAH hat „kein Transport“ gewählt: die anderen bleiben beim Patienten, bis er selbst frei meldet
     if (this.wartetAufPilotFrei(fz, e)) {
@@ -3101,6 +3195,8 @@ export class Simulation extends GsKern {
         if (!e.gsKind) this.funk(fz.funkrufname, e.id, `Patient an ${nahEntscheid.funkrufname} übergeben, sind frei`, "info");
         return this.fertigBeimPatienten(fz, e);
       }
+      // Hubschrauber am Einsatz: ist er schon beim Patienten, übernimmt er – dann wird das NEF frei
+      const heli = this.einsatzFz(e).find((x) => x !== fz && fliegt(x));
       if (rtwMitTransport && naMit && fz.kategorie === "NEF") {
         fz.begleitet = true;
         this.log(e, `${fz.funkrufname}: Notarzt begleitet den Transport`);
@@ -3134,7 +3230,16 @@ export class Simulation extends GsKern {
         this.endegrund(e, fz, "uebergabe");
         if (!e.gsKind) this.funk(fz.funkrufname, e.id, "Patient an RTW übergeben, Transport bodengebunden, sind frei", "info");
         return this.fertigBeimPatienten(fz, e);
+      } else if (e.wahr.transport && !rtwMitTransport && !e.gsKind && !e.fremd && !e.ktHilfe && !e.abfahrten && this.kompetenzVon(fz) && heli?.phase !== "vorOrt") {
+        // Patient muss ins Krankenhaus und niemand kann ihn fahren: beim Patienten bleiben, bis ein RTW (oder Hubschrauber) kommt
+        fz.phaseEnde = t + 2 * MIN;
+        if (!heli && !(e.nachforderungen ?? []).some((n) => n.art === "RTW" && !n.erledigt)) {
+          this.nachfordern(e, fz, { na: 0, rtw: 1, bit: 0 });
+          this.fzRuft(this.sprecher(e, fz), e, "nachforderung", "Patient muss ins Krankenhaus, benötigen einen RTW, bleiben bis dahin beim Patienten");
+        }
+        return;
       } else {
+        if (this.mitNotarzt(fz)) this.todFeststellen(e, t);
         this.log(e, `${fz.funkrufname}: Einsatz beendet`);
         // Notarzt übergibt an den RTW bzw. kein Transport (Revers, Belassung, verstorben)
         this.endegrund(e, fz, e.wahr.transport || e.ktHilfe?.weiterImKtw ? "uebergabe" : this.fallVar(e)?.tot ? "verstorben" : e.wahr.revers ? "revers" : "belassung");
@@ -3194,7 +3299,9 @@ export class Simulation extends GsKern {
     // Fallkatalog: Todesfall, Transportverweigerung
     const fvar = this.fallVar(e);
     if (fvar?.tot) {
-      if (!this.einsatzFz(e).some((x) => this.mitNotarzt(x) && x.phase === "vorOrt")) {
+      const naDa = this.einsatzFz(e).some((x) => this.mitNotarzt(x) && x.phase === "vorOrt");
+      if (naDa) this.todFeststellen(e, t);
+      if (!naDa && !e.todFestgestellt) {
         // ohne Arzt keine Todesfeststellung: warten, bis der Notarzt da ist
         if (!this.einsatzFz(e).some((x) => this.mitNotarzt(x))) this.nachfordern(e, fz, { na: 1, rtw: 0, bit: 0 });
         fz.phaseEnde = t + 3 * MIN;
@@ -3373,6 +3480,7 @@ export class Simulation extends GsKern {
     const rv = e.rendezvous;
     if (!rv || rv.status !== "anfahrt" || rv.rtwId !== fz.id || fz.phase !== "warteKH") return;
     this.setStatus(fz, "zumZO");
+    if (this.einPatient(e)) this.patientAbtransportiert(e, fz);
     this.log(e, `${fz.funkrufname} fährt mit dem Patienten zum Treffpunkt (${rv.punkt.label})`);
     this.fahre(fz, rv.punkt, "rendezvous", true);
   }
@@ -3690,11 +3798,19 @@ export class Simulation extends GsKern {
     // nur mit dem letzten Patienten fährt auch das letzte Fahrzeug
     const mehrere = !e.gs && !e.gsKind && (e.wahr.lage?.patienten.length ?? 1) > 1;
     const einheiten = mehrere ? this.bedarfVon(e).transport : 0;
+    const traeger = this.einPatient(e) ? this.traegerWaehlen(e, h) : undefined;
     for (const id of e.fahrzeuge) {
       const fz = this.state.fahrzeuge[id];
-      if (!fz || fz.phase !== "warteKH") continue;
+      if (!fz || fz.einsatzId !== e.id || fz.phase !== "warteKH") continue;
       // Rendezvous: erst zum Treffpunkt
       if (rv && (id === rv.rtwId || id === rv.nefId)) continue;
+      // ein Patient fährt nur mit einem Fahrzeug
+      if (traeger && fz !== traeger && this.transportfaehig(fz)) {
+        this.log(e, `${fz.funkrufname}: Patient wird von ${traeger.funkrufname} transportiert, frei`);
+        this.endegrund(e, fz, "uebergabe");
+        this.fertigBeimPatienten(fz, e);
+        continue;
+      }
       if (mehrere && this.transportfaehig(fz)) {
         const rest = einheiten - (e.abfahrten ?? 0);
         const vorOrt = this.einsatzFz(e).filter((x) => x.id !== fz.id && this.transportfaehig(x) && (x.phase === "warteKH" || x.phase === "vorOrt"));
@@ -3708,9 +3824,18 @@ export class Simulation extends GsKern {
       }
       if (this.ohneLandeplatz(fz, e, h)) continue;
       this.setStatus(fz, "zumZO");
+      if (fz === traeger) this.patientAbtransportiert(e, fz);
       this.fahre(fz, h, "transport", this.kritisch(e));
       if (this.transportfaehig(fz)) this.polizeiBegleitung(e, fz, h);
     }
+  }
+
+  /** Ein Patient: welches der abfahrbereiten Fahrzeuge bringt ihn ins Krankenhaus (Hubschrauber, sonst das höherwertige)? */
+  private traegerWaehlen(e: Einsatz, h: Hospital): SimFahrzeug | undefined {
+    if (e.patientWeg) return this.state.fahrzeuge[e.patientWeg];
+    const bereit = this.einsatzFz(e).filter((x) => x.phase === "warteKH" && this.bringtPatient(e, x));
+    const boden = bereit.filter((x) => this.transportfaehig(x)).sort((a, b) => transportRang(b) - transportRang(a))[0];
+    return bereit.find((x) => !this.transportfaehig(x) && (khLandung(h) !== null || !boden)) ?? boden;
   }
 
   /** Bleibt das Fahrzeug im Einsatz, weil ein Spieler-NAH „kein Transport“ gewählt, aber noch nicht frei gemeldet hat? */
@@ -3735,6 +3860,8 @@ export class Simulation extends GsKern {
   freigeben(fz: SimFahrzeug): void {
     const e = fz.einsatzId ? this.einsatz(fz.einsatzId) : undefined;
     if (e && fz.pilot) this.mitPilotFrei(fz, e, fz.pilot.plan);
+    // unterwegs aus dem Einsatz genommen (Storno): der Patient ist nicht im Krankenhaus, ein anderes Fahrzeug muss ihn übernehmen
+    if (e?.patientWeg === fz.id && !fz.pilot && fz.phase !== "uebergabe") e.patientWeg = null;
     fz.einsatzId = null;
     fz.begleitet = false;
     fz.blaulicht = false;
@@ -4094,7 +4221,8 @@ export class Simulation extends GsKern {
   ): void {
     const e = this.einsatz(id);
     if (!e) return;
-    const adresseNeu = patch.adresse && (!e.adresse || distanceM(patch.adresse, e.adresse) > 5);
+    const versatz = patch.adresse ? (e.adresse ? distanceM(patch.adresse, e.adresse) : Infinity) : 0;
+    const adresseNeu = versatz > 5;
     // die ganze Info-Zeile von Hand geändert (auch den automatischen Teil vorne): ab jetzt gehört sie dem Disponenten
     if (patch.infoRtw !== undefined && e.infoAuto && !patch.infoRtw.startsWith(e.infoAuto)) {
       e.infoManuell = true;
@@ -4107,7 +4235,7 @@ export class Simulation extends GsKern {
       e.bo = patch.adresse;
       if (adresseNeu) {
         this.log(e, `Adresse: ${patch.adresse.label}`);
-        if (e.adressePruefen) this.adresseKorrigiert(e);
+        this.adresseKorrigiert(e, versatz > 50);
       }
     }
     if (patch.code) this.log(e, `Code: ${patch.code}`);
@@ -4119,16 +4247,23 @@ export class Simulation extends GsKern {
     this.emit();
   }
 
-  /** Nach einer Adresskorrektur fahren die suchenden Fahrzeuge zur neuen Adresse. */
-  private adresseKorrigiert(e: Einsatz): void {
+  /**
+   * Neue Adresse: suchende und anfahrende Fahrzeuge fahren dorthin. Nicht umgelenkt werden Fahrzeuge zum Bereitstellungsraum
+   * (sie fahren von dort zur neuen Adresse) und der Spieler-Hubschrauber (der Pilot fliegt selbst).
+   */
+  private adresseKorrigiert(e: Einsatz, melden: boolean): void {
     if (!e.adresse) return;
-    const ok = distanceM(e.adresse, e.wahr) <= this.settings.verortungRadius;
-    if (ok) e.adressePruefen = false;
-    for (const id of e.fahrzeuge) {
-      const fz = this.state.fahrzeuge[id];
-      if (!fz || (fz.phase !== "suche" && fz.phase !== "anfahrt")) continue;
+    // ob die neue Adresse stimmt, zeigt sich erst bei der Ankunft – ist sie wieder falsch, meldet sich die Besatzung wieder
+    e.adressePruefen = false;
+    for (const fz of this.einsatzFz(e)) {
+      if (fz.pilot || !(fz.phase === "suche" || fz.phase === "anfahrt" || this.anfahrtRechnet.has(fz.id))) continue;
+      this.position(fz, this.state.zeit);
       this.setStatus(fz, "zumBO");
-      this.funk(fz.funkrufname, e.id, "Neue Adresse verstanden, fahren hin", "info");
+      // nur eine Hausnummer weiter: ohne Funkspruch
+      if (melden) {
+        this.log(e, `${fz.funkrufname}: neue Adresse verstanden, fährt hin`);
+        this.funk(fz.funkrufname, e.id, "Neue Adresse verstanden, fahren hin", "info");
+      }
       this.fahre(fz, e.adresse, "anfahrt", this.faktor(e) < 1);
     }
   }
@@ -5719,7 +5854,10 @@ export class Simulation extends GsKern {
     if (ev.braucht) lf.braucht = ev.braucht;
     else if (ev.na) lf.braucht = brauchtAusNa(ev.na);
     l.verlauf.push({ zeit: t, text: `${ev.art === "verschlechterung" ? "Verschlechterung" : "Veränderung"}: ${lf.kern}` });
+    if (naDa) this.todFeststellen(e, t);
     this.lageMelden(e, ev.art !== "verschlechterung", t, ev.text, ev.nurText);
+    // Tod festgestellt: alle sind bald fertig (Spieler-NAH: das Team bleibt, bis der Pilot entschieden hat)
+    if (e.todFestgestellt === t && !this.spielerNah(e)) for (const x of this.einsatzFz(e)) if (x.phase === "vorOrt" && x.phaseEnde !== null) x.phaseEnde = t + rnd(5, 10) * MIN;
   }
 
   private lageMelden(e: Einsatz, besserung: boolean, t: number, fallText?: string, nurText?: boolean): void {
@@ -5743,7 +5881,7 @@ export class Simulation extends GsKern {
             : `Patient verschlechtert sich, ${patientText(p0).replace(/ \(.*\)$/, "")}`;
       const fehlt = this.fehlendeKraefte(e);
       this.nachfordern(e, fz, fehlt);
-      const brauchen = [fehlt.na && "Notarzt", fehlt.rtw && `${fehlt.rtw} weitere${fehlt.rtw > 1 ? "" : "s"} Rettungsmittel`, fehlt.bit && "BIT"].filter(Boolean);
+      const brauchen = [fehlt.na && "Notarzt", fehlt.rtw && (fehlt.ersterRtw ? (fehlt.rtw > 1 ? `${fehlt.rtw} RTW` : "einen RTW") : `${fehlt.rtw} weitere${fehlt.rtw > 1 ? "" : "s"} Rettungsmittel`), fehlt.bit && "BIT"].filter(Boolean);
       const zusatz = (brauchen.length ? `, benötigen ${brauchen.join(" und ")}` : "") + (!fehlt.na && fehlt.nfs ? ", Frage: ist ein NEF oder RTW-C verfügbar" : "");
       if (!fehlt.na && fehlt.nfs) brauchen.push("NFS");
       this.fzRuft(this.sprecher(e, fz), e, brauchen.length ? "nachforderung" : "lage", `${text}${zusatz}`);
@@ -6739,12 +6877,14 @@ export class Simulation extends GsKern {
    * ob ein NEF oder RTW-C verfügbar ist). Reicht die Kompetenz vor Ort und auf Zufahrt nicht, fordert die Besatzung
    * einen Notarzt nach (Paul 12.11.2026) – kommt stattdessen eine ACN und reicht das, ist die Nachforderung erledigt.
    */
-  fehlendeKraefte(e: Einsatz): { na: number; rtw: number; bit: number; nfs?: number } {
+  fehlendeKraefte(e: Einsatz): { na: number; rtw: number; bit: number; nfs?: number; ersterRtw?: boolean } {
     if (e.gs && !e.gs.aufgehoben && e.wahr.gs) {
       const f = this.gsFehlt(e);
       return { na: f.na, rtw: f.rtw, bit: 0 };
     }
     if (e.gsKind) return { na: 0, rtw: 0, bit: 0 };
+    // Tod festgestellt bzw. Patient schon im Krankenhaus: niemand fehlt mehr
+    if (e.todFestgestellt || (e.patientWeg && this.state.fahrzeuge[e.patientWeg]?.einsatzId !== e.id)) return { na: 0, rtw: 0, bit: 0 };
     // Nachforderung eines KTW: gebraucht wird nur die Kompetenz (NEF bzw. NEF oder RTW-C), transportiert wird trotzdem
     if (e.ktHilfe) {
       const fz = this.einsatzFz(e);
@@ -6770,7 +6910,7 @@ export class Simulation extends GsKern {
         else naFehlt = 1;
       }
     }
-    return { na: naFehlt, rtw: Math.max(0, b.transport - tr), bit, nfs };
+    return { na: naFehlt, rtw: Math.max(0, b.transport - tr), bit, nfs, ersterRtw: tr === 0 };
   }
 
   protected nachfordern(e: Einsatz, fz: SimFahrzeug, fehlt: { na: number; rtw: number; bit: number; nfs?: number }): void {
@@ -7387,7 +7527,7 @@ export class Simulation extends GsKern {
     for (const fz of Object.values(this.state.fahrzeuge)) {
       const e = fz.einsatzId ? this.einsatz(fz.einsatzId) : undefined;
       // Zwischenmeldung bei langer Versorgung
-      if (e && fz.phase === "vorOrt" && fz.vorOrtSeit && !fz.zwischenGemeldet && t - fz.vorOrtSeit > 20 * MIN && fz.phaseEnde && fz.phaseEnde - t > 5 * MIN && this.transportfaehig(fz)) {
+      if (e && fz.phase === "vorOrt" && fz.vorOrtSeit && !fz.zwischenGemeldet && !e.todFestgestellt && t - fz.vorOrtSeit > 20 * MIN && fz.phaseEnde && fz.phaseEnde - t > 5 * MIN && this.transportfaehig(fz)) {
         fz.zwischenGemeldet = true;
         this.fzRuft(fz, e, "info", `Zwischenmeldung: Versorgung dauert noch an, voraussichtlich ${Math.round((fz.phaseEnde - t) / MIN)} Minuten`);
       }
@@ -7433,7 +7573,7 @@ export class Simulation extends GsKern {
           n.erinnert = t;
           n.erinnerungen = (n.erinnerungen ?? 0) + 1;
           const fz = this.einsatzFz(e).find((x) => x.funkrufname === n.von) ?? Object.values(this.state.fahrzeuge).find((x) => x.funkrufname === n.von) ?? this.einsatzFz(e)[0];
-          const wer = n.art === "RTW" ? (n.anzahl === 1 ? "der weitere RTW" : `die ${n.anzahl} weiteren RTW`) : n.art === "NA" ? "der Notarzt" : n.art === "BIT" ? "der BIT" : "";
+          const wer = n.art === "RTW" ? (fehlt.ersterRtw ? (n.anzahl === 1 ? "der RTW" : "die RTW") : n.anzahl === 1 ? "der weitere RTW" : `die ${n.anzahl} weiteren RTW`) : n.art === "NA" ? "der Notarzt" : n.art === "BIT" ? "der BIT" : "";
           if (fz) this.fzRuft(fz, e, "nachforderung", n.art === "NFS" ? "Frage nochmal: ist ein NEF oder RTW-C verfügbar" : `Frage, ist ${wer} schon unterwegs, Nachforderung noch offen`);
         }
       }
@@ -9991,6 +10131,7 @@ export class Simulation extends GsKern {
       case "amBO": {
         const plan = p.plan;
         if (plan?.art === "transport" && e.kh) {
+          e.nahEntscheid = fz.id;
           fz.begleitet = true;
           fz.phase = "warteKH";
           this.startTransport(e);
@@ -10040,11 +10181,10 @@ export class Simulation extends GsKern {
   private patientBeiAnderem(e: Einsatz, fz: SimFahrzeug): SimFahrzeug | undefined {
     if (e.gs || e.gsKind || e.fremd || e.ktHilfe || fz.begleitet) return undefined;
     if ((e.wahr.lage?.patienten.length ?? 1) > 1) return undefined;
-    const rang = (x: SimFahrzeug) => (["RTW-C", "NAW", "SNAW"].includes(x.rmTyp) ? 3 : ["RTW", "SRTW", "BIT"].includes(x.rmTyp) ? 2 : 1);
     return this.einsatzFz(e).find((x) => {
       if (x.id === fz.id || !this.transportfaehig(x) || x.begleitet) return false;
       if (x.phase === "transport" || x.phase === "treffpunkt" || x.status === "zumZO" || x.status === "amZO") return true;
-      return x.phase === "warteKH" && rang(x) >= rang(fz);
+      return x.phase === "warteKH" && transportRang(x) >= transportRang(fz);
     });
   }
 
@@ -10111,6 +10251,8 @@ export class Simulation extends GsKern {
         break;
       case "amBO": {
         if (!e) return "Kein Einsatz";
+        // Status 4 war ein Versehen: der Patient ist noch da
+        if (e.patientWeg === fz.id) e.patientWeg = null;
         this.setStatus(fz, "amBO");
         this.reversWuerfeln(e);
         // Großeinsatz: im Bereitstellungsraum warten (wo er gerade ist) bzw. am Einsatzort bei der Einsatzleitung melden
@@ -10154,18 +10296,8 @@ export class Simulation extends GsKern {
         fz.phase = "transport";
         // Paul 18.11.2026: der Patient ist weg bzw. bereit – die Fahrzeuge am Einsatzort warten nicht ihre volle Versorgungszeit ab.
         // NAH transportiert: RTW (und NEF) melden sich kurz darauf frei. NA im RTW, NAH fliegt allein: der RTW fährt jetzt los.
-        if (!e.gs && !e.gsKind)
-          for (const x of this.einsatzFz(e))
-            if (x !== fz && x.einsatzId === e.id && x.phase === "vorOrt") {
-              let bis = t + (p.plan.art === "transport" ? 60 + Math.random() * 60 : 20 + Math.random() * 40) * 1000;
-              // zu Fuß beim Patienten: der Rückweg zum Fahrzeug beginnt jetzt (ohne Patient, wenn der NAH ihn fliegt)
-              if (x.fuss && x.fuss.zurueckAb === undefined) {
-                x.fuss.zurueckSek = x.fuss.m / (p.plan.art === "transport" ? GEHEN : TRAGEN);
-                x.fuss.zurueckAb = Math.max(t, x.fuss.ab + x.fuss.hinSek * 1000);
-                bis = Math.max(bis, x.fuss.zurueckAb + x.fuss.zurueckSek * 1000);
-              }
-              if (x.phaseEnde === null || x.phaseEnde === undefined || x.phaseEnde > bis) x.phaseEnde = bis;
-            }
+        if (p.plan.art === "transport") this.patientAbtransportiert(e, fz);
+        else if (!e.gs && !e.gsKind) this.amOrtBaldFertig(e, fz, false);
         break;
       case "amZO":
         if (!e) return "Kein Einsatz";
@@ -10178,7 +10310,8 @@ export class Simulation extends GsKern {
         if (e) {
           // Großeinsatz ohne zugeteilten Patienten: darf jederzeit frei melden
           const amPatient = fz.status === "amBO" && !!e.wahr.lage?.aufgedeckt && !(e.gs && !e.gs.aufgehoben);
-          if (amPatient && !p.plan && !this.einsatzFz(e).some((x) => x !== fz && this.transportfaehig(x))) return "Zuerst festlegen, was mit dem Patienten passiert";
+          const patientFort = !!e.patientWeg && e.patientWeg !== fz.id;
+          if (amPatient && !p.plan && !patientFort && !this.einsatzFz(e).some((x) => x !== fz && this.transportfaehig(x))) return "Zuerst festlegen, was mit dem Patienten passiert";
           this.log(e, fz.status === "amZO" ? `${fz.funkrufname}: Übergabe abgeschlossen` : `${fz.funkrufname}: Einsatz beendet`);
           // Patient bleibt beim RTW: Endegrund „Übergabe“ – der Einsatz läuft weiter, bis der RTW fertig ist (Paul 30.12.2026)
           if (amPatient && (!p.plan || (p.plan.art === "uebergabe" && !p.plan.naMit))) this.endegrund(e, fz, "uebergabe");

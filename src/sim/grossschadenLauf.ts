@@ -585,11 +585,16 @@ export abstract class GsKern {
     return na;
   }
 
+  /** Ist der Patient schon abtransportiert (unterwegs, im Krankenhaus oder abgeschlossen)? Dann bekommt er nichts mehr zugeteilt */
+  protected gsPatientWeg(k: Einsatz): boolean {
+    return k.zustand === "abgeschlossen" || !!k.patientWeg;
+  }
+
   /** Ist der Transport geregelt (Rettungsmittel, NAH, der fliegt, bzw. Spieler-NAH, der nicht übergibt – oder schon weg)? */
   protected gsTrHat(e: Einsatz, nr: number): boolean {
     const k = this.einsatz(e.gs?.kinder[nr] ?? "");
     if (!k) return false;
-    if (k.zustand === "abgeschlossen") return true;
+    if (this.gsPatientWeg(k)) return true;
     return this.einsatzFz(k).some((x) => this.transportfaehig(x) || (fliegt(x) && k.nahEntscheid === x.id && (!x.pilot || !x.pilot.plan || x.pilot.plan.art === "transport")));
   }
 
@@ -597,7 +602,7 @@ export abstract class GsKern {
   protected gsNaHat(e: Einsatz, nr: number): boolean {
     const k = this.einsatz(e.gs?.kinder[nr] ?? "");
     if (!k) return false;
-    return k.zustand === "abgeschlossen" || this.einsatzFz(k).some((x) => this.mitNotarzt(x));
+    return this.gsPatientWeg(k) || this.einsatzFz(k).some((x) => this.mitNotarzt(x));
   }
 
   /** Hat der Patient alles, was er braucht (Transport und – wenn er einen braucht – Notarzt)? */
@@ -833,7 +838,7 @@ export abstract class GsKern {
       const x = this.state.fahrzeuge[fid];
       const p = w.patienten.find((y) => y.nr === nr);
       const k = this.einsatz(gs.kinder[nr] ?? "");
-      if (!x || x.einsatzId !== e.id || !p || p.sichtung === "tot" || !k || k.zustand === "abgeschlossen") {
+      if (!x || x.einsatzId !== e.id || !p || p.sichtung === "tot" || !k || this.gsPatientWeg(k)) {
         delete gs.fuer![fid];
         continue;
       }
@@ -850,6 +855,11 @@ export abstract class GsKern {
           .map((nr) => w.patienten.find((p) => p.nr === nr))
           .filter((p): p is GsPatient => !!p && p.sichtung !== "tot" && !fest(p.nr) && !this.gsVersorgt(e, p.nr) && (gs.erreichbar[p.nr] ?? Infinity) <= t),
       );
+    // gewünschter Patient ist inzwischen abtransportiert: der Spieler-NAH bekommt einen anderen
+    for (const [fid, nr] of Object.entries(gs.pilotWunsch ?? {})) {
+      const k = this.einsatz(gs.kinder[nr] ?? "");
+      if (k && this.gsPatientWeg(k)) delete gs.pilotWunsch![fid];
+    }
     // Wunsch der Leitstelle für einen Spieler-NAH, der schon bei einem anderen Patienten ist: sobald der gewünschte Patient
     // da ist, wechselt er (solange er noch keinen Zielort gebucht hat) – Ticket 8
     for (const [fid, nr] of Object.entries(gs.pilotWunsch ?? {})) {
@@ -944,7 +954,7 @@ export abstract class GsKern {
     const k = this.einsatz(gs.kinder[nr] ?? "");
     if (!k) throw new Error(`Patient ${nr} ist noch nicht gemeldet`);
     const unterwegs = (x: SimFahrzeug) => x.status === "zumZO" || x.status === "amZO" || (!!x.pilot && x.pilot.plan?.art === "transport");
-    if (k.zustand === "abgeschlossen" || this.einsatzFz(k).some(unterwegs)) throw new Error(`Patient ${nr} ist schon unterwegs ins Krankenhaus`);
+    if (this.gsPatientWeg(k) || this.einsatzFz(k).some(unterwegs)) throw new Error(`Patient ${nr} ist schon unterwegs ins Krankenhaus`);
     const imEinsatz = (x: SimFahrzeug) => x.einsatzId === e.id || this.einsatz(x.einsatzId ?? "")?.gsKind?.parent === e.id;
     const wahl: SimFahrzeug[] = [];
     for (const fid of [...new Set(fzIds)]) {
@@ -1095,7 +1105,7 @@ export abstract class GsKern {
     const p = e.wahr.gs?.patienten.find((x) => x.nr === nr);
     if (!p || p.sichtung === "tot") throw new Error("Patient nicht gefunden");
     const k = this.einsatz(gs.kinder[nr] ?? "");
-    if (k && (k.zustand === "abgeschlossen" || this.einsatzFz(k).some((x) => x.status === "zumZO" || x.status === "amZO"))) throw new Error(`Patient ${nr} ist schon unterwegs ins Krankenhaus`);
+    if (k && (this.gsPatientWeg(k) || this.einsatzFz(k).some((x) => x.status === "zumZO" || x.status === "amZO"))) throw new Error(`Patient ${nr} ist schon unterwegs ins Krankenhaus`);
     // mehrere Spieler-NAH (Paul 18.11.2026): ein Patient nur für einen – ob schon bei ihm oder vorgemerkt
     for (const x of this.einsatzFz(e).concat(Object.values(gs.kinder).flatMap((kid) => { const kk = this.einsatz(kid); return kk ? this.einsatzFz(kk) : []; }))) {
       if (!x.pilot || x.id === fz.id) continue;

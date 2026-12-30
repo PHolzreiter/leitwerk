@@ -262,7 +262,7 @@ export function bedarf(l: Lage): { na: number; transport: number } {
 }
 
 /** Lagemeldung der Besatzung (Funkstil, ohne „Hier …“/„kommen“) */
-export function lagemeldungText(l: Lage, kapitel: string, fehlt: { na: number; rtw: number; bit?: number; nfs?: number }, naStorno: boolean): string {
+export function lagemeldungText(l: Lage, kapitel: string, fehlt: { na: number; rtw: number; bit?: number; nfs?: number; ersterRtw?: boolean }, naStorno: boolean): string {
   const teile: string[] = [];
   const p0 = l.patienten[0];
   if (l.patienten.length > 1) {
@@ -282,7 +282,7 @@ export function lagemeldungText(l: Lage, kapitel: string, fehlt: { na: number; r
   if (fehlt.na > 0) teile.push(fehlt.na === 1 ? "benötigen Notarzt" : `benötigen ${fehlt.na} Notärzte`);
   // nur eine NFS-Maßnahme, Besatzung nur RS: Frage nach NEF oder RTW-C (Paul 12.11.2026)
   else if ((fehlt.nfs ?? 0) > 0) teile.push("Frage: ist ein NEF oder RTW-C verfügbar");
-  if (fehlt.rtw > 0) teile.push(rtwBedarf(fehlt.rtw));
+  if (fehlt.rtw > 0) teile.push(rtwBedarf(fehlt.rtw, !fehlt.ersterRtw));
   if (fehlt.bit) teile.push(`Patient ca. ${150 + Math.round(Math.random() * 8) * 10} kg, mit unserer Trage nicht transportierbar, benötigen BIT`);
   if (naStorno) teile.push("Notarzt nicht erforderlich, kann storniert werden");
   return teile.join(", ");
