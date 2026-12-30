@@ -4,6 +4,7 @@
 import datetime, hashlib, json, re, subprocess, sys, time
 from playwright.sync_api import sync_playwright
 S = sys.argv[1]; DIST = sys.argv[2]
+import os, time as _zeit; os.environ["TZ"] = "UTC"; _zeit.tzset()   # das Konto zählt die Tage nach UTC, sonst scheitert der Test zwischen 0 und 2 Uhr
 srv = subprocess.Popen([sys.executable, "-m", "http.server", "8995", "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1); fails = 0; logs = []; rufe = []; fremd = []
 netz = {"da": True}; geraete = {}   # Prüfsumme → Konto; was die nachgestellte Website kennt

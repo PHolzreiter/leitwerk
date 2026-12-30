@@ -4,6 +4,7 @@
 import datetime, json, os, signal, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
 S = sys.argv[1]; DIST = sys.argv[2]; WEB, REL = 8997, 8798
+import os, time as _zeit; os.environ["TZ"] = "UTC"; _zeit.tzset()   # das Konto zählt die Tage nach UTC, sonst scheitert der Test zwischen 0 und 2 Uhr
 HIER = os.path.dirname(os.path.abspath(__file__)); RELAY = os.path.normpath(os.path.join(HIER, "..", "..", "..", "relay"))
 srv = subprocess.Popen([sys.executable, "-m", "http.server", str(WEB), "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 tmp = tempfile.mkdtemp(prefix="lw-relay94-"); log = open(os.path.join(tmp, "w.log"), "w")
