@@ -130,8 +130,8 @@ try:
         check(bool(tf) and all(x["f"] == "#2F6FED" and x["s"] for x in tf), "Tablet-Karte: Fahrzeuge des Einsatzes blau, mit Status")
 
         # ---- PC-Fenster zeigt, was das Tablet zeigt
-        for i in range(40):
-            if any(x["phase"] == "vorOrt" for x in g.evaluate(ANDERE)): break
+        for i in range(160):  # der RTW kann weit weg starten
+            if any(x["phase"] == "vorOrt" and x["typ"] == "RTW" for x in g.evaluate(ANDERE)): break
             g.evaluate(SCHRITT, 2)
         g.wait_for_timeout(1500)
         T = g.evaluate("() => window.__pilot.handy().neu.tab")
@@ -169,7 +169,10 @@ try:
         a = g.evaluate(ANDERE)
         print("    nach 4 + 5 min (mit Rückweg zu Fuß)", a)
         check(all(not x["mit"] or x["phase"] not in ("vorOrt", "warteKH") for x in a), "RTW: NAH transportiert – RTW nach Status 4 bald frei")
-        ps = g.evaluate("(t) => window.__pilot.propsSoll(t)", TIT)
+        for i in range(12):  # der Rückweg zu Fuß dauert je nach Einsatzort unterschiedlich lang
+            ps = g.evaluate("(t) => window.__pilot.propsSoll(t)", TIT)
+            if not [x for x in ps["soll"] if x["id"].startswith("fz:")]: break
+            g.evaluate(SCHRITT, 5)
         check(not [x for x in ps["soll"] if x["id"].startswith("fz:")], "MSFS-Fahrzeuge: abgefahrenes Fahrzeug ist weg")
         g.evaluate(FREI); g.wait_for_timeout(500)
 
