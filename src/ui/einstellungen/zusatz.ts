@@ -60,6 +60,8 @@ interface EdSchicht {
 export interface ZusatzRahmen {
   /** Ort auf der Karte im Kartenfenster wählen (nur im Spiel) */
   karteWaehlen?: (hinweis: string) => Promise<{ lat: number; lon: number } | null>;
+  /** false: Die Karte ist gerade nicht erreichbar (Pilotenansicht), der Knopf fehlt dann */
+  karteFrei?: () => boolean;
   neuZeichnen(): void;
 }
 
@@ -197,7 +199,7 @@ export function zusatzBauen(r: ZusatzRahmen) {
     },
 
     // ---------------------------------------------------------------- Kartenausschnitt
-    karteDa: () => !!r.karteWaehlen,
+    karteDa: () => !!r.karteWaehlen && (r.karteFrei?.() ?? true),
     karteWaehlen: (hinweis: string) => (r.karteWaehlen ? r.karteWaehlen(`${hinweis} anklicken`) : Promise.resolve(null)),
     lageKarte(ref: { current: unknown }, koord: string, marke: string, setzen: (lat: number, lon: number) => void): void {
       requestAnimationFrame(() => {

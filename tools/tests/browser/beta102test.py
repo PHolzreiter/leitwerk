@@ -16,7 +16,8 @@
 # Aufruf: python3 beta102test.py <arbeitsordner> <web-build>
 import copy, json, os, re, signal, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
-S = sys.argv[1]; DIST = sys.argv[2]; PORT = 9003; PORT_RELAY = 9103
+S = sys.argv[1]; DIST = sys.argv[2]; HAELFTE = 2 if os.environ.get('LW_HAELFTE') == '2' else 1   # beta106test spielt die zweite Hälfte (sonst dauert es zu lange)
+PORT = 9003 if HAELFTE == 1 else 9023; PORT_RELAY = PORT + 100
 RELAY = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "relay"))
 srv = subprocess.Popen([sys.executable, "-m", "http.server", str(PORT), "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1); fails = 0; logs = []
@@ -28,8 +29,8 @@ def datei(name, text):
     p = os.path.join(S, name)
     with open(p, "w", encoding="utf-8") as f: f.write(text)
     return p
-INIT = """(() => { localStorage.setItem('leitwerk.relayUrl', 'ws://127.0.0.1:9103'); localStorage.setItem('leitwerk.persoenlich', JSON.stringify({ einfuehrung: true, statistikHinweis: true }));
-  const si = window.setInterval; window.setInterval = (f, ms, ...a) => si(f, ms === 60000 ? 2000 : ms, ...a); })()"""   # Autosicherung im Test alle 2 s
+INIT = """(() => { localStorage.setItem('leitwerk.relayUrl', 'ws://127.0.0.1:%d'); localStorage.setItem('leitwerk.persoenlich', JSON.stringify({ einfuehrung: true, statistikHinweis: true }));
+  const si = window.setInterval; window.setInterval = (f, ms, ...a) => si(f, ms === 60000 ? 2000 : ms, ...a); })()""" % PORT_RELAY   # Autosicherung im Test alle 2 s
 PLATTE = "() => JSON.parse(localStorage.getItem('leitwerk.leitstelle') || 'null')"
 AUTO = "() => { const t = localStorage.getItem('leitwerk.autosave') || Object.entries(localStorage).find(([k, v]) => /autosave/i.test(k) && v.startsWith('{'))?.[1]; if (!t) return null; const d = JSON.parse(t); return { e: d.state.einsaetze.length, kt: (d.state.kt || []).length, info: d.info, tol: d.store.einstellungen?.toleranzMin ?? null, namen: (d.store.namen || []).length }; }"
 
@@ -273,7 +274,7 @@ try:
         # ---- 6) Dasselbe Spiel noch einmal: das vorherige bleibt
         STAENDE = "async () => { const L = window.__lw, o = {}; for (const d of await L.spielstaende.liste()) { const x = JSON.parse(await L.spielstaende.lesen(d.datei)); o[d.datei.replace('.leitwerk', '')] = { ids: x.state.einsaetze.map((e) => e.id), tol: x.store.einstellungen?.toleranzMin }; } return o; }"
         def menue_laden(pg, name):
-            nav(pg, "Spiel starten"); pg.click("button.l-tab:has-text('Fortsetzen')"); pg.wait_for_timeout(500); pg.click(f".l-save:has-text('{name}')"); pg.click("button.l-btn:text-is('Fortsetzen')")
+            nav(pg, "Spiel starten"); pg.click("button.l-tab:has-text('Fortsetzen')"); pg.wait_for_timeout(500); pg.evaluate("(n) => { const l = [...document.querySelectorAll('.l-save')], genau = l.find((x) => [...x.querySelectorAll('*')].some((e) => e.textContent.trim() === n)); (genau || l.find((x) => x.textContent.includes(n))).click(); }", name); pg.wait_for_timeout(200); pg.click("button.l-btn:text-is('Fortsetzen')")
             pg.wait_for_function("() => !window.__lw.hauptmenue.offen()"); pg.wait_for_timeout(400); pg.evaluate("() => window.__lw.sim.pause()")
         def spiel_laden(pg, name):   # mitten im Spiel: Esc › Spielstand
             pg.keyboard.press("Escape"); pg.wait_for_selector(".smw-wurzel"); pg.wait_for_timeout(500); pg.click(".smw-wurzel button.sm-nav:has-text('Spielstand')"); pg.wait_for_timeout(700)
@@ -315,6 +316,7 @@ try:
                 menue_laden(F, name); F.evaluate("(t) => { const L = window.__lw; L.sim.state.einsaetze = []; L.sim.state.kt = []; if (t) L.store.setSettings({ ...L.store.settings, toleranzMin: t }); }", tol); F.wait_for_timeout(2600); zum_menue(F)
                 neue_simulation(F); F.evaluate(SPIEL, [1, True]); F.wait_for_timeout(2600); zum_menue(F); return GEAENDERT(F.evaluate(STAENDE))
             x = [geaenderte(None), geaenderte(None)]; check(x == [[9]] * 2, f"abgelegte Änderung zweimal nur angesehen: keine weitere Datei ({x})")
+            F.evaluate("async (n) => { const o = window.__lw.spielstaende; for (const d of await o.liste()) if (d.datei.startsWith('Vorheriges') && d.datei !== `${n}.leitwerk`) await o.loeschen(d.datei); }", name)   # Platz bis zur Grenze von 10
             x = geaenderte(12); check(x == [9, 12], f"… darin etwas geändert: eigene Datei ({x})")
             F.screenshot(path=f"{S}/b102_nochmal.png"); F.context.close()
         def menue_text(pg):   # Frage bei „Zum Hauptmenü“, danach wieder zu
@@ -337,7 +339,7 @@ try:
             check(x[-3:] == a, f"„Vorheriges Spiel“ geladen und gespielt: es ist wieder die Sicherung ({x} {a})"); I.context.close()
         def mitspieler():
             tmp = tempfile.mkdtemp(prefix="lw-relay-"); logf = os.path.join(tmp, "wrangler.log")
-            relay = subprocess.Popen(["npx", "--yes", "wrangler@3", "dev", "--port", str(PORT_RELAY), "--inspector-port", "9203", "--local", "--persist-to", tmp], cwd=RELAY, stdout=open(logf, "w"), stderr=subprocess.STDOUT, start_new_session=True)
+            relay = subprocess.Popen(["npx", "--yes", "wrangler@3", "dev", "--port", str(PORT_RELAY), "--inspector-port", str(PORT_RELAY + 100), "--local", "--persist-to", tmp], cwd=RELAY, stdout=open(logf, "w"), stderr=subprocess.STDOUT, start_new_session=True)
             try:
                 bis = time.time() + 180
                 while time.time() < bis and "Ready on" not in open(logf).read(): time.sleep(1)
@@ -465,6 +467,11 @@ try:
                 gut.append(R.evaluate(ZUSATZ)[:2] == [z["Q" if g == "P" else "P"], davor] and R.evaluate(ALT) == 7 and R.evaluate("() => JSON.parse(localStorage.getItem('leitwerk.autosave')).state.einsaetze[0].zusatz") == z[g])
             check(all(gut), f"zwei Spiele 5-mal abwechselnd: die Liste wächst nicht, alle anderen Spiele bleiben ({gut})")
             R.context.close()
+            # dasselbe mit jedes Mal anderer Einstellung: ältere Stände von P und Q weichen, das dritte Spiel Z bleibt
+            E = seite("Abwechselnd mit Einstellung"); oeffnen(E); spiel(E, "Z"); zum_menue(E); spiel(E, "P"); zum_menue(E); spiel(E, "Q"); zum_menue(E)
+            for i in range(1, 12):
+                menue_laden(E, E.evaluate(VORNAME)); tun(E, i); E.evaluate("(t) => { const s = window.__lw.store; s.setSettings({ ...s.settings, toleranzMin: t }); }", 3 + i); E.wait_for_timeout(450); zum_menue(E)
+            x = E.evaluate(ZUSATZ); check("Z" in x and len(x) == 10, f"zwei Spiele 11-mal abwechselnd, jedes Mal eine andere Einstellung: das dritte Spiel bleibt ({x})"); E.context.close()
             # jeden Abend ein neues Spiel, von Hand gespeichert
             T = seite("Von Hand"); oeffnen(T); spiel(T, "Z"); T.evaluate(SAEEN, 9); zum_menue(T)
             for i in range(1, 5): spiel(T, f"m{i}"); von_hand(T, f"Abend {i}"); zum_menue(T)
@@ -481,7 +488,7 @@ try:
             T.evaluate("async () => { const d = JSON.parse(localStorage.getItem('leitwerk.autosave')); await window.__lw.spielstaende.schreiben('b102 kaputt', JSON.stringify({ format: d.format, version: 1, info: { ...d.info, gespeichert: 1 } }).slice(0, -1) + ',\"sta'); }")
             spiel(T, "n7"); zum_menue(T); x = T.evaluate(ZUSATZ); check(x[:2] == ["n6", "n4 rechts"] and "b102 kaputt" in T.evaluate(NAMEN), f"unlesbare Datei desselben Spiels: das Spiel wird trotzdem abgelegt ({x[:2]})"); T.context.close()
 
-        for teil in (einstellungen, notruf, spielstand, voriges, verlassen, nochmal, angesehen, ablegen, doppelt, mitspieler):
+        for teil in (einstellungen, notruf, spielstand, voriges, verlassen, nochmal, angesehen) if HAELFTE == 1 else (ablegen, doppelt, mitspieler):
             try: teil()
             except Exception as e: check(False, f"Abschnitt „{teil.__name__}“ abgebrochen: {' '.join(str(e).split())[:400]}")
         b.close()

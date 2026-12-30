@@ -79,6 +79,8 @@ const ESSEN = "(?:etwas |was )?(?:zu |zum )?(?:trinken|essen)(?: (?:und|oder)(?:
 const REGELN: [Schluessel, Regel][] = [
   ["reanimation", { ganz: true, sie: "drücken|pumpen|reanimieren", inf: "drücken|pumpen|reanimieren", ziel: BRUST, frei: true, extra: [
     ...aufhoeren("drücken|pumpen|reanimieren", `drücken|${MASSAGE}`, BRUST),
+    // „Bitte nicht weiter drücken“, „Drücken Sie nicht weiter“
+    `(?:${SOLL} )?${w(FUELL)}(?:${NICHT}) (?:mehr )?weiter ?(?:drücken|pumpen|reanimieren) `, `(?:drücken|pumpen|reanimieren) sie ${w(FUELL)}(?:${NICHT}) (?:mehr )?weiter `,
     `(?:(?:machen|beginnen) sie|bitte) ${w(FUELL)}keine (?:${MASSAGE}) (?:mehr )?(?:machen )?`, `keine (?:${MASSAGE}) (?:mehr |machen )+`, `(?:er|sie) braucht keine (?:${MASSAGE}) (?:mehr )?`,
     `machen sie ${w(FUELL)}die (?:${MASSAGE}) ${w(FUELL)}(?:${NICHT}) (?:mehr )?`, `die (?:${MASSAGE}) ${w(FUELL)}(?:${NICHT}) (?:mehr )?machen `,
     `(?:(?:nehmen|geben|tun|lassen) sie )?${w(FUELL)}(?:die |ihre )?hände ${w(`${FUELL}|weg`)}von (?:der|seiner|ihrer) brust (?:weg |runter )?`,
@@ -97,6 +99,7 @@ const REGELN: [Schluessel, Regel][] = [
     `(?:geben|trinken|essen) sie ${w(`${FUELL}|${PERSON}`)}${NICHTS} (?:mehr )?`,
     `(?:(?:geben sie|${SOLL}) )?${w(`${FUELL}|${PERSON}`)}${NICHTS} (?:mehr )?${ESSEN} (?:geben |lassen )?`,
     `kein(?:en|e)? (?:wasser|saft|cola|limo|zucker) `,
+    `(?:${SOLL} )?${w(`${FUELL}|${PERSON}`)}kein(?:en|e)? (?:${TRANK}) (?:mehr )?(?:(?:und|oder) (?:kein(?:en|e)? )?(?:${TRANK}) )*(?:geben|trinken) `,
   ] }],
   ["nabelschnur", { sie: "schneiden|trennen|binden|klemmen", teil: "durch|ab", inf: "durchschneiden|abschneiden|durchtrennen|abbinden|abklemmen", ziel: "die nabelschnur", extra: [`ziehen sie ${w(FUELL)}(?:${NICHT}) an der nabelschnur `, `(?:${NICHT}) an der nabelschnur ziehen `] }],
   ["geburt", { sie: "ziehen", inf: "ziehen", ziel: "am (?:baby|kind|kopf|köpfchen)", extra: [`pressen sie ${w(FUELL)}(?:${NICHT}) (?:mehr )?`, `(?:${SOLL} )?${w(FUELL)}(?:${NICHT}) (?:mehr )?pressen (?:lassen )?`] }],

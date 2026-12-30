@@ -339,6 +339,17 @@ try:
             check(A.locator("[aria-label='Ort']:visible").count() == 1 and feld(A, "Ort").input_value() == "KARTENORT" and A.evaluate(n) == 0, "vorhandene Dienststelle: Esc beendet nur die Wahl"); A.keyboard.press("Escape"); A.wait_for_timeout(500)
             check(menueDa() and A.locator("[aria-label='Ort']:visible").count() == 0 and A.evaluate(n) == 1, "nächstes Esc speichert und geht zurück zur Liste")
         teil(karteWahl)
+        # Karte nicht zu sehen: kein leerer Bildschirm
+        def karteVerdeckt(A):
+            print("--- Karte verdeckt")
+            if not A.locator(".smw-wurzel:not(.zu)").count(): A.keyboard.press("Escape"); A.wait_for_timeout(800)
+            if not A.locator(".l-tab:visible").count(): A.locator(".sm-nav:visible:has-text('Einstellungen')").first.click(); A.wait_for_timeout(900)
+            seite(A, "Leitstelle", "Dienststellen"); auf(A, 2)
+            A.evaluate("() => { const d = document.createElement('div'); d.id = 'davor'; d.style.cssText = 'position:fixed;inset:0;z-index:4000;background:#123'; document.body.append(d); }")
+            knopf(A, "Im Kartenfenster wählen"); A.wait_for_timeout(500)
+            check(not A.locator(".kartenwahl").count() and not A.locator(".waehl-banner").count() and A.locator(".toast:has-text('verdeckt')").count() == 1 and A.locator("[aria-label='Name']:visible").count() == 1, "Karte verdeckt: Meldung, das Formular bleibt offen")
+            A.evaluate("() => document.getElementById('davor').remove()"); knopf(A, "Im Kartenfenster wählen"); A.wait_for_timeout(500); check(A.locator(".waehl-banner:visible").count() == 1, "Karte wieder frei: Wahl geht"); A.keyboard.press("Escape"); A.wait_for_timeout(500); knopf(A, "Abbrechen")
+        teil(karteVerdeckt)
         # Spielstand laden mit offenem Formular: gespeichert wird vorher, in die Leitstelle, für die getippt wurde
         def spielstandLaden(A):
             print("--- Spielstand laden mit offenem Formular")

@@ -283,7 +283,8 @@ function entbehrlich(alt: Spielstand, neu: Spielstand): boolean {
 /**
  * Bevor ein anderer Stand die Sicherung ersetzt, kommt die bisherige als eigene Datei in die Liste. Es wird nicht entschieden,
  * welcher Stand wichtiger ist. Steckt sie schon in einer Datei, kommt keine zweite dazu.
- * Damit die Liste nicht wächst, gehen selbst angelegte Dateien weg, die ganz in der neuen stecken, und sonst die ältesten. Man
+ * Damit die Liste nicht wächst, gehen selbst angelegte Dateien weg, die ganz in der neuen stecken. Sind es dann noch zu viele,
+ * zuerst die, von denen es einen neueren Stand desselben Spiels gibt (nur die Leitstelle ist anders), dann die ältesten. Man
  * erkennt sie am Feld „abgelegt“ mit ihrem Namen: Von Hand gespeicherte haben es nicht, bei umbenannten passt es nicht mehr.
  */
 async function aufheben(neu: string): Promise<void> {
@@ -316,7 +317,21 @@ async function aufheben(neu: string): Promise<void> {
   // die Infos müssen vorne in der Datei stehen
   await ordner.schreiben(abgelegt, JSON.stringify(Object.assign({ format: FORMAT, version: 1, info }, alt, { info })));
   const eigene = dateien.filter((x) => x.info?.abgelegt && `${x.info.abgelegt}.leitwerk` === x.datei);
-  const weg = [...eigene.filter((x) => ueberholt.has(x.datei)), ...eigene.filter((x) => !ueberholt.has(x.datei)).slice(BEHALTEN - 1)];
+  const bleiben = eigene.filter((x) => !ueberholt.has(x.datei));
+  const weg = eigene.filter((x) => ueberholt.has(x.datei));
+  const zuViel = bleiben.length - (BEHALTEN - 1);
+  if (zuViel > 0) {
+    // neueste zuerst: Gibt es von diesem Spiel schon einen neueren Stand, in dem alles steckt?
+    const aeltere = new Set<string>();
+    const neuere = [alt];
+    for (const x of bleiben) {
+      const d = await ordner.lesen(x.datei).then(pruefen).catch(() => null);
+      if (!d) continue;
+      if (neuere.some((n) => stecktIn(d, n, false))) aeltere.add(x.datei);
+      neuere.push(d);
+    }
+    weg.push(...[...bleiben.filter((x) => !aeltere.has(x.datei)), ...bleiben.filter((x) => aeltere.has(x.datei))].slice(-zuViel));
+  }
   for (const x of weg) if (x.datei !== benutzt) await ordner.loeschen(x.datei).catch((e) => console.warn("Älteres Spiel löschen", e));
 }
 

@@ -109,6 +109,19 @@ export function spielmenueEinstellungen(seite?: string, extra?: Record<string, u
   spielmenueOeffnen("einstellungen", seite ? (ALT[seite] ?? seite) : undefined, extra);
 }
 
+/** Liegt ein anderes Fenster im Vollbild über der Karte? Das Menü selbst zählt nicht, es blendet sich aus. */
+function karteVerdeckt(): boolean {
+  const k = document.querySelector<HTMLElement>(".karte-fenster .k-map");
+  if (!k) return false; // keine Karte in diesem Fenster: das meldet karteWaehlen selbst
+  const r = k.getBoundingClientRect();
+  for (const x of [0.2, 0.5, 0.8])
+    for (const y of [0.3, 0.6, 0.85]) {
+      const oben = document.elementsFromPoint(r.left + r.width * x, r.top + r.height * y).find((e) => !e.closest(".smw-wurzel"));
+      if (oben?.closest(".karte-fenster")) return false;
+    }
+  return true;
+}
+
 function bauen(): void {
   // allein: Spiel anhalten, solange das Menü offen ist
   warLaufend = false;
@@ -153,7 +166,12 @@ function bauen(): void {
   const zusatz = zusatzBauen({
     neuZeichnen: neu,
     // Ort im Kartenfenster wählen: Menü kurz ausblenden, Esc gehört so lange der Karte
+    karteFrei: () => !pilotAktiv(),
     karteWaehlen: async (hinweis) => {
+      if (karteVerdeckt()) {
+        toast("Die Karte ist gerade verdeckt. Bitte zuerst das andere Fenster verkleinern.", "error");
+        return null;
+      }
       wurzel.classList.add("kartenwahl");
       try {
         return await karteWaehlen(hinweis);

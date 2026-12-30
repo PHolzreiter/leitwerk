@@ -592,6 +592,10 @@ SAETZE = [
     ("erschrecken dürfen sie nicht einfach weiterdrücken", "", ""),
     ("auflegen dürfen sie nicht bitte weiter drücken", "reanimation", ""),
     ("er atmet nicht drücken", "", ""),
+    ("er atmet nicht weiter drücken", "", ""),
+    ("Bitte nicht weiter drücken als sechs Zentimeter.", "reanimation", ""),
+    ("Nicht aufhören, weiter drücken!", "reanimation", ""),
+    ("Bitte keinen Saft geben, sondern Traubenzucker.", "zucker", ""),
     ("Drehen Sie ihn nicht auf die Seite, auf der er verletzt ist, sondern auf die andere Seite.", "seitenlage", ""),
     # Klare Verbote
     ("Geben Sie ihm nichts zu trinken", "", "trinken"),
@@ -599,6 +603,14 @@ SAETZE = [
     ("Er soll nichts trinken", "", "trinken"),
     ("Nichts essen und trinken", "", "trinken"),
     ("Geben Sie ihm keinen Saft, keine Cola.", "", "trinken"),
+    ("Bitte keinen Saft geben", "", "trinken"),
+    ("Bitte keinen Zucker geben.", "", "trinken"),
+    ("Sie dürfen ihm keinen Saft geben", "", "trinken"),
+    ("Bitte nicht weiter drücken", "", "reanimation"),
+    ("Drücken Sie nicht weiter.", "", "reanimation"),
+    ("Drücken Sie nicht mehr weiter.", "", "reanimation"),
+    ("Er atmet wieder, Sie müssen nicht mehr weiter drücken", "", "reanimation"),
+    ("Nicht weiterdrücken", "", "reanimation"),
     ("Nicht abbinden", "", "abbinden"),
     ("Er atmet wieder, hören Sie auf zu drücken", "", "reanimation"),
     ("Drücken Sie nicht mehr", "", "reanimation"),
@@ -624,6 +636,7 @@ KEIN_VERBOT += [f"{a} {b} {c}" for a in ("geben sie ihm einen saft", "geben sie 
 KEIN_VERBOT += [x for v in ("hören sie auf zu drücken", "drücken sie nicht mehr", "sie müssen nicht mehr drücken", "beenden sie die herzdruckmassage", "nehmen sie die hände von der brust", "nicht mehr auf den rücken klopfen", "hören sie auf auf die wunde zu drücken")
                 for z in ("bis wir da sind", "wenn die rettung da ist", "dann", "gleich", "erst", "nur kurz", "weiter", "die rettung sagt", "nicht", "auf keinen fall", "machen sie weiter", "noch zwei minuten", "sobald er atmet", "er atmet nicht", "sie dürfen nicht", "höchstens", "sondern fest", "später") for t in (" ", ", ", ". ", " und ") for x in (v + t + z, z + t + v, f"er atmet wieder, {v}{t}{z}")]
 ERKANNT = """(l) => l.map((t) => { const f = { anleitungen: {} }; window.__lw.sim.testAnleitung({ wahr: { lage: { fall: f } } }, t); return Object.keys(f.anleitungen).sort().join(','); })"""
+KEIN_VERBOT = [x for x in KEIN_VERBOT if not x.endswith("drücken sie nicht mehr weiter")]   # das ist ein klares „aufhören“
 VERBOTEN = """([l, id]) => { const L = window.__lw, k = L.kontext(L.sim.einsatz(id)); return l.map((t) => (L.verstehen.anweisungKern(k, t).verbote || []).join(',')); }"""
 NEU = """async ([fall, v, selbst]) => { const L = window.__lw, s = L.sim; for (let i = 0; i < 30; i++) { const e = await s.generiereFall(fall, v); const a = e.wahr.abfrage.anrufer;
   if (!!a.selbst !== selbst) continue; await s.call('anrufAnnehmen', e.id); return e.id; } return null; }"""
