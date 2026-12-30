@@ -2722,8 +2722,9 @@ export class Simulation extends GsKern {
       if (fz.phaseEnde !== null && t >= fz.phaseEnde) this.ktUpdate(fz, t);
       return;
     }
-    if (fz.phaseEnde === null || t < fz.phaseEnde) return;
     const e = fz.einsatzId ? this.einsatz(fz.einsatzId) : undefined;
+    if (e && fz.phase === "warteKH") this.begleiterPruefen(fz, e, t);
+    if (fz.phaseEnde === null || t < fz.phaseEnde) return;
 
     switch (fz.phase) {
       case "ausruecken": {
@@ -3111,6 +3112,23 @@ export class Simulation extends GsKern {
     return fliegt(fz) && (fz.pilot?.plan ? fz.pilot.plan.art === "transport" : e.nahEntscheid === fz.id);
   }
 
+  /** Ist dieses Transportfahrzeug schon beim Patienten bzw. mit ihm unterwegs (nicht erst alarmiert oder auf Anfahrt)? */
+  private traegerDa(fz: SimFahrzeug): boolean {
+    return this.transportfaehig(fz) && (["vorOrt", "warteKH", "treffpunkt"].includes(fz.phase) || fz.status === "zumZO" || fz.status === "amZO");
+  }
+
+  /**
+   * Der Notarzt (bzw. die ACN) wartet auf die Abfahrt, aber das Transportfahrzeug ist weggefallen (Revers, Storno, Defekt,
+   * umdisponiert) oder noch gar nicht da (ältere Spielstände): zurück zum Patienten und neu entscheiden.
+   */
+  private begleiterPruefen(fz: SimFahrzeug, e: Einsatz, t: number): void {
+    if (this.bringtPatient(e, fz) || this.einsatzFz(e).some((x) => this.traegerDa(x))) return;
+    fz.begleitet = false;
+    fz.phase = "vorOrt";
+    fz.phaseEnde = t + rnd(1, 2) * MIN;
+    if (e.wahr.transport && !e.patientWeg) this.log(e, `${fz.funkrufname}: kein Transportfahrzeug beim Patienten, bleiben vor Ort`);
+  }
+
   /** Dieses Fahrzeug ist mit dem Patienten weg: merken, die anderen am Einsatzort warten nicht ihre volle Versorgungszeit ab */
   private patientAbtransportiert(e: Einsatz, fz: SimFahrzeug): void {
     if (this.einPatient(e)) e.patientWeg = fz.id;
@@ -3177,12 +3195,7 @@ export class Simulation extends GsKern {
     }
     if (!this.transportfaehig(fz)) {
       // NEF/NAH: begleitet bei kritischen Transporten, sonst frei
-      const rtwMitTransport =
-        e.wahr.transport &&
-        e.fahrzeuge.some((id) => {
-          const x = this.state.fahrzeuge[id];
-          return x && x.einsatzId === e.id && this.transportfaehig(x);
-        });
+      const rtwMitTransport = !!e.wahr.transport && this.einsatzFz(e).some((x) => this.transportfaehig(x));
       // Notarzt fährt mit: kritischer Einsatz oder (beim BIT-Transport) Notarzt nötig
       const naMit = e.gsKind ? e.gsKind.naMit : e.wahr.lage?.fall ? this.naBegleitetFall(e) : this.kritisch(e) || (!!e.wahr.lage?.bit && bedarf(e.wahr.lage).na > 0);
       // NEF und NAH am Einsatz: eine gemeinsame Entscheidung – fliegt der NAH, wird das NEF frei
@@ -3199,10 +3212,21 @@ export class Simulation extends GsKern {
       }
       // Hubschrauber am Einsatz: ist er schon beim Patienten, übernimmt er – dann wird das NEF frei
       const heli = this.einsatzFz(e).find((x) => x !== fz && fliegt(x));
-      if (rtwMitTransport && naMit && fz.kategorie === "NEF") {
+      const nefFaehrtMit = rtwMitTransport && naMit && fz.kategorie === "NEF";
+      const acnFaehrtMit = fz.rmTyp === "ACN" && rtwMitTransport && !istAcnCode(e.wahr.code) && !this.einsatzFz(e).some((x) => this.mitNotarzt(x)) && !this.einsatzFz(e).some((x) => this.transportfaehig(x) && hatNFS(x.besetzung));
+      const nahFaehrtMit = fliegt(fz) && rtwMitTransport && naMit && !this.einsatzFz(e).some((x) => x.kategorie === "NEF" && !fliegt(x));
+      // Das Transportfahrzeug ist noch unterwegs: Wer mitfährt oder allein beim Patienten ist, bleibt, bis es da ist
+      if (rtwMitTransport && !this.einsatzFz(e).some((x) => this.traegerDa(x)) && !(fliegt(fz) && this.nahTransportiert(e, t) === fz)) {
+        const allein = !e.gsKind && !e.fremd && !e.ktHilfe && !e.abfahrten && !!this.kompetenzVon(fz) && !this.einsatzFz(e).some((x) => x !== fz && x.phase === "vorOrt" && this.kompetenzVon(x));
+        if (nefFaehrtMit || acnFaehrtMit || nahFaehrtMit || allein) {
+          fz.phaseEnde = t + MIN;
+          return;
+        }
+      }
+      if (nefFaehrtMit) {
         fz.begleitet = true;
         this.log(e, `${fz.funkrufname}: Notarzt begleitet den Transport`);
-      } else if (fz.rmTyp === "ACN" && rtwMitTransport && !istAcnCode(e.wahr.code) && !this.einsatzFz(e).some((x) => this.mitNotarzt(x)) && !this.einsatzFz(e).some((x) => this.transportfaehig(x) && hatNFS(x.besetzung))) {
+      } else if (acnFaehrtMit) {
         // ACN statt Notarzt (RS-RTW ohne NFS): fährt mit ins Krankenhaus
         fz.begleitet = true;
         this.log(e, `${fz.funkrufname}: ACN begleitet den Transport`);
@@ -3221,7 +3245,7 @@ export class Simulation extends GsKern {
         // NAH fliegt den Patienten, der RTW übergibt und wird frei
         this.log(e, `${fz.funkrufname}: Patient wird mit dem NAH transportiert`);
         fz.begleitet = true;
-      } else if (fliegt(fz) && rtwMitTransport && naMit && !this.einsatzFz(e).some((x) => x.kategorie === "NEF" && !fliegt(x))) {
+      } else if (nahFaehrtMit) {
         // NAH kann nicht fliegen (Wetter, kein Landeplatz) und kein NEF da: der Notarzt fährt im RTW mit, der Hubschrauber kommt nach
         this.log(e, `${fz.funkrufname}: Notarzt fährt im RTW mit, Transport bodengebunden`);
         this.funk(fz.funkrufname, e.id, "Transport bodengebunden, Notarzt fährt im RTW mit", "info");
@@ -3806,11 +3830,15 @@ export class Simulation extends GsKern {
     const mehrere = !e.gs && !e.gsKind && (e.wahr.lage?.patienten.length ?? 1) > 1;
     const einheiten = mehrere ? this.bedarfVon(e).transport : 0;
     const traeger = this.einPatient(e) ? this.traegerWaehlen(e, h) : undefined;
-    for (const id of e.fahrzeuge) {
-      const fz = this.state.fahrzeuge[id];
-      if (!fz || fz.einsatzId !== e.id || fz.phase !== "warteKH") continue;
+    // zuerst die Fahrzeuge mit Patient, dann wer sie begleitet
+    const fzs = this.einsatzFz(e);
+    for (const fz of [...fzs.filter((x) => this.bringtPatient(e, x)), ...fzs.filter((x) => !this.bringtPatient(e, x))]) {
+      const id = fz.id;
+      if (fz.einsatzId !== e.id || fz.phase !== "warteKH") continue;
       // Rendezvous: erst zum Treffpunkt
       if (rv && (id === rv.rtwId || id === rv.nefId)) continue;
+      // der Notarzt fährt nicht ohne Patient voraus: warten, bis das Transportfahrzeug losfährt
+      if (!this.bringtPatient(e, fz) && !e.patientWeg && !fzs.some((x) => x.einsatzId === e.id && this.transportfaehig(x) && (x.status === "zumZO" || x.status === "amZO"))) continue;
       // ein Patient fährt nur mit einem Fahrzeug
       if (traeger && fz !== traeger && this.transportfaehig(fz)) {
         this.log(e, `${fz.funkrufname}: Patient wird von ${traeger.funkrufname} transportiert, frei`);
@@ -6677,6 +6705,7 @@ export class Simulation extends GsKern {
 
   /** Partner-Fahrzeuge bewegen, eintreffen lassen und wieder heimschicken */
   private partnerTick(t: number): void {
+    this.partnerUmgekehrt();
     const liste = this.state.partnerFz;
     if (!liste?.length) return;
     // Polizei meldet den Einsatzort als sicher
@@ -6760,13 +6789,36 @@ export class Simulation extends GsKern {
     if (e.zustand === "abgeschlossen") return false;
     const rd = this.einsatzFz(e);
     if (!rd.length) {
-      // noch kein Rettungsdienst alarmiert: höchstens eine Stunde warten
+      // kein Rettungsdienst alarmiert (noch keiner oder alle storniert, der Einsatz ist noch offen): höchstens eine Stunde warten
       const seit = e.partner?.[u.art] ?? t;
-      return e.fahrzeuge.length === 0 && t - seit < 60 * MIN;
+      return (e.fahrzeuge.length === 0 || (e.zustand === "offen" && !e.endeNachGespraech)) && t - seit < 60 * MIN;
     }
-    return rd.some((x) =>
-      x.phase === "routing" ? x.status !== "zumZO" && x.status !== "freiFunk" : ["ausruecken", "anfahrt", "suche", "vorOrt", "warteKH", "bereitstellung", "wartetBR"].includes(x.phase),
-    );
+    return rd.some((x) => this.rdVorOrtOderKommt(x));
+  }
+
+  /** Rettungsmittel ist am Einsatzort oder auf dem Weg dorthin (auch, wenn es vorher den Notarzt abholt) */
+  private rdVorOrtOderKommt(x: SimFahrzeug): boolean {
+    return x.phase === "routing"
+      ? x.status !== "zumZO" && x.status !== "freiFunk"
+      : ["ausruecken", "naAbholung", "naEinstieg", "anfahrt", "suche", "vorOrt", "warteKH", "bereitstellung", "wartetBR"].includes(x.phase);
+  }
+
+  /**
+   * Partner ist umgekehrt, bevor er am Einsatzort war (z. B. war kein Rettungsdienst mehr im Einsatz): Er gilt nicht mehr als
+   * alarmiert. So kann man ihn neu alarmieren, und die Besatzung fordert ihn wieder an, statt ewig auf ihn zu warten.
+   */
+  private partnerUmgekehrt(): void {
+    for (const e of this.state.einsaetze) {
+      if (!e.partner || e.zustand === "abgeschlossen") continue;
+      const rd = this.einsatzFz(e);
+      // Patient ist schon weg: Der Partner wird nicht mehr gebraucht
+      if (rd.length ? !rd.some((x) => this.rdVorOrtOderKommt(x)) : e.endeNachGespraech) continue;
+      for (const art of Object.keys(e.partner) as PartnerArt[]) {
+        if (e.partnerDa?.[art] || this.partnerVon(e).some((u) => u.art === art && u.phase !== "rueckfahrt")) continue;
+        delete e.partner[art];
+        this.log(e, `${PARTNER[art].name} ist umgekehrt, bei Bedarf neu alarmieren`);
+      }
+    }
   }
 
   /** Erstes Fahrzeug einer Organisation trifft ein */
