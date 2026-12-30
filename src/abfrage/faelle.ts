@@ -19,6 +19,7 @@ import type { Vorlage } from "../sim/stufenKurven";
 import { FAELLE_PAKET1 } from "./faellePaket1";
 import { FAELLE_PAKET2 } from "./faellePaket2";
 import { FAELLE_PAKET3 } from "./faellePaket3";
+import { hatVerneinung, satzTeile, VERBOTE } from "./verbote";
 import type { Antworten } from "./schema";
 import { tageszeitPasst, type SzenarioVorlage } from "./szenario";
 import type { Atmung, Bewusstsein, Sichtung } from "../sim/lage";
@@ -45,6 +46,7 @@ export type AnleitungTyp =
  * (z. B. "NFS-NKV": RS bis NKV brauchen einen NA, ein NKI nicht). NKA zählt wie NFS (kein eigener Zugang).
  */
 export type NaBedarf = "nein" | "immer" | "RS" | "NFS" | "NFS-NKA" | "NFS-NKV" | "NFS-NKI";
+const NA_BEDARF: NaBedarf[] = ["nein", "immer", "RS", "NFS", "NFS-NKA", "NFS-NKV", "NFS-NKI"];
 
 /**
  * Welche Kompetenz der Patient vor Ort braucht (Paul 12.11.2026, nach der Scope-of-Practice-Matrix für NÖ):
@@ -1867,16 +1869,37 @@ const ANLEITUNG_MUSTER: [AnleitungTyp, RegExp][] = [
   ["tuer", /(tür|schlüssel|eingang|einweis|aufsperren)/],
 ];
 
-/** Welche Anleitung steckt in diesem Satz der Leitstelle? (nur bei Anweisungen bzw. Bitten) */
+/** Welche Anleitung steckt in diesem Satz der Leitstelle? (nur bei Anweisungen bzw. Bitten; Verbote zählen nicht) */
 export function anleitungAus(text: string, istAnweisung: boolean): AnleitungTyp[] {
+  return anleitungUndVerbot(text, istAnweisung).anleitung;
+}
+
+/** … und welche wird im selben Satz verboten? („Nicht auf den Rücken schlagen, lassen Sie ihn husten“) */
+export function anleitungUndVerbot(text: string, istAnweisung: boolean): { anleitung: AnleitungTyp[]; verboten: AnleitungTyp[] } {
   const t = text.toLowerCase();
   const bitte = istAnweisung || /\b(bitte|lassen sie|machen sie|legen sie|geben sie|drücken sie|können sie|könnten sie|versuchen sie|setzen sie|holen sie|bleiben sie)\b/.test(t);
-  if (!bitte) return [];
-  const out: AnleitungTyp[] = [];
-  for (const [typ, re] of ANLEITUNG_MUSTER) if (re.test(t)) out.push(typ);
+  if (!bitte) return { anleitung: [], verboten: [] };
+  const typen = (x: string) => ANLEITUNG_MUSTER.filter(([, re]) => re.test(x)).map(([typ]) => typ);
+  let out = typen(t);
+  let verboten: AnleitungTyp[] = [];
+  if (hatVerneinung(t)) {
+    // „.“ statt des Verbots: ein Muster soll nicht darüber hinweg greifen
+    const teile = satzTeile(t);
+    const nur = (arten: string[]) => teile.map((x) => (arten.includes(x.art) ? x.text : ".")).join(" ");
+    const erlaubt = typen(nur(["ja"]));
+    verboten = typen(teile.filter((x) => x.art === "nein").map((x) => x.text).join(" . ")).filter((x) => x !== "nicht_bewegen");
+    // Nebensätze zählen mit, außer es wird genau das verboten („Wenn er trinken will, geben Sie ihm nichts“)
+    const nichtsGeben = teile.some((x) => x.art === "nein" && VERBOTE.trinken.re.test(x.text));
+    out = typen(nur(["ja", "bedingt"])).filter((x) => erlaubt.includes(x) || (!verboten.includes(x) && !(x === "zucker" && nichtsGeben)));
+    // „nicht bewegen“, „nicht aufstehen lassen“ ist selbst die Anleitung
+    if (!out.includes("nicht_bewegen") && teile.some((x) => x.art === "nein" && /beweg|aufheb|hochheb|aufsteh|\bheben sie\b.*\bauf\b/.test(x.text))) out.push("nicht_bewegen");
+    // „nicht abbinden, nur fest drücken“: gedrückt wird auf die Wunde, nicht auf die Brust
+    if (out.includes("reanimation") && !out.includes("druck_blutung") && typen(t).includes("druck_blutung") && !/brust|herzdruck|reanim|wiederbeleb/.test(nur(["ja", "bedingt"]))) out.unshift("druck_blutung");
+    verboten = verboten.filter((x) => !out.includes(x));
+  }
   // „drücken“ auf die Wunde ist keine Reanimation
-  if (out.includes("druck_blutung")) return out.filter((x) => x !== "reanimation");
-  return out;
+  if (out.includes("druck_blutung")) out = out.filter((x) => x !== "reanimation");
+  return { anleitung: out, verboten };
 }
 
 // ------------------------------------------------------------------ eigene und geänderte Fälle (Fall-Editor)
@@ -1991,7 +2014,11 @@ export function fallFormFehler(x: unknown): string | null {
   if (typeof f.haeufigkeit !== "number") return "Häufigkeit fehlt";
   if (!Array.isArray(f.varianten) || !f.varianten.length) return "keine Ausgänge";
   for (const v of f.varianten) {
-    if (!v || typeof v !== "object" || !str(v.id) || typeof v.p !== "number" || !str(v.sichtung) || !str(v.lage) || !str(v.na) || !str(v.buchung)) return "Ausgang unvollständig";
+    if (!v || typeof v !== "object" || !str(v.id) || typeof v.p !== "number" || !str(v.sichtung) || !str(v.lage) || !str(v.buchung)) return "Ausgang unvollständig";
+    // Bedarf vor Ort: „braucht“, in Fallpaketen älterer Versionen „na“
+    if (v.braucht === undefined && v.na === undefined) return "Ausgang unvollständig (Bedarf vor Ort fehlt)";
+    if (v.braucht !== undefined && !KOMPETENZEN.includes(v.braucht)) return `Bedarf vor Ort unbekannt („${String(v.braucht)}“)`;
+    if (v.na !== undefined && !NA_BEDARF.includes(v.na)) return `Notarzt-Bedarf unbekannt („${String(v.na)}“)`;
   }
   return null;
 }

@@ -410,7 +410,7 @@ export async function anruferAntwort(
     // Anleitung: Baustein (Abweichungen, Herzdruckmassage mit Mitzählen)
     if (!schemaFrage && nachrichtArt(frage) === "anweisung" && !x.nurBekannt) {
       const an = anweisungKern(k, frage);
-      if (an.typen.length) {
+      if (an.typen.length || an.verbote.length) {
         anweisungMerken(e, an);
         const reaStart = an.massnahmen.some((m) => /Herzdruckmassage/.test(m));
         const rz = reaStart || reanimationLaeuft(e, k) ? reaZusatz(e, k, frage, reaStart) : null;
@@ -461,14 +461,14 @@ export async function anruferAntwort(
   let anweisung: AnweisungKern | null = null;
   if (neu && art === "anweisung") {
     anweisung = anweisungKern(k, frage);
-    if (!anweisung.typen.length) anweisung = null;
+    if (!anweisung.typen.length && !anweisung.verbote.length) anweisung = null;
   }
   const stimmung = neu ? stimmungHinweis(e, k, art, frage, anweisung) : undefined;
-  const pruefbar = (!!kern && (kern.saetze.length > 0 || Object.keys(kern.felder).length > 0)) || !!anweisung?.nichtMachbar.length;
+  const pruefbar = (!!kern && (kern.saetze.length > 0 || Object.keys(kern.felder).length > 0)) || !!anweisung?.nichtMachbar.length || !!anweisung?.verbote.length;
   let kernText = anweisung ? anweisung.saetze : !hinweisFrage && kern?.saetze.length ? kern.saetze : undefined;
   // Herzdruckmassage läuft: bei allem außer Fragen wird weiter gedrückt und laut gezählt
   const reaStart = !!anweisung?.massnahmen.some((m) => /Herzdruckmassage/.test(m));
-  const reaLaeuft = neu && (reaStart || (reanimationLaeuft(e, k) && (art === "anweisung" || art === "mitteilung")));
+  const reaLaeuft = neu && (reaStart || (reanimationLaeuft(e, k) && !anweisung?.verbote.includes("reanimation") && (art === "anweisung" || art === "mitteilung")));
   let reaFest: string[] = [];
   if (reaLaeuft) {
     const rz = reaZusatz(e, k, frage, reaStart);
@@ -662,6 +662,9 @@ export function feinschliff(antwort: string, frage: string, art: string, k: Anru
 function anweisungMerken(e: Einsatz, an: AnweisungKern): void {
   const wa = e.wahr.abfrage;
   if (!wa) return;
+  // „Hören Sie auf zu drücken“: das Drücken ist vorbei
+  if (an.verbote.includes("reanimation")) wa.massnahmen = (wa.massnahmen ?? []).filter((m) => !/Herzdruckmassage/.test(m));
+  if (an.verbote.includes("druck_wunde")) wa.massnahmen = (wa.massnahmen ?? []).filter((m) => !/fest auf die Wunde/.test(m));
   for (const m of an.massnahmen) if (!(wa.massnahmen ??= []).includes(m)) wa.massnahmen.push(m);
   (wa.anleitungGesagt ??= []).push(...an.benutzt);
 }
@@ -938,9 +941,10 @@ function liveFehlerMelden(id: string, t: string): void {
  */
 export async function liveAntwort(e: Einsatz, k: AnrufKontext, text: string, schemaFrage?: Frage, onToken?: (t: string) => void, wiederholt = false): Promise<LiveErgebnis> {
   const art = schemaFrage ? "frage" : nachrichtArt(text);
-  const an = art === "anweisung" ? anweisungKern(k, text) : null;
-  const stimmung = stimmungHinweis(e, k, art, text, an?.typen.length ? an : null);
-  const verlauf = kiVerlauf(e, k, text, schemaFrage, wiederholt, an?.typen.length ? an.saetze : undefined, stimmung ? `${stimmung} Lass es auch deine Stimme hören.` : undefined);
+  let an = art === "anweisung" ? anweisungKern(k, text) : null;
+  if (!an?.typen.length && !an?.verbote.length) an = null;
+  const stimmung = stimmungHinweis(e, k, art, text, an);
+  const verlauf = kiVerlauf(e, k, text, schemaFrage, wiederholt, an?.saetze, stimmung ? `${stimmung} Lass es auch deine Stimme hören.` : undefined);
   const letzte = verlauf[verlauf.length - 1].content;
   const r = await liveFrage(liveOpt(e, k), letzte, onToken, text);
   zeitMerken({ frage: text, ersterSatz: r.ersterTon, fertig: r.fertig, modus: "Gemini Live", tokens: r.tokens });
@@ -1031,7 +1035,7 @@ export function liveNachpruefen(e: Einsatz, k: AnrufKontext, frage: string, antw
       }
     } else if (art === "anweisung") {
       const an = anweisungKern(k, frage);
-      if (an.typen.length) {
+      if (an.typen.length || an.verbote.length) {
         anweisungMerken(e, an);
         probleme.push(...anweisungPruefen(an, antwort));
         richtig = an.saetze;

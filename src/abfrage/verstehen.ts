@@ -11,7 +11,8 @@
  * So laufen selbst erstellte Fälle genauso gut wie die mitgelieferten.
  */
 import { antwortOhneKi, inDuForm, patientW, wahrheitText, zeitText, type AnrufKontext } from "./anrufer";
-import { anleitungAus, type AnleitungTyp } from "./faelle";
+import { anleitungUndVerbot, type AnleitungTyp } from "./faelle";
+import { VERBOTE, verboteAus, type VerbotTyp } from "./verbote";
 import { aktiveAbweichungen, autoAbweichungen, BAUSTEINE, fuellePerson } from "./anleitungen";
 import { frageIndex, fragenImAblauf, type Frage } from "./schema";
 
@@ -430,6 +431,8 @@ const MASSNAHME: Partial<Record<AnleitungTyp, [string, string]>> = {
 
 export interface AnweisungKern {
   typen: AnleitungTyp[];
+  /** was die Leitstelle verbietet („nichts zu trinken geben“) */
+  verbote: VerbotTyp[];
   /** was der Anrufer tun bzw. sagen soll */
   saetze: string[];
   /** Anweisungen, die nicht gehen (Grund für die KI) */
@@ -446,7 +449,10 @@ export interface AnweisungKern {
 
 /** Geht die Anweisung in dieser Lage – und was sagt der Anrufer dazu? */
 export function anweisungKern(k: AnrufKontext, text: string): AnweisungKern {
-  const typen = anleitungAus(text, true);
+  const { anleitung: typen, verboten } = anleitungUndVerbot(text, true);
+  // „Hören Sie auf zu drücken“ bei einer Blutung meint die Wunde, nicht die Brust
+  const wundeGemeint = !/brust|herzdruck|reanim|wiederbeleb/i.test(text) && (k.wahrheit.blutung_stark === "ja" || (k.massnahmen ?? []).some((m) => /fest auf die Wunde/.test(m)));
+  const verbote = verboteAus(text, typen, verboten).map((v): VerbotTyp => (v === "reanimation" && wundeGemeint ? "druck_wunde" : v));
   const w = patientW(k);
   const er = w ? "sie" : "er";
   const ihm = w ? "ihr" : "ihm";
@@ -473,7 +479,19 @@ export function anweisungKern(k: AnrufKontext, text: string): AnweisungKern {
   };
   // Gefahr am Ort (Gärgas, Rauch, Gas, Strom): der Anrufer geht nicht hin – nur Tür, Beruhigen, Absichern
   const gefahr = !!sz && ["gefahrstoff", "brand", "strom"].includes(sz.thema) && /keller|gas|rauch|strom|leitung/i.test([...(sz.geschehen ?? []), ...sz.details, sz.stelle].join(" "));
+  // Verbote zuerst: der Anrufer lässt es und bestätigt das kurz
+  const drueckt = (k.massnahmen ?? []).some((m) => /Herzdruckmassage/.test(m));
+  const verbotSagt = verbote.map((v) => (v === "reanimation" && drueckt ? "Okay, ich hör auf zu drücken." : fuellePerson(VERBOTE[v].sagt[ich ? 1 : 0], w)));
+  if (verbote.length) saetze.push(`Die Leitstelle VERBIETET dir: ${verbote.map((v) => fuellePerson(VERBOTE[v].kern, w)).join("; ")}. Du tust das nicht (auch nicht mehr weiter) und bestätigst es kurz, etwa „${verbotSagt[0]}“`);
+  const klopfVerbot = verbote.includes("ruecken");
   for (const typ of typen) {
+    // „Nicht klopfen, lassen Sie ihn husten“: nicht das Klopfen aus dem Baustein, nur was sonst gesagt wurde
+    if (typ === "fremdkoerper" && klopfVerbot && !ich && !gefahr && !sz?.ohneSicht) {
+      const husten = /hust/i.test(text);
+      saetze.push(husten ? f("Du lässt {ihn} selbst weiterhusten und schaust, ob {er} Luft bekommt.".replace("{er}", er)) : "Du machst, was die Leitstelle stattdessen sagt.");
+      fest.push(husten ? `Ich lass ${ihn} husten …` : "Ich mach’s so, wie Sie sagen …");
+      continue;
+    }
     const reaNurHinknien = typ === "reanimation" && !/drück|druck|pump|herzdruck|reanim|wiederbeleb|zähl|weiter/.test(text.toLowerCase());
     if (gefahr && !["tuer", "beruhigen", "absichern"].includes(typ)) {
       nein(`dort ist es gefährlich (siehe Fallakte) – du gehst nicht hin und wartest auf Feuerwehr und Rettung`, "Da geh ich nicht hin, da unten ist es gefährlich – ich warte auf die Feuerwehr.");
@@ -547,13 +565,18 @@ export function anweisungKern(k: AnrufKontext, text: string): AnweisungKern {
       if (m) massnahmen.push(f(m));
     }
   }
-  return { typen, saetze, nichtMachbar, gesagt, massnahmen, fest: nichtMachbar.length ? gesagt : fest, benutzt };
+  let antwort = nichtMachbar.length ? gesagt : fest;
+  // nach „Okay, ich geb ihm nichts.“ nicht gleich noch einmal „Okay, …“
+  if (verbotSagt.length) antwort = [...verbotSagt, ...antwort].map((t, i) => (i ? t.replace(/^(?:okay|ja)(?:,| …) ([a-zäöüß])/i, (_m, b: string) => b.toUpperCase()) : t));
+  return { typen, verbote, saetze, nichtMachbar, gesagt, massnahmen, fest: antwort, benutzt };
 }
 
-/** Behauptet der Anrufer, eine Anweisung auszuführen, die nicht geht? */
+/** Behauptet der Anrufer, eine Anweisung auszuführen, die nicht geht – oder etwas zu tun, das verboten wurde? */
 export function anweisungPruefen(a: AnweisungKern, antwort: string): string[] {
-  if (!a.nichtMachbar.length) return [];
   const t = klein(antwort);
+  const trotzdem = a.verbote.filter((v) => VERBOTE[v].gegenteil && (t.match(/[^.!?…]+/g) ?? []).some((x) => VERBOTE[v].gegenteil!.test(x) && !NEG.test(x) && !/\b(hör|höre) auf\b/.test(x)));
+  if (trotzdem.length) return trotzdem.map((v) => `das hat die Leitstelle gerade VERBOTEN (${VERBOTE[v].kern.replace(/\{\w+\} /g, "")})`);
+  if (!a.nichtMachbar.length) return [];
   const tutEs = /\b(mach ich|mache ich|ich (mach|mache|geb|gebe|leg|lege|drück|drücke|hol|hole|schick|schicke|setz|setze|fang)|okay,? (ich|mach)|wird gemacht|schon dabei)\b/.test(t);
   return tutEs && !NEG.test(erster(t)) ? a.nichtMachbar.map((g) => `das geht nicht – ${g}`) : [];
 }
