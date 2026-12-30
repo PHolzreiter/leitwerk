@@ -349,6 +349,7 @@ jobs:
     permissions:
       contents: write
       actions: write
+      id-token: write # Ausweis für den Discord-Bot
     steps:
       - uses: actions/checkout@v4
 
@@ -359,6 +360,7 @@ jobs:
           merge-multiple: true
 
       - name: Veröffentlichen, falls neue Version
+        id: neu
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -386,6 +388,13 @@ jobs:
           gh release create "$TAG" --repo "$DOWNLOAD_REPO" --title "LeitWerk $VERSION" \
             --notes-file notes.md --latest \
             "$MAC" "$WIN" "$DMG" latest.json
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      # Entwurf für Discord: Der Bot legt ihn Paul in #bot-log, gesendet wird erst nach seinem Klick
+      - name: Discord-Nachricht vorbereiten
+        if: steps.neu.outputs.version
+        continue-on-error: true
+        run: python3 tools/discord_meldung.py "${{ steps.neu.outputs.version }}"
 
       # Zwischenkopien älterer Läufe löschen (die Dateien liegen ja im Release);
       # so bleibt der kostenlose Speicher für GitHub Actions frei
@@ -407,6 +416,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write # Ausweis für den Discord-Bot
     steps:
       - uses: actions/checkout@v4
 
@@ -418,6 +428,7 @@ jobs:
 
       # Vorab-Release (nie „latest“) + Update-Datei im Kanal „beta-kanal“. Die normale Version sieht davon nichts.
       - name: Als Vorab-Release veröffentlichen
+        id: neu
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -458,3 +469,11 @@ jobs:
           fi
           [ -n "$VOLL" ] && gh release upload beta-kanal "$MAC" "$WIN" "$DMG" --repo "$DOWNLOAD_REPO" --clobber
           gh release upload beta-kanal latest.json --repo "$DOWNLOAD_REPO" --clobber
+          # Vollversionen meldet der Zweig „main“
+          if [ -z "$VOLL" ]; then echo "version=$VERSION" >> "$GITHUB_OUTPUT"; fi
+
+      # Entwurf für Discord: Der Bot legt ihn Paul in #bot-log, gesendet wird erst nach seinem Klick
+      - name: Discord-Nachricht vorbereiten
+        if: steps.neu.outputs.version
+        continue-on-error: true
+        run: python3 tools/discord_meldung.py "${{ steps.neu.outputs.version }}"

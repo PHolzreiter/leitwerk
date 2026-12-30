@@ -21,7 +21,39 @@
    "Einstellungen bleiben nach einem Neustart; was du in einem Spielstand änderst, gilt nur dort",
    "Leitstelle anpassen: Eingaben landen beim richtigen Eintrag, das Einsatzaufkommen wirkt wirklich",
    "Mehrspieler: Nach einem Absturz setzt du als Host mit demselben Code fort"
-  ]
+  ],
+  "discord": {
+   "kurz": "Als Pilot arbeitest du jetzt mit einem richtigen Patientenblatt samt Monitor und EKG und entscheidest selbst, wohin der Patient kommt. Mit Discord bekommst du dein eigenes Konto mit Dienstgraden, Abzeichen und Tickets. Dazu sind viele Fehler bei Einsätzen, Einstellungen und Spielständen behoben.",
+   "neu": [
+    "Patientenblatt für Piloten: Dringlichkeit, Monitor, Anamnese, Untersuchung und Vorgeschichte auf einen Blick, am PC, Handy und Tablet",
+    "Patientenmonitor mit laufenden Kurven und Tönen, EKG zum Ausdrucken",
+    "Zielort buchen „Mit Vorschlag“ oder „Selbst entscheiden“",
+    "Mein Konto mit Discord (freiwillig): Dienstgrade, Abzeichen, Erfolge und deine Tickets",
+    "Mein Hangar findet deine Hubschrauber in MSFS und X-Plane und baut die passenden Teile ein",
+    "Dein bisheriges Spiel bleibt als „Vorheriges Spiel“ in der Liste, wenn du ein anderes startest",
+    "Kurze Erklärung „Mit Freunden spielen“ beim ersten Multiplayer"
+   ],
+   "geaendert": [
+    "Zielort buchen öffnet sich als Pop-up über dem Einsatz",
+    "Am Handy passen alle Statustasten ohne Scrollen auf eine Seite",
+    "„Kein Transport“: RTW und NEF bleiben im Einsatz, bis der Pilot frei meldet",
+    "Übergabe an den RTW: Der Einsatz bleibt offen, bis der RTW im Krankenhaus fertig ist",
+    "Alle Fälle durchgesehen, Untersuchung und Messwerte passen besser zusammen",
+    "Testmodus für Piloten bringt typische Hubschrauber-Einsätze",
+    "Einführung überarbeitet, Klingelton und Alarmtöne wählst du gleich dort"
+   ],
+   "behoben": [
+    "Einstellungen bleiben nach einem Neustart erhalten",
+    "Änderst du die Adresse, fahren die Fahrzeuge gleich zur neuen, und kein Patient wird doppelt abgeholt",
+    "Sagst du dem Anrufer klar, was er lassen soll („Geben Sie ihm nichts zu trinken“), hält er sich daran",
+    "Leitstelle anpassen: Eingaben landen beim richtigen Eintrag, und das Einsatzaufkommen wirkt wirklich",
+    "Eine fehlerhafte eigene Datei verhindert den Start von LeitWerk nicht mehr",
+    "Mehrspieler: Nach einem Absturz setzt der Host das Spiel mit demselben Code fort"
+   ],
+   "entfernt": [
+    "Sprechtaste am Handy: Du sprichst am PC, im Tablet oder mit deiner Funktaste"
+   ]
+  }
  },
  {
   "version": "1.0.4-beta",
