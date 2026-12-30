@@ -44,7 +44,7 @@
 :where(.k-Abfrage) .tel.zieht{cursor:col-resize;user-select:none}
 :where(.k-Abfrage) .tel.offen .leiste .sp{flex-grow:0}
 :where(.k-Abfrage) .tel.offen .leiste > :not(.sp){max-width:100%}
-:where(.k-Abfrage) .tel.offen .abfr{opacity:1;visibility:visible;transition:opacity .35s ease .3s,visibility 0s}
+:where(.k-Abfrage) .tel.offen .abfr{opacity:1;visibility:inherit;transition:opacity .35s ease .3s,visibility 0s}
 :where(.k-Abfrage) .kl-kopf{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
 :where(.k-Abfrage) .kl{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 14px;border-radius:12px;border:1px solid var(--linie);background:var(--flaeche-2);transition:padding .45s,gap .45s,border-color .3s,box-shadow .3s,opacity .3s;animation:abfrage-rein .5s cubic-bezier(.22,.8,.24,1)}
 @keyframes abfrage-rein{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}

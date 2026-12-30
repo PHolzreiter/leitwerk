@@ -20,6 +20,7 @@ import { mp } from "../../../net/mehrspieler";
 import { distanceM, searchAddress } from "../../../sim/geo";
 import { KATEGORIE_LABEL } from "../../../sim/settings";
 import { toast } from "../../dom";
+import { verstummen } from "../../sprache";
 import { pers } from "../../ws/persoenlich";
 import { panelZeigen, type PanelKontext } from "../../ws/arbeitsplatz";
 import { funkRufen, karteWaehlen, karteZeigen, waehle } from "../../ws/auswahl";
@@ -548,9 +549,12 @@ export function einsatzFenster(ctx: PanelKontext): { el: HTMLElement; dispose():
         case "partner":
           await sim.call("partnerAnfordern", e.id, arg[0] as PartnerArt);
           return true;
-        case "schliessen":
+        case "schliessen": {
+          // das Gespräch endet mit dem Einsatz: der Anrufer redet nicht weiter
+          if (e.anruf?.status === "aktiv" && (await import("../../panels/telefon")).istMeins(e.anruf)) verstummen();
           await sim.call("schliesse", e.id, e.fahrzeuge.length ? "durch Leitstelle" : "ohne Fahrzeug (z. B. Telemedizin, Beratung)");
           return true;
+        }
         case "zusammenlegen": {
           const g = gleicherOrt(e);
           if (!g) {

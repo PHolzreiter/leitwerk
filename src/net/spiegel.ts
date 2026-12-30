@@ -6,6 +6,11 @@ import { sim, type Einsatz, type SimFahrzeug, type SimState } from "../sim/engin
 
 export type Nachricht = { t: string; [k: string]: unknown };
 
+/** So viele der neuesten Einträge schickt eine Änderung höchstens. Kommen weniger, ist das die ganze Liste (z. B. nach „Neue Simulation“) */
+const FUNK_MAX = 60;
+const GESPRAECHE_MAX = 40;
+const STATUS_MAX = 80;
+
 function fzSchluessel(fz: SimFahrzeug): string {
   const { lat: _a, lon: _b, fahrt: _c, ...rest } = fz;
   return JSON.stringify(rest);
@@ -83,7 +88,7 @@ export class DeltaBauer {
       }
     }
     const einIds = st.einsaetze.map((e) => e.id).join(",");
-    const funkTop = st.funk.slice(0, 60);
+    const funkTop = st.funk.slice(0, FUNK_MAX);
     const funkKey = JSON.stringify(funkTop);
     const d: Nachricht = {
       t: "delta",
@@ -119,7 +124,7 @@ export class DeltaBauer {
       d.funk = funkTop;
       c.funk = funkKey;
     }
-    const gTop = (st.funkGespraeche ?? []).slice(0, 40);
+    const gTop = (st.funkGespraeche ?? []).slice(0, GESPRAECHE_MAX);
     const gKey = JSON.stringify(gTop);
     if (gKey !== c.funkG) {
       d.funkG = gTop;
@@ -163,7 +168,7 @@ export class DeltaBauer {
     const sl = st.statusLog ?? [];
     const sKey = `${sl.length}|${sl[sl.length - 1]?.zeit ?? 0}|${sl[sl.length - 1]?.fzId ?? ""}`;
     if (sKey !== c.statusLog) {
-      d.statusLog = sl.slice(-80);
+      d.statusLog = sl.slice(-STATUS_MAX);
       c.statusLog = sKey;
     }
     const chatN = st.chat?.length ?? 0;
@@ -222,7 +227,7 @@ export function deltaAnwenden(d: Nachricht): void {
     // Funk: die neuesten Meldungen kommen vom Host, ältere bleiben erhalten
     const neu = d.funk as SimState["funk"];
     const ids = new Set(neu.map((f) => f.id));
-    st.funk = [...neu, ...st.funk.filter((f) => !ids.has(f.id) && f.id < (neu[neu.length - 1]?.id ?? 0))].slice(0, 300);
+    st.funk = [...neu, ...(neu.length < FUNK_MAX ? [] : st.funk).filter((f) => !ids.has(f.id) && f.id < (neu[neu.length - 1]?.id ?? 0))].slice(0, 300);
   }
   if (d.funkG) {
     // Funkgespräche: die neuesten kommen vom Host (Objekte behalten), ältere bleiben erhalten
@@ -231,7 +236,7 @@ export function deltaAnwenden(d: Nachricht): void {
     const min = neu[neu.length - 1]?.id ?? 0;
     st.funkGespraeche = [
       ...neu.map((g) => (alt.has(g.id) ? Object.assign(alt.get(g.id)!, g) : g)),
-      ...(st.funkGespraeche ?? []).filter((g) => g.id < min),
+      ...(neu.length < GESPRAECHE_MAX ? [] : (st.funkGespraeche ?? [])).filter((g) => g.id < min),
     ].slice(0, 150);
     st.funkGZaehler = d.funkGZaehler as number;
   }
@@ -253,7 +258,7 @@ export function deltaAnwenden(d: Nachricht): void {
   if (d.statusLog) {
     const neu = d.statusLog as NonNullable<SimState["statusLog"]>;
     const ab = neu[0]?.zeit ?? Infinity;
-    st.statusLog = [...(st.statusLog ?? []).filter((x) => x.zeit < ab), ...neu].slice(-500);
+    st.statusLog = [...(neu.length < STATUS_MAX ? [] : (st.statusLog ?? [])).filter((x) => x.zeit < ab), ...neu].slice(-500);
   }
   sim.notify();
 }

@@ -177,7 +177,8 @@ export function anrufBeobachterStarten(): void {
     for (const e of sim.state.einsaetze) {
       if (e.anruf?.status !== "beendet" || fertig.has(e.id)) continue;
       fertig.add(e.id);
-      neuFertig++;
+      // Gespräch endete mit dem Schließen des Einsatzes: da kommt keiner herein
+      if (e.zustand !== "abgeschlossen") neuFertig++;
     }
     // (beim Start bzw. nach dem Laden eines Spielstands viele auf einmal: kein Ton)
     if (neuFertig > 0 && neuFertig <= 3) funkTon("einsatzRein");

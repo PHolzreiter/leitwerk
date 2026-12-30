@@ -386,6 +386,18 @@ export abstract class GsKern {
     this.emit();
   }
 
+  /** Der Einsatz ist zu Ende, damit auch sein Gespräch (sonst laufen Hintergrundgeräusche weiter und der Funk wartet – Ticket 20) */
+  protected anrufSchluss(e: Einsatz, grund: string): void {
+    const an = e.anruf;
+    if (!an || an.status === "beendet") return;
+    if (an.status === "aktiv" || an.status === "gehalten") {
+      an.gespraech.push({ zeit: this.state.zeit, echt: Date.now(), von: "system", text: `Gespräch beendet (${grund})` });
+      this.log(e, "Notrufgespräch beendet");
+    }
+    an.status = "beendet";
+    an.seit = this.state.zeit;
+  }
+
   /** Zweiter Notruf zum selben Ereignis: kein neuer Einsatz – die Abfrage kommt zum bestehenden Einsatz */
   zusammenlegen(id: string, zuId: string): void {
     const e = this.einsatz(id);
@@ -398,16 +410,7 @@ export abstract class GsKern {
     const was = e.anruf?.kapitel ? `Kapitel ${e.anruf.kapitel}` : "";
     this.log(z, `Weiterer Notruf (${e.nummer}) zusammengelegt${was ? `: ${was}` : ""}${a.anzahl_patienten ? `, Betroffene: ${a.anzahl_patienten}` : ""}`);
     this.log(e, `Zusammengelegt mit Einsatz ${z.nummer}`);
-    // das Gespräch dieses Notrufs ist damit zu Ende (sonst laufen Hintergrundgeräusche weiter – Ticket 20)
-    const an = e.anruf;
-    if (an && an.status !== "beendet") {
-      if (an.status === "aktiv" || an.status === "gehalten") {
-        an.gespraech.push({ zeit: this.state.zeit, echt: Date.now(), von: "system", text: "Gespräch beendet (zusammengelegt)" });
-        this.log(e, "Notrufgespräch beendet");
-      }
-      an.status = "beendet";
-      an.seit = this.state.zeit;
-    }
+    this.anrufSchluss(e, "zusammengelegt");
     e.zustand = "abgeschlossen";
     e.khAnfrage = null;
     this.emit();

@@ -1027,6 +1027,8 @@ export interface Einsatz {
   partnerNf?: Partial<Record<PartnerArt, { erinnert: number; n: number }>>;
   /** Storno/Endegrund je Fahrzeug (Fahrzeug-ID → Grund) – automatisch gesetzt, vom Disponenten änderbar */
   endegrund?: Record<string, Endegrund>;
+  /** letztes Fahrzeug im Gespräch storniert, der Patient ist aber schon versorgt: mit dem Auflegen abschließen */
+  endeNachGespraech?: boolean;
   /** mehrere Patienten: so viele Transportfahrzeuge sind schon mit einem Patienten abgefahren */
   abfahrten?: number;
   /** Nachforderung eines KTW (Patient verschlechtert sich im Krankentransport): was gebraucht wird */
@@ -3678,6 +3680,11 @@ export class Simulation extends GsKern {
   /** Grundbelegung der Krankenhäuser fortschreiben (einmal pro Simulationsminute) */
   private khTick(t: number): void {
     const b = (this.state.khBelegung ??= {});
+    // Die Uhr ging zurück (ältere Spielstände nach „Neue Simulation“): Grundbelegung neu ansetzen, sonst stünde sie still
+    if (t < (this.state.khGrundZeit ?? t)) {
+      for (const proKh of Object.values(b)) for (const r of Object.keys(proKh) as (keyof typeof proKh)[]) proKh[r] = proKh[r]?.filter((x) => x.einsatz && this.einsatz(x.einsatz));
+      this.state.khGrundZeit = undefined;
+    }
     const letzte = this.state.khGrundZeit ?? t;
     const dt = (t - letzte) / MIN;
     if (dt < 1 && this.state.khGrundZeit !== undefined) return;
@@ -3889,15 +3896,25 @@ export class Simulation extends GsKern {
     } else {
       this.fahre(fz, fz.heim, "rueckfahrt", false);
     }
-    if (e) this.pruefeAbschluss(e);
+    if (e) this.pruefeAbschluss(e, fz);
   }
 
-  protected pruefeAbschluss(e: Einsatz): void {
+  /** zuletzt = Fahrzeug, das gerade frei geworden ist */
+  protected pruefeAbschluss(e: Einsatz, zuletzt?: SimFahrzeug): void {
     if (this.abzugOffen === e.id) return;
     // Großschaden: erst, wenn alle Patienten abtransportiert sind
     if (e.wahr.gs && e.gs && !e.gs.aufgehoben && e.gs.phase !== "ende" && !e.gsZu) return;
     const aktiv = Object.values(this.state.fahrzeuge).some((f) => f.einsatzId === e.id);
     if (!aktiv && e.fahrzeuge.length > 0 && e.zustand !== "abgeschlossen") {
+      // Letztes Fahrzeug storniert, der Anrufer ist noch dran: der Einsatz bleibt offen, neu alarmieren geht
+      if ((e.anruf?.status === "aktiv" || e.anruf?.status === "gehalten") && zuletzt && e.endegrund?.[zuletzt.id] === "storno") {
+        // war schon ein anderes Fahrzeug beim Patienten fertig, ist der Einsatz mit dem Auflegen zu Ende
+        e.endeNachGespraech = e.fahrzeuge.some((id) => !["storno", "abbestelltVorOrt"].includes(e.endegrund?.[id] ?? ""));
+        e.zustand = "offen";
+        e.khAnfrage = null;
+        return;
+      }
+      this.anrufSchluss(e, "Einsatz abgeschlossen");
       e.zustand = "abgeschlossen";
       e.khAnfrage = null;
       this.log(e, "Einsatz abgeschlossen");
@@ -4337,6 +4354,9 @@ export class Simulation extends GsKern {
       fz.einsatzId = e.id;
       fz.alarmiertUm = this.state.zeit;
       if (!e.fahrzeuge.includes(fz.id)) e.fahrzeuge.push(fz.id);
+      // nach einem Storno wieder alarmiert: der alte Endegrund gilt nicht mehr
+      delete e.endegrund?.[fz.id];
+      this.endegrundVonHand.delete(`${e.id}|${fz.id}`);
       let sek = this.ausrueckSek(fz, false);
       // NEF holt den Notarzt im Krankenhaus ab: Abholen zählt zur Ausrückzeit (Ticket 14) – erst „zum BO“, wenn der Arzt drin ist
       const umweg = this.naUmweg(fz);
@@ -4463,6 +4483,8 @@ export class Simulation extends GsKern {
   schliesse(id: string, grund: string): void {
     const e = this.einsatz(id);
     if (!e) return;
+    if (e.anruf?.status === "aktiv" || e.anruf?.status === "gehalten") this.abfrageProtokoll(e);
+    this.anrufSchluss(e, "Einsatz geschlossen");
     for (const fid of e.fahrzeuge) {
       const fz = this.state.fahrzeuge[fid];
       if (fz?.einsatzId === e.id) this.freigeben(fz);
@@ -4698,7 +4720,7 @@ export class Simulation extends GsKern {
 
   /** Notrufe, die gerade auf Annahme warten (klingelt, gehalten, verpasst) */
   private notrufeWartend(): number {
-    return this.state.einsaetze.filter((e) => e.anruf && !e.fremd && ["klingelt", "gehalten", "verpasst"].includes(e.anruf.status)).length;
+    return this.state.einsaetze.filter((e) => e.anruf && !e.fremd && e.zustand !== "abgeschlossen" && ["klingelt", "gehalten", "verpasst"].includes(e.anruf.status)).length;
   }
 
   private hilfeLaeuft = false;
@@ -4751,6 +4773,8 @@ export class Simulation extends GsKern {
       }
       // Spielhilfen (Standard, Stressig): schneller Start, keine langen Pausen, ab und zu ein fordernder Einsatz
       if (hilfe && !stau && !this.hilfeLaeuft) {
+        // Zeitpunkte aus der Zukunft (ältere Spielstände nach „Neue Simulation“) gelten nicht
+        if (this.state.hilfe && Math.max(this.state.hilfe.letzterNotruf, this.state.hilfe.letzterFordernd) > t) this.state.hilfe = undefined;
         this.state.hilfe ??= { letzterNotruf: hilfe.start ? t - (hilfe.pauseMin - 1 - Math.random()) * MIN : t, letzterFordernd: t };
         const hz = this.state.hilfe;
         const fordernd = t - hz.letzterFordernd > hilfe.forderndMin * MIN;
@@ -5524,7 +5548,15 @@ export class Simulation extends GsKern {
     a.gespraech.push({ zeit: this.state.zeit, echt: Date.now(), von: "system", text: "Gespräch beendet" });
     this.log(e, "Notrufgespräch beendet");
     this.abfrageProtokoll(e);
+    this.nachGespraech(e);
     this.emit();
+  }
+
+  /** Aufgelegt: war nur noch das Gespräch offen (siehe pruefeAbschluss), ist der Einsatz jetzt abgeschlossen */
+  private nachGespraech(e: Einsatz): void {
+    if (!e.endeNachGespraech) return;
+    e.endeNachGespraech = false;
+    this.pruefeAbschluss(e);
   }
 
   /** Der Anrufer legt selbst auf (z. B. Scherzanruf nach der Belehrung) */
@@ -5537,6 +5569,7 @@ export class Simulation extends GsKern {
     a.gespraech.push({ zeit: this.state.zeit, echt: Date.now(), von: "system", text: "Der Anrufer hat aufgelegt" });
     this.log(e, "Anrufer hat aufgelegt");
     this.abfrageProtokoll(e);
+    this.nachGespraech(e);
     this.emit();
   }
 
@@ -7101,7 +7134,7 @@ export class Simulation extends GsKern {
   /** Telefoniert dieser Spieler gerade (Notruf oder KT-Hotline)? Allein: telefoniert überhaupt jemand? */
   telefoniert(pid?: string): boolean {
     const mein = (a: { status: string; angenommenVon?: Bearbeiter | null } | null | undefined) => !!a && a.status === "aktiv" && (pid === undefined || !a.angenommenVon || a.angenommenVon.pid === pid);
-    return this.state.einsaetze.some((e) => mein(e.anruf)) || (this.state.kt ?? []).some((k) => mein(k.anruf));
+    return this.state.einsaetze.some((e) => e.zustand !== "abgeschlossen" && mein(e.anruf)) || (this.state.kt ?? []).some((k) => mein(k.anruf));
   }
 
   /** Muss der Funk wegen Telefonaten warten? (allein: ja, wenn telefoniert wird; Mehrspieler: nur wenn alle telefonieren) */
@@ -8980,6 +9013,13 @@ export class Simulation extends GsKern {
       if (Math.random() < (sekRate * dt) / 3_600_000) void this.generiereSek();
     }
     for (const k of this.state.kt ?? []) {
+      // vorgemerkt, aber im Plan des Fahrzeugs steht die Fahrt nicht (ältere Spielstände): wieder zu disponieren
+      if (k.status === "vorgemerkt" && !(k.fz && this.state.fahrzeuge[k.fz]?.kt?.fahrten.some((f) => f.includes(k.id)))) {
+        this.ktBegleitLoesen(k);
+        k.fz = null;
+        k.status = "offen";
+        this.ktLog(k, "Kein Fahrzeug mehr vorgemerkt – neu disponieren");
+      }
       const a = k.anruf;
       // Anrufe: nicht angenommen → aufgelegt, später neuer Versuch
       if (a && a.status === "gehalten" && t >= (a.haltenBis ?? t)) {
@@ -9521,9 +9561,10 @@ export class Simulation extends GsKern {
     const plan = fz?.kt;
     if (!fz || !plan) return;
     const lief = plan.aktiv && plan.fahrten[0]?.includes(k.id);
-    plan.fahrten = plan.fahrten.map((f) => f.filter((x) => x !== k.id)).filter((f) => f.length);
+    // die laufende Fahrt bleibt stehen, auch wenn sie jetzt leer ist: ktFahrtFertig nimmt sie weg (sonst fiele die nächste aus)
+    plan.fahrten = plan.fahrten.map((f) => f.filter((x) => x !== k.id)).filter((f, i) => f.length || (lief && i === 0));
     if (lief) {
-      if (!plan.fahrten.length || !plan.fahrten[0].some((x) => ["unterwegs", "anBord"].includes(this.ktAuftrag(x)?.status ?? ""))) {
+      if (!plan.fahrten[0].some((x) => ["unterwegs", "anBord"].includes(this.ktAuftrag(x)?.status ?? ""))) {
         // laufende Fahrt ist leer: nächste Fahrt oder Ende
         this.ktFahrtFertig(fz, false);
       } else this.ktHalteNeu(fz);
@@ -10754,14 +10795,37 @@ export class Simulation extends GsKern {
     this.emit();
   }
 
-  /** Alle Einsätze und Fahrzeugzustände zurücksetzen. */
+  /**
+   * Alle Einsätze und Fahrzeugzustände zurücksetzen – vom alten Spiel bleibt nichts übrig, nur im Mehrspieler der Chat.
+   * Die Einsatznummern beginnen neu (gezählt wird überall nach der id, der Statusverlauf ist leer). Die Zähler von Funk und
+   * Partnern laufen weiter: Vorlesen, Funkfenster und Mitspieler erkennen neue Sprüche an der fortlaufenden Nummer.
+   */
   reset(): void {
     this.state.einsaetze = [];
     this.state.partnerFz = [];
     this.state.funk = [];
     this.state.kt = [];
     this.state.ktDauerTag = undefined;
+    this.state.funkGespraeche = [];
+    this.state.funkSendet = null;
+    this.state.funkWartet = null;
+    this.state.gsShuttles = [];
+    this.state.statusLog = [];
+    this.state.khBelegung = {};
+    this.state.khGrundZeit = undefined;
+    this.state.hilfe = undefined;
+    this.state.zaehler = 0;
+    this.state.ktZaehler = 0;
+    this.state.tempo = 1;
+    if (this.mode === "solo") this.state.chat = [];
+    this.ueberzeitFreigabe.clear();
+    this.endegrundVonHand.clear();
+    this.bleibtGeloggt.clear();
     for (const fz of Object.values(this.state.fahrzeuge)) {
+      // eine noch laufende Routenberechnung gehört zum alten Spiel
+      this.routingBusy.delete(fz.id);
+      this.fahrtNr.set(fz.id, (this.fahrtNr.get(fz.id) ?? 0) + 1);
+      if (fz.pilot) Object.assign(fz.pilot, { plan: null, flugZiel: null });
       Object.assign(fz, {
         lat: fz.heim.lat,
         lon: fz.heim.lon,
@@ -10780,6 +10844,24 @@ export class Simulation extends GsKern {
         standort: null,
         flugAbgemeldet: false,
         defektBis: null,
+        alarmiertUm: null,
+        quittUm: null,
+        alarmUm: 0,
+        blaulicht: false,
+        lagemeldungAngefordert: false,
+        vorOrtSeit: null,
+        zwischenGemeldet: false,
+        transportGemeldet: false,
+        naAnBord: false,
+        naFrist: null,
+        nachNa: null,
+        naZurueck: false,
+        fuss: null,
+        fussZiel: null,
+        gsFussBis: null,
+        gsAmBr: false,
+        gsPatBr: false,
+        gsRufOffen: null,
       });
     }
     this.planGenerator(true);
