@@ -16,6 +16,8 @@ export interface SpielstandInfo {
   wetter?: string;
   spieler?: string[];
   version?: string;
+  /** Kennung des Spiels: So findet aufheben() Dateien desselben Spiels, ohne jede ganz zu lesen */
+  spiel?: string;
   /** von LeitWerk selbst abgelegt, unter diesem Namen (siehe aufheben() in spielstand.ts) */
   abgelegt?: string;
 }

@@ -12,6 +12,7 @@
 #  7) Spielstände nur ansehen ersetzt nichts. Wer allein weiterspielt und dann wieder beitritt, behält das allein Gespielte.
 #  8) Es bleiben die 10 neuesten selbst angelegten Dateien, andere werden nie gelöscht. Geht das Ablegen nicht, bleibt die Sicherung,
 #     und vor einem Update wird nachgefragt. Importierte Dateien zählen nicht als selbst angelegt.
+#  9) Zwei Spiele abwechselnd oder immer wieder von Hand gespeicherte Spiele füllen die Liste nicht: Ein drittes Spiel bleibt.
 # Aufruf: python3 beta102test.py <arbeitsordner> <web-build>
 import copy, json, os, re, signal, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
@@ -232,9 +233,9 @@ try:
             neue_simulation(D); c = D.evaluate(SPIEL, [1, True]); zum_menue(D)
             check(D.evaluate(SICH)["ids"] == c and D.evaluate(VORHER) == a, "Spiel C: B, in dem nichts getan wurde, kommt nicht in die Liste")
             neue_simulation(D); d = D.evaluate(SPIEL, [1, True]); zum_menue(D)
-            check(D.evaluate(SICH)["ids"] == d and D.evaluate(VORIGE) == [c, a, [], a], f"Spiel D: das gespielte C kommt dazu, alle früheren bleiben ({D.evaluate(VORIGE)})")
+            check(D.evaluate(SICH)["ids"] == d and D.evaluate(VORIGE) == [c, a, []], f"Spiel D: das gespielte C kommt dazu, von A bleibt der neueste Stand ({D.evaluate(VORIGE)})")
             s = D.evaluate("async () => (await window.__lw.spielstaende.liste()).map((x) => x.datei)")
-            check(len(set(s)) == 4 and all(re.fullmatch(r"Vorheriges Spiel – \d\d\.\d\d\.\d{4} \d\d\.\d\d Uhr( \(\d\))?\.leitwerk", x) for x in s), f"… Namen mit Zeitpunkt, jeder nur einmal ({s})")
+            check(len(set(s)) == 3 and all(re.fullmatch(r"Vorheriges Spiel – \d\d\.\d\d\.\d{4} \d\d\.\d\d Uhr( \(\d\))?\.leitwerk", x) for x in s), f"… Namen mit Zeitpunkt, jeder nur einmal ({s})")
             # Mitten im Spiel laden: gewählt ist D (das neueste), das laufende Spiel E bleibt erhalten
             neue_simulation(D); e = D.evaluate(SPIEL, [1, True]); D.wait_for_timeout(2600); D.keyboard.press("Escape"); D.wait_for_selector(".smw-wurzel"); D.wait_for_timeout(500)
             D.click(".smw-wurzel button.sm-nav:has-text('Spielstand')"); D.wait_for_timeout(700)
@@ -443,7 +444,44 @@ try:
             neue_simulation(N); N.evaluate(SPIEL, [1, True]); spiel_laden(N, "alt 01"); n = N.evaluate(NAMEN)
             check(st(N, "L.sim.state.spielId") == "alt1" and "Vorheriges Spiel – alt 01" in n and len(n) == 11, f"älteste Datei geladen: sie wird dabei nicht gelöscht ({len(n)})"); N.context.close()
 
-        for teil in (einstellungen, notruf, spielstand, voriges, verlassen, nochmal, angesehen, ablegen, mitspieler):
+        # ---- 9) Kein Stand liegt doppelt in der Liste
+        def doppelt():
+            tun = lambda pg, m: pg.evaluate("(m) => { const s = window.__lw.sim, e = s.state.einsaetze[0]; return s.call('aktualisiere', e.id, { zusatz: `${e.zusatz ?? ''} ${m}`.trim() }); }", m)
+            ZUSATZ = f"async () => {EIGENE}.map((x) => x.d.state.einsaetze[0].zusatz)"
+            def spiel(pg, m): neue_simulation(pg); pg.evaluate(SPIEL, [1, True]); tun(pg, m)
+            def von_hand(pg, name):   # Esc › Spielstand › Speichern
+                pg.keyboard.press("Escape"); pg.wait_for_selector(".smw-wurzel"); pg.wait_for_timeout(500); pg.click(".smw-wurzel button.sm-nav:has-text('Spielstand')"); pg.wait_for_timeout(500)
+                pg.locator(".smw-wurzel input").first.fill(name); pg.locator(".smw-wurzel button:text-is('Speichern')").first.click(); pg.wait_for_timeout(600)
+                for _ in range(3):
+                    if pg.locator(".smw-wurzel").count(): pg.keyboard.press("Escape"); pg.wait_for_timeout(600)
+            ALT = "async () => (await window.__lw.spielstaende.liste()).filter((x) => x.datei.includes(' alt ')).length"
+            # P und Q abwechselnd aus der Liste weiterspielen, dazwischen neu starten. Bis 10 Dateien ist nur noch wenig Platz
+            R = seite("Abwechselnd"); oeffnen(R); spiel(R, "P"); R.evaluate(SAEEN, 7); zum_menue(R); spiel(R, "Q"); zum_menue(R)
+            z = {"P": "P", "Q": "Q"}; gut = []
+            for i in range(1, 6):
+                g = "P" if i % 2 else "Q"; davor = z[g]
+                if i % 3 == 0: oeffnen(R)
+                menue_laden(R, R.evaluate(VORNAME)); tun(R, i); z[g] += f" {i}"; zum_menue(R)
+                gut.append(R.evaluate(ZUSATZ)[:2] == [z["Q" if g == "P" else "P"], davor] and R.evaluate(ALT) == 7 and R.evaluate("() => JSON.parse(localStorage.getItem('leitwerk.autosave')).state.einsaetze[0].zusatz") == z[g])
+            check(all(gut), f"zwei Spiele 5-mal abwechselnd: die Liste wächst nicht, alle anderen Spiele bleiben ({gut})")
+            R.context.close()
+            # jeden Abend ein neues Spiel, von Hand gespeichert
+            T = seite("Von Hand"); oeffnen(T); spiel(T, "Z"); T.evaluate(SAEEN, 9); zum_menue(T)
+            for i in range(1, 5): spiel(T, f"m{i}"); von_hand(T, f"Abend {i}"); zum_menue(T)
+            n = T.evaluate(NAMEN); check(T.evaluate(ZUSATZ)[0] == "Z" and T.evaluate(ALT) == 9 and sum(x.startswith("Abend ") for x in n) == 4 and len(n) == 14, f"4 von Hand gespeicherte Spiele: keines liegt doppelt da, die nicht gespeicherten bleiben ({n})")
+            T.evaluate("async () => { const o = window.__lw.spielstaende; for (const d of await o.liste()) if (d.datei.includes(' alt ')) await o.loeschen(d.datei); }")
+            # nach dem Speichern noch etwas getan, etwas geändert oder ein Einsatz wurde fertig: Das steht nicht in der Datei
+            spiel(T, "n1"); von_hand(T, "Rest 1"); tun(T, "danach"); zum_menue(T); spiel(T, "n2"); von_hand(T, "Rest 2"); T.evaluate("() => { const s = window.__lw.store; s.setSettings({ ...s.settings, toleranzMin: 9 }); }"); T.wait_for_timeout(500); zum_menue(T)
+            spiel(T, "n3"); von_hand(T, "Rest 3"); T.evaluate("() => { window.__lw.sim.state.einsaetze[0].zustand = 'abgeschlossen'; }"); zum_menue(T); spiel(T, "n4"); von_hand(T, "Rest 4"); zum_menue(T); spiel(T, "n5"); zum_menue(T)
+            x = T.evaluate(ZUSATZ); check(x == ["n3", "n2", "n1 danach", "Z"], f"nach dem Speichern weitergegangen: dieser Stand kommt in die Liste, sonst keiner ({x})")
+            # von einer Datei aus zweimal verschieden weitergespielt: beide Wege bleiben
+            for m in ("links", "rechts"): menue_laden(T, "Rest 4"); tun(T, m); zum_menue(T)
+            spiel(T, "n6"); zum_menue(T); x = T.evaluate(ZUSATZ); check(x[:3] == ["n4 rechts", "n4 links", "n5"] and x[3:] == ["n3", "n2", "n1 danach", "Z"], f"von einer Datei aus zweimal verschieden weitergespielt: beide bleiben ({x})")
+            # eine unlesbare Datei desselben Spiels stört nicht und bleibt liegen
+            T.evaluate("async () => { const d = JSON.parse(localStorage.getItem('leitwerk.autosave')); await window.__lw.spielstaende.schreiben('b102 kaputt', JSON.stringify({ format: d.format, version: 1, info: { ...d.info, gespeichert: 1 } }).slice(0, -1) + ',\"sta'); }")
+            spiel(T, "n7"); zum_menue(T); x = T.evaluate(ZUSATZ); check(x[:2] == ["n6", "n4 rechts"] and "b102 kaputt" in T.evaluate(NAMEN), f"unlesbare Datei desselben Spiels: das Spiel wird trotzdem abgelegt ({x[:2]})"); T.context.close()
+
+        for teil in (einstellungen, notruf, spielstand, voriges, verlassen, nochmal, angesehen, ablegen, doppelt, mitspieler):
             try: teil()
             except Exception as e: check(False, f"Abschnitt „{teil.__name__}“ abgebrochen: {' '.join(str(e).split())[:400]}")
         b.close()

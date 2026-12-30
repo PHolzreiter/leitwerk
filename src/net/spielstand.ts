@@ -94,6 +94,7 @@ function erstellen(name?: string): Spielstand {
       wetter: st.wetter ? WETTER_LABEL[lageVon(st.wetter.lage)] : undefined,
       spieler: mp.aktiv ? mp.spieler.map((x) => x.name) : undefined,
       version: (document.getElementById("app-version")?.textContent ?? "").replace(/^v/, "") || undefined,
+      spiel: st.spielId,
     },
     gespeichert: jetzt,
     simZeit: sim.state.zeit,
@@ -237,7 +238,9 @@ let kette: Promise<void> = Promise.resolve();
 /** Das Hauptmenü geht auf bzw. zu. */
 export function menueOffen(an: boolean): void {
   imMenue = an;
-  if (an) geladen = null;
+  if (!an) return;
+  geladen = null;
+  benutzt = "";
 }
 
 /** Ein Spielstand aus dem Ordner, nur angesehen: Er steht unverändert in seiner Datei, die Sicherung bleibt beim zuletzt gespielten Spiel */
@@ -254,12 +257,19 @@ async function autosaveLesen(): Promise<string | null> {
   return autosaveRead();
 }
 
-/** Einsätze und Aufträge, die es nur in a gibt */
+/** Gibt es Einsätze und Aufträge nur in a, oder sind sie nur dort fertig? */
 function nurIn(a: SimState, b: SimState): boolean {
-  const ids = (st: SimState) => [...st.einsaetze.filter((e) => !e.fremd), ...(st.kt ?? []).filter(zaehlt)].map((x) => x.id);
+  const ids = (st: SimState) => [
+    ...st.einsaetze.filter((e) => !e.fremd).flatMap((e) => (e.zustand === "abgeschlossen" ? [e.id, `${e.id} fertig`] : [e.id])),
+    ...(st.kt ?? []).filter(zaehlt).flatMap((k) => (k.status === "erledigt" ? [k.id, `${k.id} fertig`] : [k.id])),
+  ];
   const da = new Set(ids(b));
   return ids(a).some((id) => !da.has(id));
 }
+
+/** Steckt alles aus a auch in b? leitstelle: Auch die Leitstelle muss dieselbe sein */
+const stecktIn = (a: Spielstand, b: Spielstand, leitstelle = true): boolean =>
+  kennung(a) === kennung(b) && (!leitstelle || JSON.stringify(a.store) === JSON.stringify(b.store)) && !mehrGetan(taten(a.state), taten(b.state)) && !nurIn(a.state, b.state);
 
 /** Geht mit der alten Sicherung sicher nichts verloren, wenn die neue sie ersetzt? Im Zweifel nein */
 function entbehrlich(alt: Spielstand, neu: Spielstand): boolean {
@@ -267,14 +277,14 @@ function entbehrlich(alt: Spielstand, neu: Spielstand): boolean {
   // ohne eigene Kennung: aus einer älteren Version, die noch nicht mitgezählt hat, was getan wurde
   const gezaehlt = !!st.spielId && !st.spielId.startsWith("alt-");
   if (gezaehlt && !alt.geaendert && !gespielt(st) && !mehrGetan(taten(st), { zahl: {}, alarme: [] })) return true;
-  const leitstelleDa = !alt.geaendert || JSON.stringify(alt.store) === JSON.stringify(neu.store);
-  return kennung(alt) === kennung(neu) && leitstelleDa && !mehrGetan(taten(st), taten(neu.state)) && !nurIn(st, neu.state);
+  return stecktIn(alt, neu, !!alt.geaendert);
 }
 
 /**
  * Bevor ein anderer Stand die Sicherung ersetzt, kommt die bisherige als eigene Datei in die Liste. Es wird nicht entschieden,
- * welcher Stand wichtiger ist. Damit die Liste nicht wächst, bleiben nur die neuesten selbst angelegten Dateien. Man erkennt sie
- * am Feld „abgelegt“ mit ihrem Namen: Von Hand gespeicherte haben es nicht, bei umbenannten passt es nicht mehr.
+ * welcher Stand wichtiger ist. Steckt sie schon in einer Datei, kommt keine zweite dazu.
+ * Damit die Liste nicht wächst, gehen selbst angelegte Dateien weg, die ganz in der neuen stecken, und sonst die ältesten. Man
+ * erkennt sie am Feld „abgelegt“ mit ihrem Namen: Von Hand gespeicherte haben es nicht, bei umbenannten passt es nicht mehr.
  */
 async function aufheben(neu: string): Promise<void> {
   const t = await autosaveRead();
@@ -289,16 +299,25 @@ async function aufheben(neu: string): Promise<void> {
     return;
   }
   const dateien = await ordner.liste();
-  const eigene = dateien.filter((x) => x.info?.abgelegt && `${x.info.abgelegt}.leitwerk` === x.datei);
-  // schon abgelegt, nur das Sichern danach hat nicht geklappt
-  if (eigene.some((x) => x.info?.gespeichert === alt.gespeichert)) return;
+  const ueberholt = new Set<string>();
+  for (const x of dateien.filter((d) => d.info?.spiel === kennung(alt))) {
+    try {
+      const d = pruefen(await ordner.lesen(x.datei));
+      if (stecktIn(alt, d)) return;
+      if (stecktIn(d, alt)) ueberholt.add(x.datei);
+    } catch (e) {
+      console.warn("Spielstand vergleichen", x.datei, e); // unlesbar: bleibt liegen und zählt nicht
+    }
+  }
   const name = `Vorheriges Spiel – ${zeitText(alt.gespeichert)}`;
   let abgelegt = name;
   for (let i = 2; dateien.some((x) => x.datei === `${abgelegt}.leitwerk`); i++) abgelegt = `${name} (${i})`;
-  const info: SpielstandInfo = { ...alt.info, gespeichert: alt.gespeichert, abgelegt };
+  const info: SpielstandInfo = { ...alt.info, gespeichert: alt.gespeichert, spiel: kennung(alt), abgelegt };
   // die Infos müssen vorne in der Datei stehen
   await ordner.schreiben(abgelegt, JSON.stringify(Object.assign({ format: FORMAT, version: 1, info }, alt, { info })));
-  for (const x of eigene.slice(BEHALTEN - 1)) if (x.datei !== benutzt) await ordner.loeschen(x.datei).catch((e) => console.warn("Älteres Spiel löschen", e));
+  const eigene = dateien.filter((x) => x.info?.abgelegt && `${x.info.abgelegt}.leitwerk` === x.datei);
+  const weg = [...eigene.filter((x) => ueberholt.has(x.datei)), ...eigene.filter((x) => !ueberholt.has(x.datei)).slice(BEHALTEN - 1)];
+  for (const x of weg) if (x.datei !== benutzt) await ordner.loeschen(x.datei).catch((e) => console.warn("Älteres Spiel löschen", e));
 }
 
 function schreiben(json: string): Promise<void> {
