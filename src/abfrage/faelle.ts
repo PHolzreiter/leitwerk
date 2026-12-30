@@ -19,7 +19,7 @@ import type { Vorlage } from "../sim/stufenKurven";
 import { FAELLE_PAKET1 } from "./faellePaket1";
 import { FAELLE_PAKET2 } from "./faellePaket2";
 import { FAELLE_PAKET3 } from "./faellePaket3";
-import { VERBOTE, verbotZerlegen, type VerbotTyp } from "./verbote";
+import { verbotZerlegen } from "./verbote";
 import type { Antworten } from "./schema";
 import { tageszeitPasst, type SzenarioVorlage } from "./szenario";
 import type { Atmung, Bewusstsein, Sichtung } from "../sim/lage";
@@ -1879,9 +1879,7 @@ export function anleitungAus(text: string, istAnweisung: boolean): AnleitungTyp[
   const z = verbotZerlegen(t);
   if (z) {
     const alle = out;
-    // Nebensätze zählen mit, außer es wird genau das verboten („Wenn er trinken will, geben Sie ihm nichts“)
-    const haupt = typen(z.haupt);
-    out = typen(z.rest).filter((x) => haupt.includes(x) || !z.verboten.some((v) => VERBOTE[v as VerbotTyp]?.gegen === x));
+    out = typen(z.rest);
     // „nicht bewegen“, „nicht aufstehen lassen“ ist selbst die Anleitung
     if (z.verboten.includes("bewegen") && !out.includes("nicht_bewegen")) out.push("nicht_bewegen");
     // „nicht abbinden, nur fest drücken“: gedrückt wird auf die Wunde, nicht auf die Brust

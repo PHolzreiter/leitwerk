@@ -47,8 +47,6 @@ function satzArt(c: string): "frage" | "anweisung" | "mitteilung" | "aussage" {
   // „… und schlagen Sie ihm auf den Rücken“: Bitte mitten im Satz
   if (BEFEHL_MITTE.test(t)) return "anweisung";
   if (/^bitte\b/.test(roh.toLowerCase()) && /\b\w+en\b/.test(t)) return "anweisung";
-  // „Die Herzdruckmassage können Sie jetzt beenden“, „Keinen Spray mehr geben“
-  if (verbotZerlegen(roh)?.verboten.length) return "anweisung";
   return "aussage";
 }
 
@@ -80,6 +78,8 @@ export function nachrichtArt(text: string): NachrichtArt {
   if (letzte === "anweisung") return nurDranBleiben(teile[teile.length - 1]) && teile.some(mitteilungSatz) ? "mitteilung" : "anweisung";
   if (arten.includes("frage")) return "frage";
   if (arten.includes("anweisung")) return teile.every((c, i) => arten[i] !== "anweisung" || nurDranBleiben(c)) && teile.some(mitteilungSatz) ? "mitteilung" : "anweisung";
+  // „Die Herzdruckmassage können Sie jetzt beenden“, „Keinen Spray mehr geben“ (immer die ganze Nachricht ansehen)
+  if (verbotZerlegen(text)) return "anweisung";
   if (arten.includes("mitteilung")) return "mitteilung";
   // Aussagesatz, der wie eine Frage gebaut ist („Er ist wach und atmet normal“) → Bestätigung
   if (/^(er|sie|der|die|das|es) (ist|hat|atmet|blutet|kann|liegt|sitzt)\b/.test(ohneVorspann(t))) return "zusammenfassung";
