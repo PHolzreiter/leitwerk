@@ -70,7 +70,7 @@ export class SpielmenueKomponente {
     if (st.cfm || st.warn || st.ladeFrage || st.lobbyFrage || st.heliWahl || st.uebergabe || st.verlassenFrage) return this.setState({ cfm: null, warn: null, ladeFrage: false, lobbyFrage: false, heliWahl: null, uebergabe: null, verlassenFrage: false });
     if (st.offen === 'einstellungen') {
       if (st.q) return this.setState({ q: '' });
-      if (this.subParent) return this.setState({ sp: this.subParent, edit: null, impVon: null, sw: (st.sw || 0) + 1, swLate: false });
+      if (this.subParent) return this.seiteZurueck();
       if (st.gross) return this.setState({ gross: false });
     }
     if (st.offen) return this.setState({ offen: null, wechsel: false });

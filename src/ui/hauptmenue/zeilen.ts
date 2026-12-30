@@ -1302,6 +1302,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
         hint: "„>“ trennt die Ränge, „/“ heißt gleichwertig. Ein schlechter passendes Rettungsmittel kommt nur, wenn das bessere mehr als die Toleranz länger braucht.",
         kennung: (z: number) => stufen[z]?.stufe,
         zeileVon: (id: string) => stufen.findIndex((s) => s.stufe === id),
+        fehler: () => tabFehler.alarmierung,
         fehlerWeg: () => void delete tabFehler.alarmierung,
         speichern: (z: number, w: string[]) =>
           sicher("alarmierung", () => {
@@ -1456,6 +1457,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
         // Bearbeitet wird immer dieser Eintrag, auch wenn sich die Zeilen inzwischen verschieben
         kennung: (z: number) => d.recs[z]?.id,
         zeileVon: (id: string) => d.recs.findIndex((r) => r.id === id),
+        fehler: () => tabFehler[seite],
         fehlerWeg: () => void delete tabFehler[seite],
         speichern: (z: number, w: string[]) =>
           sicher(seite, async () => {

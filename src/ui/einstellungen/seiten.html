@@ -79,6 +79,7 @@
                           <span class="l-hint" style="margin: 0;">{{r.kinfo}}</span>
                           <span class="l-segs" title="Grafik: je Versorgungsstufe 24 Stunden als Punkte · Tabelle: Notfälle gesamt mit Anteilen nach Schwere · Es gilt die Ansicht, die gerade offen ist"><sc-for list="{{r.ansicht}}" as="o" hint-placeholder-count="2"><button class="{{o.cls}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></span>
                         </div>
+                        <sc-if value="{{r.ktabGilt}}" hint-placeholder-val="{{false}}"><p class="l-hint ei-khinweis">Im Spiel gilt jetzt die Tabelle. Deine eigenen Notfall-Kurven bleiben gespeichert, wirken aber erst wieder, wenn du auf „Grafik“ stellst.</p></sc-if>
                         <sc-if value="{{r.isGrafik}}" hint-placeholder-val="{{true}}">
                           <div class="l-kgrid">
                             <div class="l-kliste">

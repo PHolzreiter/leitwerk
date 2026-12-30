@@ -100,7 +100,7 @@ export class Komponente {
     if (st.ez) { if (e.key === 'Escape') { if (st.ezSub) this.setState({ ezSub: null }); else this.einfZu(); } return; }
     if (st.fp === 'hilfe' && st.mh) { this.setState({ mh: null, mhF: {}, mhFehlt: null }); return; }
     if ((st.screen || 'main') === 'settings' && st.q) { this.setState({ q: '' }); return; }
-    if ((st.screen || 'main') === 'settings' && this.subParent) { this.setState({ sp: this.subParent, edit: null, sw: (st.sw || 0) + 1, swLate: false }); return; }
+    if ((st.screen || 'main') === 'settings' && this.subParent) { this.seiteZurueck(); return; }
     if (st.fp) { this.setState({ fp: null }); return; }
     if ((st.screen || 'main') !== 'main') { this.setState({ screen: 'main', swapping: false }); return; }
     this.zumStart();
@@ -167,9 +167,11 @@ export class Komponente {
     const st = this.state || {};
     const cur = st.screen || 'main';
     const sw = (st.sw || 0) + 1;
-    if (cur === 'settings') return this.setState({ fp: null, sg, sp, q: '', sw, swLate: false });
+    const hin = swLate => this.verlassen(() => this.setState({ sg, sp, q: '', edit: null, sw, swLate }));
+    if (cur === 'settings') { this.setState({ fp: null }); return hin(false); }
     // Check fährt hoch, Einstellungen klappen gleichzeitig auf
-    this.setState({ fp: null, screen: 'settings', sg, sp, q: '', sw, swLate: true, swapping: cur !== 'main' });
+    this.setState({ fp: null, screen: 'settings', swapping: cur !== 'main' });
+    hin(true);
     if (cur !== 'main') this.t1 = setTimeout(() => this.setState({ swapping: false }), 700);
   }
   messen() {

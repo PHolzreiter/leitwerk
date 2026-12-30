@@ -225,8 +225,11 @@ export class SeitenBasis {
   }
   // Suchtreffer: Seite öffnen, zur Einstellung scrollen und sie kurz aufleuchten lassen
   zuTreffer(t) {
+    this.verlassen(() => this.trefferZeigen(t));
+  }
+  trefferZeigen(t) {
     const st = this.state || {};
-    const neu = { sg: t.p.gid, sp: t.p.id, q: '', sw: (st.sw || 0) + 1, swLate: false, cfm: null, warn: null, hl: t.rk };
+    const neu = { sg: t.p.gid, sp: t.p.id, q: '', edit: null, sw: (st.sw || 0) + 1, swLate: false, cfm: null, warn: null, hl: t.rk };
     if (t.tq) { neu['tq_' + t.p.id] = t.tq; if (this.app.feldWert) this.app.feldWert('tq_' + t.p.id, t.tq); }
     this.setState(neu);
     clearTimeout(this.tHl);
@@ -240,14 +243,10 @@ export class SeitenBasis {
   // Einstellungswerte: gebundene Schlüssel kommen aus der App (bindung.ts), alles andere bleibt im Menü-Zustand
   // Bearbeiten-Seite einer Tabelle: Werte einsammeln und über die Tabelle speichern bzw. löschen
   // Eingaben gehören zu genau einem Eintrag (feste Kennung) und werden bei jedem Öffnen geleert.
-  // Konnte zuletzt nicht gespeichert werden, stehen sie beim nächsten Öffnen desselben Eintrags wieder da.
   bearbeiten(p, t, id) {
     const st = this.state || {};
-    const neu = { edit: { p, t, id }, sp: 'bearbeiten', sw: (st.sw || 0) + 1, swLate: false, cfm: null };
+    const neu = { edit: { p, t, id }, sp: 'bearbeiten', sw: (st.sw || 0) + 1, swLate: false, cfm: null, editHalt: null };
     Object.keys(st).forEach(k => { if (/^(s_ed_|ez_ed_|ok_bearbeiten:)/.test(k)) neu[k] = undefined; });
-    const rest = this.editRest;
-    this.editRest = null;
-    if (rest && rest.pre === this.editPre(neu.edit)) Object.assign(neu, rest.werte);
     this.setState(neu);
   }
   editPre(edit) { return 'ed_' + edit.p + '_' + (edit.id ?? '+neu') + '_'; }
@@ -256,23 +255,45 @@ export class SeitenBasis {
     const st = this.state || {}, pre = 's_' + (st.edit ? this.editPre(st.edit) : 'ed_');
     return Object.keys(st).some(k => k.startsWith(pre) && k.endsWith('_zf') && st[k] && Object.keys(st[k]).length > 0);
   }
-  editFertig(art) {
-    const e = this.editInfo;
-    if (!e || !e.tab) return;
-    try {
-      if (art === 'loeschen') { if (e.tab.loeschen) e.tab.loeschen(e.z); return; }
-      // nichts geändert: nichts speichern (sonst würde aus jedem angesehenen Standard-Eintrag ein eigener)
-      if (e.z >= 0 && !e.felder.some(f => f.key && String(this.wertLesen(f.key, f.def) ?? '') !== String(f.def ?? ''))) { if (e.tab.fehlerWeg) e.tab.fehlerWeg(); return; }
-      const werte = e.felder.map(f => {
-        if (f.t === 'info') return f.value;
-        if (f.t === 'btns') return '';
-        const v = this.wertLesen(f.key, f.def);
-        return f.t === 'tog' ? (v ? 'ja' : 'nein') : String(v ?? '');
-      });
-      const st = this.state || {}, eingaben = {};
-      Object.keys(st).forEach(k => { if (k.startsWith('s_' + e.pre)) eingaben[k] = st[k]; });
-      if (e.tab.speichern) Promise.resolve(e.tab.speichern(e.z, werte)).then(ok => { if (ok === false) this.editRest = { pre: e.pre, werte: eingaben }; }).catch(err => console.error('Bearbeiten', err));
-    } catch (err) { console.error('Bearbeiten', err); }
+  // Bearbeiten-Seite verlassen (Fertig, Zurück, linke Liste, Reiter, Suchtreffer, Esc, KH-Aufnahme): Geändertes wird gespeichert,
+  // danach geht es weiter. Geht das Speichern nicht, bleibt man mit der Meldung im Formular. Wer dann ohne Ausbessern noch einmal
+  // weggeht, verwirft die Änderungen („Fertig“ verwirft nie).
+  verlassen(weiter, fertig) {
+    const st = this.state || {}, e = this.editInfo;
+    if (st.sp !== 'bearbeiten' || !st.edit || !e || !e.tab) return weiter();
+    // wird gerade gespeichert (Adresse wird gesucht): danach zum zuletzt gewählten Ziel
+    if (this.editLauf) { this.editLauf = weiter; return; }
+    // Uhrzeiten zählen erst beim Verlassen des Felds, bei Esc steht man noch drin
+    const f = document.activeElement;
+    if (f && /^(INPUT|TEXTAREA)$/.test(f.tagName)) f.blur();
+    const jetzt = this.state, stand = JSON.stringify(Object.keys(jetzt).filter(k => k.startsWith('s_' + e.pre)).sort().map(k => [k, jetzt[k]]));
+    const raus = ziel => { if (e.tab.fehlerWeg) e.tab.fehlerWeg(); this.setState({ editHalt: null, editLaeuft: false }); ziel(); };
+    const bleib = text => {
+      this.setState({ q: '', cfm: null, editLaeuft: false, editHalt: { stand, text } });
+      setTimeout(() => { const box = document.querySelector(this.seitenScroll || '.l-item.open .l-sscroll'); if (box) box.scrollTop = 0; }, 60);
+    };
+    if (!fertig && jetzt.editHalt && jetzt.editHalt.stand === stand) return raus(weiter);
+    if (this.editFalsch()) return bleib('Bitte zuerst die rot markierte Uhrzeit ausbessern');
+    // nichts geändert: nichts speichern (sonst würde aus jedem angesehenen Standard-Eintrag ein eigener)
+    if (!(fertig && e.z < 0) && !e.felder.some(x => x.key && String(this.wertLesen(x.key, x.def) ?? '') !== String(x.def ?? ''))) return raus(weiter);
+    const werte = e.felder.map(x => {
+      if (x.t === 'info') return x.value;
+      if (x.t === 'btns') return '';
+      const v = this.wertLesen(x.key, x.def);
+      return x.t === 'tog' ? (v ? 'ja' : 'nein') : String(v ?? '');
+    });
+    this.editLauf = weiter;
+    this.setState({ editLaeuft: true, cfm: null });
+    Promise.resolve().then(() => e.tab.speichern && e.tab.speichern(e.z, werte)).then(ok => ok === false ? (e.tab.fehler && e.tab.fehler()) || 'Das hat nicht geklappt' : '', err => { console.error('Bearbeiten', err); return String((err && err.message) || err); }).then(text => {
+      const ziel = this.editLauf;
+      this.editLauf = null;
+      if (text) bleib(text); else raus(ziel);
+    });
+  }
+  // Eine Ebene zurück („‹ Fahrzeuge“ und Esc)
+  seiteZurueck() {
+    const p = this.subParent;
+    if (p) this.verlassen(() => this.setState({ sp: p, edit: null, impVon: null, impDatei: null, sw: ((this.state || {}).sw || 0) + 1, swLate: false, cfm: null }));
   }
   wertLesen(k, d) {
     const a = this.app.einst ? this.app.einst.lesen(k) : undefined;
@@ -287,6 +308,9 @@ export class SeitenBasis {
   }
   // Seite direkt öffnen (Sprünge aus dem Spiel, z. B. „KH-Aufnahme …“, „Anordnungen verwalten …“)
   seiteOeffnen(sp, extra) {
+    this.verlassen(() => this.seiteZeigen(sp, extra));
+  }
+  seiteZeigen(sp, extra) {
     const st = this.state || {};
     const data = this.settingsData();
     let g = data.find(x => x.pages.some(p => p.id === sp));
@@ -820,8 +844,9 @@ export class SeitenBasis {
         const felder = [].concat(...tab.cols.map((c, i) => feld(c, (tab.typen || [])[i] || 'text', zeile[i], i)));
         (tab.extra || []).forEach(([l, typ, def], i) => felder.push(...[].concat(feld(l, typ, neu ? '' : (zeile[tab.cols.length + i] ?? def), 'x' + i))));
         this.editInfo = { tab, felder: felder.filter(f => f.t !== 'head'), z: ez, pre };
+        if (st.editHalt) felder.unshift({ t: 'info', label: 'Nicht gespeichert', value: st.editHalt.text, hint: 'Bessere es aus und klick auf „' + (neu ? 'Anlegen' : 'Fertig') + '“. Gehst du ohne Ausbessern weg, sind deine Änderungen verworfen.', dot: '#E5484D' });
         all.push({ id: 'bearbeiten', sub: true, parent: quelleP.id, gid: quelleP.gid, glabel: quelleP.glabel, scope: quelleP.scope, label: neu ? (tab.neu || 'Neu') : ding + ' bearbeiten', info: '', kw: '',
-          rows: [...felder, { t: 'btns', label: '', btns: [{ l: neu ? 'Anlegen' : 'Fertig', back: true, edit: 'speichern' }, ...(neu ? [{ l: 'Abbrechen', back: true }] : [{ l: 'Löschen', cfm: ding + ' „' + zeile[0] + '“ löschen? Das gilt sofort für alle im Spiel.', back: true, edit: 'loeschen' }])] }] });
+          rows: [...felder, { t: 'btns', label: '', btns: [{ l: neu ? 'Anlegen' : 'Fertig', back: true, edit: 'speichern' }, { l: 'Abbrechen', back: true }, ...(neu ? [] : [{ l: 'Löschen', cfm: ding + ' „' + zeile[0] + '“ löschen? Das gilt sofort für alle im Spiel.', back: true, edit: 'loeschen' }])] }] });
       }
     }
     if (st.impVon) { const ip = all.find(p => p.id === 'csvImport'); const vp = all.find(p => p.id === st.impVon); if (ip && vp) { ip.parent = vp.id; ip.gid = vp.gid; ip.scope = vp.scope; ip.label = vp.label + ' – CSV importieren'; } }
@@ -850,11 +875,21 @@ export class SeitenBasis {
         }
         if (o.imp) return this.setState({ sp: 'csvImport', impVon: page.id, impDatei: null, impKind: null, sw: sw1(), swLate: false, cfm: null });
         if (o.sub) return this.setState({ sp: o.sub, sw: sw1(), swLate: false, cfm: null });
-        if (o.go && page.id === 'bearbeiten' && this.editInfo && this.editInfo.z >= 0) this.editFertig('speichern'); // wie „Zurück“
-        if (o.go) return this.setState({ sg: o.go[0], sp: o.go[1], q: '', sw: sw1(), swLate: false, cfm: null, ...(o.khId ? { s_kh_haus: o.khId } : {}), edit: o.go[1] === 'bearbeiten' ? st.edit : null });
+        const imFormular = page.id === 'bearbeiten';
+        // neues Krankenhaus: hat noch keine Kennung, die KH-Aufnahme findet es über den Namen
+        const khId = 'khId' in o ? o.khId || String(V(this.editPre(st.edit) + '0', '')).trim() : '';
+        const hin = () => this.setState({ sg: o.go[0], sp: o.go[1], q: '', sw: sw1(), swLate: false, cfm: null, ...(khId ? { s_kh_haus: khId } : {}), edit: o.go[1] === 'bearbeiten' ? st.edit : null });
+        if (o.go) return imFormular ? this.verlassen(hin) : hin();
         if (o.tab) { if (opt.tab) opt.tab(o.tab); return; }
         if (o.edit === 'speichern' && this.editFalsch()) return this.setState({ ['ok_' + rk]: '⚠ Bitte zuerst die rot markierte Uhrzeit ausbessern', cfm: null });
-        if (o.back) { if (o.edit) this.editFertig(o.edit); return this.setState({ sp: (st.edit && st.edit.p) || page.parent, edit: null, sw: sw1(), swLate: false, cfm: null }); }
+        if (o.back) {
+          const raus = () => this.setState({ sp: (st.edit && st.edit.p) || page.parent, edit: null, sw: sw1(), swLate: false, cfm: null });
+          if (o.edit === 'speichern') return this.verlassen(raus, true);
+          const tab = imFormular && this.editInfo ? this.editInfo.tab : null;
+          if (tab && tab.fehlerWeg) tab.fehlerWeg();
+          if (tab && o.edit === 'loeschen' && tab.loeschen) tab.loeschen(this.editInfo.z);
+          return raus();
+        }
         if (o.ok) this.setState({ ['ok_' + rk]: o.ok, cfm: null });
       };
       return { label: o.sub ? o.l.replace(/ …$/, '') : o.l, cls: 'l-ghost sm' + (o.sub ? ' l-gsub' : '') + (st.cfm === id ? ' on' : ''), click: () => { if (o.cfm) this.setState({ cfm: st.cfm === id ? null : id }); else tun(); }, cfm: o.cfm, id, tun };
@@ -950,7 +985,7 @@ export class SeitenBasis {
         const andere = V('akAndere', true);
         return { ...base, isChart: true, isGrafik: !tab, isTabelle: tab,
           ansicht: ['Grafik', 'Tabelle'].map(o => ({ label: o, cls: 'l-seg' + ((o === 'Tabelle') === tab ? ' on' : ''), pick: () => { if ((o === 'Tabelle') !== tab) A.ansicht(o === 'Tabelle'); this.setState({}); } })),
-          kinfo: d.vorlage + ' · Funkgruppe ' + d.fg + (tab ? '' : ' (' + fmt(d.anteil * 100, 1) + ' % von NÖ)') + ' · am Tag ≈ ' + Math.round(sumN) + ' Notfälle, ' + Math.round(summe(wert(nach('kt')))) + ' Krankentransporte, ' + Math.round(summe(wert(nach('sek')))) + ' Überstellungen, ' + fmt(summe(wert(nach('acn'))), 1) + ' ACN je Standort' + (d.aus.length ? ' · ausgeschaltet: ' + d.aus.join(', ') : ''),
+          ktabGilt: tab && reihen.some(x => x.gruppe === 'Notfälle' && x.eigen), kinfo: d.vorlage + ' · Funkgruppe ' + d.fg + (tab ? '' : ' (' + fmt(d.anteil * 100, 1) + ' % von NÖ)') + ' · am Tag ≈ ' + Math.round(sumN) + ' Notfälle, ' + Math.round(summe(wert(nach('kt')))) + ' Krankentransporte, ' + Math.round(summe(wert(nach('sek')))) + ' Überstellungen, ' + fmt(summe(wert(nach('acn'))), 1) + ' ACN je Standort' + (d.aus.length ? ' · ausgeschaltet: ' + d.aus.join(', ') : ''),
           kreihen: reihen.map((x, i) => {
             const su = summe(wert(x));
             const kopf = i === 0 || reihen[i - 1].gruppe !== x.gruppe;
@@ -1012,9 +1047,9 @@ export class SeitenBasis {
     return {
       q: st.q || '',
             onQ: e => set('q', e.target.value),
-            sgroups: data.map(g => ({ label: g.label, zu: gast && (g.id === 'sim' || g.id === 'daten'), cls: 'l-tab' + (g.id === sg ? ' on' : ''), pick: () => this.setState({ sg: g.id, sp: g.pages[0].id, q: '', sw: (st.sw || 0) + 1, swLate: false, cfm: null, warn: null, keyCap: null }) })),
-            spages: list.map(p => ({ label: p.label, info: p.info, cls: 'l-spage' + (p.id === page.id || p.id === page.parent ? ' on' : ''), pick: () => this.setState({ sg: p.gid, sp: p.id, sw: (st.sw || 0) + 1, swLate: false, cfm: null, warn: null, keyCap: null }) })),
-            rowsCls: ((st.sw || 0) % 2 ? 'l-swapA' : 'l-swapB') + (st.swLate ? ' l-late' : '') + (gesperrt ? ' ein-zu' : ''),
+            sgroups: data.map(g => ({ label: g.label, zu: gast && (g.id === 'sim' || g.id === 'daten'), cls: 'l-tab' + (g.id === sg ? ' on' : ''), pick: () => this.verlassen(() => this.setState({ sg: g.id, sp: g.pages[0].id, q: '', edit: null, sw: (st.sw || 0) + 1, swLate: false, cfm: null, warn: null, keyCap: null })) })),
+            spages: list.map(p => ({ label: p.label, info: p.info, cls: 'l-spage' + (p.id === page.id || p.id === page.parent ? ' on' : ''), pick: () => this.verlassen(() => this.setState({ sg: p.gid, sp: p.id, edit: null, sw: (st.sw || 0) + 1, swLate: false, cfm: null, warn: null, keyCap: null })) })),
+            rowsCls: ((st.sw || 0) % 2 ? 'l-swapA' : 'l-swapB') + (st.swLate ? ' l-late' : '') + (gesperrt || st.editLaeuft ? ' ein-zu' : ''),
             ttlCls: (st.sw || 0) % 2 ? 'l-ttlA' : 'l-ttlB',
             hatQ: !!q, isSuche: !!q, notSuche: !q,
             qLeer: () => { this.setState({ q: '' }); setTimeout(() => { const i = document.getElementById('l-ssuche'); if (i) i.focus(); }, 0); },
@@ -1023,7 +1058,7 @@ export class SeitenBasis {
             trefferText: treffer.length === 0 ? '' : treffer.length === 1 ? '1 Treffer' : (treffer.length > 60 ? 'mehr als 60' : treffer.length) + ' Treffer',
             keinTreffer: !!q && treffer.length === 0,
             page: { label: page.label, scope: page.scope, note: page.note || '', hasNote: !!page.note, isSub: !!parent, parentLabel: parent ? parent.label : '',
-              back: () => parent && (page.id === 'csvImport' && this.setState({ impVon: null, impDatei: null }), page.id === 'bearbeiten' && this.editInfo && this.editInfo.z >= 0 && this.editFertig('speichern'), this.setState({ sp: parent.id, edit: null, sw: (st.sw || 0) + 1, swLate: false, cfm: null })),
+              back: () => this.seiteZurueck(),
               kannStd: kannStd && !stdOffen && !gesperrt, stdOffen, stdAsk: () => this.setState({ cfm: 'std:' + page.id }), stdGo, stdNein: () => this.setState({ cfm: null }) },
             subMerk: (this.subParent = parent ? parent.id : null, ''),
             rows,

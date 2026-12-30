@@ -53,6 +53,10 @@ export function zusatzZeile(r, base, ctx) {
       delete f[si + feld];
       setz(sch.map((x, j) => j !== si ? x : { ...x, [feld]: t }), f);
     };
+    // Schicht entfernen: rote Uhrzeiten der übrigen Schichten rücken mit
+    const ohne = si => setz(sch.filter((x, j) => j !== si), Object.fromEntries(Object.entries(zf).map(([k, v]) => [parseInt(k, 10), k.replace(/^\d+/, ''), v]).filter(([j]) => j !== si).map(([j, feld, v]) => [(j > si ? j - 1 : j) + feld, v])));
+    // letzter Wochentag weg: eine Schicht ohne Tag gibt es nicht
+    const tage = (si, t) => t.length ? setz(sch.map((x, j) => j !== si ? x : { ...x, t }), zf) : ohne(si);
     const falsch = Object.entries(zf)[0];
     const h = x => { if (x === 'auf') return 6.8; if (x === 'unter') return 16.6; const [a, b] = String(x).split(':'); return (+a || 0) + (+b || 0) / 60; };
     let std2 = 0;
@@ -67,12 +71,12 @@ export function zusatzZeile(r, base, ctx) {
     return { ...base, isRow: false, isPlan: true, planFehler: p.fehler || '', hatPlanFehler: !!p.fehler,
       vorlagen: [['24/7', []], ['Tag Mo–Fr 07–19', [{ t: [0, 1, 2, 3, 4], von: '07:00', bis: '19:00' }]], ['Wechsel 07 und 19 Uhr', [{ t: [0, 1, 2, 3, 4, 5, 6], von: '07:00', bis: '19:00' }, { t: [0, 1, 2, 3, 4, 5, 6], von: '19:00', bis: '07:00' }]], ['Hell (Sonnenauf- bis -untergang)', [{ t: [0, 1, 2, 3, 4, 5, 6], von: 'auf', bis: 'unter' }]]].map(([t, n]) => ({ t, go: () => setz(n) })),
       schichten: sch.map((s, si) => ({ keinTag: s.t.length === 0,
-        tage: TAGE.map((t, i) => ({ t, lang: LANG[i], an: s.t.includes(i) ? 'true' : 'false', cls: 'ei-tag' + (s.t.includes(i) ? ' on' : ''), flip: () => setz(sch.map((x, j) => j !== si ? x : { ...x, t: x.t.includes(i) ? x.t.filter(y => y !== i) : [...x.t, i].sort() })) })),
+        tage: TAGE.map((t, i) => ({ t, lang: LANG[i], an: s.t.includes(i) ? 'true' : 'false', cls: 'ei-tag' + (s.t.includes(i) ? ' on' : ''), flip: () => tage(si, s.t.includes(i) ? s.t.filter(y => y !== i) : [...s.t, i].sort()) })),
         von: s.von, bis: s.bis, vonSonne: s.von === 'auf', vonUhr: s.von !== 'auf', bisSonne: s.bis === 'unter', bisUhr: s.bis !== 'unter',
         vonText: zf[si + 'von'] ?? s.von, bisText: zf[si + 'bis'] ?? s.bis, vonCls: 'l-num xs' + (zf[si + 'von'] != null ? ' ei-falsch' : ''), bisCls: 'l-num xs' + (zf[si + 'bis'] != null ? ' ei-falsch' : ''),
         setVon: zeit(si, 'von'), setBis: zeit(si, 'bis'),
-        weg: () => setz(sch.filter((x, j) => j !== si)) })),
-      plus: () => setz([...(rund ? [] : sch), { t: [5, 6], von: '08:00', bis: '20:00' }]),
+        weg: () => ohne(si) })),
+      plus: () => setz([...(rund ? [] : sch), { t: [5, 6], von: '08:00', bis: '20:00' }], zf),
       summeCls: 'ei-psum' + (falsch ? ' rot' : ''),
       summe: falsch ? '„' + falsch[1] + '“ ist keine Uhrzeit. Schreib zum Beispiel 07:00' : rund ? 'Rund um die Uhr im Dienst (zwei Teams: 07–19 und 19–07)' : Z.planText(sch) + ' · ' + Math.round(std2) + ' Stunden pro Woche',
       achse: [0, 6, 12, 18, 24].map(x => ({ x: x / 24 * 100, t: x })), woche: rund ? TAGE.map(t => ({ t, b: [{ x: '0', w: '100', tip: 'rund um die Uhr' }] })) : woche };

@@ -268,7 +268,7 @@ export function detectKind(text: string, istOrt?: (typ: string) => boolean): Kin
       .map((r) => r.filter((_x, i) => kopf[i] === "typ" || kopf[i] === "kategorie").join(", ").replace(/^[,\s]+|[,\s]+$/g, ""))
       .filter(Boolean);
     const meist = (f: (t: string) => boolean) => typen.length > 0 && typen.filter(f).length * 2 >= typen.length;
-    if (meist((t) => /wache|rettung|leitstelle|stützpunkt|feuerwehr|polizei/i.test(t))) return "stations";
+    if (meist((t) => /wache|rettung|notarzt|leitstelle|stützpunkt|feuerwehr|polizei/i.test(t))) return "stations";
     if (istOrt && meist(istOrt)) return "pois";
     if (cols.has("bezirk")) return "stations";
   }
