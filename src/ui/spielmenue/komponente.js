@@ -50,6 +50,9 @@ export class SpielmenueKomponente {
     if (wechsel) this.tWechsel = setTimeout(() => this.setState({ wechsel: false }), 800);
     if (k === 'einstellungen' && seite) this.seiteOeffnen(seite, extra);
   }
+  // Menü ganz verlassen (Weiterspielen, Esc, Zum Hauptmenü, Beenden): ein offenes Formular wird vorher gespeichert.
+  // Geht das nicht, zeigt formZeigen() es mit der Meldung (auch wenn die Einstellungen zugeklappt waren)
+  formZeigen() { if ((this.state || {}).offen !== 'einstellungen') this.oeffne('einstellungen'); }
   /** Esc: erst Rückfragen, dann Einstellungen (Suche, Unterseite, Groß), dann den offenen Punkt zuklappen, dann zurück ins Spiel */
   escTaste(e) {
     const st = this.state || {};
@@ -74,7 +77,7 @@ export class SpielmenueKomponente {
       if (st.gross) return this.setState({ gross: false });
     }
     if (st.offen) return this.setState({ offen: null, wechsel: false });
-    this.app.schliessen();
+    this.verlassen(() => this.app.schliessen());
   }
   renderVals() {
     const st = this.state || {};
@@ -130,7 +133,7 @@ export class SpielmenueKomponente {
       : host
         ? { cls: 'sm-strip sm-rot', text: 'Zum Hauptmenü? ' + (K.andere ? K.andere + ' ' + (K.andereN === 1 ? 'wird' : 'werden') + ' getrennt. ' : '') + 'Das Spiel wird vorher gesichert.', ja: 'Lobby schließen und gehen' }
         : { cls: 'sm-strip', text: 'Spiel bei ' + K.hostName + ' verlassen? Deine Einsätze übernimmt der Host.', ja: 'Verlassen' };
-    hm.go = hmGo;
+    hm.go = () => this.verlassen(hmGo);
 
     // ---------- 04 Multiplayer
     const M = A.mp();
@@ -184,7 +187,7 @@ export class SpielmenueKomponente {
       pauseDa: host && K.darfSteuern, pauseText: K.laeuft ? 'Für alle pausieren' : 'Weiterlaufen lassen',
       pauseKlick: () => A.pauseUmschalten(),
       einsText: K.einsaetzeText, verpasstDa: K.verpasst > 0, verpasstText: K.verpasst === 1 ? '1 wartender Anruf' : K.verpasst + ' wartende Anrufe', pilotText: K.pilotText,
-      p1: { cls: 'sm-mp', auf: () => A.schliessen() },
+      p1: { cls: 'sm-mp', auf: () => this.verlassen(() => A.schliessen()) },
       p2: punkt(pilot ? 'heli' : 'spielstand', gast ? 'Kopie für dich speichern' : 'Speichern, automatische Sicherung, laden'),
       p3: punkt('einstellungen', gast && A.gesperrt() ? 'Mein Platz · den Rest ändert der Host' : 'Mein Platz und das laufende Spiel'),
       p4: punkt('multiplayer', pilot ? 'Du fliegst bei ' + K.hostName + ' mit · deine Rechte' : solo ? 'Mitspieler in dieses Spiel einladen' : host ? 'Code ' + M.code + ' · ' + K.spielerText + ' · Rechte' : 'Du spielst bei ' + K.hostName + ' mit · deine Rechte'),
@@ -226,7 +229,7 @@ export class SpielmenueKomponente {
       beendenExp: offen === 'beenden' ? 'true' : 'false',
       beendenText: pilot ? 'LeitWerk beenden? ' + K.heliName + ' geht zurück an die Leitstelle.' : 'LeitWerk beenden? ' + (K.nurAngesehen ? 'Du hast in diesem Spielstand nichts verändert. Er bleibt, wie er war.' : 'Das Spiel wird vorher gesichert.'),
       beenden: () => this.setState({ offen: offen === 'beenden' ? null : 'beenden', wechsel: false }),
-      beendenJa: () => { A.beenden().then(t => { if (t) this.setState({ offen: null, toast: t }); }); },
+      beendenJa: () => this.verlassen(() => { A.beenden().then(t => { if (t) this.setState({ offen: null, toast: t }); }); }),
     };
   }
 }

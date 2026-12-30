@@ -247,6 +247,7 @@ export class SeitenBasis {
     const st = this.state || {};
     const neu = { edit: { p, t, id }, sp: 'bearbeiten', sw: (st.sw || 0) + 1, swLate: false, cfm: null, editHalt: null };
     Object.keys(st).forEach(k => { if (/^(s_ed_|ez_ed_|ok_bearbeiten:)/.test(k)) neu[k] = undefined; });
+    if (st.s_kh_haus === '+neu') neu.s_kh_haus = undefined;
     this.setState(neu);
   }
   editPre(edit) { return 'ed_' + edit.p + '_' + (edit.id ?? '+neu') + '_'; }
@@ -257,7 +258,7 @@ export class SeitenBasis {
   }
   // Bearbeiten-Seite verlassen (Fertig, Zurück, linke Liste, Reiter, Suchtreffer, Esc, KH-Aufnahme): Geändertes wird gespeichert,
   // danach geht es weiter. Geht das Speichern nicht, bleibt man mit der Meldung im Formular. Wer dann ohne Ausbessern noch einmal
-  // weggeht, verwirft die Änderungen („Fertig“ verwirft nie).
+  // weggeht, verwirft die Änderungen („Fertig“ verwirft nie). weiter bekommt die Kennung des gespeicherten Eintrags.
   verlassen(weiter, fertig) {
     const st = this.state || {}, e = this.editInfo;
     if (st.sp !== 'bearbeiten' || !st.edit || !e || !e.tab) return weiter();
@@ -267,9 +268,11 @@ export class SeitenBasis {
     const f = document.activeElement;
     if (f && /^(INPUT|TEXTAREA)$/.test(f.tagName)) f.blur();
     const jetzt = this.state, stand = JSON.stringify(Object.keys(jetzt).filter(k => k.startsWith('s_' + e.pre)).sort().map(k => [k, jetzt[k]]));
-    const raus = ziel => { if (e.tab.fehlerWeg) e.tab.fehlerWeg(); this.setState({ editHalt: null, editLaeuft: false }); ziel(); };
+    let id;
+    const raus = ziel => { if (e.tab.fehlerWeg) e.tab.fehlerWeg(); this.setState({ editHalt: null, editLaeuft: false }); ziel(id); };
     const bleib = text => {
       this.setState({ q: '', cfm: null, editLaeuft: false, editHalt: { stand, text } });
+      if (this.formZeigen) this.formZeigen();
       setTimeout(() => { const box = document.querySelector(this.seitenScroll || '.l-item.open .l-sscroll'); if (box) box.scrollTop = 0; }, 60);
     };
     if (!fertig && jetzt.editHalt && jetzt.editHalt.stand === stand) return raus(weiter);
@@ -284,7 +287,7 @@ export class SeitenBasis {
     });
     this.editLauf = weiter;
     this.setState({ editLaeuft: true, cfm: null });
-    Promise.resolve().then(() => e.tab.speichern && e.tab.speichern(e.z, werte)).then(ok => ok === false ? (e.tab.fehler && e.tab.fehler()) || 'Das hat nicht geklappt' : '', err => { console.error('Bearbeiten', err); return String((err && err.message) || err); }).then(text => {
+    Promise.resolve().then(() => e.tab.speichern && e.tab.speichern(e.z, werte)).then(ok => { id = ok; return ok === false ? (e.tab.fehler && e.tab.fehler()) || 'Das hat nicht geklappt' : ''; }, err => { console.error('Bearbeiten', err); return String((err && err.message) || err); }).then(text => {
       const ziel = this.editLauf;
       this.editLauf = null;
       if (text) bleib(text); else raus(ziel);
@@ -876,9 +879,9 @@ export class SeitenBasis {
         if (o.imp) return this.setState({ sp: 'csvImport', impVon: page.id, impDatei: null, impKind: null, sw: sw1(), swLate: false, cfm: null });
         if (o.sub) return this.setState({ sp: o.sub, sw: sw1(), swLate: false, cfm: null });
         const imFormular = page.id === 'bearbeiten';
-        // neues Krankenhaus: hat noch keine Kennung, die KH-Aufnahme findet es über den Namen
-        const khId = 'khId' in o ? o.khId || String(V(this.editPre(st.edit) + '0', '')).trim() : '';
-        const hin = () => this.setState({ sg: o.go[0], sp: o.go[1], q: '', sw: sw1(), swLate: false, cfm: null, ...(khId ? { s_kh_haus: khId } : {}), edit: o.go[1] === 'bearbeiten' ? st.edit : null });
+        // Sprung zur KH-Aufnahme: genau dieses Haus wählen (neues Haus: Kennung vom Speichern, '+neu' = nicht gespeichert)
+        const khWahl = neueId => { const h = 'khId' in o ? o.khId || neueId || (st.editHalt ? '+neu' : '') : ''; return h ? { s_kh_haus: h, kh_luecken: null } : {}; };
+        const hin = neueId => this.setState({ sg: o.go[0], sp: o.go[1], q: '', sw: sw1(), swLate: false, cfm: null, ...khWahl(neueId), edit: o.go[1] === 'bearbeiten' ? st.edit : null });
         if (o.go) return imFormular ? this.verlassen(hin) : hin();
         if (o.tab) { if (opt.tab) opt.tab(o.tab); return; }
         if (o.edit === 'speichern' && this.editFalsch()) return this.setState({ ['ok_' + rk]: '⚠ Bitte zuerst die rot markierte Uhrzeit ausbessern', cfm: null });

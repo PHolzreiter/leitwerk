@@ -218,6 +218,7 @@ input.l-num.ei-falsch,input.l-input.ei-falsch{border-color:#E5484D !important;bo
 .ei-pfehler{color:#FFB4B6;margin:0 0 8px}
 .ei-otab > .ei-pfehler{color:#FFB4B6;grid-column:1/-1;margin:0}
 .l-kurve .ei-khinweis{color:#FFC72C;margin:0 0 10px}
+.ei-kh .ei-khinweis{color:#FFC72C;margin:10px 0 0}
 .ei-kzeit span{white-space:nowrap}
 /* Einstellungen im Hauptmenü: Schloss in den Reitern */
 .l-tab .ein-schloss{display:inline-block;vertical-align:-1px;margin-left:6px;color:#6B7385}

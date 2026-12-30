@@ -94,6 +94,30 @@ def verlassen(A):
     lage = A.locator(".l-sscroll:visible input[aria-label*='Koordinate'], .l-sscroll:visible input[aria-label*='Lage']").first; lage.fill("48.41, 15.6"); links("Krankenhäuser"); n = A.evaluate(ST, "Neue Wache"); check(n == wachen + 1 and not offen("Name"), f"neue Dienststelle vollständig: angelegt ({wachen} → {n})")
     seite(A, "Leitstelle", "Krankenhäuser"); knopf(A, "Neues Krankenhaus"); knopf(A, "KH-Aufnahme"); check(A.locator(".ei-kh:visible").count() == 1, "leeres neues Krankenhaus: Sprung zur KH-Aufnahme")
     seite(A, "Leitstelle", "Krankenhäuser"); knopf(A, "Neues Krankenhaus"); feld(A, "Name").fill("Neues Haus"); knopf(A, "KH-Aufnahme"); check(offen("Name") and feld(A, "Name").input_value() == "Neues Haus" and meldung(), "neues Krankenhaus ohne Lage: KH-Aufnahme verwirft nicht"); knopf(A, "KH-Aufnahme"); check(A.locator(".ei-kh:visible").count() == 1, "KH-Aufnahme: zweiter Versuch")
+    # Sprung zur KH-Aufnahme: gewählt ist genau dieses Haus, sonst ein Hinweis
+    haus = lambda: feld(A, "Krankenhaus").input_value(); hinweis = lambda: A.locator(".ei-kh:visible .ei-khinweis").all_inner_texts()
+    check("nicht gespeichert" in "".join(hinweis()) and "wählen" in haus(), f"verworfenes neues Haus: Hinweis statt eines fremden Hauses ({haus()!r})")
+    ZEIT = "(n) => window.__lw.store.list('hospitals').filter((h) => h.name === n).map((h) => JSON.stringify(h.zeiten?.amb_notaufnahme ?? null))"; ALLE = "() => JSON.stringify(window.__lw.store.list('hospitals').filter((h) => !h.name.startsWith('Klinik Test')).map((h) => h.zeiten ?? null))"; X = A.locator(".hm-wurzel").count()
+    def neuesHaus(name, kurz, na=True):
+        seite(A, "Leitstelle", "Krankenhäuser"); knopf(A, "Neues Krankenhaus"); feld(A, "Name").fill(name); feld(A, "Kurzname").fill(kurz); A.locator(".l-sscroll:visible input[aria-label*='Lage']").first.fill("48.4, 15.6")
+        if na: A.locator(".ei-chip:visible:has-text('Notaufnahme')").first.click(); A.wait_for_timeout(200)
+        knopf(A, "KH-Aufnahme"); A.wait_for_timeout(300)
+    for name, kurz in ((f"Klinik Test A{X}", f"KTA{X}"), (f"Klinik Test B{X}", ""), (f"Klinik Test C{X}", f"KTA{X}")):
+        vor = A.evaluate(ALLE); neuesHaus(name, kurz); w = haus(); z = A.locator(".ei-otab input:visible").first; tippen(A, z, "Sa 8-12"); zt = A.evaluate(ZEIT, name)
+        check(w.startswith(kurz or name) and len(zt) == 1 and "08:00" in zt[0] and A.evaluate(ALLE) == vor, f"neues Haus {name!r}/{kurz!r}: gewählt {w!r}, Öffnungszeit landet dort {zt}")
+        if kurz and name.startswith("Klinik Test A"): A.screenshot(path=f"{S}/b104_khneu.png")
+    neuesHaus(f"Klinik Test D{X}", "KTD", False); check("keine Notaufnahme" in "".join(hinweis()) and "Klinik Test D" in "".join(hinweis()) and not A.locator(".ei-otab input:visible").count(), f"neues Haus ohne Notaufnahme: Hinweis ({hinweis()})"); A.screenshot(path=f"{S}/b104_khohne.png")
+    w = feld(A, "Krankenhaus").locator("option").nth(1).inner_text(); feld(A, "Krankenhaus").select_option(w); A.wait_for_timeout(300); check(haus() == w and not hinweis() and A.locator(".ei-otab input:visible").count() > 0, f"danach ein Haus aus der Liste wählen ({w!r})")
+    # viele Formulare mit Karte nacheinander: die Karte im Spiel lebt weiter, Speichern geht
+    seite(A, "Leitstelle", "Krankenhäuser")
+    for _ in range(18): auf(A, 1); A.wait_for_timeout(150); knopf(A, "Abbrechen")
+    auf(A, 1); feld(A, "Kurzname").fill(f"KARTE{X}"); knopf(A, "Fertig"); n = A.evaluate("(k) => window.__lw.store.list('hospitals').filter((h) => h.kurzname === k).length", f"KARTE{X}"); check(n == 1 and not offen("Kurzname"), "nach 19 Formularen mit Karte: gespeichert, ohne Fehler")
+    # Dienstplan: letzter Wochentag
+    seite(A, "Leitstelle", "Fahrzeuge"); auf(A, 18); knopf(A, "Tag Mo–Fr 07–19"); tag = lambda i: (A.locator(".ei-tag:visible").nth(i).click(), A.wait_for_timeout(150))
+    for i in range(5): tag(i)
+    n = A.locator(".ei-tag.on:visible").count(); check(n == 1 and "07:00–19:00" in A.inner_text(".ei-psum") and "Ein Tag muss bleiben" in A.inner_text(".ei-pschicht"), f"letzter Wochentag bleibt, mit Hinweis ({n} Tage, {A.inner_text('.ei-psum')!r})"); A.screenshot(path=f"{S}/b104_tag.png")
+    tag(5); tag(4); check("Sa 07:00–19:00" in A.inner_text(".ei-psum") and "Ein Tag muss" not in A.inner_text(".ei-pschicht"), f"anderen Tag wählen, dann geht es ({A.inner_text('.ei-psum')!r})")
+    A.locator("[aria-label='Schicht entfernen']:visible").click(); A.wait_for_timeout(150); check("Rund um die Uhr" in A.inner_text(".ei-psum"), "Schicht mit × entfernen: rund um die Uhr"); knopf(A, "Abbrechen")
     # P3-3: rote Uhrzeit
     seite(A, "Leitstelle", "Fahrzeuge"); vor = A.evaluate(FZ); auf(A, 17); knopf(A, "Tag Mo–Fr 07–19"); tippen(A, feld(A, "Von"), "2500"); A.locator(".ei-tag:visible").nth(5).click(); A.wait_for_timeout(200)
     check(feld(A, "Von").input_value() == "2500" and "keine Uhrzeit" in A.inner_text(".ei-psum") and "on" in A.locator(".ei-tag:visible").nth(5).get_attribute("class"), "Tag anklicken: rote Uhrzeit bleibt stehen")
@@ -229,7 +253,30 @@ try:
             tippen(A, A.locator(".l-ktab [aria-label='KT']").nth(3), "2,5"); check(A.evaluate(SET)["stunden"][3]["kt"] == 2.5, "Tabelle speichert auch im Spiel")
             seite(A, "Leitstelle", "Fahrzeuge"); ziel = zeile(A, 2).locator("span").first.inner_text(); auf(A, 1); feld(A, "Kurzname").fill("IMSPIEL"); knopf(A, "Fertig"); auf(A, 2); w = feld(A, "Funkrufname").input_value(); check(w == ziel, f"Bearbeiten im Spiel: nächster Eintrag stimmt ({w})"); knopf(A, "Abbrechen")
             verlassen(A)
-        teil(imSpiel); b.close()
+        teil(imSpiel)
+        # Spielmenü ganz verlassen, während ein Formular offen ist
+        def hinaus(A):
+            print("--- Spielmenü mit offenem Formular verlassen")
+            kurz = lambda k: sum(v["kurz"] == k for v in A.evaluate(FZ)); menueDa = lambda: A.locator(".smw-wurzel:not(.zu)").count() == 1
+            def rein():
+                if not menueDa(): A.keyboard.press("Escape"); A.wait_for_timeout(800)
+                if not A.locator(".l-tab:visible").count(): A.locator(".sm-nav:visible:has-text('Einstellungen')").first.click(); A.wait_for_timeout(900)
+                seite(A, "Leitstelle", "Fahrzeuge")
+            def nav(t): A.locator(f".sm-nav:visible:has-text('{t}')").first.click(); A.wait_for_timeout(900)
+            def escZu(): nav("Einstellungen") if A.locator(".l-tab:visible").count() else None; A.keyboard.press("Escape"); A.wait_for_timeout(900)
+            def haupt(): nav("Zum Hauptmenü"); A.locator(".sm-strip:visible .sm-ja").first.click(); A.wait_for_timeout(1500)
+            for i, (n, weg, zu) in enumerate((("Weiterspielen", lambda: nav("Weiterspielen"), lambda: not menueDa()), ("zuklappen und Esc", escZu, lambda: not menueDa()), ("Zum Hauptmenü", haupt, lambda: A.locator(".hm-wurzel").count() == 1))):
+                rein(); auf(A, 20 + i); feld(A, "Kurzname").fill("NIXDA"); feld(A, "Dienststelle").fill("Nixda"); weg()
+                check(menueDa() and not A.locator(".hm-wurzel").count() and A.locator("[aria-label='Kurzname']:visible").count() == 1 and "Nicht gespeichert" in A.locator(".l-sscroll:visible").first.inner_text(), f"{n}: ungültig, Menü bleibt mit Formular und Meldung offen")
+                if i == 0: A.screenshot(path=f"{S}/b104_hinaus.png")
+                weg(); check(zu() and kurz("NIXDA") == 0, f"{n}: zweiter Versuch verwirft")
+                if n == "Zum Hauptmenü": A.evaluate("() => window.__lw.hauptmenue.schliessen(false)"); A.wait_for_timeout(700)
+                rein(); vor = A.evaluate(FZ); auf(A, 20 + i); weg(); check(zu() and A.evaluate(FZ) == vor, f"{n}: ohne Änderung nichts gespeichert")
+                if n == "Zum Hauptmenü": A.evaluate("() => window.__lw.hauptmenue.schliessen(false)"); A.wait_for_timeout(700)
+                rein(); auf(A, 20 + i); feld(A, "Kurzname").fill(f"RAUS{i}"); weg(); check(zu() and kurz(f"RAUS{i}") == 1, f"{n}: gültige Änderung gespeichert")
+                if n == "Zum Hauptmenü": A.evaluate("() => window.__lw.hauptmenue.schliessen(false)"); A.wait_for_timeout(700)
+            rein(); auf(A, 23); feld(A, "Kurzname").fill("BEENDET"); A.locator(".smw-wurzel button:visible:has-text('beenden')").first.click(); A.wait_for_timeout(500); A.locator(".sm-strip:visible .sm-ja").first.click(); A.wait_for_timeout(1000); check(kurz("BEENDET") == 1, "LeitWerk beenden: gültige Änderung gespeichert")
+        teil(hinaus); b.close()
 finally:
     srv.terminate()
 for l in logs: print(l)

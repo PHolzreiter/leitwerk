@@ -63,6 +63,9 @@ export interface ZusatzRahmen {
   neuZeichnen(): void;
 }
 
+/** Karten der Bearbeiten-Seiten. Geschlossene werden abgebaut: Der Browser hält nur 16 Karten, danach fällt die Karte im Spiel aus. */
+const lageKarten = new Map<HTMLElement, MapHandle>();
+
 export function zusatzBauen(r: ZusatzRahmen) {
   // ---------------------------------------------------------------- Karten (Lage)
   const karten = new WeakMap<HTMLElement, { h: MapHandle; m: maplibregl.Marker; koord: string; setzen: (lat: number, lon: number) => void }>();
@@ -217,7 +220,13 @@ export function zusatzBauen(r: ZusatzRahmen) {
         })();
         const bauen = (liste: string[]) => {
           if (!el.isConnected || karten.has(el)) return;
+          for (const [alt, k] of lageKarten)
+            if (!alt.isConnected) {
+              lageKarten.delete(alt);
+              k.map.remove();
+            }
           const h = createMap(el, liste, { dunkel: true });
+          lageKarten.set(el, h);
           h.map.jumpTo({ center: [start.lon, start.lat], zoom: pos ? 14 : 10 });
           const knopf = document.createElement("div");
           knopf.className = "ei-marke";
@@ -253,6 +262,12 @@ export function zusatzBauen(r: ZusatzRahmen) {
           .map((h) => ({ h, km: distanceM(mitte, h) / 1000 }))
           .sort((a, b) => a.km - b.km)
           .map(({ h, km }) => ({ id: h.id, kurz: h.kurzname || h.name, name: `${h.kurzname || h.name} · ${Math.round(km)} km` }));
+      },
+      /** Warum ein gewünschtes Haus nicht in der Liste steht ("" = kein bestimmtes Haus gewünscht) */
+      fehlt(id: string): string {
+        if (id === "+neu") return "Dein neues Krankenhaus ist nicht gespeichert. Leg es zuerst unter „Krankenhäuser“ an oder wähl hier ein anderes.";
+        const h = haus(id);
+        return h ? `„${h.name}“ ist gespeichert, hat aber keine Notaufnahme und nimmt deshalb keine Notfälle auf. Wähl unter „Krankenhäuser“ bei den Einrichtungen zum Beispiel eine Notaufnahme aus, dann erscheint es hier.` : "";
       },
       daten(id: string, alter: Altersgruppe, zeitText: string | null, filter: string) {
         const h = haus(id)!;

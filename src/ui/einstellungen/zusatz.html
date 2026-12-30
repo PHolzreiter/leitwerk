@@ -24,7 +24,7 @@
                         <div class="ei-pkopf"><span>Tage</span><span>Von</span><span>Bis</span><span></span></div>
                         <sc-for list="{{r.schichten}}" as="s" hint-placeholder-count="2">
                           <div class="ei-pschicht">
-                            <span class="ei-ptage"><sc-for list="{{s.tage}}" as="t" hint-placeholder-count="7"><button class="{{t.cls}}" aria-pressed="{{t.an}}" aria-label="{{t.lang}}" onClick="{{t.flip}}">{{t.t}}</button></sc-for><sc-if value="{{s.keinTag}}" hint-placeholder-val="{{false}}"><em class="ei-pwarn">kein Tag gewählt</em></sc-if></span>
+                            <span class="ei-ptage"><sc-for list="{{s.tage}}" as="t" hint-placeholder-count="7"><button class="{{t.cls}}" aria-pressed="{{t.an}}" aria-label="{{t.lang}}" onClick="{{t.flip}}">{{t.t}}</button></sc-for><sc-if value="{{s.letzterTag}}" hint-placeholder-val="{{false}}"><em class="ei-pwarn">Ein Tag muss bleiben. Wähl zuerst einen anderen oder entferne die Schicht mit ×</em></sc-if></span>
                             <span class="ei-pzeit"><sc-if value="{{s.vonSonne}}" hint-placeholder-val="{{false}}"><span class="ei-sonne">☀ Aufgang</span></sc-if><sc-if value="{{s.vonUhr}}" hint-placeholder-val="{{true}}"><input class="{{s.vonCls}}" type="text" value="{{s.vonText}}" aria-label="Von" onFertig="{{s.setVon}}"></sc-if></span>
                             <span class="ei-pzeit"><sc-if value="{{s.bisSonne}}" hint-placeholder-val="{{false}}"><span class="ei-sonne">☀ Untergang</span></sc-if><sc-if value="{{s.bisUhr}}" hint-placeholder-val="{{true}}"><input class="{{s.bisCls}}" type="text" value="{{s.bisText}}" aria-label="Bis" onFertig="{{s.setBis}}"></sc-if></span>
                             <button class="ei-px" aria-label="Schicht entfernen" onClick="{{s.weg}}"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path></svg></button>
@@ -35,6 +35,12 @@
                           <div class="ei-wachse"><span></span><sc-for list="{{r.achse}}" as="a" hint-placeholder-count="5"><span style="left: {{a.x}}%;">{{a.t}}</span></sc-for></div>
                           <sc-for list="{{r.woche}}" as="w" hint-placeholder-count="7"><div class="ei-wtag"><span>{{w.t}}</span><div class="ei-wbar"><sc-for list="{{w.b}}" as="b" hint-placeholder-count="1"><i style="left: {{b.x}}%; width: {{b.w}}%;" title="{{b.tip}}"></i></sc-for></div></div></sc-for>
                         </div>
+                      </div>
+                    </sc-if>
+                    <sc-if value="{{r.isKhwahl}}" hint-placeholder-val="{{false}}">
+                      <div class="ei-kh">
+                        <div class="ei-khkopf"><select class="l-select" aria-label="Krankenhaus" value="{{r.haus}}" onChange="{{r.setHaus}}"><sc-for list="{{r.haeuser}}" as="h" hint-placeholder-count="3"><option value="{{h}}">{{h}}</option></sc-for></select></div>
+                        <p class="l-hint ei-khinweis">{{r.fehlt}}</p>
                       </div>
                     </sc-if>
                     <sc-if value="{{r.isKhauf}}" hint-placeholder-val="{{false}}">

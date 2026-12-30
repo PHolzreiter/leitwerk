@@ -1459,12 +1459,17 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
         zeileVon: (id: string) => d.recs.findIndex((r) => r.id === id),
         fehler: () => tabFehler[seite],
         fehlerWeg: () => void delete tabFehler[seite],
-        speichern: (z: number, w: string[]) =>
-          sicher(seite, async () => {
+        // liefert die Kennung des gespeicherten Eintrags, false = nicht gespeichert
+        speichern: async (z: number, w: string[]) => {
+          let id = "";
+          const ok = await sicher(seite, async () => {
             const alt = z >= 0 ? d.recs[z] : undefined;
             const liste = await cfg.bauen(alt, w.map((x) => String(x ?? "")), z >= 0 ? d.rows[z] : undefined);
             store.upsert(kind, liste);
-          }),
+            id = liste[0]?.id ?? "";
+          });
+          return ok && id;
+        },
         loeschen: (z: number) =>
           sicher(seite, () => {
             const alt = d.recs[z];

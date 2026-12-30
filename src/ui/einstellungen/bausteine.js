@@ -46,7 +46,8 @@ export function zusatzZeile(r, base, ctx) {
     const sch = p.schichten;
     // Falsch getippte Uhrzeiten: Text bleibt rot stehen, es gilt weiter die alte Zeit (_zf = Zeile + Feld → Text)
     const zfKey = 's_' + r.key + '_zf', zf = st[zfKey] || {};
-    const setz = (n, falsch) => { this.setState({ [zfKey]: falsch || {} }); this.wert(r.key, Z.planText(n)); };
+    const tagKey = 'ez_' + r.key + '_tag';
+    const setz = (n, falsch) => { this.setState({ [zfKey]: falsch || {}, [tagKey]: undefined }); this.wert(r.key, Z.planText(n)); };
     const zeit = (si, feld) => e => {
       const t = Z.zeitLesen(e.target.value, feld), f = { ...zf };
       if (!t) return this.setState({ [zfKey]: { ...f, [si + feld]: e.target.value } });
@@ -55,8 +56,8 @@ export function zusatzZeile(r, base, ctx) {
     };
     // Schicht entfernen: rote Uhrzeiten der übrigen Schichten rücken mit
     const ohne = si => setz(sch.filter((x, j) => j !== si), Object.fromEntries(Object.entries(zf).map(([k, v]) => [parseInt(k, 10), k.replace(/^\d+/, ''), v]).filter(([j]) => j !== si).map(([j, feld, v]) => [(j > si ? j - 1 : j) + feld, v])));
-    // letzter Wochentag weg: eine Schicht ohne Tag gibt es nicht
-    const tage = (si, t) => t.length ? setz(sch.map((x, j) => j !== si ? x : { ...x, t }), zf) : ohne(si);
+    // letzter Wochentag bleibt gewählt, mit Hinweis: eine Schicht ohne Tag gibt es nicht, und ohne Schicht wäre es „rund um die Uhr“
+    const tage = (si, t) => t.length ? setz(sch.map((x, j) => j !== si ? x : { ...x, t }), zf) : this.setState({ [tagKey]: si });
     const falsch = Object.entries(zf)[0];
     const h = x => { if (x === 'auf') return 6.8; if (x === 'unter') return 16.6; const [a, b] = String(x).split(':'); return (+a || 0) + (+b || 0) / 60; };
     let std2 = 0;
@@ -70,7 +71,7 @@ export function zusatzZeile(r, base, ctx) {
     const rund = sch.length === 0;
     return { ...base, isRow: false, isPlan: true, planFehler: p.fehler || '', hatPlanFehler: !!p.fehler,
       vorlagen: [['24/7', []], ['Tag Mo–Fr 07–19', [{ t: [0, 1, 2, 3, 4], von: '07:00', bis: '19:00' }]], ['Wechsel 07 und 19 Uhr', [{ t: [0, 1, 2, 3, 4, 5, 6], von: '07:00', bis: '19:00' }, { t: [0, 1, 2, 3, 4, 5, 6], von: '19:00', bis: '07:00' }]], ['Hell (Sonnenauf- bis -untergang)', [{ t: [0, 1, 2, 3, 4, 5, 6], von: 'auf', bis: 'unter' }]]].map(([t, n]) => ({ t, go: () => setz(n) })),
-      schichten: sch.map((s, si) => ({ keinTag: s.t.length === 0,
+      schichten: sch.map((s, si) => ({ letzterTag: st[tagKey] === si,
         tage: TAGE.map((t, i) => ({ t, lang: LANG[i], an: s.t.includes(i) ? 'true' : 'false', cls: 'ei-tag' + (s.t.includes(i) ? ' on' : ''), flip: () => tage(si, s.t.includes(i) ? s.t.filter(y => y !== i) : [...s.t, i].sort()) })),
         von: s.von, bis: s.bis, vonSonne: s.von === 'auf', vonUhr: s.von !== 'auf', bisSonne: s.bis === 'unter', bisUhr: s.bis !== 'unter',
         vonText: zf[si + 'von'] ?? s.von, bisText: zf[si + 'bis'] ?? s.bis, vonCls: 'l-num xs' + (zf[si + 'von'] != null ? ' ei-falsch' : ''), bisCls: 'l-num xs' + (zf[si + 'bis'] != null ? ' ei-falsch' : ''),
@@ -86,7 +87,11 @@ export function zusatzZeile(r, base, ctx) {
     if (!Z) return { ...base, isRow: true, isInfo: true, value: 'nur im Spiel', dot: '#9AA3B5' };
     const haeuser = Z.kh.haeuser();
     const wahl = String(V('kh_haus', '') || '');
-    const haus = haeuser.find(x => x.id === wahl || x.name === wahl || x.kurz === wahl) || haeuser[0];
+    const setHaus = e => { const h = haeuser.find(x => x.name === e.target.value); if (h) this.setState({ s_kh_haus: h.id, kh_luecken: null }); };
+    // gewünschtes Haus steht nicht in der Liste: sagen, warum, statt still ein anderes zu zeigen
+    const gesucht = haeuser.find(x => x.id === wahl || x.name === wahl || x.kurz === wahl), fehlt = gesucht ? '' : Z.kh.fehlt(wahl);
+    if (fehlt) return { ...base, isRow: false, isKhwahl: true, haeuser: ['Krankenhaus wählen …', ...haeuser.map(x => x.name)], haus: 'Krankenhaus wählen …', setHaus, fehlt };
+    const haus = gesucht || haeuser[0];
     if (!haus) return { ...base, isRow: true, isInfo: true, value: 'Keine Krankenhäuser mit Notaufnahme', dot: '#9AA3B5' };
     const kind = V('kh_alt', 'Erwachsene') === 'Kinder';
     const zeitWahl = st.s_kh_zeit || null;
@@ -94,7 +99,7 @@ export function zusatzZeile(r, base, ctx) {
     // Falsch getippte Öffnungszeiten bleiben rot stehen, gespeichert ist weiter die alte Zeit
     const kf = (st.kh_zf && st.kh_zf.id === haus.id && st.kh_zf.f) || {};
     const lu = st.kh_luecken && st.kh_luecken.id === haus.id ? st.kh_luecken.l : null;
-    return { ...base, isRow: false, isKhauf: true, haeuser: haeuser.map(x => x.name), haus: haus.name, setHaus: e => this.setState({ s_kh_haus: e.target.value, kh_luecken: null }),
+    return { ...base, isRow: false, isKhauf: true, haeuser: haeuser.map(x => x.name), haus: haus.name, setHaus,
       alter: segL('kh_alt', ['Erwachsene', 'Kinder'], 'Erwachsene'),
       zeit: zeitWahl ? 'Zeitpunkt: ' + d.zeitKurz : 'Jetzt · ' + d.zeitKurz, zeitLang: d.zeitLang,
       zeitWert: d.zeitWert, zeitJetzt: () => this.setState({ s_kh_zeit: undefined }), istJetzt: !zeitWahl, nichtJetzt: !!zeitWahl,
