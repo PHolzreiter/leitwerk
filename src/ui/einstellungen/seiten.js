@@ -258,7 +258,9 @@ export class SeitenBasis {
   }
   // Bearbeiten-Seite verlassen (Fertig, Zurück, linke Liste, Reiter, Suchtreffer, Esc, KH-Aufnahme): Geändertes wird gespeichert,
   // danach geht es weiter. Geht das Speichern nicht, bleibt man mit der Meldung im Formular. Wer dann ohne Ausbessern noch einmal
-  // weggeht, verwirft die Änderungen („Fertig“ verwirft nie). weiter bekommt die Kennung des gespeicherten Eintrags.
+  // weggeht, verwirft die Änderungen („Fertig“ verwirft nie, ein Doppelklick auch nicht: die Meldung muss erst zu lesen sein).
+  // Das Formular ist danach zu, auch wenn das Ziel nicht klappt (sonst legt der nächste Versuch einen neuen Eintrag noch einmal
+  // an). weiter bekommt die Kennung des gespeicherten Eintrags.
   verlassen(weiter, fertig) {
     const st = this.state || {}, e = this.editInfo;
     if (st.sp !== 'bearbeiten' || !st.edit || !e || !e.tab) return weiter();
@@ -269,13 +271,13 @@ export class SeitenBasis {
     if (f && /^(INPUT|TEXTAREA)$/.test(f.tagName)) f.blur();
     const jetzt = this.state, stand = JSON.stringify(Object.keys(jetzt).filter(k => k.startsWith('s_' + e.pre)).sort().map(k => [k, jetzt[k]]));
     let id;
-    const raus = ziel => { if (e.tab.fehlerWeg) e.tab.fehlerWeg(); this.setState({ editHalt: null, editLaeuft: false }); ziel(id); };
+    const raus = ziel => { if (e.tab.fehlerWeg) e.tab.fehlerWeg(); this.setState({ sp: st.edit.p, edit: null, editHalt: null, editLaeuft: false }); ziel(id); };
     const bleib = text => {
-      this.setState({ q: '', cfm: null, editLaeuft: false, editHalt: { stand, text } });
+      this.setState({ q: '', cfm: null, editLaeuft: false, editHalt: { stand, text, zeit: Date.now() } });
       if (this.formZeigen) this.formZeigen();
       setTimeout(() => { const box = document.querySelector(this.seitenScroll || '.l-item.open .l-sscroll'); if (box) box.scrollTop = 0; }, 60);
     };
-    if (!fertig && jetzt.editHalt && jetzt.editHalt.stand === stand) return raus(weiter);
+    if (!fertig && jetzt.editHalt && jetzt.editHalt.stand === stand) return Date.now() - jetzt.editHalt.zeit < 1200 ? undefined : raus(weiter);
     if (this.editFalsch()) return bleib('Bitte zuerst die rot markierte Uhrzeit ausbessern');
     // nichts geändert: nichts speichern (sonst würde aus jedem angesehenen Standard-Eintrag ein eigener)
     if (!(fertig && e.z < 0) && !e.felder.some(x => x.key && String(this.wertLesen(x.key, x.def) ?? '') !== String(x.def ?? ''))) return raus(weiter);

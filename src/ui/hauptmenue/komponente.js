@@ -48,7 +48,8 @@ export class Komponente {
   }
   updKlick() {
     const u = this.app.ablauf.update();
-    if (u.zustand === 'verfuegbar') return void this.app.ablauf.updateLaden();
+    // danach startet LeitWerk neu: ein offenes Formular vorher speichern
+    if (u.zustand === 'verfuegbar') return this.verlassen(() => void this.app.ablauf.updateLaden());
     if (u.zustand === 'aktuell') {
       clearTimeout(this.tu);
       this.setState({ updSuche: true });
@@ -81,6 +82,7 @@ export class Komponente {
       const n = (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + (e.key === ' ' ? 'Leertaste' : e.key.length === 1 ? e.key.toUpperCase() : e.key);
       return this.setState({ ['s_' + st.keyCap]: n, keyCap: null });
     }
+    if (e.repeat && this.istEsc(e)) { e.preventDefault(); e.stopPropagation(); return; } // Taste gehalten: zählt einmal
     if (st.quit) {
       if (this.istEsc(e)) { e.preventDefault(); e.stopPropagation(); this.quitZu(); }
       else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); this.app.ablauf.programmBeenden().then(ok => { if (!ok) this.setState({ quit: false, beendet: true }); }); }
@@ -135,12 +137,16 @@ export class Komponente {
   // Code prüfen = wirklich beitreten (Fehler erscheinen über den Kästchen)
   /** Beitreten über einen Link (Discord-Knopf „Mitspielen“, Beta 76): Beitreten aufklappen, Code eintragen, prüfen */
   beitrittVorbelegen(code) {
-    this.setState({ intro: 'done', screen: 'join', code, joinWeiter: false, jdrin: false, jerr: null, codeFocus: false });
-    setTimeout(() => {
-      this.codePruefen('j');
-      // noch kein Name: gleich ins Namensfeld
-      if (!((this.state || {}).jname ?? this.app.ablauf.meinName()).trim()) setTimeout(() => { const n = document.getElementById('l-name'); if (n) n.focus(); }, 450);
-    }, 60);
+    this.setState({ intro: 'done', code, joinWeiter: false, jdrin: false, jerr: null, codeFocus: false });
+    // Formular offen und nicht zu speichern: es bleibt stehen, der Code wartet unter „Beitreten“
+    this.verlassen(() => {
+      this.setState({ screen: 'join' });
+      setTimeout(() => {
+        this.codePruefen('j');
+        // noch kein Name: gleich ins Namensfeld
+        if (!((this.state || {}).jname ?? this.app.ablauf.meinName()).trim()) setTimeout(() => { const n = document.getElementById('l-name'); if (n) n.focus(); }, 450);
+      }, 60);
+    });
   }
   codePruefen(w) {
     const st = this.state || {};
@@ -196,7 +202,11 @@ export class Komponente {
     this.setState({ fp: cur === k ? null : k, nw: this.messen(), fpSwap: swap });
     if (swap) this.tSwap = setTimeout(() => this.setState({ fpSwap: false }), 1600);
   }
-  toggle(id) {
+  // Formular mit Meldung zeigen (verlassen() in seiten.js): Fenster darüber zu
+  formZeigen() { if ((this.state || {}).fp) this.setState({ fp: null }); }
+  // Punkt auf- oder zuklappen; ein offenes Formular in den Einstellungen wird vorher gespeichert (danach kann das Spiel beginnen)
+  toggle(id) { this.verlassen(() => this.umklappen(id)); }
+  umklappen(id) {
     clearTimeout(this.t1);
     const cur = (this.state || {}).screen || 'main';
     // Einführung beim ersten Öffnen von „Spiel starten“/„Als Disponent beitreten“ bzw. „Als Pilot beitreten“ (1.0.3)
@@ -552,7 +562,7 @@ export class Komponente {
       haloCls: 'l-halo' + (st.zurueck ? ' spaet' : ''),
       splashRef: this.splashRef,
       weiter: e => this.weiter(e),
-      zumStart: () => this.zumStart(),
+      zumStart: () => this.verlassen(() => this.zumStart()),
       i0: item('start'), i1: item('join'), i2: item('pilot'), i3: item('settings'),
       ...this.einfWerte(),
 

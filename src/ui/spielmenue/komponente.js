@@ -70,6 +70,7 @@ export class SpielmenueKomponente {
     }
     if (e.key !== 'Escape') return;
     e.preventDefault(); e.stopPropagation();
+    if (e.repeat) return; // Taste gehalten: zählt einmal
     if (st.cfm || st.warn || st.ladeFrage || st.lobbyFrage || st.heliWahl || st.uebergabe || st.verlassenFrage) return this.setState({ cfm: null, warn: null, ladeFrage: false, lobbyFrage: false, heliWahl: null, uebergabe: null, verlassenFrage: false });
     if (st.offen === 'einstellungen') {
       if (st.q) return this.setState({ q: '' });

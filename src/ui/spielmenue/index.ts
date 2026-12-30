@@ -535,7 +535,7 @@ export function spielmenueEscEinrichten(): void {
   escAn = true;
   spielmenueAnmelden({ oeffnen: spielmenueOeffnen, einstellungen: spielmenueEinstellungen });
   window.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || e.defaultPrevented || offen || hauptmenueOffen()) return;
+    if (e.key !== "Escape" || e.repeat || e.defaultPrevented || offen || hauptmenueOffen()) return;
     const t = e.target as HTMLElement | null;
     if (t?.closest?.("input, textarea, select, [contenteditable]")) return;
     // offene Dialoge, Großfenster (Fall-Editor …), Kartenauswahl und Schubladen haben Vorrang
