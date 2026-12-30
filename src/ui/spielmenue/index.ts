@@ -152,13 +152,13 @@ function bauen(): void {
   });
   const zusatz = zusatzBauen({
     neuZeichnen: neu,
-    // Ort im Kartenfenster wählen: Menü kurz ausblenden
+    // Ort im Kartenfenster wählen: Menü kurz ausblenden, Esc gehört so lange der Karte
     karteWaehlen: async (hinweis) => {
-      wurzel.style.visibility = "hidden";
+      wurzel.classList.add("kartenwahl");
       try {
         return await karteWaehlen(hinweis);
       } finally {
-        wurzel.style.visibility = "";
+        wurzel.classList.remove("kartenwahl");
       }
     },
   });
@@ -492,7 +492,9 @@ function bauen(): void {
     neu();
   };
   window.addEventListener("resize", groesse);
-  const taste = (e: KeyboardEvent) => k.escTaste(e);
+  const taste = (e: KeyboardEvent) => {
+    if (!wurzel.classList.contains("kartenwahl")) k.escTaste(e);
+  };
   document.addEventListener("keydown", taste, true);
   aus.push(onKonto(neu), onTickets(neu), sim.onChange(bald), store.onChange(neu), mp.onChange(() => {
     // Lobby/Spiel verlassen oder Host gewechselt: neu zeichnen

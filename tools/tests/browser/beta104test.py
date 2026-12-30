@@ -2,10 +2,13 @@
 # Tabelle des Einsatzaufkommens wirken, Uhrzeiten im Dienstplan lassen sich tippen, Orte-Datei wird als Orte erkannt,
 # Eingabefelder sind auch bei hellem Farbschema lesbar (Hauptmenü und Spielmenü).
 # Aufruf: python3 beta104test.py <arbeitsordner> <web-build>
-import subprocess, sys, time
+import os, signal, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
-S = sys.argv[1]; DIST = sys.argv[2]; PORT = 9015
+S = sys.argv[1]; DIST = sys.argv[2]; PORT, REL = 9015, 9115
 srv = subprocess.Popen([sys.executable, "-m", "http.server", str(PORT), "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+# Relay für „Mehrspieler-Spiel verlassen“
+tmp = tempfile.mkdtemp(prefix="lw-relay104-"); log = open(os.path.join(tmp, "w.log"), "w")
+relay = subprocess.Popen(["npx", "--yes", "wrangler@3", "dev", "--port", str(REL), "--inspector-port", "9215", "--local", "--persist-to", tmp], cwd=os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "relay")), stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
 time.sleep(1); fails = 0; logs = []
 def check(ok, w):
     global fails
@@ -313,10 +316,68 @@ try:
             for weg in (beenden, beenden, lambda: nav("Weiterspielen")): weg(); n.append(kurz("NEUFZ"))
             check(n == [1, 1, 1] and not menueDa(), f"neues Fahrzeug, Beenden klappt nicht: nur einmal angelegt {n}")
         teil(hinaus)
+        # Kartenwahl aus dem Formular: Menü ganz weg, Esc bricht nur die Wahl ab, ein Klick übernimmt den Punkt
+        def karteWahl(A):
+            print("--- Im Kartenfenster wählen")
+            menueDa = lambda: A.locator(".smw-wurzel:not(.zu)").count() == 1; banner = lambda: A.locator(".waehl-banner:visible").count()
+            sicht = "() => [...document.querySelectorAll('.smw-wurzel, .smw-wurzel *')].filter((e) => getComputedStyle(e).visibility === 'visible').length"
+            FREI = "() => { const c = document.querySelector('.waehl-banner').closest('.panel, .fenster, [data-panel]') || document.body; const k = c.querySelector('canvas').getBoundingClientRect(); const xs = [.2, .5, .8], n = []; for (const x of xs) for (const y of [.35, .6, .85]) { const e = document.elementFromPoint(k.left + k.width * x, k.top + k.height * y); if (e && e.closest('.smw-wurzel')) n.push([x, y]); } return { verdeckt: n, x: k.left + k.width * .5, y: k.top + k.height * .6 }; }"
+            def waehlen(): knopf(A, "Im Kartenfenster wählen"); A.wait_for_timeout(700)
+            if not menueDa(): A.keyboard.press("Escape"); A.wait_for_timeout(800)
+            if not A.locator(".l-tab:visible").count(): A.locator(".sm-nav:visible:has-text('Einstellungen')").first.click(); A.wait_for_timeout(900)
+            ST = "() => JSON.stringify(window.__lw.store.list('stations'))"
+            seite(A, "Leitstelle", "Dienststellen"); vor = A.evaluate(ST); knopf(A, "Neue Dienststelle"); feld(A, "Name").fill("Kartenwache"); feld(A, "Ort").fill("Krems")
+            for i, weg in enumerate((lambda: (A.keyboard.press("Escape"), A.wait_for_timeout(500)), lambda: (A.wait_for_timeout(1300), A.keyboard.press("Escape"), A.wait_for_timeout(500)), lambda: esc_halten(A))):
+                waehlen(); f = A.evaluate(FREI); check(banner() == 1 and A.evaluate(sicht) == 0 and not f["verdeckt"], f"Kartenwahl {i + 1}: vom Menü ist nichts zu sehen, die Karte ist frei ({A.evaluate(sicht)} sichtbar, verdeckt {f['verdeckt']})")
+                if i == 0: A.screenshot(path=f"{S}/b104_kartenwahl.png")
+                weg(); da = A.locator("[aria-label='Name']:visible").count() == 1
+                check(menueDa() and not banner() and da and feld(A, "Name").input_value() == "Kartenwache" and feld(A, "Ort").input_value() == "Krems" and "Nicht gespeichert" not in A.locator(".l-sscroll:visible").first.inner_text() and A.evaluate(ST) == vor, f"Kartenwahl {i + 1}: Esc{' gehalten' if i == 2 else ''} beendet nur die Wahl, Formular unverändert offen")
+            waehlen(); f = A.evaluate(FREI); A.mouse.click(f["x"], f["y"]); A.wait_for_timeout(600); lage = A.locator(".l-sscroll:visible input[aria-label*='Koordinate'], .l-sscroll:visible input[aria-label*='Lage']").first.input_value()
+            check(menueDa() and "," in lage and feld(A, "Name").input_value() == "Kartenwache", f"Punkt angeklickt: übernommen ({lage!r}), Formular offen"); knopf(A, "Abbrechen")
+            # vorhandene Dienststelle: Esc speichert und schließt nicht; danach gehört Esc wieder dem Menü
+            auf(A, 2); feld(A, "Ort").fill("KARTENORT"); waehlen(); A.keyboard.press("Escape"); A.wait_for_timeout(500); n = "() => window.__lw.store.list('stations').filter((s) => s.ort === 'KARTENORT').length"
+            check(A.locator("[aria-label='Ort']:visible").count() == 1 and feld(A, "Ort").input_value() == "KARTENORT" and A.evaluate(n) == 0, "vorhandene Dienststelle: Esc beendet nur die Wahl"); A.keyboard.press("Escape"); A.wait_for_timeout(500)
+            check(menueDa() and A.locator("[aria-label='Ort']:visible").count() == 0 and A.evaluate(n) == 1, "nächstes Esc speichert und geht zurück zur Liste")
+        teil(karteWahl)
+        # Spielstand laden mit offenem Formular: gespeichert wird vorher, in die Leitstelle, für die getippt wurde
+        def spielstandLaden(A):
+            print("--- Spielstand laden mit offenem Formular")
+            kurz = lambda k: sum(v["kurz"] == k for v in A.evaluate(FZ)); offen = lambda: A.locator("[aria-label='Kurzname']:visible").count() == 1; sitzung = lambda: A.evaluate("() => window.__lw.store.inSession")
+            def nav(t): A.locator(f".sm-nav:visible:has-text('{t}')").first.click(); A.wait_for_timeout(900)
+            def ladenJa(): nav("Spielstand"); A.locator("button:visible:text-is('Laden')").first.click(); A.wait_for_timeout(400); A.locator(".sm-strip:visible .sm-ja").first.click(); A.wait_for_timeout(2000)
+            A.evaluate("async () => { const s = window.__lw.sim; s.settings.generatorAktiv = false; if (!s.state.einsaetze.length) await s.generiereFall('hypoglykaemie', 'A'); }")
+            if not A.locator(".smw-wurzel:not(.zu)").count(): A.keyboard.press("Escape"); A.wait_for_timeout(800)
+            nav("Spielstand"); A.locator("button:visible:text-is('Speichern')").first.click(); A.wait_for_timeout(1500)
+            nav("Einstellungen"); seite(A, "Leitstelle", "Fahrzeuge"); auf(A, 26); feld(A, "Kurzname").fill("LADENEIN"); feld(A, "Dienststelle").fill("Nixda"); ladenJa()
+            check(offen() and feld(A, "Kurzname").input_value() == "LADENEIN" and "Nicht gespeichert" in A.locator(".l-sscroll:visible").first.inner_text() and not sitzung(), "ungültig: nicht geladen, Formular mit Meldung offen"); A.screenshot(path=f"{S}/b104_laden.png"); knopf(A, "Abbrechen")
+            seite(A, "Leitstelle", "Fahrzeuge"); auf(A, 26); feld(A, "Kurzname").fill("LADEJA"); ladenJa(); check(sitzung() and kurz("LADEJA") == 0, f"gültig: geladen, im geladenen Spiel nichts geändert (Sitzung {sitzung()}, {kurz('LADEJA')})")
+            nav("Einstellungen"); check(not offen(), "nach dem Laden ist kein altes Formular mehr offen"); nav("Einstellungen"); nav("Weiterspielen"); check(kurz("LADEJA") == 0, "„Weiterspielen“ schreibt nichts ins geladene Spiel")
+            A.keyboard.press("Escape"); A.wait_for_timeout(800); nav("Zum Hauptmenü"); A.locator(".sm-strip:visible .sm-ja").first.click(); A.wait_for_timeout(1500); check(not sitzung() and kurz("LADEJA") == 1, "die Änderung steht in der eigenen Leitstelle"); A.evaluate("() => window.__lw.hauptmenue.schliessen(false)"); A.wait_for_timeout(700)
+        teil(spielstandLaden)
+        # Mehrspieler-Spiel verlassen mit offenem Formular: die Änderung geht vorher an den Host
+        def mpVerlassen(A):
+            print("--- Mehrspieler-Spiel verlassen mit offenem Formular")
+            zwei = [b.new_context(viewport={"width": 1500, "height": 950}) for _ in range(2)]; ein = f"localStorage.setItem('leitwerk.relayUrl', 'ws://127.0.0.1:{REL}')"
+            for c in zwei: c.add_init_script(ein + "; localStorage.setItem('leitwerk.persoenlich', JSON.stringify({thema: 'hell', animationen: false, einfuehrung: true, einfDispo: true, statistikHinweis: true}))")
+            H, G = (c.new_page() for c in zwei)
+            for P in (H, G): P.set_default_timeout(6000); P.on("pageerror", lambda e: logs.append(f"PAGEERROR {e}")); P.goto(f"http://localhost:{PORT}/?debug&seed=104"); P.wait_for_timeout(2500); P.evaluate("() => { if (window.__lw.hauptmenue.offen()) window.__lw.hauptmenue.schliessen(false); }"); P.wait_for_timeout(600)
+            code = H.evaluate("async () => { const c = await window.__lw.mp.hosten('Paul'); window.__lw.sim.lobbySetzen(false); return c; }"); G.evaluate("async (c) => { await window.__lw.mp.beitreten(c, 'Anna'); }", code); G.wait_for_function("() => window.__lw.mp.status.standDa"); H.wait_for_timeout(800)
+            H.evaluate("() => { const m = window.__lw.mp; const g = m.spieler.find((p) => !p.host); m.setRechte(g.pid, 'einstellungen', true); }"); G.wait_for_timeout(800)
+            kurz = lambda P, k: sum(v["kurz"] == k for v in P.evaluate(FZ)); rolle = lambda: G.evaluate("() => window.__lw.mp.status.rolle"); offen = lambda: G.locator("[aria-label='Kurzname']:visible").count() == 1
+            def nav(t): G.locator(f".sm-nav:visible:has-text('{t}')").first.click(); G.wait_for_timeout(900)
+            def weg(): nav("Multiplayer"); G.locator("button:visible:has-text('verlassen')").first.click(); G.wait_for_timeout(400); G.locator(".sm-strip:visible .sm-ja").first.click(); G.wait_for_timeout(1200)
+            G.keyboard.press("Escape"); G.wait_for_timeout(800); nav("Einstellungen"); seite(G, "Leitstelle", "Fahrzeuge"); auf(G, 3); feld(G, "Kurzname").fill("MPNEIN"); feld(G, "Dienststelle").fill("Nixda"); weg()
+            check(rolle() == "client" and offen() and "Nicht gespeichert" in G.locator(".l-sscroll:visible").first.inner_text(), f"ungültig: noch im Spiel, Formular mit Meldung offen ({rolle()})"); knopf(G, "Abbrechen")
+            seite(G, "Leitstelle", "Fahrzeuge"); auf(G, 3); feld(G, "Kurzname").fill("MPJA"); weg(); H.wait_for_timeout(500)
+            check(rolle() == "aus" and kurz(H, "MPJA") == 1 and kurz(G, "MPJA") == 0, f"gültig: Änderung beim Host, nicht in der eigenen Leitstelle ({rolle()}, Host {kurz(H, 'MPJA')}, eigene {kurz(G, 'MPJA')})")
+            nav("Einstellungen"); check(not offen(), "danach ist kein altes Formular mehr offen"); [c.close() for c in zwei]
+        teil(mpVerlassen)
         def starten(A): A.evaluate("() => { const s = window.__lw.sim; s.state.laeuft = false; }"); menue(); seite(A, "Leitstelle", "Fahrzeuge"); spielStarten(A)
         teil(starten); b.close()
 finally:
     srv.terminate()
+    try: os.killpg(relay.pid, signal.SIGTERM)
+    except Exception: relay.terminate()
 for l in logs: print(l)
 fails += len(logs)
 print("FEHLER:", fails); sys.exit(1 if fails else 0)

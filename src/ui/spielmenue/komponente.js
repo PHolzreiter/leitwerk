@@ -50,7 +50,7 @@ export class SpielmenueKomponente {
     if (wechsel) this.tWechsel = setTimeout(() => this.setState({ wechsel: false }), 800);
     if (k === 'einstellungen' && seite) this.seiteOeffnen(seite, extra);
   }
-  // Menü ganz verlassen (Weiterspielen, Esc, Zum Hauptmenü, Beenden): ein offenes Formular wird vorher gespeichert.
+  // Menü oder Spiel verlassen (Weiterspielen, Esc, Spielstand laden, Mehrspieler-Spiel verlassen, Zum Hauptmenü, Beenden): ein offenes Formular wird vorher gespeichert.
   // Geht das nicht, zeigt formZeigen() es mit der Meldung (auch wenn die Einstellungen zugeklappt waren)
   formZeigen() { if ((this.state || {}).offen !== 'einstellungen') this.oeffne('einstellungen'); }
   /** Esc: erst Rückfragen, dann Einstellungen (Suche, Unterseite, Groß), dann den offenen Punkt zuklappen, dann zurück ins Spiel */
@@ -152,7 +152,7 @@ export class SpielmenueKomponente {
       uebergabeNein: () => this.setState({ uebergabe: null }), uebergabeJa: () => { A.hostUebergeben(st.uebergabe); this.setState({ uebergabe: null }); },
       verlassenFrage: !!st.verlassenFrage, verlassenText: 'Spiel bei ' + K.hostName + ' verlassen? Deine Einsätze übernimmt der Host – du spielst danach allein mit deiner eigenen Leitstelle weiter.',
       verlassen: () => this.setState({ verlassenFrage: true }), verlassenNein: () => this.setState({ verlassenFrage: false }),
-      verlassenJa: () => { this.setState({ verlassenFrage: false }); A.mpVerlassen(); },
+      verlassenJa: () => { this.setState({ verlassenFrage: false }); this.verlassen(() => A.mpVerlassen()); },
       meineRechte: M.meineRechte.map(r => ({ ...r, anfragen: () => { A.anfragen(r.id); this.setState({}); } })),
     };
 
@@ -211,7 +211,7 @@ export class SpielmenueKomponente {
       speichern,
       ladeFrage: st.ladeFrage !== undefined && st.ladeFrage !== false && st.ladeFrage !== null,
       ladenNein: () => this.setState({ ladeFrage: false }),
-      ladenJa: () => { const d = st.ladeFrage; this.setState({ ladeFrage: false }); S.laden(d).then(f => this.setState(f ? { ladeFehler: f } : { ladeFehler: null, offen: null })); },
+      ladenJa: () => { const d = st.ladeFrage; this.setState({ ladeFrage: false }); this.verlassen(() => { S.laden(d).then(f => this.setState(f ? { ladeFehler: f } : { ladeFehler: null, offen: null })); }); },
       mp: mpVals,
       lobbyFrage: !!st.lobbyFrage, lobbyKnopf: !st.lobbyFrage,
       lobbyJa: () => this.setState({ lobbyFrage: true }),
