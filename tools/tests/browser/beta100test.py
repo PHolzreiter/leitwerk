@@ -5,7 +5,7 @@
 import subprocess, sys, time
 from playwright.sync_api import sync_playwright
 S = sys.argv[1]; DIST = sys.argv[2]
-srv = subprocess.Popen([sys.executable, "-m", "http.server", "9001", "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = subprocess.Popen([sys.executable, "-m", "http.server", "9021", "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1); fails = 0; logs = []
 def check(ok, w):
     global fails
@@ -116,7 +116,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(); A = b.new_page(viewport={"width": 1500, "height": 900}); A.set_default_timeout(120000); A.on("pageerror", lambda e: logs.append(f"PAGEERROR {e}"))
         A.add_init_script("localStorage.setItem('leitwerk.persoenlich', JSON.stringify({thema: 'hell', einfuehrung: true, statistikHinweis: true}))")
-        A.goto("http://localhost:9001/?debug&seed=9001"); A.wait_for_timeout(2500)
+        A.goto("http://localhost:9021/?debug&seed=9021"); A.wait_for_timeout(2500)
         A.evaluate("async () => window.__lw.codesystemLaden(await (await fetch('/abf_test.json')).json())"); A.wait_for_timeout(800)
         A.evaluate("() => { const s = window.__lw.sim, z = s.settings; z.generatorAktiv = z.ktAktiv = z.khGrundAktiv = z.funkVielfalt = z.funkUnvollstaendig = false; window.__lw.kiPrefsSetzen({ aktiv: false }); s.setWetter('klar'); s.state.zeit = Date.parse('2026-10-20T10:00:00'); }")
         A.evaluate(HELFER)

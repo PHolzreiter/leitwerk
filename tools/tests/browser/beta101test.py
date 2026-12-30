@@ -7,7 +7,7 @@
 import subprocess, sys, time
 from playwright.sync_api import sync_playwright
 S = sys.argv[1]; DIST = sys.argv[2]
-srv = subprocess.Popen([sys.executable, "-m", "http.server", "9002", "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+srv = subprocess.Popen([sys.executable, "-m", "http.server", "9022", "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1); fails = 0; logs = []
 def check(ok, w):
     global fails
@@ -42,7 +42,7 @@ try:
         ctx.route("https://tickets.leitwerk.workers.dev/**", lambda r: r.abort())
         A = ctx.new_page(); A.on("pageerror", lambda e: logs.append(str(e)))
         A.add_init_script("localStorage.setItem('leitwerk.persoenlich', JSON.stringify({thema: 'hell', einfuehrung: true, statistikHinweis: true}))")
-        A.goto("http://localhost:9002/?debug&seed=9002"); A.wait_for_timeout(2500)
+        A.goto("http://localhost:9022/?debug&seed=9022"); A.wait_for_timeout(2500)
         A.evaluate("async () => window.__lw.codesystemLaden(await (await fetch('/abf_test.json')).json())")
         A.evaluate("() => { const st = structuredClone(window.__lw.store.settings); Object.assign(st, { generatorAktiv: false, ktAktiv: false }); window.__lw.store.setSettings(st); window.__lw.kiPrefsSetzen({ aktiv: false }); }")
         A.evaluate(HILFE)
@@ -96,7 +96,7 @@ try:
 
         # ---- 3) Neue Simulation über das Hauptmenü, mit Nebenfenster
         N = ctx.new_page(); N.on("pageerror", lambda e: logs.append("Nebenfenster " + str(e)))
-        N.goto("http://localhost:9002/?debug&fenster=fenster-2"); N.wait_for_timeout(2500)
+        N.goto("http://localhost:9022/?debug&fenster=fenster-2"); N.wait_for_timeout(2500)
         A.evaluate("""async () => { const s = T.s; await T.notruf(); const f = T.frei('RTW')[0], f2 = T.frei('NEF')[0]; window.F = f; await s.call('alarmiere', E.id, [f.id]);
             for (let i = 0; i < 4; i++) s.khTick(s.state.zeit += 120000);
             s.fzRuft(f, E, 'info', 'alter Spruch'); s.chat('alter Chat'); s.funk('X', null, 'alte Meldung', 'info');
