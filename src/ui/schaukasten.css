@@ -1,7 +1,18 @@
 /* „Mein Konto“ füllt das ganze Fenster, auf dem Foto des Hauptmenüs. --e = 1 Pixel im Entwurf (1280 × 800), wächst mit dem Fenster */
-.dlg-overlay:has(> .dk-voll) { padding: 0; }
-.dlg.dk-dlg.dk-voll { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; background: #111216; box-shadow: none; animation: ska-auf 0.25s ease-out both; }
+/* Öffnen und Schließen: das Fenster blendet über, der Inhalt kommt der Reihe nach nach. Bewegt wird nur, was der Bildschirm ohne Neuzeichnen kann */
+.dlg-overlay:has(> .dk-voll) { padding: 0; background: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.dk-geht { position: fixed; inset: 0; z-index: 1000; pointer-events: none; animation: ska-weg 0.2s ease-in both; }
+@keyframes ska-weg { to { opacity: 0; } }
+.dlg.dk-dlg.dk-voll { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; background: #111216; box-shadow: none; animation: ska-auf 0.28s ease-out both; will-change: opacity; }
+.dk-geht > .dk-voll { animation: none !important; }
 @keyframes ska-auf { from { opacity: 0; } }
+@keyframes ska-rein { from { opacity: 0; transform: translateY(14px); } }
+.dk-voll .ska > :is(header, .ska-mitte, .ska-reihe) { animation: ska-rein 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.dk-voll .ska > .ska-mitte { animation-delay: 0.05s; }
+.dk-voll .ska > .ska-reihe { animation-delay: 0.1s; }
+/* Karte und Abzeichen fangen erst an, wenn alles steht */
+.dk-kommt .ska * { animation-play-state: paused; }
+.dk-kommt .ska > :is(header, .ska-mitte, .ska-reihe) { animation-play-state: running; }
 .dk-voll > :is(.dlg-head, .dlg-foot) { display: none; }
 .dk-voll > .dlg-body { flex: 1; min-height: 0; padding: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); }
 .dk-voll > .dlg-body > div { min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -10,8 +21,12 @@
   --e: clamp(0.62px, min(100vw / 1280, 100vh / 800), 2px);
   --klein: max(13px, calc(var(--e) * 14));
   min-height: 0; display: flex; flex-direction: column; color: #f5f7fa; font-size: var(--klein);
-  background: linear-gradient(rgba(17, 18, 22, 0.76), rgba(17, 18, 22, 0.64) 45%, rgba(17, 18, 22, 0.95) 78%), var(--foto) 60% 50% / cover #111216;
+  position: relative; overflow: hidden; background: #111216;
 }
+/* Foto, Abdunklung und Inhalt liegen in eigenen Ebenen. So wird das Foto nicht bei jeder Bewegung der Karte neu gezeichnet */
+.ska-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; will-change: transform; }
+.ska::before { content: ""; position: absolute; inset: 0; will-change: transform; background: linear-gradient(rgba(17, 18, 22, 0.76), rgba(17, 18, 22, 0.64) 45%, rgba(17, 18, 22, 0.95) 78%); z-index: 1; }
+.ska > :is(header, .ska-mitte, .ska-reihe) { position: relative; z-index: 2; will-change: transform; }
 .dg.ska small { color: #b1b8c5; font-size: var(--klein); }
 .ska button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
 .ska button:focus-visible { outline: 2px solid #8fb8ff; outline-offset: 2px; }
@@ -50,7 +65,7 @@
 .ska-weg small { font-size: var(--klein); }
 .ska-umriss circle { fill: rgba(255, 255, 255, 0.03); stroke: #7b8292; stroke-width: 1.5; stroke-dasharray: 4 4; }
 
-.ska-reihe { position: relative; flex: none; display: flex; gap: calc(var(--e) * 32); overflow-x: auto; scrollbar-width: none; padding: calc(var(--e) * 16) calc(var(--e) * 56) calc(var(--e) * 28); border-top: 1px solid rgba(255, 255, 255, 0.13); }
+.ska-reihe { flex: none; display: flex; gap: calc(var(--e) * 32); overflow-x: auto; scrollbar-width: none; padding: calc(var(--e) * 16) calc(var(--e) * 56) calc(var(--e) * 28); border-top: 1px solid rgba(255, 255, 255, 0.13); }
 .ska-reihe > div { flex: none; }
 .ska-reihe > div:first-child { margin-left: auto; }
 .ska-reihe > div:last-child { margin-right: auto; }
@@ -69,4 +84,5 @@
   .ska-ab { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .ska-reihe { padding: 12px 16px 18px; gap: 22px; }
 }
-@media (prefers-reduced-motion: reduce) { .dlg.dk-dlg.dk-voll { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dlg.dk-dlg.dk-voll, .dk-voll .ska > :is(header, .ska-mitte, .ska-reihe) { animation: none; } }
+.ohne-animation :is(.dlg.dk-dlg.dk-voll, .dk-voll .ska > :is(header, .ska-mitte, .ska-reihe)) { animation: none; }

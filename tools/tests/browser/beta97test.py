@@ -50,7 +50,10 @@ try:
 
         # 3) Esc: erst die Einstellungen, dann das Fenster
         A.click(".ska [data-ein]"); A.wait_for_selector(".dk-ein"); w = A.evaluate(GEWAEHLT); A.keyboard.press("ArrowRight"); check(A.evaluate(GEWAEHLT) == w, "Unter den Einstellungen blättert nichts")
-        A.keyboard.press("Escape"); check(A.locator(".dk-ein").count() == 0 and A.locator(".ska").count() == 1, "Esc schließt nur die Einstellungen"); A.keyboard.press("Escape"); check(A.locator(".ska").count() == 0, "Esc schließt den Schaukasten")
+        A.keyboard.press("Escape"); check(A.locator(".dk-ein").count() == 0 and A.locator(".ska").count() == 1, "Esc schließt nur die Einstellungen"); A.keyboard.press("Escape"); check(A.locator(".dlg-overlay .ska").count() == 0, "Esc schließt den Schaukasten")
+
+        A.wait_for_timeout(400); check(A.locator(".ska, .dk-geht").count() == 0, "Nach dem Ausblenden bleibt nichts zurück")
+        A.evaluate(AUF); A.keyboard.press("Escape"); A.evaluate(AUF); A.wait_for_timeout(700); check(A.locator(".ska").count() == 1 and A.locator(".dk-geht, .dk-kommt").count() == 0 and A.evaluate("() => { const i = document.querySelector('.ska-foto'); return i.complete && i.naturalWidth > 0; }"), "Schnell zu und wieder auf: ein Schaukasten mit Foto"); A.keyboard.press("Escape")
 
         # 4) Fenstergrößen, Reihe scrollt mit
         A.wait_for_function("() => !document.querySelector('.em')", timeout=60000)

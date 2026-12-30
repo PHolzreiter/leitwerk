@@ -104,7 +104,7 @@ try:
         check(A.evaluate("() => { const d = document.querySelector('.dk-ein'), z = (c) => Math.max(...c.slice(c.indexOf('rgb')).match(/\\d+/g).slice(0, 3).map(Number)); return getComputedStyle(d).colorScheme === 'dark' && z(getComputedStyle(d).color) > 200 && z(getComputedStyle(d).backgroundImage) < 90; }"), "Einstellungen auch im hellen Thema dunkel, Schrift lesbar")
         A.click(".dk-schalter"); A.wait_for_timeout(400); check(web["profil"]["zeigen"] is False and not A.is_checked(".dk-schalter input"), "Schalter aus"); A.click(".dk-schalter"); A.wait_for_timeout(400); check(web["profil"]["zeigen"] is True, "Schalter an")
         web["da"] = False; A.click(".dk-schalter"); A.wait_for_timeout(500); check(A.is_checked(".dk-schalter input"), "Ohne Internet bleibt der Schalter, wie er war"); web["da"] = True
-        A.click(".dk-ein button:has-text('Fertig')"); A.click(".ska [data-zu]"); check(A.locator(".dk-dlg").count() == 0, "Zurück schließt das Fenster")
+        A.click(".dk-ein button:has-text('Fertig')"); A.click(".ska [data-zu]"); check(A.locator(".dlg-overlay .dk-dlg").count() == 0, "Zurück schließt das Fenster")
 
         # 6) Website noch ohne Profil: lokal rechnen, Zähler bleiben offen; alte Ablage wird übernommen
         web.update({"neu": False}); rufe.clear(); alt = {"konto": {**KONTO["konto"], "tage": {tag(1): [600, 0, 0, 0, 30, 0, 0, 0, 0, 0]}}, "vergebeneTickets": [], "vergeben": {tag(2): [0, 0, 0, 0, 5, 0, 0, 0, 0, 0]}}

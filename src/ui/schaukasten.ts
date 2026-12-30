@@ -14,6 +14,17 @@ const foto = (h = new Date().getHours()): string => (h >= 5 && h < 10 ? morgen :
 const pfeil = (d: string): string => `<svg viewBox="0 0 28 28" aria-hidden="true"><path d="${d}"/></svg>`;
 const LINKS = pfeil("M18 4 8 14l10 10");
 const RECHTS = pfeil("m10 4 10 10-10 10");
+/** Foto schon vorher laden und entpacken, damit es beim Öffnen gleich da ist. Danach dasselbe Bild einsetzen */
+let bereit: HTMLImageElement | null = null;
+export function fotoLaden(): HTMLImageElement {
+  const url = foto();
+  if (bereit?.getAttribute("src") !== url) {
+    bereit = el("img", { class: "ska-foto", src: url, alt: "" });
+    void bereit.decode().catch(() => undefined);
+  }
+  return bereit;
+}
+export const ohneBewegung = (): boolean => document.documentElement.classList.contains("ohne-animation") || matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Umriss für das, was noch geheim ist */
 const UMRISS = '<svg class="ska-umriss" viewBox="-3 -2 86 86" aria-hidden="true"><circle cx="40" cy="41" r="28"/></svg>';
 
@@ -49,10 +60,10 @@ function gross(id: string, p: Profil): string {
 
 export function schaukasten(o: { profil: () => Profil | null; zu: () => void; einstellungen: () => DialogHandle }): { root: HTMLElement; aus: () => void } {
   const root = el("div", { class: "ska dg" });
-  root.style.setProperty("--foto", `url("${foto()}")`);
   root.innerHTML = `<header><button type="button" class="ska-text" data-zu>${LINKS}Zurück</button><div class="dg-kopf"></div><button type="button" class="ska-text" data-ein>Einstellungen</button></header>
 <div class="ska-mitte"><button type="button" class="ska-pfeil" data-weiter="-1" aria-label="Zurückblättern">${LINKS}</button><div class="ska-schau" aria-live="polite"></div><button type="button" class="ska-pfeil" data-weiter="1" aria-label="Weiterblättern">${RECHTS}</button></div>
 <nav class="ska-reihe" aria-label="Deine Sammlung"></nav>`;
+  root.prepend(fotoLaden());
   const [kopf, schau, band] = [".dg-kopf", ".ska-schau", ".ska-reihe"].map((s) => root.querySelector<HTMLElement>(s)!);
   const stuecke = (): HTMLElement[] => [...band.querySelectorAll<HTMLElement>("[data-stueck]")];
   let gewaehlt = "grad";
@@ -75,13 +86,12 @@ export function schaukasten(o: { profil: () => Profil | null; zu: () => void; ei
     setzen(schau, gross(gewaehlt, p));
     for (const x of stuecke()) x.setAttribute("aria-pressed", String(x.dataset.stueck === gewaehlt));
   };
-  const ruhig = (): boolean => document.documentElement.classList.contains("ohne-animation") || matchMedia("(prefers-reduced-motion: reduce)").matches;
   const waehlen = (id: string): void => {
     gewaehlt = id;
     zeichnen();
     schau.scrollTop = 0;
     const k = stuecke().find((x) => x.dataset.stueck === id);
-    if (k) band.scrollTo({ left: k.offsetLeft - (band.clientWidth - k.offsetWidth) / 2, behavior: ruhig() ? "auto" : "smooth" });
+    if (k) band.scrollTo({ left: k.offsetLeft - (band.clientWidth - k.offsetWidth) / 2, behavior: ohneBewegung() ? "auto" : "smooth" });
   };
   const blaettern = (n: number): void => {
     const l = stuecke().map((x) => x.dataset.stueck!);

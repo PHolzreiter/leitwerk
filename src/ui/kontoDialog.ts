@@ -18,7 +18,7 @@ import { konto, onKonto } from "../net/kontoSpeicher";
 import { kontoProfil } from "../net/kontoWerte";
 import { confirmDialog, openDialog, type DialogHandle } from "./dialog";
 import { el, toast } from "./dom";
-import { schaukasten } from "./schaukasten";
+import { fotoLaden, ohneBewegung, schaukasten } from "./schaukasten";
 
 /** „Bauli | LW-001“ oder nur der Name */
 export function kontoName(): string {
@@ -188,6 +188,7 @@ function einstellungen(): DialogHandle {
 /** Werte für den Knopf oben rechts in Haupt- und Pausenmenü */
 export function kontoKnopf(): Record<string, unknown> {
   const p = kontoProfil();
+  if (p) fotoLaden();
   return {
     titel: p ? `Mein Konto: ${p.name}, ${gradName(grad(p))}` : "Mit Discord anmelden",
     bild: p?.bild ?? "",
@@ -215,6 +216,8 @@ export function kontoDialog(): void {
     mitKonto = !!konto();
     teil?.aus();
     fenster.classList.toggle("dk-voll", mitKonto);
+    fenster.classList.toggle("dk-kommt", mitKonto);
+    if (mitKonto) window.setTimeout(() => fenster.classList.remove("dk-kommt"), 550);
     teil = mitKonto ? schaukasten({ profil: kontoProfil, zu: () => d.close(), einstellungen }) : kontoKarte();
     body.replaceChildren(teil.root);
   };
@@ -227,6 +230,12 @@ export function kontoDialog(): void {
     ab();
     teil?.aus();
     if (offen === d) offen = null;
+    // Der Schaukasten blendet aus, statt auf einmal weg zu sein
+    if (!fenster.classList.contains("dk-voll") || ohneBewegung()) return;
+    const geht = el("div", { class: "dk-geht", inert: "", "aria-hidden": "true" });
+    geht.append(fenster);
+    document.body.append(geht);
+    window.setTimeout(() => geht.remove(), 200);
   });
   weg.observe(document.body, { childList: true });
 }
