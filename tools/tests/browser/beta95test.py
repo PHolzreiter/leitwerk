@@ -29,7 +29,7 @@ def api(rq):
             for k, n in {**t["min"], **t["n"], **t.get("e", {})}.items():
                 alt = web.setdefault("tage", {}); neu = max(alt.get((t["tag"], k), 0), n)
                 p["werte"][k] = p["werte"].get(k, 0) + neu - alt.get((t["tag"], k), 0); alt[(t["tag"], k)] = neu
-    aus = {"konto": {"verbunden": True, "name": "Bauli", "nummer": "LW-001"}, "tickets": {"neu": 0}, "spielwerte": {"tage": 1}, "zeigen": {"ok": True}, "trennen": {"ok": True}}[was]
+    aus = {"meine": {"tickets": []}, "konto": {"verbunden": True, "name": "Bauli", "nummer": "LW-001"}, "tickets": {"neu": 0}, "spielwerte": {"tage": 1}, "zeigen": {"ok": True}, "trennen": {"ok": True}}[was]
     rq.fulfill(status=200, headers=CORS, content_type="application/json", body=json.dumps({**aus, **({"profil": p} if web["neu"] and was != "zeigen" else {})}))
 KONTO = {"konto": {"schluessel": "a" * 64, "name": "Bauli", "nummer": "LW-001", "geraet": "b" * 32, "tickets": [], "tage": {}}}
 def init(konto, thema="hell"):

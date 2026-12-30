@@ -52,6 +52,8 @@ export class SpielmenueKomponente {
   /** Esc: erst Rückfragen, dann Einstellungen (Suche, Unterseite, Groß), dann den offenen Punkt zuklappen, dann zurück ins Spiel */
   escTaste(e) {
     const st = this.state || {};
+    // Liegt ein Fenster darüber (Mein Konto, Rückfrage …), gehört Esc diesem
+    if ([...document.querySelectorAll('.dlg-overlay')].some(o => o.style.display !== 'none')) return;
     if (this.pop) return;
     if (st.keyCap) {
       e.preventDefault(); e.stopPropagation();

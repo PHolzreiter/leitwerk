@@ -67,6 +67,8 @@ export class Komponente {
   }
   escTaste(e) {
     const st = this.state || {};
+    // Liegt ein Fenster darüber (Mein Konto, Rückfrage …), gehört Esc diesem
+    if ([...document.querySelectorAll('.dlg-overlay')].some(o => o.style.display !== 'none')) return;
     const intro = st.intro || ((this.props.intro ?? true) ? 'splash' : 'done');
     if (st.beendet) return;
     // Tastenkürzel wird gerade aufgenommen: die nächste Taste wird belegt (auch Esc); Entf/Rücktaste leert

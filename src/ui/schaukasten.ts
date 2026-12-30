@@ -1,10 +1,11 @@
 /** „Mein Konto“ mit verbundenem Konto: ein Stück groß in der Mitte, unten alle in einer Reihe. Ein neues Abzeichen steht von selbst in der Reihe. Zweite Ansicht: „Meine Tickets“ (kontoTickets.ts). */
 import { ERFOLGE, FARBEN, STUFEN, abzeichenBild, bereiche, bildOderBuchstabe, gradName, grad, html, klappe, laufbahn, leistung, naechsterRang, rangKarte, seitText, stand, stufe, zahl, zielStufe, type Abzeichen, type Profil } from "../konto/dienstgrade.js";
 import { onKonto } from "../net/kontoSpeicher";
-import { alleGelesen, eigeneTickets, onTickets, standAbgleichen, ticketVerwerfen, ungelesen } from "../net/tickets";
-import type { DialogHandle } from "./dialog";
+import { ticketsHolen } from "../net/konto";
+import { alleGelesen, eigeneTickets, meineTickets, onTickets, standAbgleichen, ticketVerwerfen, ungelesen } from "../net/tickets";
 import { el } from "./dom";
-import { erstesTicket, ticketFolge, ticketGross, ticketListe } from "./kontoTickets";
+import { erstesTicket, ticketFolge, ticketGross, ticketListe, woandersDa } from "./kontoTickets";
+import { ticketFormular, type TicketFormular } from "./ticketFormular";
 import abend from "./hauptmenue/bilder/bg-21x9-abend.jpg?url";
 import mittag from "./hauptmenue/bilder/bg-21x9-mittag.jpg?url";
 import morgen from "./hauptmenue/bilder/bg-21x9-morgen.jpg?url";
@@ -16,9 +17,6 @@ const foto = (h = new Date().getHours()): string => (h >= 5 && h < 10 ? morgen :
 const pfeil = (d: string): string => `<svg viewBox="0 0 28 28" aria-hidden="true"><path d="${d}"/></svg>`;
 const LINKS = pfeil("M18 4 8 14l10 10");
 const RECHTS = pfeil("m10 4 10 10-10 10");
-const zeichen = (innen: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${innen}</svg>`;
-const TICKET = zeichen('<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4zM14.5 6v2.5M14.5 10.8v2.4M14.5 15.5V18"/>');
-const REGLER = zeichen('<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/>');
 /** Foto schon vorher laden und entpacken, damit es beim Öffnen gleich da ist. Danach dasselbe Bild einsetzen */
 let bereit: HTMLImageElement | null = null;
 export function fotoLaden(): HTMLImageElement {
@@ -64,20 +62,33 @@ function gross(id: string, p: Profil): string {
 }
 
 let zuletztGefragt = 0;
+const MINUTE = 60_000;
+/** Angefangene Tickets („neu“ oder Nummer des Tickets, auf das man antwortet) bleiben stehen, auch wenn man das Profil schließt */
+const entwuerfe = new Map<string, TicketFormular>();
+/** Das offene Profil bekommt Bescheid, wenn ein Entwurf fertig ist oder abgebrochen wird */
+let nachEntwurf: ((schluessel: string, gesendet: boolean) => void) | null = null;
+const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
-/** tickets: gleich bei „Meine Tickets“ anfangen, „Zurück“ schließt dann */
-export function schaukasten(o: { profil: () => Profil | null; zu: () => void; einstellungen: () => DialogHandle; seite: (weg: string) => void; tickets?: boolean }): { root: HTMLElement; aus: () => void } {
+/** tickets: gleich bei „Meine Tickets“ anfangen */
+export function schaukasten(o: { profil: () => Profil | null; zu: () => void; einstellungen: () => { root: HTMLElement; aus: () => void }; seite: (weg: string) => void; tickets?: boolean }): { root: HTMLElement; aus: () => void } {
   const root = el("div", { class: "ska dg" });
-  root.innerHTML = `<header><button type="button" class="ska-text" data-zu>${LINKS}Zurück</button><div class="dg-kopf"></div><div class="ska-wahl"><button type="button" class="ska-knopf" data-tickets></button><button type="button" class="ska-knopf" data-ein>${REGLER}Einstellungen</button></div></header>
-<div class="ska-mitte"><button type="button" class="ska-pfeil" data-weiter="-1" aria-label="Zurückblättern">${LINKS}</button><div class="ska-schau" aria-live="polite"></div><button type="button" class="ska-pfeil" data-weiter="1" aria-label="Weiterblättern">${RECHTS}</button></div>
-<nav class="ska-reihe" aria-label="Deine Sammlung"></nav>
-<div class="ska-tickets" hidden><nav aria-label="Deine Tickets"></nav><section aria-live="polite"></section></div>`;
+  root.innerHTML = `<header><button type="button" class="ska-text" data-zu>${LINKS}Zurück</button>
+<div class="ska-ich"><button type="button" class="ska-wer" aria-expanded="false" aria-controls="ska-ein" title="Einstellungen zum Konto"><span class="dg-kopf"></span><svg class="ska-auf" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="ska-ein" id="ska-ein" inert><div></div></div>
+<div class="ska-regler" role="tablist" aria-label="Ansicht"><i></i><button type="button" role="tab" data-seite-an="sammlung">Meine Sammlung</button><button type="button" role="tab" data-seite-an="tickets"></button></div></div></header>
+<div class="ska-buehne"><div class="ska-seite links"><div class="ska-mitte"><button type="button" class="ska-pfeil" data-weiter="-1" aria-label="Zurückblättern">${LINKS}</button><div class="ska-schau" aria-live="polite"></div><button type="button" class="ska-pfeil" data-weiter="1" aria-label="Weiterblättern">${RECHTS}</button></div>
+<nav class="ska-reihe" aria-label="Deine Sammlung"></nav></div>
+<div class="ska-seite rechts"><div class="ska-tickets"><nav aria-label="Deine Tickets"></nav><section></section></div></div></div>`;
   root.prepend(fotoLaden());
-  const [kopf, schau, band, mitte, tafel, liste, ticket, wahl] = [".dg-kopf", ".ska-schau", ".ska-reihe", ".ska-mitte", ".ska-tickets", ".ska-tickets nav", ".ska-tickets section", "[data-tickets]"].map((s) => root.querySelector<HTMLElement>(s)!);
+  const [kopf, wer, klapp, schau, band, liste, ticket, links, rechts] = [".dg-kopf", ".ska-wer", ".ska-ein", ".ska-schau", ".ska-reihe", ".ska-tickets nav", ".ska-tickets section", ".ska-seite.links", ".ska-seite.rechts"].map((s) => root.querySelector<HTMLElement>(s)!);
+  const [regSammlung, regTickets] = [...root.querySelectorAll<HTMLElement>("[data-seite-an]")];
+  const einst = o.einstellungen();
+  klapp.firstElementChild!.append(einst.root);
   const stuecke = (): HTMLElement[] => [...band.querySelectorAll<HTMLElement>("[data-stueck]")];
   let gewaehlt = "grad";
   let beiTickets = !!o.tickets;
+  /** Kennung des Tickets, das rechts steht, oder „schreiben:…“ */
   let offenes = "";
+  const schreibt = (): string => (offenes.startsWith("schreiben:") ? offenes.slice(10) : "");
   /** Was beim Öffnen neu war, bleibt so markiert, bis man es ansieht */
   const neue = new Set<string>();
   const alt = new Map<HTMLElement, string>();
@@ -90,72 +101,135 @@ export function schaukasten(o: { profil: () => Profil | null; zu: () => void; ei
     wo.innerHTML = neu;
     if (fokus?.stueck || fokus?.ticket) wo.querySelector<HTMLElement>(fokus.stueck ? `[data-stueck="${fokus.stueck}"]` : `[data-ticket="${fokus.ticket}"]`)?.focus({ preventScroll: true });
   };
+  /** Neuer Inhalt kommt aus der Richtung, in die man geht */
+  const herein = (wo: HTMLElement, x: number, y = 0): void => {
+    if (!ohneBewegung()) wo.animate([{ opacity: 0, transform: `translate(${x * 36}px, ${y * 18}px)` }, { opacity: 1, transform: "none" }], { duration: 300, easing: EASE });
+  };
+
+  const entwurf = (schluessel: string): TicketFormular => {
+    let f = entwuerfe.get(schluessel);
+    if (!f) {
+      f = ticketFormular({
+        zu: eigeneTickets().find((t) => String(t.nr) === schluessel),
+        erstes: !ticketFolge().length,
+        fertig: () => {
+          entwuerfe.delete(schluessel);
+          nachEntwurf?.(schluessel, true);
+        },
+        abbrechen: () => {
+          entwuerfe.delete(schluessel);
+          nachEntwurf?.(schluessel, false);
+        },
+      });
+      entwuerfe.set(schluessel, f);
+    }
+    return f;
+  };
   const ticketsZeichnen = (): void => {
-    if (!ticketFolge().some((t) => t.id === offenes)) offenes = erstesTicket();
-    for (const t of eigeneTickets()) if (t.neu) neue.add(t.id);
+    const da = ticketFolge();
+    if (!schreibt() && !da.some((t) => t.id === offenes)) offenes = erstesTicket() || "schreiben:neu";
+    for (const t of da) if (t.neu) neue.add(t.id);
     neue.delete(offenes);
     setzen(liste, ticketListe(neue));
-    liste.hidden = !liste.childElementCount;
-    setzen(ticket, ticketGross(offenes));
-    for (const x of liste.querySelectorAll<HTMLElement>("[data-ticket]")) x.setAttribute("aria-pressed", String(x.dataset.ticket === offenes));
+    liste.hidden = !da.length && !woandersDa();
+    const s = schreibt();
+    if (s) {
+      const f = entwurf(s).root;
+      if (f.parentElement !== ticket) ticket.replaceChildren(f);
+      alt.delete(ticket);
+    } else setzen(ticket, ticketGross(offenes));
+    const markiert = s ? da.find((t) => String(t.nr) === s)?.id : offenes;
+    for (const x of liste.querySelectorAll<HTMLElement>("[data-ticket]")) x.setAttribute("aria-pressed", String(x.dataset.ticket === markiert));
   };
   const zeichnen = (): void => {
     const p = o.profil();
     if (!p) return;
-    mitte.hidden = band.hidden = beiTickets;
-    tafel.hidden = !beiTickets;
+    root.classList.toggle("bei-tickets", beiTickets);
+    links.inert = beiTickets;
+    rechts.inert = !beiTickets;
+    regSammlung.setAttribute("aria-selected", String(!beiTickets));
+    regTickets.setAttribute("aria-selected", String(beiTickets));
     const n = beiTickets ? 0 : ungelesen();
-    setzen(wahl, beiTickets ? "Meine Sammlung" : `${TICKET}Meine Tickets${n ? `<i aria-label="${n} neu">${n}</i>` : ""}`);
-    if (beiTickets) ticketsZeichnen();
-    setzen(kopf, `${bildOderBuchstabe(p.name, p.bild, 40)}<div><b>${html(p.name)}</b><small>${seitText(p)}</small></div>`);
+    setzen(regTickets, `Meine Tickets${n ? `<b aria-label="${n} neu">${n}</b>` : ""}`);
+    ticketsZeichnen();
+    setzen(kopf, `${bildOderBuchstabe(p.name, p.bild, 40)}<span><b>${html(p.name)}</b><small>${seitText(p)}</small></span>`);
     setzen(band, reihe(p));
     if (!stuecke().some((x) => x.dataset.stueck === gewaehlt)) gewaehlt = "grad";
     setzen(schau, gross(gewaehlt, p));
     for (const x of stuecke()) x.setAttribute("aria-pressed", String(x.dataset.stueck === gewaehlt));
   };
-  const waehlen = (id: string): void => {
+  const waehlen = (id: string, richtung?: number): void => {
+    if (id === gewaehlt) return;
+    const l = stuecke().map((x) => x.dataset.stueck!);
+    richtung ??= Math.sign(l.indexOf(id) - l.indexOf(gewaehlt));
     gewaehlt = id;
     zeichnen();
     schau.scrollTop = 0;
+    herein(schau, richtung);
     const k = stuecke().find((x) => x.dataset.stueck === id);
     if (k) band.scrollTo({ left: k.offsetLeft - (band.clientWidth - k.offsetWidth) / 2, behavior: ohneBewegung() ? "auto" : "smooth" });
   };
   const blaettern = (n: number): void => {
     const l = stuecke().map((x) => x.dataset.stueck!);
-    waehlen(l[(l.indexOf(gewaehlt) + n + l.length) % l.length]);
+    waehlen(l[(l.indexOf(gewaehlt) + n + l.length) % l.length], n);
   };
-  const wechseln = (): void => {
-    beiTickets = !beiTickets;
-    offenes = "";
-    neue.clear();
-    zeichnen();
-    if (beiTickets) nachsehen();
+  /** Ist gelesen, was jetzt zu sehen ist */
+  const gelesen = (): void => {
+    if (beiTickets) alleGelesen();
   };
-  /** Ist gelesen, was jetzt zu sehen ist. Dazu den neuesten Stand holen, höchstens einmal in der Minute */
+  /** Neuesten Stand holen, höchstens einmal in der Minute */
   const nachsehen = (): void => {
-    alleGelesen();
-    if (Date.now() - zuletztGefragt < 60_000) return;
+    if (Date.now() - zuletztGefragt < MINUTE) return;
     zuletztGefragt = Date.now();
     void standAbgleichen(false);
+    void ticketsHolen();
+  };
+  const wechseln = (zuTickets: boolean): void => {
+    if (zuTickets === beiTickets) return;
+    beiTickets = zuTickets;
+    neue.clear();
+    if (!schreibt()) offenes = "";
+    zeichnen();
+    gelesen();
   };
   const ticketWaehlen = (id: string): void => {
+    if (id === offenes) return;
+    const l = ticketFolge().map((t) => t.id);
+    const y = Math.sign(l.indexOf(id) - l.indexOf(offenes)) || 1;
     offenes = id;
     zeichnen();
     ticket.scrollTop = 0;
+    herein(ticket, 0, y);
     liste.querySelector(`[data-ticket="${id}"]`)?.scrollIntoView({ block: "nearest" });
   };
-  const zurueck = (): void => (beiTickets && !o.tickets ? wechseln() : o.zu());
+  const schreiben = (schluessel: string): void => ticketWaehlen(`schreiben:${schluessel}`);
+  nachEntwurf = (schluessel, gesendet) => {
+    if (schreibt() !== schluessel) return;
+    const zurueck = eigeneTickets().find((t) => String(t.nr) === schluessel)?.id ?? "";
+    ticketWaehlen(schluessel === "neu" && gesendet ? (meineTickets()[0]?.id ?? "") : zurueck);
+  };
+  const klappen = (auf = wer.getAttribute("aria-expanded") !== "true"): void => {
+    wer.setAttribute("aria-expanded", String(auf));
+    klapp.inert = !auf;
+  };
   root.addEventListener("click", (e) => {
-    const k = (e.target as Element).closest<HTMLElement>("button");
+    const ziel = e.target as Element;
+    const k = ziel.closest<HTMLElement>("button");
+    if (k === wer) return klappen();
+    if (klapp.contains(ziel)) return;
+    klappen(false);
     if (!k) return;
-    if (k.dataset.stueck) waehlen(k.dataset.stueck);
-    else if (k.dataset.weiter) blaettern(Number(k.dataset.weiter));
-    else if (k.dataset.ticket) ticketWaehlen(k.dataset.ticket);
-    else if (k.dataset.seite !== undefined) o.seite(k.dataset.seite);
-    else if (k.dataset.verwerfen) ticketVerwerfen(k.dataset.verwerfen);
-    else if ("tickets" in k.dataset) wechseln();
-    else if ("ein" in k.dataset) o.einstellungen();
-    else zurueck();
+    const d = k.dataset;
+    if (d.stueck) waehlen(d.stueck);
+    else if (d.weiter) blaettern(Number(d.weiter));
+    // Wie ein Schalter: Ein Druck irgendwo darauf schiebt ihn auf die andere Seite
+    else if (d.seiteAn) wechseln(!beiTickets);
+    else if (d.ticket) ticketWaehlen(d.ticket);
+    else if (d.antworten) schreiben(d.antworten);
+    else if ("schreiben" in d) schreiben("neu");
+    else if (d.seite !== undefined) o.seite(d.seite);
+    else if (d.verwerfen) ticketVerwerfen(d.verwerfen);
+    else if ("zu" in d) o.zu();
   });
   // Mausrad über der Reihe schiebt sie zur Seite
   band.addEventListener("wheel", (e) => {
@@ -163,32 +237,36 @@ export function schaukasten(o: { profil: () => Profil | null; zu: () => void; ei
     e.preventDefault();
     band.scrollLeft += e.deltaY;
   }, { passive: false });
+  // Vor allen anderen (window): Esc gehört dem Profil, nicht dem Menü darunter
   const taste = (e: KeyboardEvent): void => {
-    const esc = e.key === "Escape" && beiTickets && !o.tickets;
-    const n = e.key === (beiTickets ? "ArrowUp" : "ArrowLeft") ? -1 : e.key === (beiTickets ? "ArrowDown" : "ArrowRight") ? 1 : 0;
-    if ((!n && !esc) || e.altKey || e.ctrlKey || e.metaKey || [...document.querySelectorAll(".dlg-overlay")].at(-1)?.contains(root) === false) return;
+    if ([...document.querySelectorAll(".dlg-overlay")].at(-1)?.contains(root) === false) return;
+    const tippt = (e.target as Element | null)?.closest?.("input:not([type=checkbox]), textarea");
+    const n = tippt ? 0 : e.key === (beiTickets ? "ArrowUp" : "ArrowLeft") ? -1 : e.key === (beiTickets ? "ArrowDown" : "ArrowRight") ? 1 : 0;
+    if ((!n && e.key !== "Escape") || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     e.stopPropagation();
-    if (esc) return zurueck();
+    if (e.key === "Escape") return wer.getAttribute("aria-expanded") === "true" ? klappen(false) : o.zu();
     if (!beiTickets) return blaettern(n);
     const l = ticketFolge();
     const ziel = l[l.findIndex((t) => t.id === offenes) + n];
     if (ziel) ticketWaehlen(ziel.id);
   };
-  document.addEventListener("keydown", taste, true);
+  window.addEventListener("keydown", taste, true);
   zeichnen();
-  if (beiTickets) nachsehen();
-  const ab = onKonto(zeichnen);
-  const abTickets = onTickets(() => {
+  gelesen();
+  nachsehen();
+  const neuZeichnen = (): void => {
     zeichnen();
-    if (beiTickets) alleGelesen();
-  });
+    gelesen();
+  };
+  const ab = [onKonto(neuZeichnen), onTickets(neuZeichnen)];
   return {
     root,
     aus: () => {
-      ab();
-      abTickets();
-      document.removeEventListener("keydown", taste, true);
+      ab.forEach((f) => f());
+      einst.aus();
+      nachEntwurf = null;
+      window.removeEventListener("keydown", taste, true);
     },
   };
 }

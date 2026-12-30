@@ -1,23 +1,31 @@
 /* „Mein Konto“ füllt das ganze Fenster, auf dem Foto des Hauptmenüs. --e = 1 Pixel im Entwurf (1280 × 800), wächst mit dem Fenster */
-/* Öffnen und Schließen: das Fenster blendet über, der Inhalt kommt der Reihe nach nach. Bewegt wird nur, was der Bildschirm ohne Neuzeichnen kann */
+/* Öffnen und Schließen: Dahinter liegt im Hauptmenü dasselbe Foto. Es bleibt also stehen, nur der Inhalt wechselt: Kopf von oben, Karte aus der Mitte, Reihe von unten.
+   Bewegt wird nur, was der Bildschirm ohne Neuzeichnen kann */
 .dlg-overlay:has(> .dk-voll) { padding: 0; background: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.dk-geht { position: fixed; inset: 0; z-index: 1000; pointer-events: none; animation: ska-weg 0.2s ease-in both; }
-@keyframes ska-weg { to { opacity: 0; } }
-.dlg.dk-dlg.dk-voll { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; background: #111216; box-shadow: none; animation: ska-auf 0.28s ease-out both; will-change: opacity; }
-.dk-geht > .dk-voll { animation: none !important; }
+.dlg.dk-dlg.dk-voll { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; background: #111216; box-shadow: none; animation: ska-auf 0.24s ease-out both; will-change: opacity; }
+.dk-kommt .ska > header { animation: ska-rein 0.45s var(--weg) both; --y: -22px; }
+.dk-kommt .ska-mitte { animation: ska-rein 0.5s 0.04s var(--weg) both; --y: 10px; --g: 0.94; }
+.dk-kommt .ska-reihe { animation: ska-rein 0.45s 0.06s var(--weg) both; --y: 60px; }
+.dk-kommt .ska-reihe > div { animation: ska-rein 0.5s calc(0.08s + var(--i, 0) * 0.04s) var(--weg) both; --y: 26px; }
+.dk-kommt .ska-reihe > div:nth-child(2) { --i: 1; }
+.dk-kommt .ska-reihe > div:nth-child(3) { --i: 2; }
+.dk-kommt .ska-reihe > div:nth-child(4) { --i: 3; }
+.dk-kommt .ska-reihe > div:nth-child(n + 5) { --i: 4; }
+.dk-kommt .ska-tickets { animation: ska-rein 0.5s 0.04s var(--weg) both; --y: 26px; }
 @keyframes ska-auf { from { opacity: 0; } }
-@keyframes ska-rein { from { opacity: 0; transform: translateY(14px); } }
-.dk-voll .ska > :is(header, .ska-mitte, .ska-reihe) { animation: ska-rein 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.dk-voll .ska > .ska-mitte { animation-delay: 0.05s; }
-.dk-voll .ska > .ska-reihe { animation-delay: 0.1s; }
-/* Karte und Abzeichen fangen erst an, wenn alles steht */
-.dk-kommt .ska * { animation-play-state: paused; }
-.dk-kommt .ska > :is(header, .ska-mitte, .ska-reihe) { animation-play-state: running; }
+@keyframes ska-rein { from { opacity: 0; transform: translateY(var(--y, 0)) scale(var(--g, 1)); } }
+@keyframes ska-raus { to { opacity: 0; transform: translateY(var(--y, 0)) scale(var(--g, 1)); } }
+@keyframes ska-zu { to { opacity: 0; } }
+.dk-geht > .dlg { animation: ska-zu 0.2s 0.06s ease-in both !important; }
+.dk-geht { pointer-events: none; }
+.dk-geht .ska > header { animation: ska-raus 0.22s ease-in both; --y: -18px; }
+.dk-geht .ska-buehne { animation: ska-raus 0.22s ease-in both; --y: 16px; --g: 0.97; }
 .dk-voll > :is(.dlg-head, .dlg-foot) { display: none; }
 .dk-voll > .dlg-body { flex: 1; min-height: 0; padding: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); }
 .dk-voll > .dlg-body > div { min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 
 .dg.ska {
+  --weg: cubic-bezier(0.2, 0.8, 0.2, 1);
   --e: clamp(0.62px, min(100vw / 1280, 100vh / 800), 2px);
   --klein: max(13px, calc(var(--e) * 14));
   min-height: 0; display: flex; flex-direction: column; color: #f5f7fa; font-size: var(--klein);
@@ -26,13 +34,57 @@
 /* Foto, Abdunklung und Inhalt liegen in eigenen Ebenen. So wird das Foto nicht bei jeder Bewegung der Karte neu gezeichnet */
 .ska-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; will-change: transform; }
 .ska::before { content: ""; position: absolute; inset: 0; will-change: transform; background: linear-gradient(rgba(17, 18, 22, 0.76), rgba(17, 18, 22, 0.64) 45%, rgba(17, 18, 22, 0.95) 78%); z-index: 1; }
-.ska > :is(header, .ska-mitte, .ska-reihe) { position: relative; z-index: 2; will-change: transform; }
+.ska::after { content: ""; position: absolute; inset: 0; z-index: 1; background: rgba(17, 18, 22, 0.66); opacity: 0; transition: opacity 0.35s ease; pointer-events: none; }
+.ska.bei-tickets::after { opacity: 1; }
+.ska > header { position: relative; z-index: 3; }
+
+/* Zwei Seiten nebeneinander, der Schieberegler schiebt sie */
+.ska-buehne { position: relative; z-index: 2; flex: 1; min-height: 0; overflow: hidden; }
+.ska-seite { position: absolute; inset: 0; display: flex; flex-direction: column; will-change: transform, opacity; transition: transform 0.45s var(--weg), opacity 0.25s ease, visibility 0s; }
+.ska:not(.bei-tickets) .ska-seite.rechts { transform: translateX(22%); opacity: 0; visibility: hidden; transition-delay: 0s, 0s, 0.45s; }
+.ska.bei-tickets .ska-seite.links { transform: translateX(-22%); opacity: 0; visibility: hidden; transition-delay: 0s, 0s, 0.45s; }
 .dg.ska small { color: #b1b8c5; font-size: var(--klein); }
 .ska button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
 .ska button:focus-visible { outline: 2px solid #8fb8ff; outline-offset: 2px; }
 
-.ska > header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: calc(var(--e) * 26) calc(var(--e) * 56) 0; }
-.ska > header .dg-kopf b { font-size: max(16px, calc(var(--e) * 21)); }
+.ska > header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 12px; padding: calc(var(--e) * 18) calc(var(--e) * 56) 0; }
+.ska-ich { position: relative; display: grid; justify-items: center; gap: calc(var(--e) * 10); }
+.ska button.ska-wer { display: flex; align-items: center; gap: 12px; padding: 5px 14px 5px 7px; border-radius: 14px; text-align: left; transition: background 0.2s; }
+.ska button.ska-wer:is(:hover, [aria-expanded="true"]) { background: rgba(255, 255, 255, 0.1); }
+.ska-wer .dg-kopf { gap: 12px; }
+.ska-wer .dg-kopf b { font-size: max(16px, calc(var(--e) * 21)); }
+.ska-wer small { display: block; }
+.ska-auf { width: 16px; height: 16px; fill: none; stroke: #b1b8c5; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.3s var(--weg); }
+[aria-expanded="true"] > .ska-auf { transform: rotate(180deg); }
+
+/* Einstellungen: klappen unter dem Namen auf */
+.ska-ein { position: absolute; z-index: 5; top: calc(max(40px, var(--e) * 42) + 18px); left: 50%; width: min(400px, calc(100vw - 32px)); margin-left: calc(min(400px, 100vw - 32px) / -2); display: grid; grid-template-rows: 1fr; border-radius: 14px; background: #1e2129; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.09); overflow: hidden; clip-path: inset(0 round 14px); transition: clip-path 0.34s var(--weg), opacity 0.2s, visibility 0s; }
+.ska-ein[inert] { clip-path: inset(0 0 100% round 14px); opacity: 0; visibility: hidden; transition-delay: 0s, 0.1s, 0.34s; }
+.ska-ein > div { transition: transform 0.34s var(--weg); }
+.ska-ein[inert] > div { transform: translateY(-24px); }
+.dg.ska .dk-ein { display: grid; padding: 8px; font-size: 15px; }
+.dg.ska .dk-ein :is(label, button) { font-size: 15px; }
+.dk-ein .dk-schalter { padding: 12px 12px 14px; }
+.dk-ein .dk-schalter > span { font-weight: 600; }
+.dg.ska .dk-ein small { font-size: 13px; }
+.dg.ska .dk-ein input { appearance: none; -webkit-appearance: none; position: relative; width: 46px; height: 26px; margin: 0; border-radius: 13px; background: #434a59; cursor: pointer; transition: background 0.25s; }
+.dg.ska .dk-ein input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #f5f7fa; transition: transform 0.3s var(--weg); }
+.dg.ska .dk-ein input:checked { background: #3b8bff; }
+.dg.ska .dk-ein input:checked::after { transform: translateX(20px); }
+.dg.ska .dk-ein input:disabled { opacity: 0.6; }
+.dg.ska .dk-ein input:focus-visible { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+.ska button.dk-punkt { min-height: 42px; padding: 0 12px; border-radius: 8px; text-align: left; }
+.ska button.dk-punkt:hover { background: rgba(255, 255, 255, 0.08); }
+.ska button.dk-punkt.weg { color: #ff9c9e; }
+
+/* Schieberegler: Meine Sammlung | Meine Tickets */
+.ska-regler { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 12px; background: rgba(10, 11, 14, 0.62); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09); }
+.ska-regler > i { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 9px; background: #3b8bff; transition: transform 0.45s cubic-bezier(0.3, 1.25, 0.5, 1); }
+.bei-tickets .ska-regler > i { transform: translateX(100%); }
+.ska .ska-regler button { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: max(34px, calc(var(--e) * 36)); padding: 0 calc(8px + var(--e) * 12); border-radius: 9px; font-size: max(14px, calc(var(--e) * 15)); font-weight: 600; color: #c4cad6; white-space: nowrap; transition: color 0.25s; }
+.ska .ska-regler button:hover { color: #fff; }
+.ska .ska-regler button[aria-selected="true"] { color: #0e1116; }
+.ska-regler b { min-width: 19px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: #ffc72c; color: #17191f; font-size: 12px; font-weight: 700; line-height: 19px; text-align: center; }
 .ska button.ska-text { display: flex; align-items: center; gap: 8px; justify-self: start; padding: 10px 0; font-size: max(14px, calc(var(--e) * 15)); color: #d0d5de; }
 .ska-text svg { width: max(16px, calc(var(--e) * 16)); }
 .ska .dg-av { width: max(40px, calc(var(--e) * 42)) !important; height: max(40px, calc(var(--e) * 42)) !important; font-size: max(17px, calc(var(--e) * 18)) !important; }
@@ -40,25 +92,22 @@
 .ska :is(.ska-text, .ska-pfeil):hover { color: #fff; }
 
 .ska [hidden] { display: none !important; }
-.ska-wahl { justify-self: end; display: flex; gap: 8px; }
 .ska button.ska-knopf { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 calc(6px + var(--e) * 8); border-radius: 10px; font-size: max(14px, calc(var(--e) * 15)); color: #e6eaf1; background: rgba(255, 255, 255, 0.1); white-space: nowrap; }
 .ska button.ska-knopf:hover { background: rgba(255, 255, 255, 0.18); }
 .ska button.ska-knopf.voll { background: #2f7cf6; color: #fff; }
 .ska button.ska-knopf.voll:hover { background: #4a8df8; }
-.ska-knopf svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.ska-knopf i { min-width: 19px; height: 19px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: #ffc72c; color: #17191f; font-size: 12px; font-style: normal; font-weight: 700; line-height: 19px; text-align: center; }
 
 /* „Meine Tickets“: links die Liste, rechts das gewählte Ticket */
-.ska:has(> .ska-tickets:not([hidden]))::before { background: rgba(17, 18, 22, 0.86); }
-.ska-tickets { --s: #aeb6c5; position: relative; z-index: 2; flex: 1; min-height: 0; box-sizing: border-box; width: 100%; max-width: calc(80px + max(1080px, var(--e) * 1180)); margin: 0 auto; padding: calc(var(--e) * 44) calc(var(--e) * 56) calc(var(--e) * 40); display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: calc(var(--e) * 56); animation: ska-rein 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.ska-tickets:has(> nav[hidden]) { grid-template-columns: minmax(0, calc(var(--e) * 720)); justify-content: center; align-content: center; }
+.ska-tickets { --s: #aeb6c5; flex: 1; min-height: 0; box-sizing: border-box; width: 100%; max-width: calc(80px + max(1080px, var(--e) * 1180)); margin: 0 auto; padding: calc(var(--e) * 30) calc(var(--e) * 56) calc(var(--e) * 32); display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: calc(var(--e) * 56); }
+.ska-tickets:has(> nav[hidden]) { grid-template-columns: minmax(0, max(560px, calc(var(--e) * 760))); justify-content: center; }
 .ska-tickets .s-in_arbeit { --s: #6ea8ff; }
 .ska-tickets .s-rueckfrage { --s: #ffc72c; }
 .ska-tickets :is(.s-eingebaut, .s-erledigt) { --s: #5fd39a; }
 .ska-tickets .s-abgelehnt { --s: #ff8a8d; }
 .ska-tickets nav { overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #566070 transparent; }
 .ska .ska-tickets nav h3 { margin: 0 0 6px 14px; }
-.ska .ska-tickets nav button + h3 { margin-top: calc(var(--e) * 24); }
+.ska-tickets nav [data-schreiben] { margin: 2px 0 calc(var(--e) * 18) 2px; }
+.ska .ska-tickets nav [data-ticket] + h3 { margin-top: calc(var(--e) * 24); }
 .ska-tickets nav button[data-ticket] { width: 100%; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; padding: 11px 14px; border-radius: 10px; text-align: left; }
 .ska-tickets nav button[data-ticket]:hover { background: rgba(255, 255, 255, 0.08); }
 .ska-tickets nav button[data-ticket][aria-pressed="true"] { background: rgba(255, 255, 255, 0.12); box-shadow: inset 3px 0 #3b8bff; }
@@ -78,6 +127,51 @@
 .ska-antwort { margin-top: calc(var(--e) * 26); padding: calc(var(--e) * 18) calc(var(--e) * 22) calc(var(--e) * 20); border-radius: 12px; background: rgba(255, 255, 255, 0.09); }
 .ska .ska-antwort h3 { margin: 0; }
 .ska-tickets .ska-antwort p { margin-top: 6px; }
+.ska .ska-tickets .ska-deins { margin: calc(var(--e) * 24) 0 0; }
+.ska .ska-tickets .ska-deins + p { margin-top: 6px; }
+
+/* Ticket schreiben */
+.ska-tickets .tf > p { margin-top: 8px; }
+.tf-themen { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: calc(var(--e) * 22); }
+.ska .tf-themen button { display: flex; align-items: flex-start; gap: 13px; padding: 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.08); text-align: left; transition: background 0.2s; }
+.ska .tf-themen button:hover { background: rgba(255, 255, 255, 0.16); }
+.tf-themen svg { flex: none; width: 24px; height: 24px; fill: none; stroke: #8fb8ff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tf-themen b { display: block; margin-bottom: 2px; font-size: max(15px, calc(var(--e) * 16)); font-weight: 600; }
+.tf-themen small { line-height: 1.4; }
+.tf form { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; margin-top: calc(var(--e) * 22); padding: 0 3px 4px; }
+.tf form > * { grid-column: 1 / -1; min-width: 0; }
+.tf form > .halb { grid-column: auto; }
+.tf-feld { display: grid; align-content: start; gap: 7px; margin: 0; padding: 0; border: 0; }
+.tf-feld :is(label, legend) { padding: 0; font-size: max(14px, calc(var(--e) * 15)); font-weight: 600; }
+.tf-feld legend { margin-bottom: 7px; }
+.dg.ska .tf-feld :is(label, legend) small { display: inline; margin-left: 5px; font-weight: 400; }
+.dg.ska .tf :is(input[type="text"], textarea) { width: 100%; box-sizing: border-box; margin: 0; padding: 10px 12px; border: 1px solid #596273; border-radius: 9px; background: rgba(10, 11, 14, 0.6); color: #f5f7fa; font: inherit; font-size: max(15px, calc(var(--e) * 15)); line-height: 1.45; resize: vertical; }
+.dg.ska .tf :is(input, textarea)::placeholder { color: #949cab; }
+.dg.ska .tf :is(input[type="text"], textarea):focus { outline: 2px solid #3b8bff; outline-offset: -1px; border-color: transparent; }
+.dg.ska .tf .falsch :is(input, textarea) { border-color: #ff8a8d; }
+.ska-tickets section p.tf-fehler { margin: 0; font-size: 14px; color: #ff9c9e; }
+.tf-wahl { display: flex; flex-wrap: wrap; gap: 8px; }
+.tf-wahl label { position: relative; font-weight: 500; cursor: pointer; }
+.dg.ska .tf-wahl input { width: auto; position: absolute; opacity: 0; }
+.tf-wahl span { display: block; padding: 8px 13px; border-radius: 9px; background: rgba(255, 255, 255, 0.1); transition: background 0.2s; }
+.tf-wahl label:hover span { background: rgba(255, 255, 255, 0.18); }
+.tf-wahl input:checked + span { background: #3b8bff; color: #0e1116; }
+.tf-wahl input:focus-visible + span { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+.tf-haken { display: flex; gap: 11px; align-items: flex-start; font-weight: 600; cursor: pointer; }
+.dg.ska .tf-haken input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: #3b8bff; }
+.tf-haken small { display: block; font-weight: 400; }
+.tf-bilder { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.tf-bilder .ska-knopf { display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.1); cursor: pointer; }
+.tf-bilder .ska-knopf:hover { background: rgba(255, 255, 255, 0.18); }
+.tf-bilder .ska-knopf:focus-visible { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+.tf-bilder > div { display: flex; gap: 8px; flex-basis: 100%; }
+.tf-bilder > div:empty { display: none; }
+.tf-bilder > div button { position: relative; border-radius: 8px; overflow: hidden; }
+.tf-bilder img { display: block; width: 104px; height: 66px; object-fit: cover; }
+.tf-bilder > div button::after { content: "×"; position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 50%; background: rgba(10, 11, 14, 0.8); font-size: 15px; line-height: 19px; text-align: center; }
+.tf .ska-tun { margin-top: 4px; }
+.ska button.ska-knopf:disabled { opacity: 0.6; cursor: default; }
+
 .ska-tun { display: flex; flex-wrap: wrap; gap: 10px; margin-top: calc(var(--e) * 26); }
 
 .ska-mitte { flex: 1; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
@@ -119,13 +213,24 @@
 .ska-reihe button:focus-visible { outline-offset: -2px; }
 
 @media (max-width: 760px) {
-  .ska-knopf svg { display: none; }
   .ska-tickets { padding: 18px 16px; gap: 18px; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }
   .ska-tickets:has(> nav[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
-  .ska > header { grid-template-columns: auto 1fr; padding: 10px 16px 0; }
-  .ska > header .dg-kopf { grid-row: 2; grid-column: 1 / -1; }
+  .ska > header { grid-template-columns: minmax(0, 1fr); padding: 6px 16px 0; gap: 0; }
+  .ska button.ska-text { padding: 4px 0; }
+  .tf-themen, .tf form { grid-template-columns: minmax(0, 1fr); }
+  .tf form > .halb { grid-column: 1; }
   .ska-ab { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .ska-reihe { padding: 12px 16px 18px; gap: 22px; }
 }
-@media (prefers-reduced-motion: reduce) { .dlg.dk-dlg.dk-voll, .dk-voll .ska > :is(header, .ska-mitte, .ska-reihe), .ska-tickets { animation: none; } }
-.ohne-animation :is(.dlg.dk-dlg.dk-voll, .dk-voll .ska > :is(header, .ska-mitte, .ska-reihe), .ska-tickets) { animation: none; }
+/* Niedriges Fenster: Laufbahn und Reihe sollen ganz zu sehen sein */
+@media (max-height: 760px) and (min-width: 761px) {
+  .ska > header { padding-top: 6px; }
+  .ska-ich { gap: 4px; }
+  .ska-schau { padding: 8px 0; }
+  .ska-karte { width: calc(var(--e) * 460); }
+  .ska-grad > p { margin: 8px 0; }
+  .ska-reihe { padding-top: 8px; padding-bottom: 12px; }
+  .ska h3 { margin-bottom: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .dk-voll, .dk-voll :is(header, .ska-buehne, .ska-mitte, .ska-reihe, .ska-reihe > div, .ska-tickets, .ska-seite, .ska-ein, .ska-ein > div, .ska-regler > i) { animation: none !important; transition: none !important; } }
+.ohne-animation :is(.dk-voll, .dk-voll :is(header, .ska-buehne, .ska-mitte, .ska-reihe, .ska-reihe > div, .ska-tickets, .ska-seite, .ska-ein, .ska-ein > div, .ska-regler > i)) { animation: none !important; transition: none !important; }

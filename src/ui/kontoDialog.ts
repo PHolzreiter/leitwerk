@@ -150,12 +150,12 @@ export function kontoStil(): void {
   document.head.append(el("style", {}, KONTO_STIL));
 }
 
-/** Einstellungen zum Konto: anderen zeigen, Website, Server, trennen */
-function einstellungen(): DialogHandle {
-  const root = el("div", { class: "dk" });
-  const schalter = el("input", { type: "checkbox" });
+/** Einstellungen zum Konto, klappen im Profil unter dem Namen auf: anderen zeigen, Website, Server, trennen */
+function einstellungen(): { root: HTMLElement; aus: () => void } {
+  const root = el("div", { class: "dk-ein" });
+  const schalter = el("input", { type: "checkbox", role: "switch" });
   const zeile = el("label", { class: "dk-schalter" });
-  zeile.append(schalter, el("span", {}, "Dienstgrad anderen zeigen"), el("small", {}, "In der Mehrspieler-Lobby, in deinem Discord-Profil und auf unserem Discord-Server. Dort werden auch neue Abzeichen, Erfolge und Dienstgrade gemeldet."));
+  zeile.append(el("span", {}, "Dienstgrad anderen zeigen"), schalter, el("small", {}, "In der Mehrspieler-Lobby, in deinem Discord-Profil und auf unserem Discord-Server. Dort werden auch neue Abzeichen, Erfolge und Dienstgrade gemeldet."));
   schalter.addEventListener("change", async () => {
     schalter.disabled = true;
     if (!(await zeigenSetzen(schalter.checked))) {
@@ -164,27 +164,24 @@ function einstellungen(): DialogHandle {
     }
     schalter.disabled = false;
   });
-  const reihe = el("div", { class: "dk-knoepfe" });
-  reihe.append(
-    knopf("Auf leitwerk.org ansehen", () => oeffnen(SEITE_KONTO)),
-    beitreten(),
-    knopf("Trennen", trennenFragen),
+  const punkt = (text: string, fn: () => unknown, art = ""): HTMLButtonElement => {
+    const b = knopf(text, fn);
+    b.className = `dk-punkt ${art}`.trim();
+    return b;
+  };
+  root.append(
+    zeile,
+    punkt("Auf leitwerk.org ansehen", () => oeffnen(SEITE_KONTO)),
+    punkt("Discord-Server beitreten", () => oeffnen(SEITE_DISCORD)),
+    punkt("Discord-Konto trennen", trennenFragen, "weg"),
   );
-  root.append(zeile, reihe);
-  const d = openDialog({ title: "Einstellungen zum Konto", body: root, actions: [{ label: "Fertig", kind: "primary" }] });
-  d.root.closest(".dlg")?.classList.add("dk-dlg", "dk-ein");
   const zeichnen = () => {
-    if (!konto() || !document.body.contains(root)) {
-      ab();
-      return d.close();
-    }
     const web = konto()?.profil;
     zeile.hidden = !web; // ohne Antwort der Website gibt es nichts zu schalten
     if (web && !schalter.disabled) schalter.checked = web.zeigen;
   };
-  const ab = onKonto(zeichnen);
   zeichnen();
-  return d;
+  return { root, aus: onKonto(zeichnen) };
 }
 
 /** Werte für den Knopf oben rechts in Haupt- und Pausenmenü */
@@ -204,26 +201,40 @@ export function kontoKnopf(): Record<string, unknown> {
   };
 }
 
+const ZU_MS = 260;
 let offen: DialogHandle | null = null;
 /** tickets: gleich „Meine Tickets“ zeigen */
 export function kontoDialog(tickets = false): void {
   offen?.close();
   kontoStil();
+  const vorher = document.activeElement as HTMLElement | null;
   const body = el("div", {});
   let teil: { root: HTMLElement; aus: () => void } | null = null;
   let mitKonto: boolean | null = null;
   const d = (offen = openDialog({ title: "Mein Konto", body, actions: [{ label: "Schließen" }] }));
-  const fenster = d.root.closest(".dlg")!;
+  const fenster = d.root.closest<HTMLElement>(".dlg")!;
+  const flaeche = fenster.parentElement!;
   fenster.classList.add("dk-dlg");
   fenster.setAttribute("aria-label", "Mein Konto");
+  let kommt = 0;
+  /** Erst ausblenden, dann weg */
+  const zu = () => {
+    if (flaeche.classList.contains("dk-geht")) return;
+    window.clearTimeout(kommt);
+    fenster.classList.remove("dk-kommt");
+    flaeche.classList.add("dk-geht");
+    flaeche.inert = true;
+    vorher?.focus?.({ preventScroll: true });
+    window.setTimeout(() => d.close(), ohneBewegung() ? 0 : ZU_MS);
+  };
   const zeichnen = () => {
     if (mitKonto === !!konto()) return;
     mitKonto = !!konto();
     teil?.aus();
     fenster.classList.toggle("dk-voll", mitKonto);
     fenster.classList.toggle("dk-kommt", mitKonto);
-    if (mitKonto) window.setTimeout(() => fenster.classList.remove("dk-kommt"), 550);
-    teil = mitKonto ? schaukasten({ profil: kontoProfil, zu: () => d.close(), einstellungen, seite: (weg) => void oeffnen(SEITE + weg), tickets }) : kontoKarte();
+    if (mitKonto) kommt = window.setTimeout(() => fenster.classList.remove("dk-kommt"), 900);
+    teil = mitKonto ? schaukasten({ profil: kontoProfil, zu, einstellungen, seite: (weg) => void oeffnen(SEITE + weg), tickets }) : kontoKarte();
     body.replaceChildren(teil.root);
   };
   zeichnen();
@@ -235,12 +246,6 @@ export function kontoDialog(tickets = false): void {
     ab();
     teil?.aus();
     if (offen === d) offen = null;
-    // Der Schaukasten blendet aus, statt auf einmal weg zu sein
-    if (!fenster.classList.contains("dk-voll") || ohneBewegung()) return;
-    const geht = el("div", { class: "dk-geht", inert: "", "aria-hidden": "true" });
-    geht.append(fenster);
-    document.body.append(geht);
-    window.setTimeout(() => geht.remove(), 200);
   });
   weg.observe(document.body, { childList: true });
 }

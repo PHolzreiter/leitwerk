@@ -8,7 +8,7 @@
  * - ändert sich der Stand (in Arbeit, eingebaut in Version …), kommt ein kleiner Hinweis
  */
 import { toast } from "../ui/dom";
-import { ablage, kontoVerbunden } from "./kontoSpeicher";
+import { ablage, konto, kontoErgaenzen, kontoVerbunden } from "./kontoSpeicher";
 
 export const TICKET_URL = "https://tickets.leitwerk.workers.dev";
 
@@ -86,6 +86,10 @@ export interface MeinTicket {
   status: TicketStatus | "wartet";
   version?: string;
   antwort?: string;
+  /** was man geschrieben hat */
+  text?: string;
+  /** auf die Rückfrage schon geantwortet: Nummer dieser Antwort */
+  beantwortet?: number;
   /** neuer Stand, noch nicht angesehen */
   neu?: boolean;
   /** nur solange nicht gesendet */
@@ -213,8 +217,31 @@ export function meineTickets(): MeinTicket[] {
 /** Zum Anzeigen: mit Konto nur, was dazugehört (nicht die Tickets eines früheren Kontos auf diesem Rechner) */
 export function eigeneTickets(): MeinTicket[] {
   const { konto, vergebeneTickets } = ablage();
-  const nummern = konto?.profil?.nummern;
-  return nummern ? meineTickets().filter((t) => !t.nr || nummern.includes(t.nr) || !vergebeneTickets.includes(t.nr)) : meineTickets();
+  const nummern = konto?.profil?.nummern, web = konto?.web ?? [];
+  const hier = nummern ? meineTickets().filter((t) => !t.nr || nummern.includes(t.nr) || !vergebeneTickets.includes(t.nr)) : meineTickets();
+  if (!web.length) return hier;
+  const da = new Set(hier.map((t) => t.nr));
+  return [
+    ...hier.map((t) => {
+      const w = t.nr ? web.find((x) => x.nr === t.nr) : undefined;
+      return w ? { ...t, text: t.text || w.text, beantwortet: t.beantwortet ?? (w.status === t.status ? w.beantwortet : undefined) } : t;
+    }),
+    ...web.filter((t) => !da.has(t.nr)),
+  ].sort((a, b) => b.erstellt - a.erstellt);
+}
+
+/** Antwort der Website prüfen und mit dem letzten Stand vergleichen: Was sich geändert hat, gilt als neu */
+export function webTickets(liste: unknown, alt: MeinTicket[] = []): MeinTicket[] {
+  const text = (x: unknown): string => (typeof x === "string" ? x : "");
+  return (Array.isArray(liste) ? (liste as Record<string, unknown>[]) : [])
+    .filter((t) => Number.isInteger(t?.nr) && Number.isFinite(t.erstellt) && text(t.status) in STATUS_LABEL)
+    .map((t) => {
+      const n: MeinTicket = { id: `web${t.nr}`, nr: t.nr as number, art: text(t.art) as TicketArt, titel: text(t.titel), text: text(t.text), erstellt: t.erstellt as number, status: t.status as TicketStatus, version: text(t.version), antwort: text(t.antwort) };
+      if (Number.isInteger(t.beantwortet)) n.beantwortet = t.beantwortet as number;
+      const v = alt.find((x) => x.nr === n.nr);
+      if (v && (v.neu || v.status !== n.status || v.version !== n.version || v.antwort !== n.antwort)) n.neu = true;
+      return n;
+    });
 }
 
 function meineSetzen(liste: MeinTicket[]): void {
@@ -240,6 +267,8 @@ export function ungelesen(): number {
 export function alleGelesen(): void {
   const l = meineTickets();
   if (l.some((t) => t.neu)) meineSetzen(l.map((t) => ({ ...t, neu: false })));
+  const k = konto();
+  if (k?.web?.some((t) => t.neu)) kontoErgaenzen(k.schluessel, (x) => ({ ...x, web: x.web?.map((t) => ({ ...t, neu: false })) }));
 }
 
 async function senden(e: TicketEingabe): Promise<{ nr: number; geheim: string; status: TicketStatus } | { fehler: string; endgueltig: boolean }> {
@@ -269,7 +298,7 @@ export async function ticketSchicken(e: TicketEingabe): Promise<{ ergebnis: "ges
   if ("fehler" in r && r.endgueltig) return { ergebnis: "fehler", fehler: r.fehler };
   // Fehlerberichte und Bilder sind für die Warteschlange (Browser-Speicher) zu groß
   if ("fehler" in r && (e.art === "fehler" || (e.anhaenge ?? []).some((a) => BINAER_ENDUNG.test(a.name)))) return { ergebnis: "fehler", fehler: `${r.fehler} – bitte später noch einmal senden` };
-  const t: MeinTicket = { id: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, art: e.art, titel: e.titel, erstellt: Date.now(), status: "wartet" };
+  const t: MeinTicket = { id: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, art: e.art, titel: e.titel, erstellt: Date.now(), status: "wartet", text: e.text?.slice(0, 4000) };
   if ("nr" in r) Object.assign(t, { nr: r.nr, geheim: r.geheim, status: r.status });
   else t.eingabe = e;
   meineSetzen([t, ...meineTickets()]);
@@ -289,6 +318,14 @@ export async function warteschlangeSenden(): Promise<number> {
     } else break;
   }
   return gesendet;
+}
+
+/** Auf diese Rückfrage wurde gerade geantwortet */
+export function beantwortetMerken(nr: number, mit: number): void {
+  const dazu = (t: MeinTicket): MeinTicket => (t.nr === nr ? { ...t, beantwortet: mit } : t);
+  const k = konto();
+  if (k?.web) kontoErgaenzen(k.schluessel, (x) => ({ ...x, web: x.web?.map(dazu) }));
+  meineSetzen(meineTickets().map(dazu));
 }
 
 /** Wartendes Ticket verwerfen */
@@ -322,7 +359,7 @@ export async function standAbgleichen(melden = true): Promise<number> {
     if (!s) return t;
     const anders = s.status !== t.status || (s.version ?? "") !== (t.version ?? "") || (s.antwort ?? "") !== (t.antwort ?? "");
     if (!anders) return t;
-    const n = { ...t, status: s.status, version: s.version ?? "", antwort: s.antwort ?? "", neu: true };
+    const n = { ...t, status: s.status, version: s.version ?? "", antwort: s.antwort ?? "", neu: true, beantwortet: undefined };
     geaendert.push(n);
     return n;
   });

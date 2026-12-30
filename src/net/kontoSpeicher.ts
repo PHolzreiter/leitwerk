@@ -5,6 +5,8 @@
  * - Jede Verbindung bekommt eine eigene Geräte-Kennung. „vergeben“ hält fest, was bis zum Trennen gezählt wurde: Das bleibt beim alten
  *   Konto, eine neue Verbindung schickt nur, was danach dazukam. So zählt nichts doppelt und nichts wandert zu einem anderen Konto.
  */
+import type { MeinTicket } from "./tickets";
+
 export const SPALTEN = ["ges", "dispo", "pilot", "flug", "nf", "kt", "sek", "anrufe", "pEins", "pUeb"] as const;
 /** Werte eines Tages: SPALTEN und die Zähler für die Erfolge (Zeiten in Sekunden), nur was größer als 0 ist */
 export type TagZahlen = Record<string, number>;
@@ -32,6 +34,8 @@ export interface Konto {
   tage: Tage;
   /** zuletzt von der Website geholt */
   profil?: ServerProfil | null;
+  /** Tickets dieses Kontos, wie sie auf der Website stehen, auch die von anderen Rechnern */
+  web?: MeinTicket[];
   /** schon gemeldete Stufen je Abzeichen; fehlt, solange noch nichts verglichen wurde */
   gemeldet?: Record<string, number>;
   /** höchster schon gemeldeter Dienstgrad */

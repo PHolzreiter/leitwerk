@@ -33,6 +33,8 @@ const woanders = (): number => {
   return (konto()?.profil?.nummern ?? []).filter((n) => !hier.has(n)).length;
 };
 
+export const woandersDa = (): boolean => woanders() > 0;
+
 export function ticketListe(neu: Set<string>): string {
   const gruppe = (name: string, l: MeinTicket[]): string =>
     l.length
@@ -41,28 +43,24 @@ export function ticketListe(neu: Set<string>): string {
           .join("")}`
       : "";
   const mehr = woanders();
-  return `${gruppe("Offen", offene())}${gruppe("Abgeschlossen", fertige())}${mehr ? `<p>${mehr === 1 ? "Ein weiteres Ticket hast" : `${mehr} weitere Tickets hast`} du nicht auf diesem Rechner geschrieben. <button type="button" class="ska-link" data-seite="">Auf leitwerk.org ansehen</button></p>` : ""}`;
+  return `<button type="button" class="ska-knopf voll" data-schreiben>Neues Ticket</button>${gruppe("Offen", offene())}${gruppe("Abgeschlossen", fertige())}${mehr ? `<p>${mehr === 1 ? "Ein weiteres Ticket hast" : `${mehr} weitere Tickets hast`} du auf leitwerk.org oder einem anderen Rechner geschrieben. <button type="button" class="ska-link" data-seite="">Dort ansehen</button></p>` : ""}`;
 }
 
 export function ticketGross(id: string): string {
   const t = ticketFolge().find((x) => x.id === id);
-  if (!t) {
-    const mehr = woanders();
-    return mehr
-      ? `<h2>Deine Tickets</h2><p>${mehr === 1 ? "Dein Ticket steht" : `Deine ${mehr} Tickets stehen`} auf leitwerk.org. Hier siehst du, was du auf diesem Rechner schreibst.</p><div class="ska-tun"><button type="button" class="ska-knopf voll" data-seite="">Auf leitwerk.org ansehen</button></div>`
-      : `<h2>Noch keine Tickets</h2><p>Fehlt etwas, stimmt etwas nicht oder hast du eine Idee? Im Hauptmenü unter „Mithelfen“ kannst du es uns schreiben. Den Stand und unsere Antwort siehst du dann hier.</p>`;
-  }
+  if (!t) return "";
   const mitte = t.status === "rueckfrage" ? "Rückfrage" : "In Arbeit";
   const ende = FERTIG.includes(t.status) ? wort(t) : "Fertig";
   const schritte = t.status === "abgelehnt" ? ["Eingegangen", ende] : ["Eingegangen", mitte, ende];
   const jetzt = t.status === "wartet" ? -1 : t.status === "eingegangen" ? 0 : FERTIG.includes(t.status) ? schritte.length - 1 : 1;
+  const frage = t.status === "rueckfrage" && !t.beantwortet;
   const tun =
     t.status === "wartet"
       ? `<button type="button" class="ska-knopf" data-verwerfen="${esc(t.id)}">Nicht mehr senden</button>`
       : t.nr
-        ? `${t.status === "rueckfrage" ? `<button type="button" class="ska-knopf voll" data-seite="/neu?zu=${t.nr}">Rückfrage beantworten</button>` : ""}<button type="button" class="ska-knopf" data-seite="#t${t.nr}">Auf leitwerk.org ansehen</button>`
+        ? `<button type="button" class="ska-knopf${frage ? " voll" : ""}" data-antworten="${t.nr}">${frage ? "Rückfrage beantworten" : "Etwas ergänzen"}</button><button type="button" class="ska-knopf" data-seite="#t${t.nr}">Auf leitwerk.org ansehen</button>`
         : "";
   return `<small>${t.nr ? `#${t.nr}, ` : ""}${esc(ART_LABEL[t.art] ?? "Ticket")}, geschrieben am ${tag(t.erstellt)}</small><h2>${esc(t.titel)}</h2>
 <ol class="ska-lauf s-${t.status}">${schritte.map((w, n) => `<li${n <= jetzt ? ' class="da"' : ""}${n === jetzt ? ' aria-current="step"' : ""}>${esc(w)}</li>`).join("")}</ol>
-<p>${SATZ[t.status]}</p>${t.antwort ? `<div class="ska-antwort"><h3>Antwort vom Team</h3><p>${esc(t.antwort)}</p></div>` : ""}<div class="ska-tun">${tun}</div>`;
+<p>${t.beantwortet ? `Deine Antwort #${t.beantwortet} ist bei uns. Wir sehen sie uns an.` : SATZ[t.status]}</p>${t.antwort ? `<div class="ska-antwort"><h3>Antwort vom Team</h3><p>${esc(t.antwort)}</p></div>` : ""}${t.text ? `<h3 class="ska-deins">Deine Meldung</h3><p>${esc(t.text)}</p>` : ""}<div class="ska-tun">${tun}</div>`;
 }

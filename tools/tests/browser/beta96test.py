@@ -19,7 +19,7 @@ def api(rq):
     if r.method == "OPTIONS": return rq.fulfill(status=204, headers=CORS)
     rufe.append((was, json.loads(r.post_data) if r.post_data else None))
     if not netz["da"]: return rq.abort()
-    aus = {"konto": {"verbunden": True, "name": "Bauli", "nummer": "LW-001"}, "spielwerte": {"tage": 1}, "zeigen": {"ok": True}}[was]
+    aus = {"konto": {"verbunden": True, "name": "Bauli", "nummer": "LW-001"}, "spielwerte": {"tage": 1}, "meine": {"tickets": []}, "zeigen": {"ok": True}}[was]
     rq.fulfill(status=200, headers=CORS, content_type="application/json", body=json.dumps({**aus, "profil": profil}))
 KONTO = {"konto": {"schluessel": "a" * 64, "name": "Bauli", "nummer": "LW-001", "geraet": "b" * 32, "tickets": [], "tage": {}}}
 INIT = f"""window.__kontoTest = true; if (!localStorage.getItem('b96')) {{ localStorage.setItem('b96', '1'); localStorage.setItem('leitwerk.persoenlich', JSON.stringify({{ einfuehrung: true, statistikHinweis: true }})); localStorage.setItem('leitwerk.konto.v1', {json.dumps(json.dumps(KONTO))}); }}"""
@@ -64,7 +64,7 @@ try:
         # 3) Discord-Profil und Fenster
         a = A.evaluate("() => { const d = window.__lw.discord; return d.aktivitaet({ ...d.lage(), ort: 'menue' }); }"); check(a["details"] == "Dienstinspektor · 190 Tage dabei" and a["klein"] == "grad-supervisor", f"Discord-Profil: {a['details']}")
         profil["zeigen"] = False; A.evaluate(AB); A.wait_for_timeout(200); check(A.evaluate("() => window.__lw.discord.lage().dienst") is None, "„Dienstgrad anderen zeigen“ aus: auch nicht im Discord-Profil"); profil["zeigen"] = True; A.evaluate(AB)
-        A.evaluate("() => { window.__lw.hauptmenue.zeigen(undefined, { splash: false }); window.__lw.konto.dialog(); }"); A.wait_for_selector(".dk-dlg .dg-karte"); A.wait_for_timeout(300)
+        A.evaluate("() => { window.__lw.hauptmenue.zeigen(undefined, { splash: false }); window.__lw.konto.dialog(); }"); A.wait_for_selector(".dk-dlg .dg-karte"); A.wait_for_timeout(1300)
         check(A.evaluate(BEWEGT, ".ska-reihe *") == 0 and A.evaluate(BEWEGT, ".dk-dlg .dg-karte *") > 5, "Reihe: Abzeichen stehen still, die Karte bewegt sich"); A.hover(".ska-reihe [aria-label^='Notfälle']"); check(A.evaluate(BEWEGT, ".ska-reihe button:hover *") > 2, "Beim Zeigen bewegt sich das Abzeichen"); A.screenshot(path=f"{S}/b96_konto.png")
         A.evaluate("() => document.documentElement.classList.add('ohne-animation')"); check(A.evaluate(BEWEGT, ".dk-dlg svg *") == 0, "„Animationen“ aus: nichts bewegt sich")
     for l in logs: print("   ", l[:300])

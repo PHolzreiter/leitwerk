@@ -12,7 +12,7 @@ import { bildPruefen, istZusatz } from "../konto/dienstgrade.js";
 import { SPALTEN, ablage, konto, kontoEntfernen, kontoErgaenzen, kontoSetzen, onKonto, type ServerProfil, type Tage } from "./kontoSpeicher";
 import { ZEITEN, aeltesterTag } from "./kontoWerte";
 import { sha256Hex } from "./sha256";
-import { meineTickets, onTickets, standAbgleichen } from "./tickets";
+import { meineTickets, onTickets, standAbgleichen, webTickets } from "./tickets";
 
 export const SEITE = "https://leitwerk.org/tickets";
 export const SEITE_KONTO = `${SEITE}/konto`;
@@ -216,6 +216,21 @@ async function einmalAbgleichen(): Promise<Ergebnis> {
   return "ok";
 }
 
+/** Alle Tickets des Kontos holen, auch die von der Website und von anderen Rechnern. false = kein Netz (oder die Website kann es noch nicht) */
+export async function ticketsHolen(): Promise<boolean> {
+  const s = konto()?.schluessel;
+  if (!s || !kontoMoeglich()) return false;
+  const r = await ruf<{ tickets?: unknown }>("meine", s, {});
+  if (r === "getrennt") return getrenntAufWebsite(s) === "ok";
+  if (!Array.isArray(r?.tickets)) return false;
+  return kontoErgaenzen(s, (k) => ({ ...k, web: webTickets(r.tickets, k.web) }));
+}
+/** Gibt es Tickets, die nicht von hier sind? Nur dann lohnt sich die Frage nach jedem Abgleich */
+const vonWoanders = (): boolean => {
+  const hier = new Set(meineTickets().map((t) => t.nr));
+  return !!konto()?.profil?.nummern.some((n) => !hier.has(n));
+};
+
 const abgleichHoerer = new Set<() => void>();
 /** nach jedem gelungenen Abgleich */
 export const onAbgleich = (f: () => void): void => void abgleichHoerer.add(f);
@@ -239,6 +254,7 @@ export async function abgleichen(): Promise<Ergebnis> {
   laeuft = einmalAbgleichen();
   try {
     const r = await laeuft;
+    if (r === "ok" && vonWoanders()) void ticketsHolen();
     if (r === "ok" && konto()) for (const f of abgleichHoerer) f();
     return r;
   } finally {

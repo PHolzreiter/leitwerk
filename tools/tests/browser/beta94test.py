@@ -26,7 +26,7 @@ def api(rq):
             for k, n in {**t["min"], **t["n"], **t.get("e", {})}.items():
                 alt = web.setdefault("tage", {}); neu = max(alt.get((t["tag"], k), 0), n)
                 p["werte"][k] = p["werte"].get(k, 0) + neu - alt.get((t["tag"], k), 0); alt[(t["tag"], k)] = neu
-    aus = {"konto": {"verbunden": True, "name": "Bauli", "nummer": "LW-001"}, "tickets": {"neu": 0}, "spielwerte": {"tage": 1}, "zeigen": {"ok": True}, "trennen": {"ok": True}}[was]
+    aus = {"konto": {"verbunden": True, "name": "Bauli", "nummer": "LW-001"}, "tickets": {"neu": 0}, "spielwerte": {"tage": 1}, "meine": {"tickets": []}, "zeigen": {"ok": True}, "trennen": {"ok": True}}[was]
     rq.fulfill(status=200, headers=CORS, content_type="application/json", body=json.dumps({**aus, **({"profil": p} if web["neu"] and was != "zeigen" else {})}))
 KONTO = {"konto": {"schluessel": "a" * 64, "name": "Bauli", "nummer": "LW-001", "geraet": "b" * 32, "tickets": [], "tage": {}}}
 def init(konto, thema="hell"):
@@ -100,11 +100,11 @@ try:
         check(not any(x in A.inner_html(".dk-dlg") for x in ("Christkind", "Doppelschicht", "Volles Haus", "Neujahr")), "Geheime Erfolge stehen nirgends")
         A.click(".ska-reihe [aria-label^='Notfälle']"); check("26 Notfälle disponiert" in A.inner_text(".ska-schau"), "Antippen: Notfälle groß")
         A.click(".ska-reihe [aria-label^='Storch']"); A.wait_for_timeout(200); check("105 Geburten disponiert" in A.inner_text(".ska-schau") and A.locator(".ska-weg .da").count() == 4, "Storch mit allen vier Stufen"); A.screenshot(path=f"{S}/b94_konto_detail.png")
-        A.click(".ska [data-ein]"); A.wait_for_selector(".dk-ein"); A.wait_for_timeout(400); A.screenshot(path=f"{S}/b94_konto_ein.png")
-        check(A.evaluate("() => { const d = document.querySelector('.dk-ein'), z = (c) => Math.max(...c.slice(c.indexOf('rgb')).match(/\\d+/g).slice(0, 3).map(Number)); return getComputedStyle(d).colorScheme === 'dark' && z(getComputedStyle(d).color) > 200 && z(getComputedStyle(d).backgroundImage) < 90; }"), "Einstellungen auch im hellen Thema dunkel, Schrift lesbar")
+        A.click(".ska-wer"); A.wait_for_selector(".dk-ein"); A.wait_for_timeout(400); A.screenshot(path=f"{S}/b94_konto_ein.png")
+        check(A.evaluate("() => { const d = document.querySelector('.dk-ein'), z = (c) => Math.max(...c.slice(c.indexOf('rgb')).match(/\\d+/g).slice(0, 3).map(Number)); return z(getComputedStyle(d).color) > 200 && z(getComputedStyle(d.closest('.ska-ein')).backgroundColor) < 90; }"), "Einstellungen auch im hellen Thema dunkel, Schrift lesbar")
         A.click(".dk-schalter"); A.wait_for_timeout(400); check(web["profil"]["zeigen"] is False and not A.is_checked(".dk-schalter input"), "Schalter aus"); A.click(".dk-schalter"); A.wait_for_timeout(400); check(web["profil"]["zeigen"] is True, "Schalter an")
         web["da"] = False; A.click(".dk-schalter"); A.wait_for_timeout(500); check(A.is_checked(".dk-schalter input"), "Ohne Internet bleibt der Schalter, wie er war"); web["da"] = True
-        A.click(".dk-ein button:has-text('Fertig')"); A.click(".ska [data-zu]"); check(A.locator(".dlg-overlay .dk-dlg").count() == 0, "Zurück schließt das Fenster")
+        A.click(".ska [data-zu]"); A.wait_for_timeout(450); check(A.locator(".dlg-overlay .dk-dlg").count() == 0, "Zurück schließt das Fenster")
 
         # 6) Website noch ohne Profil: lokal rechnen, Zähler bleiben offen; alte Ablage wird übernommen
         web.update({"neu": False}); rufe.clear(); alt = {"konto": {**KONTO["konto"], "tage": {tag(1): [600, 0, 0, 0, 30, 0, 0, 0, 0, 0]}}, "vergebeneTickets": [], "vergeben": {tag(2): [0, 0, 0, 0, 5, 0, 0, 0, 0, 0]}}

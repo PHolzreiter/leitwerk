@@ -19,7 +19,7 @@ def api(rq):
     if r.method == "OPTIONS": return rq.fulfill(status=204, headers=CORS)
     rufe.append((was, json.loads(r.post_data) if r.post_data else None))
     if not netz["da"]: return rq.abort()
-    aus = {"konto": {"verbunden": True, "name": "Bauli", "nummer": "LW-001"}, "spielwerte": {"tage": 1}, "zeigen": {"ok": True}}[was]
+    aus = {"konto": {"verbunden": True, "name": "Bauli", "nummer": "LW-001"}, "spielwerte": {"tage": 1}, "meine": {"tickets": []}, "zeigen": {"ok": True}}[was]
     rq.fulfill(status=200, headers=CORS, content_type="application/json", body=json.dumps({**aus, "profil": profil}))
 KONTO = {"konto": {"schluessel": "a" * 64, "name": "Bauli", "nummer": "LW-001", "geraet": "b" * 32, "tickets": [], "tage": {}}}
 INIT = f"""window.__kontoTest = true; if (!localStorage.getItem('b97')) {{ localStorage.setItem('b97', '1'); localStorage.setItem('leitwerk.persoenlich', JSON.stringify({{ einfuehrung: true, statistikHinweis: true }})); localStorage.setItem('leitwerk.konto.v1', {json.dumps(json.dumps(KONTO))}); }}"""
@@ -36,7 +36,7 @@ try:
         AB = "() => window.__lw.konto.abgleichen()"; AUF = "() => window.__lw.konto.dialog()"; bild = lambda n: (A.wait_for_timeout(500), A.screenshot(path=f"{S}/b97_{n}.png"))
 
         # 1) Ganz neu: Strahl ohne verliehene Grade, Erfolge geheim
-        profil["seit"] = tag(2); A.evaluate(AB); A.evaluate(AUF); A.wait_for_selector(".ska"); bild("neu")
+        profil["seit"] = tag(2); A.evaluate(AB); A.evaluate(AUF); A.wait_for_selector(".ska"); check(A.evaluate("() => document.querySelector('.ska .dg-karte').getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length") > 0, "Karte bewegt sich vom ersten Augenblick an"); bild("neu")
         t = A.evaluate("() => document.querySelector('.ska').innerHTML"); check("Anwärter" in t and "direktor" not in t and "inspektor" not in t and A.locator(".dg-gold").count() == 0 and A.locator(".ska .dg-bahn > li").count() == 8, "Verliehene Dienstgrade stehen nicht da, solange man keinen hat")
         A.keyboard.press("ArrowLeft"); check(A.evaluate(GEWAEHLT) == "geheim" and "Noch geheim" in A.inner_text(".ska-schau"), "Pfeiltaste links: von vorne ans Ende, dort „Noch geheim“"); bild("geheim")
         A.keyboard.press("ArrowRight"); A.keyboard.press("ArrowRight"); check(A.evaluate(GEWAEHLT) == "dienst" and "0 Stunden als Disponent" in A.inner_text(".ska-schau"), "Pfeiltasten blättern"); A.click(".ska-pfeil >> nth=1"); check(A.evaluate(GEWAEHLT) == "notfall", "Pfeil am Rand blättert")
@@ -49,11 +49,11 @@ try:
         check(abs(r[0]) < 2 and abs(r[1]) < 2.5 and r[2] < 0 and "Verliehen" in r[3], f"Goldener Strahl reicht genau bis zum verliehenen Grad ({r})"); bild("grad")
 
         # 3) Esc: erst die Einstellungen, dann das Fenster
-        A.click(".ska [data-ein]"); A.wait_for_selector(".dk-ein"); w = A.evaluate(GEWAEHLT); A.keyboard.press("ArrowRight"); check(A.evaluate(GEWAEHLT) == w, "Unter den Einstellungen blättert nichts")
-        A.keyboard.press("Escape"); check(A.locator(".dk-ein").count() == 0 and A.locator(".ska").count() == 1, "Esc schließt nur die Einstellungen"); A.keyboard.press("Escape"); check(A.locator(".dlg-overlay .ska").count() == 0, "Esc schließt den Schaukasten")
+        check(A.locator(".dk-ein:visible").count() == 0, "Einstellungen sind zu"); A.click(".ska-wer"); A.wait_for_timeout(450); check(A.locator(".dk-ein:visible").count() == 1 and "trennen" in A.inner_text(".dk-ein"), "Klick auf den Namen klappt die Einstellungen auf"); bild("ein"); A.mouse.click(300, 400); A.wait_for_timeout(450); check(A.locator(".dk-ein:visible").count() == 0, "Klick daneben klappt sie zu"); A.click(".ska-wer"); A.wait_for_timeout(450)
+        A.keyboard.press("Escape"); A.wait_for_timeout(450); check(A.locator(".dk-ein:visible").count() == 0 and A.locator(".ska").count() == 1, "Esc schließt nur die Einstellungen"); A.keyboard.press("Escape"); A.wait_for_timeout(450); check(A.locator(".dlg-overlay .ska").count() == 0, "Esc schließt den Schaukasten")
 
         A.wait_for_timeout(400); check(A.locator(".ska, .dk-geht").count() == 0, "Nach dem Ausblenden bleibt nichts zurück")
-        A.evaluate(AUF); A.keyboard.press("Escape"); A.evaluate(AUF); A.wait_for_timeout(700); check(A.locator(".ska").count() == 1 and A.locator(".dk-geht, .dk-kommt").count() == 0 and A.evaluate("() => { const i = document.querySelector('.ska-foto'); return i.complete && i.naturalWidth > 0; }"), "Schnell zu und wieder auf: ein Schaukasten mit Foto"); A.keyboard.press("Escape")
+        A.evaluate(AUF); A.keyboard.press("Escape"); A.evaluate(AUF); A.wait_for_timeout(1200); check(A.locator(".ska").count() == 1 and A.locator(".dk-geht, .dk-kommt").count() == 0 and A.evaluate("() => { const i = document.querySelector('.ska-foto'); return i.complete && i.naturalWidth > 0; }"), "Schnell zu und wieder auf: ein Schaukasten mit Foto"); A.keyboard.press("Escape"); A.wait_for_timeout(450)
 
         # 4) Fenstergrößen, Reihe scrollt mit
         A.wait_for_function("() => !document.querySelector('.em')", timeout=60000)
