@@ -328,7 +328,7 @@ export function setupSpielStatus(): void {
         label: u ? `Update auf ${u.version} installieren` : "Nach Updates suchen",
         kind: "primary",
         onClick: () => {
-          if (u) updateInstallieren(u);
+          if (u) void updateInstallieren(u);
           else einstellungenOeffnen("programm");
         },
       });

@@ -33,7 +33,7 @@ import { merkeHeli, pilotAktiv, pilotVerlassen } from "../pilot/pilotView";
 import { hauptmenueOffen, hauptmenueZeigen } from "../hauptmenue";
 import { spielmenueAnmelden } from "./oeffnen";
 import { toast } from "../dom";
-import { confirmDialog } from "../dialog";
+import { sichernOderFragen } from "../sichern";
 import { kontoKnopf } from "../kontoDialog";
 import { onKonto } from "../../net/kontoSpeicher";
 import { onTickets } from "../../net/tickets";
@@ -444,13 +444,8 @@ function bauen(): void {
     },
 
     async zumHauptmenue(): Promise<void> {
-      try {
-        await spielstand.jetztSichern();
-      } catch (e) {
-        console.warn("Sichern vor dem Hauptmenü", e);
-        // im Hauptmenü wird nicht mehr gesichert – dann wäre der Fortschritt weg
-        if (mp.status.rolle !== "client" && !(await confirmDialog("Sichern hat nicht geklappt", `${fehlerText(e)} Gehst du jetzt ins Hauptmenü, ist alles seit dem letzten Speichern weg.`, "Trotzdem zum Hauptmenü", true))) return;
-      }
+      // im Hauptmenü wird nicht mehr gesichert – ohne Sicherung wäre der Fortschritt weg
+      if (!(await sichernOderFragen("Gehst du jetzt ins Hauptmenü", "Trotzdem zum Hauptmenü"))) return;
       spielmenueSchliessen(false);
       if (pilotAktiv()) return void (await pilotVerlassen());
       sim.pause();
@@ -460,11 +455,7 @@ function bauen(): void {
       hauptmenueZeigen(() => void nebenfensterWiederherstellen(), { splash: false });
     },
     async beenden(): Promise<string | null> {
-      try {
-        await spielstand.jetztSichern();
-      } catch (e) {
-        if (mp.status.rolle !== "client" && !(await confirmDialog("Sichern hat nicht geklappt", `${fehlerText(e)} Beendest du LeitWerk jetzt, ist alles seit dem letzten Speichern weg.`, "Trotzdem beenden", true))) return null;
-      }
+      if (!(await sichernOderFragen("Beendest du LeitWerk jetzt", "Trotzdem beenden"))) return null;
       if (!inTauri()) return "Beenden geht nur im Programm – im Browser einfach das Fenster schließen";
       try {
         const fz = meinFz();

@@ -2,10 +2,12 @@
  * Updates: laufend im Hintergrund nachsehen (nur nachsehen, nichts laden).
  * Erst auf Klick wird geladen – mit eigener, großer Fortschrittsanzeige; danach startet LeitWerk neu.
  */
+import { jetztSichern } from "../net/spielstand";
 import { inTauri } from "../platform";
 import { checkUpdate, installUpdate, type Progress, type UpdateInfo } from "../updates";
 import { el, esc } from "./dom";
 import { logoMarke } from "./logo";
+import { sichernOderFragen } from "./sichern";
 import { istDunkel } from "./ws/persoenlich";
 
 const PRUEF_TAKT = 15 * 60_000;
@@ -110,20 +112,23 @@ export function updateStandZuruecksetzen(): void {
   melden();
 }
 
+/** Vor jedem Update: Das Programm startet danach neu, ein nicht gesichertes Spiel wäre weg. false = abgebrochen */
+const vorUpdate = (): Promise<boolean> => sichernOderFragen("Lädst du jetzt das Update, startet LeitWerk danach neu. Geht das Sichern bis dahin nicht", "Trotzdem laden");
+
 /**
  * Update im Hintergrund laden und installieren – ohne große Anzeige, man spielt weiter.
  * Wie beim großen Update gilt: das Programm startet nach dem Installieren von selbst neu.
- * vorher() läuft vor dem Laden, kurzVorEnde() wenn alles geladen ist (beides: Spiel sichern).
+ * Das Spiel wird vor dem Laden gesichert und noch einmal, wenn alles geladen ist.
  */
-export async function updateImHintergrund(vorher?: () => Promise<void>, kurzVorEnde?: () => Promise<void>): Promise<void> {
+export async function updateImHintergrund(): Promise<void> {
   if (!info || (laeuft && stand?.phase !== "fehler")) return;
   laeuft = true;
   stand = { phase: "laedt", done: 0, total: 0 };
   melden();
-  try {
-    await vorher?.();
-  } catch (e) {
-    console.warn("Vor dem Update", e);
+  if (!(await vorUpdate())) {
+    stand = null;
+    laeuft = false;
+    return melden();
   }
   let ende = false;
   const fortschritt = (p: Progress) => {
@@ -131,7 +136,7 @@ export async function updateImHintergrund(vorher?: () => Promise<void>, kurzVorE
     if (p.total > 0 && p.done >= p.total && !ende) {
       ende = true;
       // Installieren und Neustart folgen gleich – das Spiel noch einmal sichern
-      void kurzVorEnde?.().catch((e) => console.warn("Sichern vor dem Neustart", e));
+      void jetztSichern().catch((e) => console.warn("Sichern vor dem Neustart", e));
     }
     melden();
   };
@@ -146,12 +151,16 @@ export async function updateImHintergrund(vorher?: () => Promise<void>, kurzVorE
 }
 
 /** Update laden und installieren – mit großer Anzeige. */
-export function updateInstallieren(gefunden?: UpdateInfo): void {
+export async function updateInstallieren(gefunden?: UpdateInfo): Promise<void> {
   if (gefunden) info = gefunden;
   if (!info || laeuft) return;
+  const u = info;
   laeuft = true;
   melden();
-  const u = info;
+  if (!(await vorUpdate())) {
+    laeuft = false;
+    return melden();
+  }
   const root = el("div", { class: `lw-upd lw-neu ${istDunkel() ? "dunkel" : "hell"}`, role: "dialog", "aria-label": "Update" });
   const R = 54;
   const UMFANG = 2 * Math.PI * R;

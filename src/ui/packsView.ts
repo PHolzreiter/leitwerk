@@ -251,7 +251,7 @@ export function showUpdateDialog(u: UpdateInfo): void {
   openDialog({
     title: "Neue Version verfügbar",
     body,
-    actions: [{ label: "Später" }, { label: "Jetzt installieren", kind: "primary", onClick: () => updateInstallieren(u) }],
+    actions: [{ label: "Später" }, { label: "Jetzt installieren", kind: "primary", onClick: () => void updateInstallieren(u) }],
   });
 }
 

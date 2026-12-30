@@ -178,6 +178,12 @@ pub fn spielstand_loeschen(app: tauri::AppHandle, datei: String) -> Result<(), S
     fs::remove_file(&p).map_err(|e| format!("Löschen fehlgeschlagen: {e}"))
 }
 
+/// Eine Datei von woanders gilt nie als von LeitWerk selbst abgelegt (sonst würde sie irgendwann gelöscht):
+/// Das Feld heißt danach anders, genauso wie bei `aufnehmen` in spielstandOrdner.ts.
+fn ohne_abgelegt(json: &str) -> String {
+    json.replacen("\"abgelegt\":", "\"importiert\":", 1)
+}
+
 /// Kopiert eine gewählte Datei in den Spielstand-Ordner (nur echte LeitWerk-Spielstände).
 #[tauri::command]
 pub fn spielstand_importieren(app: tauri::AppHandle, pfad: String) -> Result<String, String> {
@@ -193,7 +199,8 @@ pub fn spielstand_importieren(app: tauri::AppHandle, pfad: String) -> Result<Str
     if quelle.canonicalize().ok() == ziel.canonicalize().ok() {
         return Ok(ziel.file_name().unwrap().to_string_lossy().to_string());
     }
-    fs::copy(&quelle, &ziel).map_err(|e| format!("Import fehlgeschlagen: {e}"))?;
+    let json = fs::read_to_string(&quelle).map_err(|e| format!("Datei nicht lesbar: {e}"))?;
+    fs::write(&ziel, ohne_abgelegt(&json)).map_err(|e| format!("Import fehlgeschlagen: {e}"))?;
     Ok(ziel.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default())
 }
 
@@ -296,4 +303,15 @@ fn zeigen(dir: &Path) -> Result<(), String> {
     let prog = "xdg-open";
     std::process::Command::new(prog).arg(dir).spawn().map_err(|e| format!("Ordner konnte nicht geöffnet werden: {e}"))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn importierte_gelten_nicht_als_selbst_abgelegt() {
+        let json = r#"{"format":"leitwerk-spielstand","info":{"name":"\"abgelegt\":","abgelegt":"Vorheriges Spiel"},"state":{}}"#;
+        assert_eq!(ohne_abgelegt(json), r#"{"format":"leitwerk-spielstand","info":{"name":"\"abgelegt\":","importiert":"Vorheriges Spiel"},"state":{}}"#);
+    }
 }

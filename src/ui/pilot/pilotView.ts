@@ -1786,7 +1786,7 @@ function ansichtDaten(): Record<string, unknown> {
       spaeterAktion: fehl ? () => updateStandZuruecksetzen() : null,
       ok: fehl ? "Nochmal versuchen" : lad ? "Lädt …" : "Laden und neu starten",
       okCls: `kn sm prim${lad ? " aus" : ""}`,
-      okAktion: lad ? null : () => void updateImHintergrund(sim.pilotTest ? () => jetztSichern() : undefined),
+      okAktion: lad ? null : () => void updateImHintergrund(),
     };
   }
 

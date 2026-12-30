@@ -743,7 +743,7 @@ export function startseiteZeigen(fertig?: () => void, opt: { zurueck?: boolean }
     updKnopf.hidden = !u || updateLaeuft();
     if (u) updKnopf.querySelector("small")!.textContent = `Version ${u.version} – bei dir ${u.current}`;
   };
-  updKnopf.addEventListener("click", () => void spielstand.jetztSichern().catch(() => undefined).finally(() => updateInstallieren()));
+  updKnopf.addEventListener("click", () => void updateInstallieren());
   aus.push(onUpdate(updZeigen));
   updZeigen();
   $('[data-act="einstellungen"]').addEventListener("click", () => einstellungenOeffnen());

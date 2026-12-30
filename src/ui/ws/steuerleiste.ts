@@ -40,7 +40,6 @@ import { karteWaehlen } from "./auswahl";
 import { fensterSchliessen } from "./nebenfenster";
 import { onPers, pers, setzePers } from "./persoenlich";
 import { logoMarke } from "../logo";
-import { jetztSichern } from "../../net/spielstand";
 import { mb, onUpdate, updateImHintergrund, updateInfo, updateStand, updateStandZuruecksetzen } from "../updateDienst";
 import {
   anordnungBild,
@@ -661,13 +660,6 @@ export function steuerleisteBauen(kopf: HTMLElement): void {
     fn();
   };
 
-  const updateLos = () => {
-    void updateImHintergrund(
-      () => jetztSichern(),
-      () => jetztSichern(),
-    );
-  };
-
   const fehlerSenden = async () => {
     if (fehlerLaeuft) return;
     if (!fehlerText.trim()) {
@@ -725,7 +717,7 @@ export function steuerleisteBauen(kopf: HTMLElement): void {
       }, fehler);
     },
     verwalten: zuNach(() => spielmenueEinstellungen("anordnungen")),
-    "upd-los": updateLos,
+    "upd-los": () => void updateImHintergrund(),
     "upd-zu": () => {
       updateStandZuruecksetzen();
       schliessen();

@@ -2022,7 +2022,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
           return neu2 ? `Version ${neu2.version} verfügbar` : "Auf dem neuesten Stand";
         }),
       ];
-      if (u) btns.push(knopf("Installieren", () => (updateInstallieren(u), "Wird installiert – LeitWerk startet danach neu"), { cfm: "Jetzt aktualisieren? LeitWerk startet danach neu – deine Daten und Einstellungen bleiben." }));
+      if (u) btns.push(knopf("Installieren", () => (void updateInstallieren(u), "Wird installiert – LeitWerk startet danach neu"), { cfm: "Jetzt aktualisieren? LeitWerk startet danach neu – deine Daten und Einstellungen bleiben." }));
       out.push(b.B("Updates", btns, u?.notes ? u.notes.split("\n")[0] : undefined));
     }
     out.push(b.H("Eigene Dateien & Spielstände"));

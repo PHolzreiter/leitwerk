@@ -244,7 +244,7 @@ export function ablaufBauen(neuZeichnen: () => void, schliessen: () => void) {
       const f = await pickTextFile(".leitwerk,.json");
       if (!f) return null;
       try {
-        await ordner.schreiben(f.name.replace(/\.(leitwerk|json)$/i, ""), f.text);
+        await ordner.aufnehmen(f.name, f.text);
         await savesLaden();
         return null;
       } catch (e) {

@@ -10,7 +10,8 @@
 #  6) Dasselbe Spiel noch einmal laden oder ihm noch einmal beitreten: Nichts Gespieltes geht verloren. Geänderte Leitstelle in
 #     einem Spielstand ohne Einsätze bleibt erhalten. Nach einem Host-Wechsel gibt es die Daueraufträge nicht doppelt (echtes Relay).
 #  7) Spielstände nur ansehen ersetzt nichts. Wer allein weiterspielt und dann wieder beitritt, behält das allein Gespielte.
-#  8) Es bleiben die 10 neuesten selbst angelegten Dateien, andere werden nie gelöscht. Geht das Ablegen nicht, bleibt die Sicherung.
+#  8) Es bleiben die 10 neuesten selbst angelegten Dateien, andere werden nie gelöscht. Geht das Ablegen nicht, bleibt die Sicherung,
+#     und vor einem Update wird nachgefragt. Importierte Dateien zählen nicht als selbst angelegt.
 # Aufruf: python3 beta102test.py <arbeitsordner> <web-build>
 import copy, json, os, re, signal, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
@@ -410,8 +411,26 @@ try:
             K.keyboard.press("Escape"); K.wait_for_selector(".smw-wurzel"); K.wait_for_timeout(500); K.click(".smw-wurzel button:has-text('Zum Hauptmenü')"); K.wait_for_timeout(500); K.click(".smw-wurzel button.sm-ja:has-text('Zum Hauptmenü')"); K.wait_for_timeout(700)
             m1 = text(K, ".dlg-overlay"); K.screenshot(path=f"{S}/b102_ablegen2.png"); check("Sichern hat nicht geklappt" in m1 and "Trotzdem" in m1, f"… „Zum Hauptmenü“ fragt nach ({m1[:160]!r})")
             K.click(".dlg-overlay button:has-text('Abbrechen')"); K.wait_for_timeout(400); check(not K.evaluate("() => window.__lw.hauptmenue.offen()"), "… Abbrechen: das Spiel läuft weiter")
+            for _ in range(3):
+                if K.locator(".smw-wurzel").count(): K.keyboard.press("Escape"); K.wait_for_timeout(700)
+            # Update aus der Kopfleiste und das große Update: fragen auch nach
+            upd = lambda: K.inner_text(".kl-upd-lab"); los = lambda: (K.click("[data-knopf=update]") if not K.locator("[data-aktion=upd-los]").is_visible() else None, K.click("[data-aktion=upd-los]"), K.wait_for_timeout(600))
+            K.evaluate("() => window.__lw.update.testen('9.9.9', 1500, true)"); K.wait_for_timeout(1200); los(); m1 = text(K, ".dlg-overlay"); K.screenshot(path=f"{S}/b102_update.png")
+            check("Sichern hat nicht geklappt" in m1 and "Update" in m1 and "Trotzdem laden" in m1, f"… das Update fragt nach ({m1[:400]!r})")
+            K.click(".dlg-overlay button:has-text('Abbrechen')"); K.wait_for_timeout(2500); check(upd() == "Update 9.9.9", f"… Abbrechen: es wird nichts geladen ({upd()})")
+            K.evaluate("() => void window.__lw.update.installieren()"); K.wait_for_selector(".dlg-overlay"); K.click(".dlg-overlay button:has-text('Abbrechen')"); K.wait_for_timeout(500); check(K.locator(".lw-upd").count() == 0, "… auch beim großen Update")
+            los(); K.click(".dlg-overlay button:has-text('Trotzdem laden')"); K.wait_for_timeout(2500); check(upd() == "Update fehlgeschlagen", f"… „Trotzdem laden“ lädt ({upd()})")
             K.evaluate("() => { IDBObjectStore.prototype.put = window.__put; }"); K.wait_for_timeout(2600)
-            check(K.evaluate(SICH)["ids"] == c and K.evaluate(VORHER) == b_, "geht es wieder, wird abgelegt und gesichert"); K.context.close()
+            check(K.evaluate(SICH)["ids"] == c and K.evaluate(VORHER) == b_, "geht es wieder, wird abgelegt und gesichert")
+            K.evaluate("() => window.__lw.update.testen('9.9.9', 1500)"); los(); check(K.locator(".dlg-overlay").count() == 0, "… das Update fragt dann nicht"); K.wait_for_timeout(2500); check(upd() == "Startet neu …", f"… und wird geladen ({upd()})"); K.context.close()
+            # importierte Datei, die woanders selbst angelegt wurde: gehört dem Spieler, auch wenn sie die älteste ist
+            Q = seite("Import"); oeffnen(Q); neue_simulation(Q); Q.evaluate(SPIEL, [1, True]); Q.evaluate(SAEEN, 10); zum_menue(Q)
+            t = Q.evaluate("() => window.__lw.spielstaende.lesen('Vorheriges Spiel – alt 01.leitwerk')").replace("alt 01", "vom Freund").replace("1000000000001", "999")
+            pfad = datei("Vorheriges Spiel – vom Freund.leitwerk", t); nav(Q, "Spiel starten"); Q.click("button.l-tab:has-text('Fortsetzen')"); Q.wait_for_timeout(500)
+            with Q.expect_file_chooser() as fc: Q.click("text=/Spielstand importieren/")
+            fc.value.set_files(pfad); Q.wait_for_timeout(1000); da = "Vorheriges Spiel – vom Freund" in Q.evaluate(NAMEN)
+            neue_simulation(Q); Q.evaluate(SPIEL, [1, True]); Q.wait_for_timeout(2600); n = Q.evaluate(NAMEN)
+            check('"abgelegt":"Vorheriges Spiel – vom Freund"' in t and da and "Vorheriges Spiel – vom Freund" in n and "Vorheriges Spiel – alt 01" not in n, f"importierte Datei wird nie gelöscht, die eigene älteste schon ({n})"); Q.context.close()
             # beschädigte Sicherungen: zur Seite, weiter geht es
             M = seite("Beschädigt"); oeffnen(M)
             for i, kaputt in enumerate(('{"format":"leitwerk-spielstand","version":1,"sta', '{"format":"leitwerk-spielstand","version":1,"gespeichert":7,"state":{"spielId":"x"},"store":{}}')):

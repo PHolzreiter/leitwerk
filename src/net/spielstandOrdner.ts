@@ -145,6 +145,14 @@ export async function loeschen(datei: string): Promise<void> {
   await idb("readwrite", (s) => s.delete(datei));
 }
 
+/**
+ * Eine Datei von woanders in den Ordner legen. Sie gilt nie als von LeitWerk selbst abgelegt, sonst würde aufheben() sie
+ * irgendwann löschen: Das Feld heißt danach anders (genauso in spielstand_importieren in Rust).
+ */
+export function aufnehmen(name: string, json: string): Promise<string> {
+  return schreiben(name.replace(/\.(json|leitwerk)$/i, ""), json.replace('"abgelegt":', '"importiert":'));
+}
+
 /** Dateiauswahl öffnen und die gewählten Spielstände in den Ordner kopieren. Gibt die neuen Dateinamen zurück. */
 export async function importieren(): Promise<{ ok: string[]; fehler: string[] }> {
   const ok: string[] = [];
@@ -164,7 +172,7 @@ export async function importieren(): Promise<{ ok: string[]; fehler: string[] }>
   const f = await pickTextFile(".leitwerk,.json");
   if (!f) return { ok, fehler };
   if (!f.text.slice(0, 500).includes("leitwerk-spielstand")) fehler.push(`${f.name} ist kein LeitWerk-Spielstand`);
-  else ok.push(await schreiben(f.name.replace(/\.(json|leitwerk)$/i, ""), f.text));
+  else ok.push(await aufnehmen(f.name, f.text));
   return { ok, fehler };
 }
 
