@@ -5,6 +5,7 @@
  *   ist alles schon gesagt, wird die Antwort mit einem Hinweis neu erzeugt).
  */
 import { bereinigen, kiChat, satzEnde, type KiNachricht } from "./ki";
+import { verbotZerlegen } from "./verbote";
 
 export type NachrichtArt = "frage" | "zusammenfassung" | "anweisung" | "mitteilung" | "abschluss";
 
@@ -46,6 +47,8 @@ function satzArt(c: string): "frage" | "anweisung" | "mitteilung" | "aussage" {
   // „… und schlagen Sie ihm auf den Rücken“: Bitte mitten im Satz
   if (BEFEHL_MITTE.test(t)) return "anweisung";
   if (/^bitte\b/.test(roh.toLowerCase()) && /\b\w+en\b/.test(t)) return "anweisung";
+  // „Die Herzdruckmassage können Sie jetzt beenden“, „Keinen Spray mehr geben“
+  if (verbotZerlegen(roh)?.verboten.length) return "anweisung";
   return "aussage";
 }
 

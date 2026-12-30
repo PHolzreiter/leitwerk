@@ -19,7 +19,7 @@ import type { Vorlage } from "../sim/stufenKurven";
 import { FAELLE_PAKET1 } from "./faellePaket1";
 import { FAELLE_PAKET2 } from "./faellePaket2";
 import { FAELLE_PAKET3 } from "./faellePaket3";
-import { hatVerneinung, satzTeile, VERBOTE } from "./verbote";
+import { VERBOTE, verbotZerlegen, type VerbotTyp } from "./verbote";
 import type { Antworten } from "./schema";
 import { tageszeitPasst, type SzenarioVorlage } from "./szenario";
 import type { Atmung, Bewusstsein, Sichtung } from "../sim/lage";
@@ -1871,35 +1871,25 @@ const ANLEITUNG_MUSTER: [AnleitungTyp, RegExp][] = [
 
 /** Welche Anleitung steckt in diesem Satz der Leitstelle? (nur bei Anweisungen bzw. Bitten; Verbote zählen nicht) */
 export function anleitungAus(text: string, istAnweisung: boolean): AnleitungTyp[] {
-  return anleitungUndVerbot(text, istAnweisung).anleitung;
-}
-
-/** … und welche wird im selben Satz verboten? („Nicht auf den Rücken schlagen, lassen Sie ihn husten“) */
-export function anleitungUndVerbot(text: string, istAnweisung: boolean): { anleitung: AnleitungTyp[]; verboten: AnleitungTyp[] } {
   const t = text.toLowerCase();
   const bitte = istAnweisung || /\b(bitte|lassen sie|machen sie|legen sie|geben sie|drücken sie|können sie|könnten sie|versuchen sie|setzen sie|holen sie|bleiben sie)\b/.test(t);
-  if (!bitte) return { anleitung: [], verboten: [] };
+  if (!bitte) return [];
   const typen = (x: string) => ANLEITUNG_MUSTER.filter(([, re]) => re.test(x)).map(([typ]) => typ);
   let out = typen(t);
-  let verboten: AnleitungTyp[] = [];
-  if (hatVerneinung(t)) {
-    // „.“ statt des Verbots: ein Muster soll nicht darüber hinweg greifen
-    const teile = satzTeile(t);
-    const nur = (arten: string[]) => teile.map((x) => (arten.includes(x.art) ? x.text : ".")).join(" ");
-    const erlaubt = typen(nur(["ja"]));
-    verboten = typen(teile.filter((x) => x.art === "nein").map((x) => x.text).join(" . ")).filter((x) => x !== "nicht_bewegen");
+  const z = verbotZerlegen(t);
+  if (z) {
+    const alle = out;
     // Nebensätze zählen mit, außer es wird genau das verboten („Wenn er trinken will, geben Sie ihm nichts“)
-    const nichtsGeben = teile.some((x) => x.art === "nein" && VERBOTE.trinken.re.test(x.text));
-    out = typen(nur(["ja", "bedingt"])).filter((x) => erlaubt.includes(x) || (!verboten.includes(x) && !(x === "zucker" && nichtsGeben)));
+    const haupt = typen(z.haupt);
+    out = typen(z.rest).filter((x) => haupt.includes(x) || !z.verboten.some((v) => VERBOTE[v as VerbotTyp]?.gegen === x));
     // „nicht bewegen“, „nicht aufstehen lassen“ ist selbst die Anleitung
-    if (!out.includes("nicht_bewegen") && teile.some((x) => x.art === "nein" && /beweg|aufheb|hochheb|aufsteh|\bheben sie\b.*\bauf\b/.test(x.text))) out.push("nicht_bewegen");
+    if (z.verboten.includes("bewegen") && !out.includes("nicht_bewegen")) out.push("nicht_bewegen");
     // „nicht abbinden, nur fest drücken“: gedrückt wird auf die Wunde, nicht auf die Brust
-    if (out.includes("reanimation") && !out.includes("druck_blutung") && typen(t).includes("druck_blutung") && !/brust|herzdruck|reanim|wiederbeleb/.test(nur(["ja", "bedingt"]))) out.unshift("druck_blutung");
-    verboten = verboten.filter((x) => !out.includes(x));
+    if (out.includes("reanimation") && !out.includes("druck_blutung") && alle.includes("druck_blutung") && !/brust|herzdruck|reanim|wiederbeleb/.test(z.rest)) out.unshift("druck_blutung");
   }
   // „drücken“ auf die Wunde ist keine Reanimation
   if (out.includes("druck_blutung")) out = out.filter((x) => x !== "reanimation");
-  return { anleitung: out, verboten };
+  return out;
 }
 
 // ------------------------------------------------------------------ eigene und geänderte Fälle (Fall-Editor)

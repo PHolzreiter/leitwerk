@@ -11,7 +11,7 @@
  * So laufen selbst erstellte Fälle genauso gut wie die mitgelieferten.
  */
 import { antwortOhneKi, inDuForm, patientW, wahrheitText, zeitText, type AnrufKontext } from "./anrufer";
-import { anleitungUndVerbot, type AnleitungTyp } from "./faelle";
+import { anleitungAus, type AnleitungTyp } from "./faelle";
 import { VERBOTE, verboteAus, type VerbotTyp } from "./verbote";
 import { aktiveAbweichungen, autoAbweichungen, BAUSTEINE, fuellePerson } from "./anleitungen";
 import { frageIndex, fragenImAblauf, type Frage } from "./schema";
@@ -449,10 +449,10 @@ export interface AnweisungKern {
 
 /** Geht die Anweisung in dieser Lage – und was sagt der Anrufer dazu? */
 export function anweisungKern(k: AnrufKontext, text: string): AnweisungKern {
-  const { anleitung: typen, verboten } = anleitungUndVerbot(text, true);
+  const typen = anleitungAus(text, true);
   // „Hören Sie auf zu drücken“ bei einer Blutung meint die Wunde, nicht die Brust
   const wundeGemeint = !/brust|herzdruck|reanim|wiederbeleb/i.test(text) && (k.wahrheit.blutung_stark === "ja" || (k.massnahmen ?? []).some((m) => /fest auf die Wunde/.test(m)));
-  const verbote = verboteAus(text, typen, verboten).map((v): VerbotTyp => (v === "reanimation" && wundeGemeint ? "druck_wunde" : v));
+  const verbote = verboteAus(text, typen).map((v): VerbotTyp => (v === "reanimation" && wundeGemeint ? "druck_wunde" : v));
   const w = patientW(k);
   const er = w ? "sie" : "er";
   const ihm = w ? "ihr" : "ihm";
