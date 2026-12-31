@@ -80,7 +80,7 @@ export function openDialog(opts: {
 export function wahlDialog<T extends string>(title: string, text: string, knoepfe: { id: T; label: string; kind?: DialogAction["kind"] }[]): Promise<T | null> {
   return new Promise((resolve) => {
     let result: T | null = null;
-    const body = el("p", {}, text);
+    const body = el("p", { style: "white-space:pre-line" }, text);
     const d = openDialog({
       title,
       body,

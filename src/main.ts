@@ -98,7 +98,8 @@ import * as ablage from "./net/ablage";
 import * as spielstandOrdner from "./net/spielstandOrdner";
 import { updateDienstStarten, updateInstallieren, updateTesten } from "./ui/updateDienst";
 import { auswahl, fahrzeugZeigen, waehle } from "./ui/ws/auswahl";
-import { kuerzelAktion, kuerzelStarten } from "./ui/ws/kuerzel";
+import { geradeGeschlossen } from "./ui/escVorrang";
+import { kuerzelAktion, kuerzelStarten, neuLadenSperren } from "./ui/ws/kuerzel";
 import { hauptfensterStarten, nebenfensterVerbinden, nebenfensterWiederherstellen, startPanels } from "./ui/ws/nebenfenster";
 import { anwenden, pers, setzePers } from "./ui/ws/persoenlich";
 import { steuerleisteBauen } from "./ui/ws/steuerleiste";
@@ -221,6 +222,8 @@ function kuerzelEinrichten(): void {
   kuerzelAktion("auflegen", () => {
     const m = meinGespraech();
     if (!m) return false;
+    // zweimal Esc zum Schließen eines Menüs oder Verlassen eines Feldes: das zweite legt nicht auf, erst das nächste
+    if (pers().kuerzel.auflegen === "Escape" && geradeGeschlossen()) return;
     anrufAuflegen(m.art, m.id);
   });
   kuerzelAktion("halten", () => {
@@ -232,7 +235,7 @@ function kuerzelEinrichten(): void {
   });
   kuerzelAktion("fahrzeugSuchen", () => {
     panelZeigen("fahrzeuge");
-    setTimeout(() => document.querySelector<HTMLInputElement>("[data-panel=fahrzeuge] input[type=search]")?.focus(), 80);
+    setTimeout(() => document.querySelector<HTMLInputElement>("[data-panel=fahrzeuge] .f-such input")?.focus(), 80);
   });
   kuerzelAktion("neuerEinsatz", () => {
     void sim
@@ -246,6 +249,7 @@ function kuerzelEinrichten(): void {
 }
 
 async function init(): Promise<void> {
+  neuLadenSperren();
   anwenden();
   statusFarbenAnwenden();
   const hinweis = document.getElementById("start-hinweis");

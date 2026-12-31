@@ -323,9 +323,9 @@ export function nebenfensterVerbinden(): Promise<void> {
     void bus.bereit.then(hallo);
     // falls das Hauptfenster noch nicht so weit ist: wiederholen
     const t = window.setInterval(() => (erhalten ? window.clearInterval(t) : hallo()), 1500);
-    window.addEventListener("beforeunload", () => bus.senden({ t: "bye" }));
+    window.addEventListener("beforeunload", () => bus.senden({ t: "bye", vonHand: true }));
     if (inTauri()) {
-      void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().onCloseRequested(() => bus.senden({ t: "bye" })));
+      void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().onCloseRequested(() => bus.senden({ t: "bye", vonHand: true })));
     }
   });
 }

@@ -7,11 +7,13 @@ import { DCLogic } from "../../entwurf/dclogic.js";
 
 const KEY = { notruf: "RD", kt: "KT", sek: "SEK" };
 const LB_STD = 264;
+// überlebt das Fenster: wer im Gespräch die Anordnung wechselt oder den Reiter schließt, landet wieder bei derselben Frage
+let proAnruf = {};
 
 export class AbfrageLogik extends DCLogic {
   constructor(p) {
     super(p);
-    this.state = {};
+    this.state = { per: proAnruf };
     this.msgsRef = { current: null };
     this.fragRef = { current: null };
   }
@@ -24,7 +26,7 @@ export class AbfrageLogik extends DCLogic {
   setPer(id, patch) {
     this.setState((s) => {
       const per = s.per || {};
-      return { per: { ...per, [id]: { ...(per[id] || {}), ...patch } } };
+      return { per: (proAnruf = { ...per, [id]: { ...(per[id] || {}), ...patch } }) };
     });
   }
 

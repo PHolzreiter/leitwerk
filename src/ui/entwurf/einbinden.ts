@@ -9,6 +9,7 @@
 import "./fenster.css";
 import { ansicht } from "./laufzeit";
 import type { DCLogic } from "./dclogic";
+import { escFensterAnmelden } from "../escVorrang";
 
 const stile = new Set<string>();
 
@@ -153,6 +154,8 @@ function thema(): "dunkel" | "hell" {
   return document.documentElement.dataset.theme === "dunkel" ? "dunkel" : "hell";
 }
 
+const abgebaut = new Map<string, { um: number; werte: Record<string, unknown> }>();
+
 /**
  * @param ziel   Element des Fensters (wird geleert)
  * @param name   Name für das CSS (einmal je Vorlage)
@@ -200,6 +203,11 @@ export function entwurfEinbinden<K extends DCLogic>(
     }
   });
   themaBeobachter.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  // gerade erst abgebaut (andere Anordnung): Getipptes übernehmen
+  const alt = abgebaut.get(name);
+  abgebaut.delete(name);
+  if (alt && performance.now() - alt.um < 3000) k.state = { ...k.state, ...alt.werte };
+  const abmelden = escFensterAnmelden(k, wurzel);
   k._zeichnen();
   k.componentDidMount();
   return {
@@ -212,6 +220,9 @@ export function entwurfEinbinden<K extends DCLogic>(
     },
     entfernen: () => {
       weg = true;
+      abmelden();
+      const werte = Object.fromEntries(k.behalten().filter((f) => k.state[f] !== undefined).map((f) => [f, k.state[f]]));
+      if (Object.keys(werte).length) abgebaut.set(name, { um: performance.now(), werte });
       groesse.disconnect();
       themaBeobachter.disconnect();
       try {

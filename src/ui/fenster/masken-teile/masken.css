@@ -38,7 +38,8 @@
   :where(.ew-maske) .lk.kt,:where(.ew-maske) .lz.kt{grid-template-columns:22px minmax(0,1fr) 62px}
 }
 /* ---- Fahrzeugliste wie im Fahrzeuge-Fenster: Spalten je nach Breite der Liste, Kopf sortiert (3. Klick = Vorschlag), Spaltenbreiten ziehbar, Besatzung beim Darüberfahren ---- */
-:where(.ew-maske) .liste.vl{container:vliste / inline-size;overflow:visible}
+/* isolation: der stehende Spaltenkopf bleibt unter der Fußleiste mit den Knöpfen */
+:where(.ew-maske) .liste.vl{container:vliste / inline-size;overflow:visible;isolation:isolate}
 /* rund 10 Fahrzeuge sichtbar, der Rest scrollt; Spaltenkopf bleibt oben stehen */
 :where(.ew-maske) .liste.vl.liste{max-height:calc(31px + 10.5 * 46px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
 :where(.ew-maske) .liste.vl > .vk-b,:where(.ew-maske) .liste.vl > .vk-n,:where(.ew-maske) .liste.vl > .vk-s{position:sticky;top:0;z-index:9}

@@ -26,6 +26,8 @@ export class FahrzeugeLogik extends DCLogic {
     }, 400);
   }
   componentWillUnmount() { clearTimeout(this._mt); }
+  behalten() { return ['such']; }
+  menues() { return ['spm', 'menue']; }
   renderVals() {
     const st = this.state || {};
     const app = this.props.app;

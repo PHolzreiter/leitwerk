@@ -11,7 +11,7 @@ import { sofortAbgleichen } from "../net/konto";
 import { mp } from "../net/mehrspieler";
 import { sim } from "../sim/engine";
 import { el, esc, toast } from "./dom";
-import { meinGespraech } from "./panels/telefon";
+import { klingeltFuerMich, meinGespraech } from "./panels/telefon";
 import { klangSpielen } from "./sounds";
 import { aufnahmeLaeuftJetzt } from "./sprache";
 import { funkSendeZustand } from "./sprechfunk";
@@ -30,8 +30,14 @@ let zeigt = false;
 let nachgeholt = false;
 let uhr = 0;
 
-/** Telefon und Funk gehen vor */
-const frei = (): boolean => !meinGespraech() && !funkSendeZustand() && !aufnahmeLaeuftJetzt() && !(sim.state.funkGespraeche ?? []).some((g) => g.status === "offen" && (!g.fuehrer || g.fuehrer.pid === mp.ich.pid));
+/** Telefon und Funk gehen vor. Klingelt es bei viel Betrieb ohne Pause, kommt die Meldung nach drei Minuten trotzdem */
+let klingeltSeit = 0;
+function klingelt(): boolean {
+  if (!klingeltFuerMich()) klingeltSeit = 0;
+  else klingeltSeit ||= performance.now();
+  return klingeltSeit > 0 && performance.now() - klingeltSeit < 180_000;
+}
+const frei = (): boolean => !klingelt() && !meinGespraech() && !funkSendeZustand() && !aufnahmeLaeuftJetzt() && !(sim.state.funkGespraeche ?? []).some((g) => g.status === "offen" && (!g.fuehrer || g.fuehrer.pid === mp.ich.pid));
 
 function weiter(): void {
   window.clearTimeout(uhr);
@@ -43,15 +49,22 @@ function weiter(): void {
   zeigt = true;
   const n = warten.shift()!;
   gezeigt(n);
-  if ("grad" in n) gradZeigen(n.grad);
-  else zeigen(n);
-  window.setTimeout(
-    () => {
-      zeigt = false;
-      uhr = window.setTimeout(weiter, 400);
-    },
-    "grad" in n ? GRAD_DAUER : DAUER[n.stufe],
-  );
+  const seit = performance.now();
+  const weg = "grad" in n ? gradZeigen(n.grad) : zeigen(n);
+  const fertig = () => {
+    window.clearTimeout(ende);
+    aus();
+    zeigt = false;
+    uhr = window.setTimeout(weiter, 400);
+  };
+  const ende = window.setTimeout(fertig, "grad" in n ? GRAD_DAUER : DAUER[n.stufe]);
+  // Beginnt inzwischen ein Gespräch, verschwindet die Meldung sofort. War sie kaum zu sehen, kommt sie danach noch einmal.
+  const aus = sim.onChange(() => {
+    if (!meinGespraech()) return;
+    weg();
+    if (performance.now() - seit < 2500) warten.unshift(n);
+    fertig();
+  });
 }
 
 export function erfolgMelden(l: Neu[]): void {
@@ -256,19 +269,21 @@ function klang(s: number): (c: BaseAudioContext, ziel: AudioNode) => void {
 
 // ------------------------------------------------------------------ Anzeige
 
-/** Meldung einhängen und nach ms wieder entfernen. spaeter = null: ohne Animation, dann blendet sie nur ein */
-function einhaengen(root: HTMLElement, ms: number, ton: number): ((fn: () => void, ms: number) => void) | null {
+type Spaeter = ((fn: () => void, ms: number) => void) | null;
+/** Meldung einhängen und nach ms (oder mit weg) wieder entfernen. spaeter = null: ohne Animation, dann blendet sie nur ein */
+function einhaengen(root: HTMLElement, ms: number, ton: number): { spaeter: Spaeter; weg: () => void } {
   document.body.append(root);
   if (pers().erfolgTon !== false) klangSpielen(klang(ton), 4.6);
   const uhren: number[] = [];
-  window.setTimeout(() => {
+  const weg = () => {
     uhren.forEach((u) => window.clearTimeout(u));
     root.remove();
-  }, ms);
+  };
+  uhren.push(window.setTimeout(weg, ms));
   root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, delay: ms - 470, fill: "forwards" });
-  if (!ohneAnimation()) return (fn, nach) => uhren.push(window.setTimeout(fn, nach));
+  if (!ohneAnimation()) return { spaeter: (fn, nach) => uhren.push(window.setTimeout(fn, nach)), weg };
   root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
-  return null;
+  return { spaeter: null, weg };
 }
 const animieren = (e: Element, k: Keyframe[], o: KeyframeAnimationOptions) => e.animate(k, { fill: "backwards", easing: "cubic-bezier(.2,.9,.3,1)", ...o });
 /** Leinwand für Funken und die Mitte des Bildes darauf */
@@ -280,13 +295,13 @@ function buehneZu(root: HTMLElement, bild: Element): { b: Buehne; x: number; y: 
 }
 
 /** Neuer Dienstgrad: Karte schiebt sich ins Eck, die Schulterklappe schlägt auf */
-function gradZeigen(g: Grad): void {
+function gradZeigen(g: Grad): () => void {
   const edel = typeof g === "string" || g > 3;
   const f = FARBEN[typeof g === "string" || g > 4 ? 3 : 2];
   const root = el("div", { class: "em em-grad", role: "status" });
   root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="em-karte">${neueKarte(g)}</div>`;
-  const spaeter = einhaengen(root, GRAD_DAUER, edel ? 3 : 2);
-  if (!spaeter) return;
+  const { spaeter, weg } = einhaengen(root, GRAD_DAUER, edel ? 3 : 2);
+  if (!spaeter) return weg;
   const klappe = root.querySelector(".dg-wackel")!;
   const { b, x, y } = buehneZu(root, klappe);
   animieren(root.querySelector(".em-karte")!, [{ opacity: 0, transform: "translateX(140px)" }, { opacity: 1, transform: "none" }], { duration: 520 });
@@ -294,9 +309,10 @@ function gradZeigen(g: Grad): void {
   root.querySelectorAll("text").forEach((t, k) => animieren(t, [{ opacity: 0, transform: "translateX(-16px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: 560 + k * 110 }));
   spaeter(() => (b.welle(x, y, f, 260, 3), b.funken(edel ? 60 : 26, x, y, edel ? 280 : 190, [f, "#fff"])), 730);
   if (edel) spaeter(() => b.funken(26, x, y, 200, [f, "#fff"]), 1150);
+  return weg;
 }
 
-function zeigen({ a, stufe: s, wert }: NeueStufe): void {
+function zeigen({ a, stufe: s, wert }: NeueStufe): () => void {
   const episch = s === 4;
   const [f, hell] = [FARBEN[s], HELL[s]];
   const art = !ERFOLGE.includes(a) ? (s === 1 ? "Neues Abzeichen" : "Neue Stufe") : s === 1 || a.ziele.length === 1 ? "Erfolg entdeckt" : "Neue Stufe";
@@ -304,8 +320,8 @@ function zeigen({ a, stufe: s, wert }: NeueStufe): void {
   const root = el("div", { class: `em em-s${s}`, role: "status" });
   root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="em-karte"><div class="em-bg"></div><div class="em-bild">${abzeichenBild(a, s, episch ? 180 : 84)}</div><div class="em-text"><small>${art}</small><b>${esc(a.name)} <span>${STUFEN[s]}</span></b><p>${esc(text)}</p></div></div>`;
   root.style.setProperty("--em-f", f);
-  const spaeter = einhaengen(root, DAUER[s], s);
-  if (!spaeter) return;
+  const { spaeter, weg } = einhaengen(root, DAUER[s], s);
+  if (!spaeter) return weg;
 
   const q = <T extends Element>(x: string) => root.querySelector<T>(x)!;
   const [bg, bild, tx] = [q(".em-bg"), q(".em-bild"), q(".em-text")];
@@ -345,4 +361,5 @@ function zeigen({ a, stufe: s, wert }: NeueStufe): void {
     spaeter(() => (b.welle(x, y, hell, 620, 4), b.funken(90, x, y, 500, [hell, f], 120)), 1450);
     spaeter(() => b.funken(60, x, y, 340, [hell, f], 40), 2500);
   }
+  return weg;
 }

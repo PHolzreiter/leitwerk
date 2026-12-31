@@ -267,8 +267,12 @@
 .stz{width:auto;height:auto;border:0;border-radius:0;opacity:1;display:block;text-align:center;font-size:16px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .lz{cursor:pointer;position:relative}
 .lk,.lz{padding-left:14px}
-.lz.gew{box-shadow:none;opacity:.42}
-.lz.gew:hover{opacity:.6}
+/* blauer Balken links: ausgewählt, nicht gesperrt – nur Inhalt und Zeilenfarbe werden blass, der Balken bleibt kräftig */
+.lz.gew{--blass:45%;box-shadow:inset 5px 0 0 var(--akzent);background-image:linear-gradient(color-mix(in srgb,var(--flaeche) var(--blass),transparent) 0 0)}
+.lz.gew>*{opacity:.55}
+.lz.gew:hover{--blass:30%}
+.lz.gew:hover>*{opacity:.7}
+.lz.gew>:hover{z-index:1}
 .lz.weg{cursor:default}
 /* Alarmierte Fahrzeuge im Einsatz-Block, Reiter mit Nummer, eingebettete Masken */
 .code-stufe{margin-bottom:6px}

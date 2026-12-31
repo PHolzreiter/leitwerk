@@ -9,4 +9,12 @@ export declare class DCLogic {
   componentDidMount(): void;
   componentWillUnmount(): void;
   renderVals(): Record<string, unknown>;
+  /** Getipptes, das den Neuaufbau aller Fenster übersteht (Namen im Zustand) */
+  behalten(): string[];
+  /** Kleine Menüs des Fensters (Namen im Zustand) – Esc und ein Klick in ein anderes Fenster schließen sie */
+  menues(): string[];
+  /** Aufgeklappte Teile – nur Esc schließt sie */
+  klappen(): string[];
+  /** Offenes davon schließen; true = es war etwas offen */
+  offenesZu(felder: string[]): boolean;
 }

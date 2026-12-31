@@ -142,6 +142,18 @@ body {
   white-space: nowrap;
 }
 
+/* wird es eng, kürzt sich der Name – die Zahl bleibt immer ganz zu sehen */
+.lw-tab-titel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lw-tab > .lw-tab-n,
+.lw-tab > .lw-bdg {
+  flex: none;
+}
+
 /* Zahl am Reiter: graue Zahl (.tab-n) oder runde Marke (.bdg) in Rot/Gelb/Blau */
 .lw-tab-n {
   font-weight: 500;
@@ -268,6 +280,13 @@ body {
   border-radius: 7px;
   margin: 5px 2px;
   height: 28px;
+}
+
+/* … und dort klingelt gerade ein Anruf */
+.lw-dock .dv-tabs-and-actions-container:has(.lw-tab.klingelt.verdeckt .lw-bdg.rot) .dv-tabs-overflow-dropdown-default {
+  background: var(--lw-rot);
+  color: #fff;
+  animation: lw-puls 1.1s ease-in-out infinite;
 }
 
 /* Schwebende Fenster */

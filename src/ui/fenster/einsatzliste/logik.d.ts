@@ -37,6 +37,8 @@ export interface ListenEintrag {
   lage: ListenLage;
   /** Abholzeit eines Transports (in der Zustands-Spalte) */
   abhol?: string;
+  /** Besatzung findet niemanden: Adresse prüfen (steht statt des Zustands da) */
+  pruefen?: boolean;
   neu: boolean;
   code: string;
   farbe: string;

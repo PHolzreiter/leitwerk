@@ -33,6 +33,7 @@ import { appVersion } from "../../updates";
 import { merkeHeli, pilotAktiv, pilotVerlassen } from "../pilot/pilotView";
 import { hauptmenueOffen, hauptmenueZeigen } from "../hauptmenue";
 import { spielmenueAnmelden } from "./oeffnen";
+import { escSchliesst } from "../escVorrang";
 import { toast } from "../dom";
 import { sichernOderFragen } from "../sichern";
 import { kontoKnopf } from "../kontoDialog";
@@ -560,8 +561,8 @@ export function spielmenueEscEinrichten(): void {
     if (e.key !== "Escape" || e.repeat || e.defaultPrevented || offen || hauptmenueOffen()) return;
     const t = e.target as HTMLElement | null;
     if (t?.closest?.("input, textarea, select, [contenteditable]")) return;
-    // offene Dialoge, Großfenster (Fall-Editor …), Kartenauswahl und Schubladen haben Vorrang
-    if (document.querySelector(".dlg-overlay, .gross-overlay:not([hidden]), .kl-pop.offen, .plt-karte-pop:not([hidden]), .karte-waehlen, .wahl-hinweis:not([hidden])")) return;
+    // offene Dialoge, Menüs und Vollbild haben Vorrang (gemeinsame Regel, siehe escVorrang.ts)
+    if (escSchliesst(e)) return;
     e.preventDefault();
     spielmenueOeffnen();
   });

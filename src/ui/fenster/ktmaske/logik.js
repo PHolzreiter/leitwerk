@@ -21,6 +21,8 @@ export class KtMaskeLogik extends MaskeBasis {
     this.state = { vlBr: s.vlBr, vlK: s.vlK, vlAuf: s.vlAuf, filter: s.filter, ent: {}, sw: (s.sw || 0) + 1 };
   }
 
+  menues() { return ['codeOffen', 'mehrOffen']; }
+  klappen() { return ['ao']; }
   renderVals() {
     const st = this.state || {};
     const app = this.props.app;

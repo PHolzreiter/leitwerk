@@ -94,6 +94,7 @@ try:
             const v2 = await s.vorschlaege(e.id); const emp2 = s.empfehlung(e.id, v2);
             const ein = v2.find(x => x.sekunden !== null && !x.hinweis && !x.kt && x.fz.kategorie === 'RTW' && !x.fz.einsatzId);
             const hinw = ein ? s.alarmiere(e.id, [ein.fz.id]) : [];
+            s.anrufBeenden(e.id); // im Gespräch bliebe die Abfrage vorne, der Reiter Großeinsatz kommt danach
             return { id: e.id, gruende: emp.gruende, typen, ziel: { ...e.gs.ziel }, emp2: emp2.ids.length, gr2: emp2.gruende, hinw, einDabei: ein ? s.state.fahrzeuge[ein.fz.id].einsatzId === e.id : null, si: s.gsSollIst(e) }; }""")
         print("   ", r["typen"], r["gruende"])
         eid = r["id"]
@@ -105,10 +106,10 @@ try:
         check(r["einDabei"] is False and any("Bereitstellungsraum" in h for h in r["hinw"]), f"ohne BR: nicht in den BR alarmierbar ({r['hinw']})")
         # Reiter Großeinsatz geht auf, Schritt 2 gesperrt
         A.wait_for_timeout(1200)
-        check(A.locator(".gs-fenster").count() > 0, "Reiter Großeinsatz geht automatisch auf")
-        check(A.locator(".gs-schritt.aktiv.gesperrt").count() > 0, "Schritt ② gesperrt (BR fehlt) im Reiter")
+        check(A.locator(".gs-ew").count() > 0 and A.evaluate("() => { const p = window.__lw.dock.getPanel('grosseinsatz'); return !!p && p.group.activePanel === p; }"), "Reiter Großeinsatz geht automatisch auf")
+        check(A.locator(".gs-ew .schritt.warn .hinweis").count() > 0 and "Zuerst den Bereitstellungsraum festlegen" in A.locator(".gs-ew .schritt.warn .hinweis").inner_text(), "Schritt ② gesperrt (BR fehlt) im Reiter")
         A.screenshot(path=f"{S}/gs_1_br.png")
-        A.locator(".gs-alarm .gs-br-zeile .btn.primary").first.click(); A.wait_for_timeout(700)
+        A.locator(".gs-ew .br-wahl button", has_text="Vorschlag übernehmen").first.click(); A.wait_for_timeout(700)
         br = A.evaluate("(id) => window.__lw.sim.einsatz(id).gs.br", eid)
         check(br and "Bereitstellungsraum" in br["label"], f"Vorschlag übernommen: {br and br['label']}")
         # Schritt 2: Kräfte für den BR laut Stufe
@@ -158,10 +159,11 @@ try:
         if not r.get("skip"):
             check(r["zu"] == "abgeschlossen" and r["sicht"] == "tot" and r["zurueck"], f"verstorbener Patient: Fahrzeuge übernehmen den nächsten ({r})")
         # Kinder nicht in der Einsatzliste
-        n_liste = A.evaluate("() => document.querySelectorAll('.el-row').length")
-        check(n_liste <= 4, f"Patienten-Einsätze nicht in der Einsatzliste ({n_liste} Zeilen)")
+        n_liste = A.evaluate("() => document.querySelectorAll('.k-Einsatzliste .ez[data-id]').length")
+        check(1 <= n_liste <= 4, f"Patienten-Einsätze nicht in der Einsatzliste ({n_liste} Zeilen)")
         # einen Patienten über das Pop-up buchen
-        btn = A.locator(".gs-p [data-buchen]").first
+        A.locator(".gs-ew .unterreiter button", has_text="Patienten").first.click(); A.wait_for_timeout(500)
+        btn = A.locator(".gs-ew .khz button", has_text="Buchen").first; check(btn.count() > 0, "Patientenliste: „Buchen“ je Patient")
         if btn.count():
             btn.click(); A.wait_for_timeout(600)
             check(A.locator(".dlg .zw-kh, .dlg .kh-row").count() > 0, "Buchen: normales Buchungsmenü im Pop-up")
@@ -174,7 +176,8 @@ try:
             else:
                 A.keyboard.press("Escape")
         # Voraviso
-        A.locator(".gs-kh [data-voraviso]").first.click(); A.wait_for_timeout(500)
+        A.locator(".gs-ew .unterreiter button", has_text="Voraviso").first.click(); A.wait_for_timeout(400)
+        A.locator(".gs-ew .khl button[aria-pressed]").first.click(); A.wait_for_timeout(500)
         vv = A.evaluate("(id) => { const e = window.__lw.sim.einsatz(id); return e.gs.voraviso; }", eid)
         check(len(vv) == 1, f"Voraviso an ein Krankenhaus ({vv})")
         # Abtransport bis zum Ende (KH bucht notfalls die Einsatzleitung)
@@ -214,7 +217,7 @@ try:
             A.evaluate("(id) => window.__lw.waehle ? window.__lw.waehle('einsatz', id) : null", r["z"])
             A.evaluate("""(id) => { const ev = new CustomEvent('x'); }""", r["z"])
             # Auswahl über die Einsatzliste
-            A.locator(".el-row").filter(has_text="Tunnel").first.click() if A.locator(".el-row").filter(has_text="Tunnel").count() else None
+            A.locator(".k-Einsatzliste .ez").filter(has_text="Tunnel").first.click() if A.locator(".k-Einsatzliste .ez").filter(has_text="Tunnel").count() else None
             A.wait_for_timeout(500)
             r2 = A.evaluate("""(a) => { const s = window.__lw.sim; s.zusammenlegen(a.z, a.id); const e = s.einsatz(a.id); const z = s.einsatz(a.z); return { weitere: (e.weitereAnrufe || []).length, zu: z.zustand, zl: z.zusammengelegt }; }""", r)
             check(r2["weitere"] == 1 and r2["zu"] == "abgeschlossen" and r2["zl"] == r["id"], "Zusammenlegen: kein neuer Einsatz, beim ersten gespeichert")

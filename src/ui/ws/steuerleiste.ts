@@ -16,6 +16,7 @@ import { store } from "../../data/store";
 import { kontoVerbunden } from "../../net/kontoSpeicher";
 import { mp } from "../../net/mehrspieler";
 import { sim } from "../../sim/engine";
+import { etwasGeschlossen } from "../escVorrang";
 import { bilderWaehlen, fehlerBerichtSpeichern, fehlerTicketSenden } from "../fehlerMelden";
 import { sprachPrefs } from "../sprache";
 import { ensureCodes } from "../codesPrompt";
@@ -152,7 +153,7 @@ export function steuerleisteBauen(kopf: HTMLElement): void {
         <div class="kl-anker li" data-lade="wetter"><button type="button" class="kn sm leise kl-wx" data-knopf="wetter" aria-haspopup="true" aria-expanded="false"><span class="kl-wsymbol"></span><span class="kl-wpkt" hidden></span><span class="kl-lab kl-wx-lab" data-lab="wx"></span><span class="kl-wgrad"></span></button></div>
       </div>
       <div class="kl-gr kl-anker kl-neu" data-tip="neu">
-        <span class="kl-gl">Neu<span class="kl-schloss" hidden>${ic(IC.schloss, "ic s", ` style="width:12px;height:12px"`)}</span></span>
+        <span class="kl-gl">Es kommen<span class="kl-schloss" hidden>${ic(IC.schloss, "ic s", ` style="width:12px;height:12px"`)}</span></span>
         ${ARTEN.map(([k, t]) => `<button type="button" class="kl-chip" data-art="${k}"><span class="kl-pkt"></span>${t}</button>`).join("")}
       </div>
       <span class="kl-platz"></span>
@@ -390,6 +391,7 @@ export function steuerleisteBauen(kopf: HTMLElement): void {
     const k = offen;
     const pop = popVon();
     schliesst = true;
+    etwasGeschlossen();
     if (pop) hoeheMerken(pop);
     pop?.classList.add("zu");
     ankerVon(k)?.classList.add("schliesst");
@@ -844,26 +846,35 @@ export function steuerleisteBauen(kopf: HTMLElement): void {
     if (t.matches("[data-fehler-text]")) fehlerText = (t as HTMLTextAreaElement).value;
   });
 
-  // ---------------------------------------------------------------- Hinweise beim Darüberfahren (Neu, Ich nehme an)
+  // ---------------------------------------------------------------- Hinweise beim Darüberfahren (Es kommen, Ich nehme an)
   let tip: HTMLElement | null = null;
+  let tipStand = "";
   function tipWeg(): void {
     tip?.remove();
     tip = null;
+  }
+  function tipText(art: string | undefined): string {
+    const nichts = !pers().notrufe && !pers().ktHotline;
+    const an = ARTEN.filter(([k]) => artAn(k));
+    const [titel, text] =
+      art === "neu"
+        ? ["Welche Einsätze neu hereinkommen", istGast() ? `Das stellt nur der Host ein. Gerade kommen: ${an.map(([, t]) => t).join(", ") || "keine"}.` : `Gilt für das ganze Spiel. Gerade an: ${an.length} von 4.`]
+        : nichts
+          ? ["Du nimmst gerade keine Anrufe an", "Bei dir klingelt nichts – Anrufe gehen an die anderen Disponenten oder warten."]
+          : ["Ich nehme an", "Welche Anrufe bei dir klingeln und sich von selbst öffnen. Gilt nur für dich."];
+    return `<b>${esc(titel)}</b>${esc(text)}`;
+  }
+  /** nach jedem Umschalten: ein offener Hinweis zählt mit */
+  function tipNeu(): void {
+    const t = tip && tipText((tip.parentElement as HTMLElement | null)?.dataset.tip);
+    if (tip && t && t !== tipStand) tip.innerHTML = tipStand = t;
   }
   qa("[data-tip]").forEach((g) => {
     g.addEventListener("mouseenter", () => {
       if (offen) return;
       tipWeg();
-      const nichts = !pers().notrufe && !pers().ktHotline;
-      const an = ARTEN.filter(([k]) => artAn(k));
-      const [titel, text] =
-        g.dataset.tip === "neu"
-          ? ["Welche Einsätze neu hereinkommen", istGast() ? `Das stellt nur der Host ein. Gerade kommen: ${an.map(([, t]) => t).join(", ") || "keine"}.` : `Gilt für das ganze Spiel. Gerade an: ${an.length} von 4.`]
-          : nichts
-            ? ["Du nimmst gerade keine Anrufe an", "Bei dir klingelt nichts – Anrufe gehen an die anderen Disponenten oder warten."]
-            : ["Ich nehme an", "Welche Anrufe bei dir klingeln und sich von selbst öffnen. Gilt nur für dich."];
       tip = el("div", { class: `kl-tip${g.dataset.tip === "ich" ? " re" : ""}`, role: "tooltip" });
-      tip.innerHTML = `<b>${esc(titel)}</b>${esc(text)}`;
+      tip.innerHTML = tipStand = tipText(g.dataset.tip);
       g.appendChild(tip);
     });
     g.addEventListener("mouseleave", tipWeg);
@@ -879,6 +890,7 @@ export function steuerleisteBauen(kopf: HTMLElement): void {
 
   function zeichnen(): void {
     const st = sim.state;
+    tipNeu();
     setzeText(q(".kl-uhr"), fmt.format(new Date(st.zeit)));
     q(".kl-uhr")?.classList.toggle("steht", !st.laeuft);
     let breite = "";

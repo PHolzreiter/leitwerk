@@ -15,6 +15,7 @@ import {
   type TabPartInitParameters,
 } from "dockview-core";
 import { el, esc, toast } from "../dom";
+import { setzeVollbildZu } from "../escVorrang";
 import { anfrage, bus, FENSTER_ID, IST_HAUPT } from "./bus";
 
 // ---------------------------------------------------------------- Bausteine (Fensterarten)
@@ -127,8 +128,16 @@ class Reiter implements ITabRenderer {
     };
     this.element.addEventListener("auxclick", mitte);
     this.aus.push(() => this.element.removeEventListener("auxclick", mitte));
-    badgeHoerer.set(this.id, () => this.zeigeBadge());
     this.zeigeBadge();
+    // die Liste hinter dem Pfeil baut eigene Reiter – nur der im Fensterkopf wird nachgeführt
+    if (p.tabLocation !== "header") return;
+    const neu = () => this.zeigeBadge();
+    badgeHoerer.set(this.id, neu);
+    this.aus.push(() => badgeHoerer.get(this.id) === neu && badgeHoerer.delete(this.id));
+    // passt der Reiter nicht mehr in den Kopf, zeigt der Pfeil daneben, dass dort ein Anruf klingelt (arbeitsplatz.css)
+    const blick = new IntersectionObserver((l) => this.element.classList.toggle("verdeckt", l[l.length - 1].intersectionRatio < 0.98), { threshold: [0, 0.98] });
+    blick.observe(this.element);
+    this.aus.push(() => blick.disconnect());
   }
 
   private zeigeBadge(): void {
@@ -142,7 +151,6 @@ class Reiter implements ITabRenderer {
 
   dispose(): void {
     for (const f of this.aus) f();
-    if (badgeHoerer.get(this.id)) badgeHoerer.delete(this.id);
   }
 }
 
@@ -198,6 +206,7 @@ const SYM = {
 };
 const sym = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 
+let rausGesperrt = false;
 /** Knöpfe rechts im Fensterkopf: Vollbild · In neuem Fenster öffnen · Schließen */
 class KopfKnoepfe implements IHeaderActionsRenderer {
   readonly element = el("div", { class: "lw-kopf-knoepfe" });
@@ -224,12 +233,19 @@ class KopfKnoepfe implements IHeaderActionsRenderer {
     });
     const raus = knopf(IST_HAUPT ? "In neuem Fenster öffnen" : "Zurück ins Hauptfenster", IST_HAUPT ? SYM.raus : SYM.zurueck);
     raus.addEventListener("click", () => {
+      // Doppelklick: der zweite Klick träfe schon den nachgerückten Reiter
+      if (rausGesperrt) return;
       // nur der aktive Reiter, nicht die ganze Gruppe
       const aktiv = p.group.activePanel ?? p.group.panels[0];
       const ids = aktiv ? [aktiv.id] : [];
       if (!ids.length) return;
-      if (IST_HAUPT) void inEigenesFenster(ids);
-      else zurueckInsHauptfenster(ids);
+      rausGesperrt = true;
+      const frei = () => window.setTimeout(() => (rausGesperrt = false), 500);
+      if (IST_HAUPT) void inEigenesFenster(ids).finally(frei);
+      else {
+        zurueckInsHauptfenster(ids);
+        frei();
+      }
     });
     const zu = knopf("Fenster schließen", SYM.zu);
     const zuTitel = () => {
@@ -407,6 +423,11 @@ export function arbeitsplatzStarten(container: HTMLElement): DockviewApi {
       },
     };
   }
+  setzeVollbildZu(() => {
+    if (!api?.hasMaximizedGroup() || !container.getClientRects().length) return false;
+    api.exitMaximizedGroup();
+    return true;
+  });
   api.onDidLayoutChange(() => merken());
   api.onDidAddPanel(() => {
     merken();
@@ -496,6 +517,7 @@ bus.empfangen((m, von) => {
   } else if (m.t === "panelsFrage") {
     panelsMelden();
   } else if (m.t === "bye") {
+    if (IST_HAUPT && m.vonHand) zurueckholen(offenIn.get(von) ?? []);
     offenIn.delete(von);
     for (const fn of aenderungsHoerer) fn();
   } else if (m.t === "panelZeigen") {
@@ -505,6 +527,16 @@ bus.empfangen((m, von) => {
   }
 });
 bus.senden({ t: "panelsFrage" });
+
+/** Der Spieler hat ein Programmfenster zugemacht: was darin war, kommt als Reiter zurück (kurz warten – lädt es nur neu, ist es gleich wieder da) */
+function zurueckholen(ids: string[]): void {
+  window.setTimeout(() => {
+    const weg = ids.filter((id) => !woOffen(id));
+    for (const id of weg) panelOeffnen(id.replace(/-\d+$/, ""), { id, inaktiv: true });
+    const namen = weg.map((id) => `„${api?.getPanel(id)?.title ?? id}“`);
+    if (namen.length) toast(`${namen.join(", ")} ${namen.length === 1 ? "ist" : "sind"} wieder im Hauptfenster`);
+  }, 1200);
+}
 
 function neueId(komponente: string): string {
   const def = DEFS.get(komponente);
@@ -861,6 +893,15 @@ export function onAufbau(fn: () => void): () => void {
   aufbauHoerer.add(fn);
   return () => aufbauHoerer.delete(fn);
 }
+const fertigHoerer = new Set<() => void>();
+/** Eine Vorlage oder eigene Anordnung ist angewendet (alle Fenster neu aufgebaut) */
+export function onAnordnungFertig(fn: () => void): void {
+  fertigHoerer.add(fn);
+}
+/** andere: Anordnungen der weiteren Programmfenster – steckt die Abfrage dort, bleibt sie dort */
+function anordnungFertig(andere: unknown[]): void {
+  if (!JSON.stringify(andere).includes('"abfrage"')) for (const fn of fertigHoerer) fn();
+}
 function aufbauSetzen(name: string, schirm?: string): void {
   aufbauName = name;
   aufbauSchirm = schirm;
@@ -899,6 +940,7 @@ export async function vorlageAnwenden(v: Vorlage): Promise<void> {
     offenIn.clear();
     aufbauSetzen(v.name, v.schirmInfo?.[0]);
     for (let i = 1; i < v.schirme.length; i++) await oeffner?.([], aufteilungJson(v.schirme[i], w, h), naechsterSchirm(i));
+    anordnungFertig(v.schirme.slice(1));
   } finally {
     laedt = false;
     merken();
@@ -957,6 +999,7 @@ export async function anordnungAnwenden(a: GespeicherteAnordnung): Promise<void>
   offenIn.clear();
   aufbauSetzen(a.name);
   for (const f of a.fenster) await oeffner?.([], f.layout, f.bounds ?? undefined);
+  anordnungFertig(a.fenster);
 }
 
 /** Hat eine Anordnung den Aufbau, den der Arbeitsplatz laden kann (Raster mit Fenstern)? */

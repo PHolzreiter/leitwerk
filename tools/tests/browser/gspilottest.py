@@ -17,6 +17,8 @@ try:
         A.evaluate("async () => window.__lw.codesystemLaden(await (await fetch('/abf_test.json')).json())"); A.wait_for_timeout(1200)
         A.evaluate(HELFER)
         r = A.evaluate("""async () => { const s = window.__lw.sim; s.funkFestNach = 0; s.state.zeit = Date.parse('2026-10-20T10:10:00'); s.setWetter('klar');
+            // am Teststart kann Flugverbot gewesen sein: Hubschrauber wieder angemeldet
+            for (const f of Object.values(s.state.fahrzeuge)) if (f.kategorie === 'NAH' && f.status === 'abgemeldet') f.status = 'freiWache';
             const id = await s.grossschadenAusloesen('gs_auffahr_s'); const e = s.einsatz(id);
             s.anrufAnnehmen(e.id); s.abfrageSetze(e.id, 'anzahl_patienten', '6-10'); s.anrufBeenden(e.id);
             s.aktualisiere(e.id, { adresse: { lat: e.wahr.lat, lon: e.wahr.lon, label: e.wahr.adresse }, code: e.wahr.code });
@@ -48,9 +50,9 @@ try:
         A.evaluate("""async (fid) => { const L = window.__lw; await L.pilotUi.oeffnen(); const f = L.sim.state.fahrzeuge[fid]; const ich = L.sim.ich || L.mp.ich; f.pilot.pid = ich.pid; L.sim.notify?.(); }""", fid); A.wait_for_timeout(1500)
         A.set_viewport_size({"width": 1500, "height": 950}); A.wait_for_timeout(800)
         A.screenshot(path=f"{S}/gsp_1_br.png")
-        tx = A.locator(".plt-gs").first.inner_text() if A.locator(".plt-gs").count() else ""
+        tx = A.locator(".pvn-auftrag").first.inner_text() if A.locator(".pvn-auftrag").count() else ""
         check("Bereitstellungsraum" in tx, f"Piloten-Interface zeigt den Hinweis ({tx[:60]})")
-        check(A.locator(".plt-plan .plt-kh").count() == 0, "keine Patienten-Entscheidung, solange kein Patient zugeteilt ist")
+        check(A.locator(".pvn-buchk").count() == 0 and "sobald euch die Einsatzleitung einen Patienten zugeteilt hat" in A.inner_text("body"), "keine Patienten-Entscheidung, solange kein Patient zugeteilt ist")
         # Abruf: ein Fahrzeug bringt das Team, der Hubschrauber bleibt im BR
         r = A.evaluate("""async (a) => { const s = window.__lw.sim; const f = s.state.fahrzeuge[a.fz]; const e = s.einsatz(a.id); const g = window.__gs;
             for (let i = 0; i < 300 && e.gs.ziel[f.id] !== 'bo'; i++) await g.schritt(15000);
@@ -68,17 +70,22 @@ try:
         check(r["nav"] and "Bereitstellungsraum" in r["nav"], "Navigation: Hubschrauber steht im BR")
         # Buchung wie in der Leitstelle
         A.wait_for_timeout(1500)
-        check(A.locator(".plt-wahl4 .plt-wahl-k").count() == 4, "Auswahl: NAH / RTW allein / NA im RTW + NAH leer / kein Transport")
-        A.locator(".plt-wahl4 .plt-wahl-k").first.click(); A.wait_for_timeout(400)
-        if A.locator(".plt-sym-chip .plt-x").count(): A.locator(".plt-sym-chip .plt-x").click(); A.wait_for_timeout(300)
-        A.locator(".plt-sym-suche").fill("Polytrauma"); A.wait_for_timeout(500)
-        check(A.locator(".plt-sym").count() > 0, "Stichwortsuche zeigt Treffer")
-        A.locator(".plt-sym").first.click(); A.wait_for_timeout(500)
-        check(A.locator(".plt-seg button.an").count() >= 2, "Alter und Dringlichkeit vorbelegt")
+        A.locator(".pvn-buchk").first.click(); A.wait_for_timeout(800)
+        v = A.locator(".pvb-vor").inner_text(); check("Alter\nKind" in v and "Dringlichkeit\nSchockraum" in v, f"Alter und Dringlichkeit im Vorschlag vorbelegt ({v[:140]!r})")
+        A.locator(".pvb-selbst").click(); A.wait_for_timeout(500)
+        opt = A.locator(".pvn-buchen .pvn-o")
+        check(opt.count() == 4, "Auswahl: NAH / RTW allein / NA im RTW + NAH leer / kein Transport")
+        opt.first.click(); A.wait_for_timeout(500); vor = A.locator(".pvn-buchen .pvn-o.an").count()
+        A.locator(".pvn-buchen .pvn-o.an").first.click(); A.wait_for_timeout(500)
+        A.locator(".pvn-such input").fill("Polytrauma"); A.wait_for_timeout(600)
+        check(A.locator(".pvn-dd button").count() > 0, "Stichwortsuche zeigt Treffer")
+        A.locator(".pvn-dd button").first.click(); A.wait_for_timeout(500)
+        check(vor == 1 and "Schockraum" in A.locator(".pvn-buchen .pvn-opt").inner_text(), "Schritt für Schritt: Alter vorbelegt, Dringlichkeit passend zum Stichwort")
+        opt.filter(has_text="Schockraum").first.click(); A.wait_for_timeout(700)
         A.screenshot(path=f"{S}/gsp_2_patient.png")
-        check(A.locator(".plt-plan .plt-kh").count() > 0, "Vorschläge mit Krankenhäusern")
-        check("frei" in A.locator(".plt-plan").inner_text(), "Krankenhausliste zeigt freie Plätze")
-        A.locator(".plt-plan .plt-kh").first.click(); A.wait_for_timeout(600)
+        check(opt.count() > 0, "Vorschläge mit Krankenhäusern")
+        check("frei" in A.locator(".pvn-buchen").inner_text(), "Krankenhausliste zeigt freie Plätze")
+        opt.first.click(); A.wait_for_timeout(300); A.locator(".pvn-ab").click(); A.wait_for_timeout(900)
         r = A.evaluate("""async (a) => { const s = window.__lw.sim; const f = s.state.fahrzeuge[a.fz]; const k = s.einsatz(f.einsatzId); const g = window.__gs;
             const plan = f.pilot.plan; const belegt = Object.values(s.state.khBelegung || {}).some(kh => Object.values(kh).some(l => (l || []).some(x => x.einsatz === k.id)));
             const zu = s.pilotStatus(f.id, 'zumZO');
