@@ -19,16 +19,18 @@ def teil(name, f):
 
 # Spielzeit in Schritten weiterstellen (wie im Großschaden-Test)
 HELFER = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gstest.py"), encoding="utf-8").read().split('HELFER = """')[1].split('"""')[0]
-INIT = """if (!localStorage.getItem('b116')) { localStorage.setItem('b116', '1'); localStorage.setItem('leitwerk.persoenlich', JSON.stringify({ einfuehrung: true, einfDispo: true, statistikHinweis: true, animationen: false })); }
+INIT = """// Notfall mit Anruf (Rufhilfe-Einsätze kommen ohne)
+window.__notruf = async () => { for (;;) { const e = await window.__lw.sim.generiere('dringend'); if (e?.anruf?.status === 'klingelt') return e; window.__lw.sim.state.einsaetze = window.__lw.sim.state.einsaetze.filter((x) => x !== e); } };
+if (!localStorage.getItem('b116')) { localStorage.setItem('b116', '1'); localStorage.setItem('leitwerk.persoenlich', JSON.stringify({ einfuehrung: true, einfDispo: true, statistikHinweis: true, animationen: false })); }
 new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.classList?.contains('toast')) (window.__toasts ??= []).push(n.textContent); }).observe(document, { childList: true, subtree: true });"""
 RUHE = "() => { const L = window.__lw, st = structuredClone(L.store.settings); Object.assign(st, { generatorAktiv: false, ktAktiv: false, acnAktiv: false, tempoBeiNotruf: false }); L.store.setSettings(st); L.kiPrefsSetzen({ aktiv: false }); L.sim.funkFestNach = 0; }"
 VORNE = "(id) => { const p = window.__lw.dock.getPanel(id); return !!p && p.group.activePanel === p; }"
 # Notruf annehmen; Status des Anrufs
-RUF = """async () => { const L = window.__lw, s = L.sim; const e = await s.generiere('dringend'); await s.call('anrufAnnehmen', e.id); L.sel.waehle('einsatz', e.id, { maske: false }); L.panelZeigen('abfrage'); await new Promise((r) => setTimeout(r, 500)); return e.id; }"""
+RUF = """async () => { const L = window.__lw, s = L.sim; const e = await window.__notruf(); await s.call('anrufAnnehmen', e.id); L.sel.waehle('einsatz', e.id, { maske: false }); L.panelZeigen('abfrage'); await new Promise((r) => setTimeout(r, 500)); return e.id; }"""
 AN = "(id) => window.__lw.sim.einsatz(id).anruf.status"
 LEER = "() => { const s = window.__lw.sim; for (const e of s.state.einsaetze) if (e.anruf) e.anruf.status = 'beendet'; s.state.einsaetze = []; s.state.kt = []; for (const f of Object.values(s.state.fahrzeuge)) f.einsatzId = null; s.emit(); }"
 # n offene Notfälle mit Adresse (ohne Anruf), wie von Hand angelegt
-ORT = """async ([lat, lon, label]) => { const s = window.__lw.sim; const e = await s.generiere('dringend'); await s.call('anrufAnnehmen', e.id); await s.call('anrufBeenden', e.id); await s.call('aktualisiere', e.id, { adresse: { lat, lon, label }, code: e.wahr.code }); return e.id; }"""
+ORT = """async ([lat, lon, label]) => { const s = window.__lw.sim; const e = await window.__notruf(); await s.call('anrufAnnehmen', e.id); await s.call('anrufBeenden', e.id); await s.call('aktualisiere', e.id, { adresse: { lat, lon, label }, code: e.wahr.code }); return e.id; }"""
 
 try:
     with sync_playwright() as p:
@@ -106,7 +108,7 @@ try:
 
         def telefon():
             ew(LEER); ew("() => window.__lw.sim.start?.()")
-            k = ew("async () => { const L = window.__lw, s = L.sim; const k = await s.generiereKt('hotline'); await s.call('ktAnrufAnnehmen', k.id); L.sel.waehle('kt', k.id, { maske: false }); L.panelZeigen('abfrage'); await new Promise((r) => setTimeout(r, 600)); window.__e = (await s.generiere('dringend')).id; return k.id; }"); warte(900)
+            k = ew("async () => { const L = window.__lw, s = L.sim; const k = await s.generiereKt('hotline'); await s.call('ktAnrufAnnehmen', k.id); L.sel.waehle('kt', k.id, { maske: false }); L.panelZeigen('abfrage'); await new Promise((r) => setTimeout(r, 600)); window.__e = (await window.__notruf()).id; return k.id; }"); warte(900)
             check(ew("() => { const z = document.querySelector('[data-panel=abfrage]') && [...document.querySelectorAll('.lw-tab')].find((t) => t.textContent.includes('Abfrage')); const n = z?.querySelector('.lw-bdg:not([hidden])'); const r = n?.getBoundingClientRect(), t = z?.closest('.dv-tab').getBoundingClientRect(); return !!n && r.right <= t.right + 1; }"), "Zahl am Reiter „Abfrage“ ganz zu sehen"); A.screenshot(path=f"{S}/b116_klingelt.png")
             A.locator("[data-panel=abfrage] button:visible:has-text('Auflegen')").first.click(); warte(900)
             check(ew("(id) => window.__lw.sim.ktAuftrag(id).anruf.status", k) == "beendet" and ew(VORNE, "abfrage") and A.locator("[data-panel=abfrage] button:visible:has-text('Abheben')").count() > 0, "nach der Hotline: der klingelnde Notruf steht vorne")
@@ -143,6 +145,8 @@ try:
             gew = lambda: ew("() => document.querySelectorAll('[data-panel=einsatz] .lz.gew').length"); vor = gew(); ew("async (id) => { const s = window.__lw.sim; await s.call('gsBr', id, s.gsBrVorschlag(id)); }", i); warte(2500)
             check(vor == 0 and gew() > 0, f"Bereitstellungsraum festgelegt: die nächsten Fahrzeuge sind vorgewählt ({vor} → {gew()})"); A.screenshot(path=f"{S}/b116_vorschlag.png")
             ew(HELFER); ph = ew("async (id) => { const s = window.__lw.sim, e = s.einsatz(id); for (let i = 0; i < 160 && !(e.gs.phase === 'lage' && Object.keys(e.gs.kinder).length >= 3); i++) await window.__gs.schritt(15000); s.emit(); window.__lw.panelZeigen('grosseinsatz'); return e.gs.phase; }", i); warte(700)
+            # weitere Anrufer zum selben Unfall holen die Abfrage zu Recht nach vorne: hier ausblenden
+            ew("() => { const s = window.__lw.sim; for (const e of s.state.einsaetze) if (e.anruf?.status === 'klingelt') e.anruf.status = 'verpasst'; s.emit(); window.__lw.panelZeigen('grosseinsatz'); }"); warte(300)
             A.locator(".gs-ew button:has-text('Patienten')").first.click(); warte(700)
             r = ew("() => { const z = [...document.querySelectorAll('.gs-ew .pz')]; const u = []; for (const x of z) { const s = x.querySelector('.stnd') ?? x.children[1], k = x.querySelectorAll('.khz button'); for (const b of k) { const q = b.getBoundingClientRect(), w = s.getBoundingClientRect(); if (q.left < w.right - 1 && q.top < w.bottom && q.bottom > w.top) u.push(b.textContent); } } return { z: z.length, k: document.querySelectorAll('.gs-ew .khz button').length, u }; }")
             check(r["z"] > 0 and r["k"] > 0 and not r["u"], f"Patientenliste: Knöpfe liegen nicht auf dem Text ({r})"); A.screenshot(path=f"{S}/b116_patienten.png")
