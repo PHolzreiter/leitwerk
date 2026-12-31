@@ -130,14 +130,22 @@ export function stelleBeschreibung(s: Einsatzstelle): string {
 /**
  * Suche nach Straßen-Angaben: „A1 85“, „A 1 km 85,4“, „S5 Krems“, „B37 Lengenfeld“. Liefert passende Stellen
  * (Autobahn: der Kilometer in beiden Richtungen; Landstraße: die Stellen dieser Straße beim genannten Ort).
+ * Versteht auch, wie der Anrufer es sagt: „auf der S5 bei Kilometer 23,4 Richtung Krems“.
  */
 export async function stellenSuchen(q: string, limit = 6): Promise<{ label: string; lat: number; lon: number }[]> {
-  const m = q.trim().match(/^([ABSL])\s?(\d{1,4})\b\s*(?:km\s*)?(.*)$/i);
+  const [vorn, nachRichtung = ""] = q
+    .trim()
+    .replace(/^(auf|an) der\s+/i, "")
+    .split(/\s*\b(?:fahrtrichtung|richtung)\b\s*/i);
+  const m = vorn.match(/^([ABSL])\s?(\d{1,4})\b\s*(?:km\s*)?(.*)$/i);
   if (!m) return [];
   const ref = `${m[1].toUpperCase()}${m[2]}`;
-  const rest = m[3].trim();
+  const rest = m[3].replace(/\b(bei|kilometer|km)\b/gi, " ").replace(/\s+/g, " ").trim();
+  const richtung = nachRichtung.trim().toLowerCase();
   const l = await stellenLaden();
-  const strasse = l.filter((s) => (s.typ === "autobahn" || s.typ === "landstrasse") && s.name.replace(/\s/g, "").toUpperCase() === ref);
+  const ganze = l.filter((s) => (s.typ === "autobahn" || s.typ === "landstrasse") && s.name.replace(/\s/g, "").toUpperCase() === ref);
+  const inRichtung = richtung ? ganze.filter((s) => autobahnInfo(s).richtung.toLowerCase().includes(richtung)) : [];
+  const strasse = inRichtung.length ? inRichtung : ganze;
   if (!strasse.length) return [];
   const km = Number(rest.replace(",", "."));
   if (rest && Number.isFinite(km)) {

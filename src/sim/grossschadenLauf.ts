@@ -1571,7 +1571,7 @@ export abstract class GsKern {
       const rm = nimm((f) => this.transportfaehig(f), k.rm, rm0);
       const bel = k.bel ? nimm((f) => f.rmTyp === "BEL", k.bel, ist(si?.br, "weiterer BEL")) : 0;
       if (na) fehlt.push(`${na} Notarztmittel – Alternative: NAW, Hubschrauber oder NEF aus Nachbarbezirken (Liste scrollen)`);
-      if (rm) fehlt.push(`${rm} Rettungsmittel – Alternative: KTW, BKTW bzw. Fahrzeuge aus Nachbarbezirken (Liste scrollen)`);
+      if (rm) fehlt.push(`${rm} Rettungsmittel – Alternative: KTW bzw. Fahrzeuge aus Nachbarbezirken (Liste scrollen)`);
       if (bel) fehlt.push(`${bel} BEL – Alternative: aus dem Nachbarbezirk`);
       gruende.push(`${nf} · Schritt ② Bereitstellungsraum: ${k.na} Notarztmittel, ${k.rm} Rettungsmittel${k.bel ? `, ${k.bel} weiterer BEL` : ""}`);
       if (!e.gs?.br) gruende.push("Zuerst den Bereitstellungsraum festlegen (Reiter Großeinsatz) – erst dann kann in den BR alarmiert werden");
