@@ -31,6 +31,8 @@ export interface Baustein {
   sagt: string[];
   /** dasselbe, wenn der Patient selbst anruft (fehlt es, passt „sagt“ auch für ihn) */
   sagtIch?: string[];
+  /** Fremdkörper: dasselbe beim Griff in den Oberbauch statt Schlägen auf den Rücken */
+  sagtGriff?: string[];
   /** typische Rückfrage eines Laien – kommt höchstens einmal, nicht immer */
   rueckfrage?: string[];
   /** Abweichungen, die ein Fall setzen kann */
@@ -77,6 +79,7 @@ export const BAUSTEINE: Record<AnleitungTyp, Baustein> = {
   fremdkoerper: {
     name: "Fremdkörper (Rückenschläge, Heimlich)",
     sagt: ["Okay, ich klopf {ihm} auf den Rücken … fest …", "Ja, ich mach … ich schlag zwischen die Schulterblätter …"],
+    sagtGriff: ["Okay, ich steh hinter {ihm} … ich zieh fest nach oben …", "Ja, ich mach … ich drück {ihm} fest in den Bauch …"],
     rueckfrage: ["Wie fest darf ich denn schlagen?", "Soll ich {ihm} nicht in den Mund greifen?"],
     abweichungen: {
       klein: {

@@ -64,7 +64,7 @@ const SATZ: Record<string, Record<string, Satz>> = {
   lungenerkrankung: { asthma: "Ja, Asthma.", copd: "Ja, COPD.", andere: "Ja, irgendwas mit der Lunge.", nein: "Nein, mit der Lunge ist nichts bekannt." },
   tierart: { gross: "Ein großes Tier.", exotisch: "Ein giftiges oder exotisches Tier.", hund_mehrere: "Hunde – die sind richtig wild hingegangen.", normal: HERGANG },
   deliktart: { koerperverletzung: ["{Er} ist geschlagen worden.", "Ich bin geschlagen worden."], sexualdelikt: "Es war ein sexueller Übergriff.", elektroschocker: ["Jemand hat {ihn} mit einem Elektroschocker erwischt.", "Jemand hat mich mit einem Elektroschocker erwischt."] },
-  augen: { schwer: "Das Auge ist schlimm verletzt.", maessig: ["{Er} hat einen Schlag aufs Auge bekommen.", "Ich hab einen Schlag aufs Auge bekommen."], gering: ["{Er} hat etwas im Auge, es ist ganz rot.", "Ich hab etwas im Auge, es ist ganz rot."], medizinisch: ["Es war kein Unfall – {er} sieht auf einmal schlecht.", "Es war kein Unfall – ich seh auf einmal schlecht."] },
+  augen: { schwer: "Das Auge ist schlimm verletzt.", maessig: HERGANG, gering: ["{Er} hat etwas im Auge, es ist ganz rot.", "Ich hab etwas im Auge, es ist ganz rot."], medizinisch: ["Es war kein Unfall – {er} sieht auf einmal schlecht.", "Es war kein Unfall – ich seh auf einmal schlecht."] },
   puls: { normal: "Der Puls fühlt sich normal an.", langsam: "Der Puls ist ganz langsam.", schnell: "Das Herz rast, der Puls ist ganz schnell." },
   stelle: { keine: "Nein, aus nichts Besonderem.", koerperoeffnung: HERGANG, shunt: "Ja, aus dem Dialyse-Shunt am Arm.", krampfader: "Ja, aus einer Krampfader.", nach_geburt: "Ja, das kommt noch von der Geburt.", postpartal_frisch: "Ja, sie hat heute erst entbunden.", postpartal_spaet: "Ja, sie hat vor ein paar Tagen entbunden." },
   lage: {
@@ -165,13 +165,41 @@ const SATZ: Record<string, Record<string, Satz>> = {
   ecn_anf: { ohne: "Einen Liegendtransport, das hat keine Eile.", sofort: "Einen Liegendtransport, bitte sofort.", geraete: "Sofort jemanden, mit Überwachung.", na: "Einen Notarzt." },
   schi_anf: { transport: "Einen Transport.", na: "Einen Notarzt." },
   mittel: { rtw: "Einen Rettungswagen.", na: "Einen Notarzt." },
-  anforderer: { normal: "Ja, von hier, vor Ort." },
   schmerzort: { oberhalb: "Oben im Bauch, über dem Nabel.", unterhalb: "Unten im Bauch, unter dem Nabel.", schulter: "Im Bauch, und es zieht bis in die Schulter.", hoden: "Unten in der Leiste, bei den Hoden." },
-  anz_symptome: { eins: "Eigentlich nur eine Beschwerde.", mehrere: "Mehrere – Fieber, Husten, das volle Programm." },
+  anz_symptome: { eins: "Eigentlich nur eine Beschwerde.", mehrere: "Mehrere." },
   problem: { gering: "Nur leichte Beschwerden.", lebensbedrohlich: "Etwas Lebensbedrohliches, sagt die Streife." },
   alpin: { hilfe: HERGANG },
   hautfarbe: { ja: ["Ja, {er} ist ganz grau im Gesicht.", "Ja, ich bin ganz grau im Gesicht."], nein: "Nein, die Farbe ist normal." },
 };
+
+/**
+ * Antworten auf frei getippte Fragen: „Kann er sprechen?“ fragt umgekehrt wie das Feld „nur einzelne Wörter?“. Statt Ja oder Nein
+ * sagt der Anrufer deshalb, wie es ist – das stimmt für jede Art zu fragen.
+ */
+const FREI: Record<string, Record<string, Satz>> = {
+  sprachschw: { ja: ["{Er} bringt vor lauter Schnaufen nur einzelne Wörter heraus.", "Ich bring vor lauter Schnaufen nur einzelne Wörter heraus."], nein: ["{Er} redet ganz normal.", "Ich kann ganz normal reden."] },
+  fast_sprache: { ja: ["{Er} redet ganz verwaschen.", "Ich red ganz verwaschen."], nein: ["{Er} redet ganz normal.", "Ich kann ganz normal reden."] },
+  verwirrt: { ja: ["{Er} ist ganz durcheinander und weiß nicht recht, wo {er} ist.", "Ich bin ganz durcheinander."], nein: ["{Er} ist klar im Kopf.", "Ich bin klar im Kopf."] },
+  hautfarbe: { ja: ["{Er} ist ganz grau im Gesicht.", "Ich bin ganz grau im Gesicht."], nein: ["Grau oder blau ist {er} nicht.", "Grau oder blau bin ich nicht."] },
+  kaltschweiss: { ja: ["{Er} ist ganz kalt und verschwitzt.", "Ich bin ganz kalt und verschwitzt."], nein: ["Kalt und verschwitzt ist {er} nicht.", "Kalt und verschwitzt bin ich nicht."] },
+  laehmung: { ja: ["Eine Seite kann {er} nicht richtig bewegen.", "Eine Seite kann ich nicht richtig bewegen."], nein: ["{Er} kann alles ganz normal bewegen.", "Ich kann alles ganz normal bewegen."] },
+  fast_arm: { ja: ["Ein Arm sinkt {ihm} immer wieder ab.", "Ein Arm sinkt mir immer wieder ab."], nein: ["{Er} kann beide Arme gleich gut heben.", "Ich kann beide Arme gleich gut heben."] },
+  fast_gesicht: { ja: ["Ein Mundwinkel hängt {ihm} herunter.", "Ein Mundwinkel hängt mir herunter."], nein: "Das Gesicht schaut auf beiden Seiten gleich aus." },
+  fehlstellung: { ja: "Da steht etwas ganz komisch ab.", nein: "Es steht nichts komisch ab." },
+};
+const BLUT_IRGENDWO = /blut(?!druck|hochdruck|zucker|verd|wert|gerinn|arm)|wunde|schürf|schnitt/i;
+
+/** Antwort auf eine frei getippte Frage zu einem Ja/Nein-Feld als Aussage (null: dafür gibt es keinen eigenen Satz) */
+export function freiGesagt(id: string, wert: string, g: Gesagt): string | null {
+  if (id === "blutung_stark" || (id === "blutung" && wert === "nein")) {
+    if (wert === "ja") return "Es blutet stark!";
+    if (wert !== "nein") return null;
+    const text = g.zusammenhang.text.replace(/\bblutet \S* ?nicht\b|\bbluten tut \S+ (?:gar )?nicht\b/gi, " ");
+    return BLUT.test(text) ? "Es blutet schon, aber nicht stark." : BLUT_IRGENDWO.test(text) ? "Stark blutet es nicht." : "Es blutet nirgends.";
+  }
+  const s = FREI[id]?.[wert];
+  return s ? gross(fuellen(typeof s === "string" ? s : s[g.selbst ? 1 : 0], { w: g.w, bezug: "", ort: "", name: "" }, Math.random)) : null;
+}
 
 const gross = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const punkt = (t: string) => (/[.!?…]$/.test(t) ? t : `${t}.`);
@@ -248,7 +276,7 @@ const BLUT = /\bblut(et|en|ung|ig|)\b|platzwunde/i;
 
 /** Nur ungefähr gewusst: „Ich glaub … er liegt noch am Boden, ganz sicher bin ich nicht.“ */
 export function unsicherGesagt(satz: string): string {
-  const t = satz.replace(/[.!…]+$/, "").replace(/^(Ja|Nein|Er|Sie|Ich|Es|Das|Die|Der|Da|Ein|Eine|Einen|Nur|Mehrere|Am|An|Im|In|Vor|Von|Beim|Oben|Unten|Sicher|Gefunden|Angefangen|Man|Vom)\b/, (m) => m.toLowerCase());
+  const t = satz.replace(/[.!…]+$/, "").replace(/^(Ja|Nein|Er|Sie|Ich|Es|Das|Die|Der|Da|Ein|Eine|Einen|Nur|Mehrere|Am|An|Im|In|Vor|Von|Beim|Oben|Unten|Sicher|Gefunden|Angefangen|Man|Vom|Stark|Grau|Kalt)\b/, (m) => m.toLowerCase());
   return `Ich glaub … ${t}, ganz sicher bin ich nicht.`;
 }
 

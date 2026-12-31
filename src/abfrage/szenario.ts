@@ -830,7 +830,7 @@ const FAKT: Record<string, Record<string, string>> = {
   },
   absicht: { absichtlich: "{er} hat es absichtlich genommen", versehentlich: "es ist aus Versehen passiert", medikationsfehler: "{er} hat sich bei den Tabletten vertan", drogen: "{er} hat Drogen genommen" },
   viz: { ja: "die Vergiftungsinformation hat gesagt, ihr sollt die Rettung holen", nein: "bei der Vergiftungsinformation hat niemand angerufen", unbekannt: "bei der Vergiftungsinformation hat niemand angerufen" },
-  augen: { schwer: "es ist eine schlimme Augenverletzung – genau so, wie in der Fallakte beschrieben", maessig: "{er} hat einen Schlag aufs Auge bekommen", gering: "{er} hat etwas Kleines im Auge, es ist gerötet", medizinisch: "es war kein Unfall – {er} sieht plötzlich schlecht bzw. das Auge tut weh" },
+  augen: { schwer: "es ist eine schlimme Augenverletzung – genau so, wie in der Fallakte beschrieben", maessig: "{er} hat eine Augenverletzung – genau so, wie in der Fallakte beschrieben", gering: "{er} hat etwas Kleines im Auge, es ist gerötet", medizinisch: "es war kein Unfall – {er} sieht plötzlich schlecht bzw. das Auge tut weh" },
   flaeche: { gross: "verbrannt ist eine große Fläche", mittel: "verbrannt ist ungefähr so viel wie zwei, drei Handflächen oder mehr", gering: "verbrannt ist nur eine kleine Stelle", sonnenbrand: "es ist ein Sonnenbrand" },
   deliktart: { koerperverletzung: "{er} ist bei einer Rauferei bzw. von jemandem geschlagen worden", sexualdelikt: "es war ein sexueller Übergriff", elektroschocker: "{er} ist mit einem Elektroschocker angegriffen worden" },
   taeter_vor_ort: { ja: "der Täter ist noch da", nein: "der Täter ist weg" },
@@ -875,7 +875,7 @@ Object.assign(FAKT, {
   grund: { transport: "{er} soll ins Krankenhaus, ist aber nicht akut schlechter geworden", na: "{er} braucht einen Notarzt", nah: "{er} braucht den Hubschrauber", reanimiert: "{er} ist gerade wiederbelebt worden", bewusstsein: "{er} ist plötzlich eingetrübt", atmung: "{er} kriegt akut schlecht Luft", blutung: "{er} blutet stark", herz: "{er} hat akute Herzbeschwerden", neuro: "{er} hat Anzeichen für einen Schlaganfall", bz: "der Zucker ist entgleist", sturz: "{er} ist gestürzt" },
   anforderer: { normal: "du forderst als Pflege, Ärztin bzw. Arzt vor Ort an" },
   schmerzort: { oberhalb: "es tut oben im Bauch weh, über dem Nabel", unterhalb: "es tut unten im Bauch weh, unter dem Nabel" },
-  anz_symptome: { eins: "{er} hat nur eine Beschwerde", mehrere: "{er} hat mehrere Beschwerden, z. B. Fieber und Husten" },
+  anz_symptome: { eins: "{er} hat nur eine Beschwerde", mehrere: "{er} hat mehrere Beschwerden – welche, steht in der Fallakte" },
 });
 /** „Was ist passiert?“ in mehreren Kapiteln (Werte sind verschieden) */
 FAKT.art = {

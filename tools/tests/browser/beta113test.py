@@ -41,7 +41,7 @@ try:
                 # jede Frage des Codesystems, zwölf Mal gezogen: für einen Selbstanrufer und für eine Angehörige
                 r = ev("""() => { const { L } = T, S = L.store.schema, out = { ich: [], er: [] };
                   for (const f of T.fragen()) if (f.typ !== 'kapitelwahl') for (let j = 0; j < 12; j++) { const o = { zufall: () => j / 12 }; out.ich.push([f.id, L.sprechFrage(f, S, { anrufer: '1' }, o)]); out.er.push([f.id, L.sprechFrage(f, S, { geschlecht: 'm' }, o)]); } return out; }""")
-                ich = sorted({t for _, t in r["ich"]}); schlecht = [t for t in ich if re.search(r"schaut Sie|Bitten Sie Sie|Sagen Sie Ihnen|\b(ist|hat|kann|atmet|blutet|schaut) Sie\b|\ber soll\b", t)]
+                ich = sorted({t for _, t in r["ich"]}); schlecht = [t for t in ich if re.search(r"schaut Sie|Bitten Sie Sie|Sagen Sie Ihnen|\b(ist|hat|kann|atmet|blutet|schaut|will) Sie\b|\bSie\b[^.?!]* will\b|\ber soll\b", t)]
                 check(len(ich) > 40 and not schlecht, f"{name}: Selbstanrufer werden richtig angeredet ({len(ich)} Sätze) {schlecht[:3]}")
                 um = sorted({t for i, t in r["er"] + r["ich"] if i in ("sprachschw", "laehmung", "fast_gesicht", "fast_arm", "aelter6h", "schwer_pat", "blutung_stark") and re.search(r"ganze Sätze|normal bewegen|Seiten gleich|gleich hochheben|Wie lang|Wie schwer|wie stark", t)})
                 check(not um, f"{name}: „Ja“ bedeutet beim Sprechen dasselbe wie in der Abfrage {um[:3]}")
@@ -60,6 +60,32 @@ try:
             check(r["um"][0].lower()[:6] in a["Welcher Stock ist es?"].lower(), f"Stock und Zufahrt: „{a['Welcher Stock ist es?']}“")
             check(all(w not in a[q] for q in ("Seit wann?", "Sind Sie beim Patienten?", "Brauchen Sie Hilfe?")), f"Dauer, „beim Patienten?“ und „Hilfe?“: „{a['Seit wann?']}“")
 
+        def umgekehrt():
+            # „Kann er sprechen?“ fragt umgekehrt wie das Feld der Abfrage: nie Ja oder Nein, sondern wie es ist
+            r = ev("""async () => { const out = {}; for (const [id, ich] of [['brustschmerz', false], ['brustschmerz', true], ['asthma', false], ['epilepsie_bekannt', false], ['schnittwunde', false], ['nasenbluten', false], ['insult', false], ['tia', false], ['verbrennung_kueche', true]]) { const e = await T.fall(id, (k) => !!k.anrufer.selbst === ich && (id !== 'insult' || k.wahrheit.bw === 'ja')); e.anruf.gespraech = [{ von: 'anrufer', text: 'x', zeit: 0 }]; const w = T.L.kontext(e).wahrheit;
+              const a = await T.frage(e, ['Kann er sprechen?', 'Kann er normal reden?', 'Kann er ganze Sätze sprechen?', 'Ist er orientiert?', 'Hat die Blutung aufgehört?', 'Hat er eine normale Hautfarbe?', 'Kann er beide Arme heben?', 'Hat er sich verletzt?', 'Ist etwas gebrochen?', 'Hat er Schmerzen?', 'Wie stark sind die Schmerzen?', 'Strahlt der Schmerz aus?', 'Was tut Ihnen weh?']); a.w = { sprachschw: w.sprachschw, verwirrt: w.verwirrt }; T.weg(e); out[id + (ich ? '_ich' : '')] = a; } return out; }""")
+            fragen = ["Kann er sprechen?", "Kann er normal reden?", "Kann er ganze Sätze sprechen?", "Ist er orientiert?", "Hat die Blutung aufgehört?", "Hat er eine normale Hautfarbe?", "Kann er beide Arme heben?"]
+            jn = [(i, q, a[q]) for i, a in r.items() for q in fragen if re.match(r"(Ja|Nein)\b", a[q])]; check(not jn, f"umgekehrt gestellte Fragen: kein blankes Ja oder Nein {jn[:3]}")
+            b, a = r["brustschmerz"], r["asthma"]
+            check("redet ganz normal" in b["Kann er sprechen?"] and "klar im Kopf" in b["Ist er orientiert?"] and "nirgends" in b["Hat die Blutung aufgehört?"], f"Brustschmerz: „{b['Kann er sprechen?']}“ „{b['Ist er orientiert?']}“ „{b['Hat die Blutung aufgehört?']}“")
+            check(("einzelne Wörter" in a["Kann er sprechen?"]) == (a["w"].get("sprachschw") == "ja") and "durcheinander" in r["epilepsie_bekannt"]["Ist er orientiert?"], f"Asthma: „{a['Kann er sprechen?']}“, nach dem Krampf: „{r['epilepsie_bekannt']['Ist er orientiert?']}“")
+            check("redet ganz normal" not in r["insult"]["Kann er sprechen?"], f"Schlaganfall: „{r['insult']['Kann er sprechen?']}“")
+            q = "Hat er sich verletzt?"; check(all(r[i][q].startswith("Nein") for i in ("brustschmerz", "brustschmerz_ich", "nasenbluten")) and "Finger" in r["schnittwunde"][q] and "verbrüht" in r["verbrennung_kueche_ich"][q], f"Schmerzen sind keine Verletzung: „{b[q]}“ / „{r['schnittwunde'][q]}“")
+            check(not any(re.search("Finger|Nase|Bauch", x["Ist etwas gebrochen?"]) for x in r.values()), "„Ist etwas gebrochen?“ nennt nicht einfach die Wunde")
+            check(all("Brust" not in b[q] for q in ("Wie stark sind die Schmerzen?", "Strahlt der Schmerz aus?")) and b["Was tut Ihnen weh?"] == "In der Brust." and b["Hat er Schmerzen?"] == "Ja, in der Brust.", f"Schmerzfragen: „{b['Was tut Ihnen weh?']}“, die Stelle nur, wenn danach gefragt ist")
+
+        def notizen():
+            # was für die KI in Du-Form notiert ist, liest der Anrufer nie so vor
+            r = ev("""async () => { const { L } = T, out = []; for (const id of ['pflegeheim_fieber', 'copd', 'sturz_huefte', 'psych_eingesperrt', 'asthma', 'nasenbluten', 'bluthochdruck']) for (let i = 0; i < 6; i++) { const e = await L.sim.generiereFall(id); if (!e?.anruf) continue; e.anruf.gespraech = [{ von: 'anrufer', text: 'x', zeit: 0 }]; out.push(...Object.values(await T.frage(e, ['Sind Sie allein?', 'Ist noch jemand da?', 'Welcher Stock?', 'Nimmt er Medikamente?', 'Hat er Allergien?']))); T.weg(e); }
+              const x = await T.fall('schnittwunde'), k = L.kontext(x); T.weg(x); const fest = ["Außer dir ist deine Schwester da und kann helfen (z. B. die Haustür aufmachen).", "Deine Tochter ist bei dir.", "Eine Kollegin ist bei ihr, du telefonierst vom Stationszimmer und gibst Anweisungen an sie weiter.", "Du stehst allein vor der Tür."].map((x) => L.verstehen.kernAntwort(k, ['dabei'], { saetze: [x], felder: {}, unbekannt: false })); return { out, fest }; }""")
+            s = [t for t in r["out"] + r["fest"] if re.search(r"\b([Dd]u|[Dd]ir|[Dd]ich|[Dd]ein\w*|gibst|\w+ierst)\b|\(", t)]; check(len(r["out"]) > 100 and not s, f"keine Notizen in Du-Form ({len(r['out'])} Antworten) {s[:3]}")
+            check(r["fest"][0] == "Außer mir ist meine Schwester da und kann helfen." and r["fest"][2].startswith("Eine Kollegin ist bei ihr, ich telefonier"), f"„{r['fest'][0]}“ „{r['fest'][2]}“")
+
+        def erfunden():
+            r = ev("""async () => { const { L } = T, o = {}, f = (id) => T.fragen().find((q) => q.id === id); for (const [id, feld, ich] of [['auge_metallspan', 'augen', false], ['auge_metallspan', 'augen', true], ['harnwegsinfekt_frau', 'anz_symptome', null], ['aerztefunk_einweisung', 'anforderer', null]]) { const e = await T.fall(id, (k) => ich === null || !!k.anrufer.selbst === ich, 150); o[feld + (ich ? '_ich' : '')] = L.antwortOhneKi(L.kontext(e), f(feld) ?? { id: feld, typ: 'auswahl', text: '' }); T.weg(e); } return o; }""")
+            check("Schlag" not in r["augen"] + r["augen_ich"] and "Auge" in r["augen"] and "Auge" in r["augen_ich"], f"Span im Auge: „{r['augen']}“ / „{r['augen_ich']}“")
+            check("Husten" not in r["anz_symptome"] and "Ärztefunkdienst" in r["anforderer"], f"keine erfundenen Beschwerden („{r['anz_symptome']}“), wer anfordert: „{r['anforderer']}“")
+
         def saetze():
             r = ev(r"""async () => { const { L } = T, out = [], ids = L.faelle.alleFaelle(true).map((f) => f.id).filter((_, i) => i % 6 === 0);
               for (const id of ids) { const e = await L.sim.generiereFall(id); if (!e?.anruf) continue; const k = L.kontext(e); for (const f of [...Object.values(L.store.schema.globale_fragen || {}).flat(), ...(L.store.schema.kapitel[k.kapitel]?.fragen || [])]) if (f.optionen?.length) out.push([id, f.id, L.antwortOhneKi(k, f), f.optionen.map((o) => o.label)]); T.weg(e); } return out; }""")
@@ -75,6 +101,9 @@ try:
               const out = { typ: Object.fromEntries(t.map((x) => [x, f(a, x).typen])), ich: [] }; for (const x of ['Beruhigen Sie sich', 'Legen Sie die Beine hoch', 'Setzen Sie sich aufrecht hin', 'Bewegen Sie sich nicht', 'Sperren Sie die Tür auf']) for (let n = 0; n < 6; n++) out.ich.push(...f(i, x).fest); T.weg(a); T.weg(i); return out; }""")
             t = list(r["typ"].values()); soll = [[], ["fremdkoerper"], ["fremdkoerper"], ["druck_blutung"], ["seitenlage"], ["beine_hoch"], [], ["reanimation"]]
             check(t == soll, f"Anleitungen werden richtig erkannt {[k for k, x, y in zip(r['typ'], t, soll) if x != y]}")
+            h = ev("""async (l) => { const { L } = T, a = await T.fall('schnittwunde', (k) => !k.anrufer.selbst), o = l.map((x) => { const q = L.verstehen.anweisungKern(L.kontext(a), x); return [q.typen, q.fest.join(' ')]; }); T.weg(a); return o; }""", ["Pressen Sie ein sauberes Handtuch fest drauf", "Legen Sie ein Handtuch fest um den Arm", "Nehmen Sie ein sauberes Handtuch und wickeln Sie es fest um den Arm", "Kühlen Sie die Stelle mit einem nassen Handtuch", "Holen Sie saubere Handtücher", "Sie soll nicht pressen, holen Sie Handtücher", "Wickeln Sie das Baby in ein Handtuch", "Stellen Sie sich hinter ihn, umfassen Sie den Bauch und ziehen Sie kräftig nach oben."])
+            check([x[0] for x in h] == [["druck_blutung"]] * 3 + [[]] + [["geburt"]] * 3 + [["fremdkoerper"]], f"Handtuch: auf die Wunde, zum Kühlen oder für die Geburt {[x[0] for x in h]}")
+            check("Rücken" not in h[7][1] and "Schulterbl" not in h[7][1] and h[7][1] != "", f"Griff in den Oberbauch: „{h[7][1]}“")
             f = [x for x in r["ich"] if re.search(r"\b(er|ihn|ihm|sie|ihr)\b", x)]; check(len(r["ich"]) > 10 and not f, f"wer selbst Patient ist, redet dabei von sich {sorted(set(f))[:3]}")
 
         def kapitel():
@@ -109,7 +138,7 @@ try:
             check("Bei mir zu Hause" in r["ant"][0] and not any(re.search(r"\b(er|sie|ihm|ihr) ?(braucht|zu Hause)|braucht (er|sie)", t) for t in r["ant"]), f"KT-Hotline, Patient ruft selbst an: „{r['ant'][0][:30]} … {r['ant'][2]}“")
             check(any("Ich warte" in n for n in r["nach"]) and not any(f"für {r['name']}" in n for n in r["nach"]), "Nachfrage: „Ich warte auf meinen Transport“")
 
-        teil("gesprochene Fragen", sprechen("eingebautes Codesystem")); teil("freie Fragen", freie); teil("Antworten", saetze); teil("Anleitungen", anleiten); teil("Kapitelsuche", kapitel); teil("Ortssuche", orte); teil("Rückruf", rueckruf); teil("KT-Hotline", kt)
+        teil("gesprochene Fragen", sprechen("eingebautes Codesystem")); teil("freie Fragen", freie); teil("umgekehrte Fragen", umgekehrt); teil("Notizen", notizen); teil("nichts erfunden", erfunden); teil("Antworten", saetze); teil("Anleitungen", anleiten); teil("Kapitelsuche", kapitel); teil("Ortssuche", orte); teil("Rückruf", rueckruf); teil("KT-Hotline", kt)
         def ampds():
             ev(LADEN, "/abf_test.json"); A.wait_for_timeout(800); sprechen("Testschema")()
             r = ev("(w) => { const S = window.__lw.store.schema; return w.map((x) => window.__lw.kapitelZumText(S, x)[0]?.kapitel ?? null); }", ["blutdruck", "motorsäge", "elektroroller", "kind kommt", "speibt", "redet komisch"])

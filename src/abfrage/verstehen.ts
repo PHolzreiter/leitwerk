@@ -362,37 +362,53 @@ export function antwortPruefen(k: AnrufKontext, themen: Thema[], kern: Kern, ant
   return [...new Set(g)];
 }
 
+/** Angaben, die für die KI in Du-Form notiert sind, so wie der Anrufer sie selbst sagt */
+export function ichSagt(t: string): string {
+  return t
+    .replace(/^Du nimmst\b/, "Ich nehme")
+    .replace(/^Das weißt du nicht\b/, "Das weiß ich nicht")
+    .replace(/\bdu siehst\b/g, "ich seh")
+    .replace(/\bdu telefonierst\b/g, "ich telefonier")
+    .replace(/\bund gibst\b/g, "und geb")
+    .replace(/\b(D|d)u (hast|bist|weißt|kannst|musst|willst)\b/g, (_m, d: string, v: string) => `${d === "D" ? "Ich" : "ich"} ${{ hast: "hab", bist: "bin", weißt: "weiß", kannst: "kann", musst: "muss", willst: "will" }[v]}`)
+    .replace(/\b(D|d)u (?!selbst)([a-zäöüß]+?)e?st\b/g, (_m, d: string, v: string) => `${d === "D" ? "Ich" : "ich"} ${v}e`)
+    .replace(/\bhast du\b/g, "hab ich")
+    .replace(/\bkannst du\b/g, "kann ich")
+    .replace(/\bweißt du\b/g, "weiß ich")
+    .replace(/\bbist du\b/g, "bin ich")
+    .replace(/\bmusst\b/g, "muss")
+    .replace(/\bkannst\b/g, "kann")
+    .replace(/\bdu\b/g, "ich")
+    .replace(/\bdir\b/g, "mir")
+    .replace(/\bdich\b/g, "mich")
+    .replace(/\b(D|d)ein(e[nmrs]?)?\b/g, (_m, d: string, e: string | undefined) => `${d === "D" ? "M" : "m"}ein${e ?? ""}`)
+    .replace(/ \(z\. B\.[^)]*\)/g, "")
+    .replace(/ – (beschreib|biete).*$/, ".")
+    .replace(/\(siehe [^)]*\)/g, "");
+}
+
+/** „Medikamente: Xarelto (Blutverdünner), Aspirin.“ ist eine Notiz – gesagt wird „Er nimmt Xarelto als Blutverdünner und Aspirin.“ */
+function notizGesagt(k: AnrufKontext, t: string): string {
+  const wer = k.anrufer.selbst ? "Ich nehm" : `${patientW(k) ? "Sie" : "Er"} nimmt`;
+  const liste = (l: string) => l.replace(/ \(([^)]*)\)/g, " als $1").replace(/, ([^,]*)$/, " und $1");
+  const ungefaehr = t.match(/^\S+ nimmt Medikamente \((.*)\), aber die Namen/);
+  if (ungefaehr) return `${wer} ${liste(ungefaehr[1])}, genauer weiß ich es nicht auswendig.`;
+  const genau = t.match(/^Medikamente: (.*)\.$/);
+  if (genau) return `${wer} ${liste(genau[1])}.`;
+  const allergie = t.match(/^Allergien: (.*)\.$/);
+  if (allergie) return /^kein/i.test(allergie[1]) ? "Allergien sind keine bekannt." : `Ja, auf ${allergie[1]}.`;
+  return t;
+}
+
 /** Feste Antwort aus dem Kern (wenn die KI zweimal danebenliegt) */
 export function kernAntwort(k: AnrufKontext, themen: Thema[], kern: Kern, frage?: Frage): string {
   if (frage) return antwortOhneKi(k, frage);
-  const ich = (t: string) =>
-    t
-      .replace(/^Du bist\b/, "Ich bin")
-      .replace(/^Du heißt\b/, "Ich heiße")
-      .replace(/^Du nimmst\b/, "Ich nehme")
-      .replace(/^Du weißt nur\b/, "Ich weiß nur")
-      .replace(/^Das weißt du nicht\b/, "Das weiß ich nicht")
-      .replace(/\bdu kennst (ihn|sie) nicht\b/, "ich kenn $1 nicht")
-      .replace(/\bdu siehst (ihn|sie) nicht\b/, "ich seh $1 nicht")
-      .replace(/^Du hast\b/, "Ich hab")
-      .replace(/^Du ([a-zäöüß]+?)e?st\b/, "Ich $1e")
-      .replace(/\bhast du\b/g, "hab ich")
-      .replace(/\bkannst du\b/g, "kann ich")
-      .replace(/\bweißt du\b/g, "weiß ich")
-      .replace(/\bbist du\b/g, "bin ich")
-      .replace(/\bmusst\b/g, "muss")
-      .replace(/\bkannst\b/g, "kann")
-      .replace(/\bdu\b/g, "ich")
-      .replace(/\bdir\b/g, "mir")
-      .replace(/\bdich\b/g, "mich")
-      .replace(/ – (beschreib|biete).*$/, ".")
-      .replace(/\(siehe [^)]*\)/g, "");
   // „… – da bist du dir aber nicht sicher (sag „ich glaub“ …)“ → „Ich glaub, …“
   const unsicher = (t: string) => {
     const m = t.match(/^(.*?) – da bist du dir aber nicht sicher.*$/);
     return m ? `Ich glaub, ${m[1].charAt(0).toLowerCase()}${m[1].slice(1).replace(/[.\s]+$/, "")} – ganz sicher bin ich nicht.` : t;
   };
-  const s = kern.saetze.filter((x) => !/^Beschreib/.test(x)).slice(0, 2).map(unsicher).map(ich).join(" ");
+  const s = kern.saetze.filter((x) => !/^Beschreib/.test(x)).slice(0, 2).map(unsicher).map((x) => ichSagt(notizGesagt(k, x))).join(" ");
   void themen;
   return s || "Das weiß ich nicht genau.";
 }
@@ -499,6 +515,8 @@ export function anweisungKern(k: AnrufKontext, text: string): AnweisungKern {
       fest.push(husten ? `Ich lass ${ihn} husten …` : "Ich mach’s so, wie Sie sagen …");
       continue;
     }
+    // Griff in den Oberbauch (Heimlich) statt Schläge auf den Rücken
+    const griff = typ === "fremdkoerper" && /heimlich|oberbauch|umfass|\bbauch\b/i.test(text) && !/rücken|schulterbl|klopf|schlag|schläg|bäuchlings|unterarm/i.test(text);
     const reaNurHinknien = typ === "reanimation" && !/drück|druck|pump|herzdruck|reanim|wiederbeleb|zähl|weiter/.test(text.toLowerCase());
     if (gefahr && !["tuer", "beruhigen", "absichern"].includes(typ)) {
       nein(`dort ist es gefährlich (siehe Fallakte) – du gehst nicht hin und wartest auf Feuerwehr und Rettung`, "Da geh ich nicht hin, da unten ist es gefährlich – ich warte auf die Feuerwehr.");
@@ -556,7 +574,7 @@ export function anweisungKern(k: AnrufKontext, text: string): AnweisungKern {
       const mal = schon.filter((x) => x === `${typ}#`).length + 1;
       benutzt.push(`${typ}#`);
       // Abweichungen über „ihn“ bzw. „sie“ (will aufstehen, ist zu schwer …) gelten nicht, wenn der Patient selbst anruft
-      const abw = aktiveAbweichungen(typ, sz?.anleitung, auto).filter(([, a]) => !ich || !/\{(er|ihm|ihn|sein)\}/i.test(a.sagt)).filter(([id]) => !reaNurHinknien || id === "bett").filter(([id, a]) => (!a.abMal || mal >= a.abMal) && !(a.einmal && schon.includes(`${typ}:${id}`)));
+      const abw = aktiveAbweichungen(typ, sz?.anleitung, auto).filter(([, a]) => !ich || !/\{(er|ihm|ihn|sein)\}/i.test(a.sagt)).filter(([id]) => (!reaNurHinknien || id === "bett") && !(griff && id === "klein")).filter(([id, a]) => (!a.abMal || mal >= a.abMal) && !(a.einmal && schon.includes(`${typ}:${id}`)));
       for (const [id, a] of abw) {
         if (a.einmal) benutzt.push(`${typ}:${id}`);
         if (a.geht === false) nein(fuellePerson(a.kern, w), fuellePerson(a.sagt, w));
@@ -567,12 +585,12 @@ export function anweisungKern(k: AnrufKontext, text: string): AnweisungKern {
       }
       const b = BAUSTEINE[typ];
       const reaSchon = typ === "reanimation" && (k.massnahmen ?? []).some((m) => /Herzdruckmassage/.test(m));
-      const sagt = (ich && b?.sagtIch) || b?.sagt || [];
+      const sagt = (griff && b?.sagtGriff) || (ich && b?.sagtIch) || b?.sagt || [];
       if (!fest.length && sagt.length && !reaNurHinknien && !reaSchon) fest.push(fuellePerson(sagt[Math.floor(Math.random() * sagt.length)], w));
       if (reaNurHinknien && !fest.length) fest.push(fuellePerson("Okay, ich knie mich hin … die Hände sind auf der Brust.", w));
     }
     if (!nichtMachbar.length && !reaNurHinknien) {
-      const m = MASSNAHME[typ]?.[ich ? 1 : 0];
+      const m = griff && !ich ? "Du hast {ihn} von hinten umfasst und kräftig in den Oberbauch gedrückt." : MASSNAHME[typ]?.[ich ? 1 : 0];
       if (m) massnahmen.push(f(m));
     }
   }

@@ -3,7 +3,7 @@
  * Erzeugt die Anweisung für das Sprachmodell und einfache Antworten ohne KI.
  */
 import { KONKRET_FRAGEN, konkretSagen, type Zusammenhang } from "./koerperstelle";
-import { ausGeschichte, schmerzStelle, unsicherGesagt, wertGesagt, zeitSatz, type Gesagt } from "./gesagt";
+import { ausGeschichte, freiGesagt, schmerzStelle, unsicherGesagt, wertGesagt, zeitSatz, type Gesagt } from "./gesagt";
 import { anleitungAkte, autoAbweichungen } from "./anleitungen";
 import { ortKategorie } from "../data/orte";
 import { ortProfil, PERSONAL } from "../data/ortProfile";
@@ -1844,6 +1844,8 @@ export function antwortOhneKi(k: AnrufKontext, frage: Frage): string {
   if (w === undefined || w === null) return ausGeschichte(frage, g) ?? "Das weiß ich nicht.";
   if (w === "unbekannt") return (frage.id === "schmerzort" && schmerzStelle(g.zusammenhang.text)) || "Das weiß ich nicht.";
   if (frage.id === "alter" && typeof w === "number") return alterGesagt(k, w);
+  // „Wer fordert an?“ – er selbst: Ärztefunkdienst, Pflege …
+  if (frage.id === "anforderer" && w === "normal") return werText(k.anrufer);
   // Kategorie-Fragen: konkret statt der Antwortmöglichkeit (Beta 60)
   const kon = KONKRET_FRAGEN.has(frage.id) ? konkretSagen(frage, String(w), zusammenhang(k)) : null;
   if (kon) return stufe === "ungefaehr" ? `Ich glaub … ${kon.satz.charAt(0).toLowerCase()}${kon.satz.slice(1, -1)}, ganz sicher bin ich nicht.` : kon.satz;
@@ -1851,6 +1853,15 @@ export function antwortOhneKi(k: AnrufKontext, frage: Frage): string {
   if (frage.id === "blutung_stark" && w === "nein" && stufe === "sicher" && /\bblute[tn]\b|platzwunde/i.test(zusammenhang(k).text.replace(BLUTET_NICHT, " "))) return "Nein, stark nicht, aber es blutet schon.";
   // sonst die Auswahl des Schemas so, wie man sie am Telefon sagt
   const satz = wertGesagt(frage, String(w), g);
+  return stufe === "ungefaehr" ? unsicherGesagt(satz) : satz;
+}
+
+/** Frei getippte Frage zu einem Feld der Abfrage: eine Aussage statt Ja/Nein, weil auch umgekehrt gefragt sein kann („Ist sie orientiert?“) */
+export function freiOhneKi(k: AnrufKontext, frage: Frage): string {
+  const w = k.wahrheit[frage.id];
+  const stufe = wissenStufe(k, frage.id);
+  const satz = w === undefined || w === null || stufe === "unbekannt" || !istBekannt(k.anrufer, frage.id) ? null : freiGesagt(frage.id, String(w), gesagtAus(k));
+  if (!satz) return antwortOhneKi(k, frage);
   return stufe === "ungefaehr" ? unsicherGesagt(satz) : satz;
 }
 
@@ -1867,8 +1878,17 @@ export function zeitOhneKi(k: AnrufKontext): string {
 }
 
 /** Sätze, die von einer Verletzung bzw. von Schmerzen reden (sonst wird aus „die Beine hochgelegt“ eine Verletzung am Bein) */
-const SATZ_WUNDE = /verletz|wunde|blute|schnitt|gebroch|bruch|verdreht|umgeknickt|prell|schürf|verbogen|gestoch|gebissen|biss\b|getroffen|(an|auf)geschlagen|verbrannt|verbrüh|verbrenn|platzwunde|beule|quetsch|eingeklemmt|stich|schuss/i;
+const SATZ_WUNDE = /verletz|wunde|blute|(?<!ab|durch)schnitt|gebroch|(?<!zusammen|aus|ein)bruch|verdreht|umgeknickt|prell|schürf|verbogen|gestoch|gebissen|biss\b|getroffen|(an|auf)geschlagen|verbrannt|verbrüh|verbrenn|platzwunde|beule|quetsch|eingeklemmt|stich(?!t)|(?<!hexen)schuss/i;
 const SATZ_SCHMERZ = /schmerz|weh\b|druck|drück|sticht|zieht|krämpf|taub|kribbel/i;
+
+/** Hat sich der Patient verletzt? Schmerzen oder eine Blutung von selbst sind keine Verletzung (null: das gibt die Geschichte nicht her) */
+export function istVerletzt(k: AnrufKontext): boolean | null {
+  const v = k.wahrheit.verletzt;
+  if (v === "ja" || v === "nein") return v === "ja";
+  if (k.wahrheit.ursache === "medizinisch") return false;
+  const saetze = zusammenhang(k).text.split(/(?<=[.!?…\n])\s*/);
+  return saetze.some((s) => SATZ_WUNDE.test(s.replace(/\S*blut\S*/gi, " ")) && !/\b(nicht|keine?|nichts)\b/i.test(s)) ? true : null;
+}
 
 /** Wo es weh tut bzw. wo die Verletzung ist – ohne KI und ohne passende Schemafrage */
 export function stelleOhneKi(k: AnrufKontext, verletzung: boolean): string | null {

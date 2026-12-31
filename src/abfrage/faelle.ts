@@ -1855,7 +1855,7 @@ export function varianteWaehlen(f: FallVorlage, komplikationen: "ruhig" | "norma
 // ------------------------------------------------------------------ Anleitungen am Telefon erkennen
 
 const ANLEITUNG_MUSTER: [AnleitungTyp, RegExp][] = [
-  ["druck_blutung", /(wunde|blut(?!verd|druck|zucker|wert|gerinn)|(?<!hand)tuch|(?<!hand)tücher|handt(?:uch|ücher)[^.?!]*\b(?:drück|drauf|darauf)|(?:drück|druck)\w*[^.?!]*handt(?:uch|ücher)|verband|abbind|kompress|(drück|druck|press|halt)\w*[^.?!]*\bauf (den|die|das|ihren|seinen|ihre|seine) (finger|daumen|hand|arm|unterarm|oberarm|bein|fuß|zeh|kopf|stirn|stelle|schnitt|verletzung))/],
+  ["druck_blutung", /(wunde|blut(?!verd|druck|zucker|wert|gerinn)|(?<!hand)tuch|(?<!hand)tücher|handt(?:uch|ücher)[^.?!]*\b(?:drück|drauf|darauf|fest\b|press\w* sie\b(?! (?:nicht|noch|kein)))|(?:drück|druck)\w*[^.?!]*handt(?:uch|ücher)|press\w* sie\b(?! (?:nicht|noch|kein))(?:(?! und )[^.?!,])*handt(?:uch|ücher)|verband|abbind|kompress|(drück|druck|press|halt)\w*[^.?!]*\bauf (den|die|das|ihren|seinen|ihre|seine) (finger|daumen|hand|arm|unterarm|oberarm|bein|fuß|zeh|kopf|stirn|stelle|schnitt|verletzung))/],
   // Rücken nur zusammen mit klopfen bzw. schlagen („legen Sie ihn auf den Rücken“ ist etwas anderes); der Heimlich-Griff auch umschrieben
   ["fremdkoerper", /((?:klopf|schlag|schläg|klaps|\bhau(?:en|t)?\b)(?:(?! und )[^.?!])*\brücken|\brücken(?:(?! und |,)[^.?!])*(?:klopf|schlag|schläg|klaps|hauen)|rückenschl|schulterbl|heimlich|oberbauch|umfass\w*[^.?!]*(?:bauch|zieh|drück)|(?:arme|hände) um (?:den|seinen|ihren) bauch|\bfaust\b[^.?!]*\bbauch|bäuchlings|kopf (nach )?(unten|tiefer)|über (?:den|ihren|dem|ihrem) (?:\S+ )?unterarm|(weiter|kräftig|fest) (zu )?husten|zum husten|husten lassen)/],
   ["reanimation", /(herzdruck|reanim|wiederbeleb|brustkorb|brustmitte|brustbein|hände[^.?!]*\bbrust|auf (die|seine|ihre) brust|drück|drueck|pump|mitzählen|defi|aed)/],
@@ -1888,9 +1888,13 @@ export function anleitungAus(text: string, istAnweisung: boolean): AnleitungTyp[
     if (out.includes("reanimation") && !out.includes("druck_blutung") && alle.includes("druck_blutung") && !/brust|herzdruck|reanim|wiederbeleb/.test(z.rest)) out.unshift("druck_blutung");
   }
   // Handtücher: beim Baby gehören sie zur Geburt, sonst auf die Wunde
-  const baby = /baby|neugeboren|nabelschnur|abtrock|pressen/.test(t);
+  // „Pressen Sie ein Handtuch drauf“ meint die Wunde, „sie soll pressen“ die Geburt
+  const pressWunde = /press\w* sie\b(?! (?:nicht|noch|kein))(?:(?! und )[^.?!,])*(?:tuch|tücher|wunde|verband|kompress|stelle|drauf|darauf|\bauf (?:den|die|das|ihren|seinen|ihre|seine)\b)|handt[^.?!]*press\w* sie\b(?! (?:nicht|noch|kein))/.test(t);
+  const baby = /baby|neugeboren|nabelschnur|abtrock|trockne|rubbel|geburt|entbind|handt[^.?!]*\bum (?:das|ihr) (?:kind|kleine)/.test(t) || (/pressen/.test(t) && !pressWunde);
   if (baby && out.includes("geburt") && !/wunde|blut|verband|kompress|drück|abbind/.test(t)) out = out.filter((x) => x !== "druck_blutung");
   if (!baby && out.includes("druck_blutung")) out = out.filter((x) => x !== "geburt");
+  // Kühlen mit einem nassen Handtuch ist weder das eine noch das andere
+  if (!baby && /kühl|(?:nass|feucht|kalt)\S* handt/.test(t)) out = out.filter((x) => x !== "geburt");
   // „Legen Sie das Baby auf den Unterarm und klopfen Sie“ ist keine Geburt
   if (out.includes("fremdkoerper") && !/geburt|entbind|nabelschnur|handt|abtrock|pressen/.test(t)) out = out.filter((x) => x !== "geburt");
   // „umfassen und fest in den Bauch drücken“ ist keine Herzdruckmassage

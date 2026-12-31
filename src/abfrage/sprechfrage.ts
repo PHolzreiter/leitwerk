@@ -119,7 +119,7 @@ const SPRECH: Record<string, { er: string[]; sie?: string[] }> = {
   lebensbedrohung: { er: ["Ist jemand lebensgefährlich verletzt – blutet stark, reagiert nicht oder atmet nicht richtig?"] },
   hauptbeschwerde: { er: ["Was ist {sein} Hauptproblem – was macht {ihm} am meisten zu schaffen?", "Welche Beschwerden hat {er} vor allem?"] },
   lage: { er: ["Ist {er} irgendwo eingeklemmt oder eingeschlossen?", "Kommt {er} selbst heraus, oder steckt {er} irgendwo fest?"] },
-  lage_psych: { er: ["Was genau hat {er} gesagt oder geschrieben – will {er} sich etwas antun?", "Hat {er} gesagt, dass {er} sich etwas antun will – oder wie?"] },
+  lage_psych: { er: ["Was genau hat {er} gesagt oder geschrieben – will {er} sich etwas antun?", "Hat {er} gesagt, dass {er} sich etwas antun will – oder wie?"], sie: ["Denken Sie daran, sich etwas anzutun?", "Wollen Sie sich etwas antun?"] },
   schwaeche: { er: ["Ist eine Körperseite plötzlich schwach oder taub?"] },
   gleichgewicht: { er: ["Hat {er} plötzlich Probleme mit dem Gleichgewicht, schwankt {er}?"] },
   sehen: { er: ["Sieht {er} plötzlich schlechter oder doppelt?"] },
@@ -209,6 +209,7 @@ const VERB_SIE: Record<string, string> = {
   schwitzt: "schwitzen",
   wiegt: "wiegen",
   droht: "drohen",
+  will: "wollen",
 };
 /** Wortzeichen mit Umlauten (\w kennt „Weiß“ und „Verhält“ nicht) */
 const W = "A-Za-zÄÖÜäöüß";
