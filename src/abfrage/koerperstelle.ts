@@ -82,6 +82,8 @@ function antwortFuer(f: Frage, st: Stelle): string | undefined {
 export interface Zusammenhang {
   /** Fallgeschichte als Text (Hergang, Geschehen, Details) */
   text: string;
+  /** Hergang, wie ihn der Anrufer schon erzählt hat: die Stelle daraus gilt vor allem anderen */
+  hergang?: string;
   /** fester Schlüssel für dieses Gespräch */
   schluessel: string;
   /** Patient weiblich */
@@ -101,12 +103,28 @@ function stellenFuer(f: Frage, wert: string): Stelle[] {
   return STELLEN.filter((st) => antwortFuer(f, st) === wert);
 }
 
+/** Genannte Stellen, die aus dem erzählten Hergang zuerst („ins Bein geschnitten“ gewinnt gegen „er kann die Finger bewegen“) */
+function stellenImText(z: Zusammenhang, text: string): Stelle[] {
+  const imText = STELLEN.filter((st) => st.text.test(text));
+  const erzaehlt = STELLEN.find((st) => z.hergang && st.text.test(z.hergang.replace(UNVERLETZT, " ").replace(GESICHTSFARBE, " ")));
+  if (!erzaehlt) return imText;
+  // genauer beschrieben? „am Bein“ und später „am Schienbein“
+  const genauer = ALLGEMEIN.test(erzaehlt.am) ? imText.find((st) => st !== erzaehlt && st.worte.includes(erzaehlt.worte[0])) : undefined;
+  return [...new Set([...(genauer ? [genauer] : []), erzaehlt, ...imText])];
+}
+
+/** Stelle, die in der Geschichte ausdrücklich vorkommt, als Satz („Am Finger.“) – sonst null */
+export function stelleGenannt(f: Frage, z: Zusammenhang): string | null {
+  const st = stellenImText(z, z.text.replace(UNVERLETZT, " ").replace(GESICHTSFARBE, " ")).find((x) => antwortFuer(f, x));
+  return st ? gross(st.am) : null;
+}
+
 /** Körperstelle für die Antwort `wert` (z. B. region = extremitaet → „am Knöchel“) – passend zur Fallgeschichte */
 function stelleSagen(f: Frage, wert: string, z: Zusammenhang): string | null {
   const nom = f.id === "koerperteil";
   const sag = (st: Stelle) => (nom ? `eingeklemmt ist ${st.nom}` : st.am);
   const text = z.text.replace(UNVERLETZT, " ").replace(GESICHTSFARBE, " ");
-  const imText = STELLEN.filter((st) => st.text.test(text));
+  const imText = stellenImText(z, text);
   const grob = (l: Stelle[]) => {
     const g = l.filter((st) => ALLGEMEIN.test(st.am));
     return text.trim() && g.length ? g : l;
@@ -178,7 +196,7 @@ const HOEHE_SCHAETZUNG: Record<string, string> = {
 };
 /** Kapitel „Strom“: ist der Patient gestürzt? (gleiche Werte wie die Höhe, nur „nein“ statt „boden“) */
 const STURZ: Record<string, string[]> = {
-  nein: ["{er} ist nicht gestürzt bzw. nur umgefallen"],
+  nein: ["{er} ist nicht aus der Höhe gestürzt"],
   gross: ["{er} ist dabei von der Leiter gefallen, sicher drei, vier Meter", "{er} ist dabei vom Mast heruntergefallen, so fünf Meter"],
   extrem: ["{er} ist dabei vom Mast heruntergefallen, sicher über zehn Meter", "{er} ist dabei vom Dach gestürzt, weit über zehn Meter"],
 };

@@ -32,6 +32,16 @@ const ERZAEHL = /^(?:erzählen|sagen|beschreiben|schildern|nennen|buchstabieren|
 const BEFEHL_MITTE = new RegExp(`\\b(?:und|dann|bitte|danach|jetzt|nun|dabei)\\s+${BEFEHL_VERB.source.slice(1)}`);
 const NUR_BEFEHL = /^(?:warten|weiter(?:machen)?|drücken|pressen|zählen|ruhig bleiben|nicht auflegen|dranbleiben|weiter so)\b/;
 
+/** Häufige Mundartwörter („wos is gschehn“) auf Hochdeutsch – nur zum Verstehen, angezeigt wird der getippte Text */
+const MUNDART: Record<string, string> = {
+  is: "ist", wos: "was", wia: "wie", wea: "wer", hot: "hat", hod: "hat", san: "sind", ned: "nicht", net: "nicht", nit: "nicht", nimma: "nicht mehr", i: "ich", eam: "ihm",
+  gschehn: "geschehen", gscheng: "geschehen", gschegn: "geschehen", passiat: "passiert", woa: "war", woar: "war", oba: "aber", no: "noch", scho: "schon", hobn: "haben", hom: "haben", ham: "haben",
+  kaun: "kann", kau: "kann", kriagt: "kriegt", kriagn: "kriegen", dawischt: "erwischt", wehtuat: "weh tut", tuat: "tut", do: "da", gfoin: "gefallen", gfalln: "gefallen", oid: "alt", heast: "", ois: "alles",
+};
+export function hochdeutsch(text: string): string {
+  return text.replace(/[A-Za-zÄÖÜäöüß]+/g, (w) => (Object.hasOwn(MUNDART, w.toLowerCase()) ? MUNDART[w.toLowerCase()] : w)).replace(/\s+/g, " ").trim();
+}
+
 function satzArt(c: string): "frage" | "anweisung" | "mitteilung" | "aussage" {
   const roh = c.trim();
   // „Wenn Sie so weit sind, dann drücken Sie …“ → „drücken Sie …“

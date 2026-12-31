@@ -97,7 +97,7 @@ export function themenErkennen(text: string): Thema[] {
 }
 
 /** Schemafrage zu einem Feld (für die Formulierung in Alltagssprache) */
-function frageZu(k: AnrufKontext, id: string): Frage {
+export function frageZu(k: AnrufKontext, id: string): Frage {
   return frageIndex(k.schema, k.kapitel).get(id) ?? frageIndex(k.schema).get(id) ?? ({ id, typ: "ja_nein", text: id } as unknown as Frage);
 }
 
@@ -169,7 +169,7 @@ export function antwortKern(k: AnrufKontext, themen: Thema[]): Kern {
       }
       case "vorerkrankung":
         if (!sz) break;
-        if (kenntVor) saetze.push(sz.patient.vorerkrankungen.length ? `Vorerkrankungen: ${sz.patient.vorerkrankungen.join(", ")} – sonst nichts.` : "Vorerkrankungen hat " + (k.anrufer.selbst ? "du keine" : `${er} keine`) + ", soweit bekannt.");
+        if (kenntVor) saetze.push(sz.patient.vorerkrankungen.length ? `Vorerkrankungen: ${sz.patient.vorerkrankungen.join(", ")} – sonst nichts.` : `Vorerkrankungen ${k.anrufer.selbst ? "hast du" : `hat ${er}`} keine, soweit bekannt.`);
         else if (ausAkte(sz.patient.vorerkrankungen).length) saetze.push(`Du weißt nur: ${ausAkte(sz.patient.vorerkrankungen).join(", ")}. Mehr weißt du nicht.`);
         else if (p?.kenntVorgeschichte === "teilweise" && sz.patient.vorerkrankungen.length) saetze.push(`Du weißt nur: ${sz.patient.vorerkrankungen[0]}. Mehr weißt du nicht.`);
         else {
@@ -218,7 +218,7 @@ export function antwortKern(k: AnrufKontext, themen: Thema[]): Kern {
 export function schemaFrageZu(k: AnrufKontext, text: string): Frage | undefined {
   const norm = (t: string) => t.toLowerCase().replace(/[^a-zäöüß0-9 ]/g, " ").split(/\s+/).filter((x) => x.length > 3);
   const woerter = new Set(norm(text));
-  const unwichtig = new Set(["patient", "patientin", "person", "der", "haben", "einen", "eine", "sind", "wird", "wurde", "gibt", "sich", "noch", "schon", "irgendwie", "bitte"]);
+  const unwichtig = new Set(["patient", "patientin", "person", "der", "haben", "einen", "eine", "sind", "wird", "wurde", "gibt", "sich", "noch", "schon", "irgendwie", "bitte", "brauchen", "braucht", "hilfe"]);
   let beste: Frage | undefined;
   let punkte = 1;
   for (const { frage } of fragenImAblauf(k.schema, k.kapitel, k.wahrheit)) {
@@ -402,6 +402,13 @@ export function themenZuFeld(id: string): Thema[] {
   return (Object.entries(FELDER) as [Thema, string[]][]).filter(([, ids]) => ids.includes(id)).map(([t]) => t);
 }
 
+/** Schemafrage zu einem Thema: das wichtigste Feld, zu dem der Fall etwas weiß (sonst das erste) */
+export function themaFrage(k: AnrufKontext, thema: Thema): Frage | undefined {
+  const ids = FELDER[thema];
+  if (!ids) return undefined;
+  return frageZu(k, ids.find((id) => k.wahrheit[id] !== undefined && k.wahrheit[id] !== null) ?? ids[0]);
+}
+
 /** Kern für eine Schemafrage (per 🗨 gestellt oder aus einer freien Frage erkannt) */
 export function kernFuerFrage(k: AnrufKontext, frage: Frage): Kern {
   const themen = themenZuFeld(frage.id);
@@ -514,14 +521,16 @@ export function anweisungKern(k: AnrufKontext, text: string): AnweisungKern {
         else saetze.push(f("Du gibst {ihm} etwas Süßes zu trinken und sagst, ob {er} schlucken kann.".replace("{er}", er)));
         break;
       case "reanimation":
-        if (wach || atmetNormal) nein(`${er} ist ${wach ? "wach" : "nicht wach, atmet aber normal"} – Herzdruckmassage passt da nicht, sag das verwundert`, wach ? `Was? ${er.charAt(0).toUpperCase()}${er.slice(1)} ist doch wach und redet!` : `Aber ${er} atmet doch – soll ich da wirklich drücken?`);
+        if (ich) nein("du bist selbst der Patient und wach – sag das verwundert", "Was? Ich bin doch wach, ich red ja mit Ihnen!");
+        else if (wach || atmetNormal) nein(`${er} ist ${wach ? "wach" : "nicht wach, atmet aber normal"} – Herzdruckmassage passt da nicht, sag das verwundert`, wach ? `Was? ${er.charAt(0).toUpperCase()}${er.slice(1)} ist doch wach und redet!` : `Aber ${er} atmet doch – soll ich da wirklich drücken?`);
         else if (!/drück|druck|pump|herzdruck|reanim|wiederbeleb|zähl|weiter/.test(text.toLowerCase())) {
           // erst hinknien und Hände auflegen – gedrückt wird, wenn die Leitstelle es sagt
           saetze.push(f("Du kniest dich neben {ihn} und legst die Hände auf die Mitte der Brust – gedrückt wird erst, wenn die Leitstelle es sagt."));
         } else saetze.push("Du legst los: Herzdruckmassage, und du zählst laut mit („eins, zwei, drei …“).");
         break;
       case "seitenlage":
-        if (wach) saetze.push(`${er.charAt(0).toUpperCase()}${er.slice(1)} ist wach – du hilfst ${ihm} in eine bequeme Lage und sagst, dass ${er} wach ist.`);
+        if (ich) saetze.push("Du legst dich selbst auf die Seite und sagst, wie es dir dabei geht.");
+        else if (wach) saetze.push(`${er.charAt(0).toUpperCase()}${er.slice(1)} ist wach – du hilfst ${ihm} in eine bequeme Lage und sagst, dass ${er} wach ist.`);
         else saetze.push(f("Du drehst {ihn} auf die Seite (stabile Seitenlage) und schaust, ob {er} atmet.".replace("{er}", er)));
         break;
       case "druck_blutung":
@@ -537,16 +546,17 @@ export function anweisungKern(k: AnrufKontext, text: string): AnweisungKern {
         else saetze.push("Du schaltest die Warnblinkanlage ein und stellst das Warndreieck auf.");
         break;
       default:
-        if (ich && ["reanimation", "seitenlage", "fremdkoerper"].includes(typ)) nein("das kannst du an dir selbst nicht machen", "Das kann ich bei mir selber nicht machen.");
+        if (ich && typ === "fremdkoerper") nein("das kannst du an dir selbst nicht machen", "Das kann ich bei mir selber nicht machen.");
         else saetze.push("Du machst es und sagst kurz, wie, und was du dabei siehst.");
     }
     // Baustein: Abweichungen des Falls bzw. der Lage, und die feste Antwort
     const vorher = nichtMachbar.length;
-    if (!vorher && !(ich && ["reanimation", "seitenlage", "fremdkoerper"].includes(typ))) {
+    if (!vorher && !(ich && ["reanimation", "fremdkoerper"].includes(typ))) {
       const schon = k.anleitungGesagt ?? [];
       const mal = schon.filter((x) => x === `${typ}#`).length + 1;
       benutzt.push(`${typ}#`);
-      const abw = aktiveAbweichungen(typ, sz?.anleitung, auto).filter(([id]) => !reaNurHinknien || id === "bett").filter(([id, a]) => (!a.abMal || mal >= a.abMal) && !(a.einmal && schon.includes(`${typ}:${id}`)));
+      // Abweichungen über „ihn“ bzw. „sie“ (will aufstehen, ist zu schwer …) gelten nicht, wenn der Patient selbst anruft
+      const abw = aktiveAbweichungen(typ, sz?.anleitung, auto).filter(([, a]) => !ich || !/\{(er|ihm|ihn|sein)\}/i.test(a.sagt)).filter(([id]) => !reaNurHinknien || id === "bett").filter(([id, a]) => (!a.abMal || mal >= a.abMal) && !(a.einmal && schon.includes(`${typ}:${id}`)));
       for (const [id, a] of abw) {
         if (a.einmal) benutzt.push(`${typ}:${id}`);
         if (a.geht === false) nein(fuellePerson(a.kern, w), fuellePerson(a.sagt, w));
@@ -557,7 +567,8 @@ export function anweisungKern(k: AnrufKontext, text: string): AnweisungKern {
       }
       const b = BAUSTEINE[typ];
       const reaSchon = typ === "reanimation" && (k.massnahmen ?? []).some((m) => /Herzdruckmassage/.test(m));
-      if (!fest.length && b?.sagt.length && !reaNurHinknien && !reaSchon) fest.push(fuellePerson(b.sagt[Math.floor(Math.random() * b.sagt.length)], w));
+      const sagt = (ich && b?.sagtIch) || b?.sagt || [];
+      if (!fest.length && sagt.length && !reaNurHinknien && !reaSchon) fest.push(fuellePerson(sagt[Math.floor(Math.random() * sagt.length)], w));
       if (reaNurHinknien && !fest.length) fest.push(fuellePerson("Okay, ich knie mich hin … die Hände sind auf der Brust.", w));
     }
     if (!nichtMachbar.length && !reaNurHinknien) {
