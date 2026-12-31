@@ -337,7 +337,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     const out: Zeile[] = [];
     const ds = c.dateien;
     if (!ds) out.push(b.I("Eigene Dateien", PRUEFT, "", GRAU));
-    else if (!ds.length) out.push(b.I("Eigene Dateien", "noch keine", "Unten hochladen – danach unter „Töne je Ereignis“ auswählbar", GRAU));
+    else if (!ds.length) out.push(b.I("Eigene Dateien", "noch keine", "Unten hochladen – danach oben unter „Welcher Ton wann?“ auswählbar", GRAU));
     else {
       const so = pers().sounds;
       for (const d of ds) {
@@ -397,7 +397,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     if (!s.installiert) throw new Error("Ollama ist nicht installiert");
     if (!s.laeuft) throw new Error("Ollama läuft nicht – erst starten");
     const m = kiPrefs().modell;
-    if (!hatModell(m)) throw new Error(`Modell ${m} ist nicht geladen (Sprachmodelle → Laden)`);
+    if (!hatModell(m)) throw new Error(`Modell ${m} ist nicht geladen. Laden kannst du es unter „Lokale KI: Modell“`);
     const t0 = performance.now();
     let erstes = 0;
     const antwort = await kiChat(TEST_GESPRAECH, () => {
@@ -663,7 +663,11 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   async function mikroProbe(welches: "telefon" | "funk"): Promise<string> {
     const k = `pegel:${welches}`;
     return mitStand(k, "Jetzt sprechen …", async (setz) => {
-      const r = await mikroTesten(4, { welches, pegel: (p) => setz(`${balken(p)}  sprich jetzt …`) });
+      const r = await mikroTesten(4, { welches, pegel: (p) => setz(`${balken(p)}  sprich jetzt …`) }).catch((e: unknown) => {
+        // der Browser meldet sich hier englisch
+        if (e instanceof DOMException) throw new Error(e.name === "NotAllowedError" ? "LeitWerk darf das Mikrofon nicht verwenden. Erlaube es in den Einstellungen deines Rechners" : "Kein Mikrofon gefunden. Steck eines an oder wähle oben ein anderes");
+        throw e;
+      });
       if (!r.startsWith("⚠")) {
         if (welches === "telefon") einrichtenSetzen({ mikro: sprachPrefs().mikro });
         return r;
@@ -772,7 +776,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       b.L("Kopfhörer bzw. Lautsprecher", "sdev", ["Wie das System"], "Wie das System", "Hier kommen die Anrufer, der Funk und die Töne heraus. Ein Headset ist am besten"),
       b.B(
         "Probeton",
-        [knopf("▶ Abspielen", hoerProbe), ...(gehoert ? [] : [knopf("Ich habe beides gehört", () => (hoerenBestaetigen(), "✓ Gemerkt"))])],
+        [knopf("▶ Abspielen", hoerProbe), ...(gehoert ? [] : [knopf("Ich habe beides gehört", () => (hoerenBestaetigen(), "Gemerkt"))])],
         "Zuerst klingelt es, dann spricht eine Stimme. Nichts gehört? Oben ein anderes Gerät wählen und noch einmal",
         schritt(hoerenOk(), "noch nicht gehört"),
       ),
@@ -817,7 +821,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       b.B(
         "Einrichten",
         [...(anrufKiModus() === "gemini" ? [{ l: "Gemini-Schlüssel …", sub: "gemini" }] : []), { l: "Lokale KI …", sub: "modelle" }],
-        anrufKiModus() === "gemini" ? "Schlüssel holen und einfügen. Dazu am besten ein kleines lokales Modell als Rückfall" : "Ein Sprachmodell laden – LeitWerk schlägt die passende Größe für deinen PC vor",
+        anrufKiModus() === "gemini" ? "Schlüssel holen und einfügen. Dazu am besten ein kleines lokales Modell als Rückfall" : "Ein KI-Modell laden – LeitWerk schlägt die passende Größe für deinen PC vor",
         schritt(s5, "noch nicht bereit"),
       ),
     );
@@ -834,7 +838,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   function einfKi(b: Bausteine): Zeile[] {
     const gem = anrufKiModus() === "gemini";
     const out: Zeile[] = [kiWahl(b)];
-    if (gem) out.push(b.H("Gemini einrichten – 3 Schritte, etwa 2 Minuten"), ...gemini(b).slice(0, 3));
+    if (gem) out.push(b.H("Gemini einrichten – 3 Schritte, etwa 2 Minuten"), ...gemini(b).slice(0, 3), b.B("Gut zu wissen", [], "Der Schlüssel bleibt auf deinem PC. Deine Gespräche mit den Anrufern gehen an Google. Im Gratis-Zugang darf Google sie zum Verbessern verwenden"));
     out.push(b.H(gem ? "Lokale KI als Rückfall – bitte zumindest ein kleines Modell" : "Lokale KI einrichten"));
     if (tauri)
       out.push(
@@ -877,10 +881,15 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   function fehlt(art: EinfArt, id: string): Fehlt | null {
     const p = sprachPrefs();
     if (id === "hoeren") {
+      const ohneMikro = { trotzdem: "Ohne Mikrofon weiter", aktion: () => setzeSprache({ eingabe: false }) };
       if (!hoerenOk()) return { t: "Spiel den Probeton ab und klick auf „Ich habe beides gehört“." };
       if (!p.eingabe) return null;
-      if (erkennungBereit() === false) return { t: Object.keys(ladeStand).some((k) => k.startsWith("wh:")) ? "Die Spracherkennung wird noch geladen." : tauri && !c.whisper ? "Die Spracherkennung wird geprüft …" : "Lade noch die Spracherkennung." };
-      if (!mikroOk()) return { t: "Teste noch dein Mikrofon." };
+      if (erkennungBereit() === false) {
+        if (Object.keys(ladeStand).some((k) => k.startsWith("wh:"))) return { t: "Die Spracherkennung wird noch geladen." };
+        if (tauri && !c.whisper) return { t: "Die Spracherkennung wird geprüft …" };
+        return { t: "Lade noch die Spracherkennung. Du kannst auch alles tippen.", ...ohneMikro };
+      }
+      if (!mikroOk()) return { t: "Teste noch dein Mikrofon. Hast du keines, kannst du auch alles tippen.", ...ohneMikro };
       return null;
     }
     if (id === "tasten") return p.eingabe && !(art === "pilot" ? tastenPilotOk() : tastenOk()) ? { t: "Probier noch eine Sprechtaste aus." } : null;
@@ -903,6 +912,10 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     return null;
   }
 
+  /** Schalter für die anonyme Statistik: am Ende der Einführung und auf „Meine Statistik“ */
+  const statistikZeile = (b: Bausteine) =>
+    b.T("Anonyme Spielstatistik senden", "statistikSenden", true, "Hilft zu sehen, wie viel gespielt wird. Einmal pro Stunde, nur Zahlen, Version und Windows/Mac – keine Namen, Orte, Gespräche oder Spielstände. Die Kennung ist zufällig und wechselt jeden Monat.");
+
   /** Übersicht am Ende der Einführung: was eingerichtet ist, was fehlt, mit Sprung zum Schritt */
   function einfStand(b: Bausteine, art: EinfArt): Zeile[] {
     const p = sprachPrefs();
@@ -923,6 +936,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       const h = hangarStand();
       out.push(z("Hangar", "hangar", !tauri || !h.simDa ? null : h.offen === 0, !tauri ? NUR_PROGRAMM : !h.simDa ? "kein Simulator" : `alles eingebaut${h.neustart ? " – Simulator neu starten" : ""}`, `${h.offen} offen`));
     }
+    out.push(statistikZeile(b));
     return out;
   }
 
@@ -1026,18 +1040,18 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       b.K("Eigene Funktaste: RD-NOE-10", "kF10", "–", "Zweite Gruppe für Großeinsätze"),
       b.T("Funk vorlesen", "fvorl", true, "Aus: Du liest die Funksprüche nur mit"),
       b.T("Funk-Klang", "fklang", true, "Stimmen klingen blechern wie im echten Funk"),
-      b.T("Echte Disponenten hören", "echteD", true, "Nur im Mehrspieler"),
-      b.T("Echte Piloten hören", "echteP", true, "Nur im Mehrspieler"),
+      b.T("Echte Disponenten hören", "echteD", true, "Nur im Multiplayer"),
+      b.T("Echte Piloten hören", "echteP", true, "Nur im Multiplayer"),
       b.T("Funkmeldungen manchmal unvollständig", "unvoll", true, "Wie im echten Leben: Manchmal fehlt etwas, dann fragst du nach"),
       b.T("Funk-Aufnahmen an Fehlerberichte anhängen", "sfAufn", false, "Die letzten 10 eigenen Funksprüche – hilft, die Spracherkennung zu verbessern"),
       // KI
       b.H("KI – wer spricht Anrufer und Fahrzeuge?"),
       b.S("Anrufer-KI", "kimodus", ["Gemini (Cloud)", "Lokal (Ollama)"], "Lokal (Ollama)", "Gemini: am natürlichsten, braucht Internet. Lokal: läuft auf deinem PC. Fällt Gemini aus, springt die lokale KI ein"),
-      b.B("Gemini", [{ l: "Einrichten …", sub: "gemini" }, knopf("Testen", geminiTest)], "Kostenloser Schlüssel von Google – bleibt nur auf deinem PC", geprueft ? { chip: "bereit", dot: OK } : da ? { chip: "Schlüssel nicht geprüft", dot: GELB } : { chip: "nicht eingerichtet", dot: GRAU }),
+      b.B("Gemini", [{ l: "Einrichten …", sub: "gemini" }, knopf("Testen", geminiTest)], "Kostenloser Schlüssel von Google – er bleibt nur auf deinem PC. Die Gespräche gehen an Google", geprueft ? { chip: "bereit", dot: OK } : da ? { chip: "Schlüssel nicht geprüft", dot: GELB } : { chip: "nicht eingerichtet", dot: GRAU }),
       b.T("Gemini versteht den Funk", "gfunk", false, "Test: kennt alle Fahrzeuge, schreibt Rufnamen richtig"),
       b.T("Fahrzeuge sprechen mit Gemini", "gfzg", false, "Jedes Fahrzeug mit eigener Stimme (immer an, wenn Gemini die Anrufer spielt)"),
       ollamaZeile(b),
-      b.B("Lokale KI: Sprachmodell", [{ l: "Wählen …", sub: "modelle" }], modellHint, modellChip),
+      b.B("Lokale KI: Modell", [{ l: "Wählen …", sub: "modelle" }], modellHint, modellChip),
       b.T("Lokale KI verwenden", "lokal", true, "Aus: Die Anrufer antworten mit vorbereiteten Sätzen"),
       b.T("Lokale KI beim Beenden schließen", "olbeend", true),
       b.T("Schnelles Gespräch (Test)", "schnell", false, "Anrufer fängt früher zu sprechen an"),
@@ -1112,7 +1126,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     const out: Zeile[] = kontoVerbunden() ? werteZeilen(b) : [b.H("Deine Werte"), ...kontoZeilen(b), b.I("Gezählt", "nur auf diesem Rechner", "LeitWerk zählt schon mit. Sobald du dich anmeldest, siehst du hier deine Werte, auch die bisherigen", GRAU)];
     out.push(
       b.H("Anonyme Statistik an LeitWerk"),
-      b.T("Anonyme Spielstatistik senden", "statistikSenden", true, "Hilft zu sehen, wie viel gespielt wird. Nur Zahlen, Version und Windows/Mac – keine Namen, Orte, Gespräche oder Spielstände. Die Kennung ist zufällig und wechselt jeden Monat."),
+      statistikZeile(b),
       b.B("Was wird gesendet?", [
         knopf("Zeigen", async () => {
           const m = letzteGesendet() ?? statistikVorschau(await appVersion().catch(() => "?"));

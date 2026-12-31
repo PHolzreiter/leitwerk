@@ -37,6 +37,15 @@ export function hauptmenueOffen(): boolean {
   return !!offen;
 }
 
+/** Hauptmenü ist offen und es steht nichts davor: kein Startbild, kein Menüpunkt, kein Fenster */
+export function hauptmenueFrei(): boolean {
+  const st = offen?.k.state;
+  return !!st && (st.intro ?? (offen?.k.props.intro === false ? "done" : "splash")) === "done" && (st.screen || "main") === "main" && !st.fp && !st.ez && !document.querySelector(".dlg-overlay");
+}
+
+/** Das Spiel hinter dem Menü sperren: Tab und Leertaste sollen es nicht unbemerkt bedienen */
+const spielSperren = (an: boolean): void => document.querySelectorAll<HTMLElement>("body > header, body > main, body > footer").forEach((x) => (x.inert = an));
+
 /** Menü zeigen. fertig() läuft, wenn ein Spiel beginnt (Menü schließt sich dann selbst). */
 export function hauptmenueZeigen(fertig?: () => void, opt: { splash?: boolean; seite?: string } = {}): void {
   if (offen) return;
@@ -80,6 +89,7 @@ export function hauptmenueZeigen(fertig?: () => void, opt: { splash?: boolean; s
     }
   };
   offen = { wurzel, stil, k, app };
+  spielSperren(true);
   k._zeichnen();
   k.componentDidMount();
   app.starten();
@@ -93,6 +103,7 @@ export function hauptmenueSchliessen(spielBeginnt = false): void {
   if (!offen) return;
   const o = offen;
   offen = null;
+  spielSperren(false);
   menueOffen(false);
   try {
     o.k.componentWillUnmount();

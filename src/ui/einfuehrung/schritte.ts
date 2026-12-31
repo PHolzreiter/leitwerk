@@ -36,6 +36,8 @@ export interface Fehlt {
   t: string;
   trotzdem?: string;
   nurTipp?: boolean;
+  /** zum Überspringen: was dabei umgestellt wird (danach fehlt nichts mehr) */
+  aktion?: () => void;
 }
 
 /** Sprung zu einem Schritt (setzt die Komponente, benutzt die Übersicht am Ende) */
@@ -157,7 +159,7 @@ const DISPO: Schritt[] = [
     bild: "dispo-alarm.webp",
     bildText: "Links: Einsatz und Fahrzeuge wählen. Rechts: die Fahrzeuge sind unterwegs",
     punkte: [
-      { t: "Einsatz wählen", d: "„disponieren“ heißt: Hier fehlen noch Fahrzeuge. Ein Klick öffnet den Einsatz." },
+      { t: "Einsatz wählen", d: "„disponieren“ heißt: Hier fehlen noch Fahrzeuge. Ein Klick öffnet den Einsatz. „BO“ ist der Berufungsort, also wo der Patient ist, „ZO“ der Zielort, meist das Krankenhaus." },
       { t: "Fahrzeuge wählen", d: "Passende sind schon ausgewählt, die nächsten stehen oben. Ein Klick wählt eines dazu oder ab." },
       { t: "Alarmieren", d: "Ein Klick, und alle gewählten Fahrzeuge bekommen den Alarm." },
       { t: "Auf der Karte", d: "Hier siehst du, wo deine Fahrzeuge gerade sind und wie sie zum Einsatz fahren." },
@@ -172,9 +174,25 @@ const DISPO: Schritt[] = [
     bild: "dispo-funk.webp",
     bildText: "Funk-Fenster",
     punkte: [
-      { t: "Sprechen", d: "PTT oder deine Funk-Sprechtaste halten und sprechen, z. B. „77/898 von LEO, kommen“." },
+      { t: "Sprechen", d: "PTT oder deine Funk-Sprechtaste halten und sprechen, z. B. „77/898 von LEO, kommen“. LEO bist du, die Leitstelle. 77/898 ist das Fahrzeug, das du rufst." },
       { t: "Oder schreiben", d: "Stell das Funk-Fenster auf „Text“. Darunter siehst du dann auch alles, was gefunkt wurde." },
       { t: "Eintippen und senden", d: "Denselben Satz ins Feld tippen und Enter drücken. Das Fahrzeug antwortet genauso." },
+    ],
+  },
+  {
+    id: "transporte",
+    kurz: "Transporte",
+    teil: "spiel",
+    titel: "Krankentransporte und Überstellungen",
+    text: [
+      "Nicht jeder Anruf ist ein Notruf. Oft klingelt zuerst jemand, der eine geplante Fahrt braucht, und in der Einsatzliste stehen von Anfang an schon Fahrten für heute. Diese haben Zeit: Notfälle gehen immer vor.",
+    ],
+    punkte: [
+      { t: "RD", d: "Rettungsdienst: Notrufe und Notfälle." },
+      { t: "KT", d: "Krankentransport: geplante Fahrten, zum Beispiel zur Dialyse oder nach Hause. Im Formular trägst du ein, wer wann von wo wohin muss." },
+      { t: "SEK", d: "Überstellung von einem Krankenhaus in ein anderes." },
+      { t: "ACN", d: "Akutpflege: Eine Pflegekraft hilft zu Hause, ganz ohne Rettungswagen." },
+      { t: "Erst einmal nur Notrufe?", d: "Schalte KT, SEK und ACN beim Starten unter „Einsatzaufkommen“ aus. Im Spiel geht das jederzeit oben bei „Neu“." },
     ],
   },
   {

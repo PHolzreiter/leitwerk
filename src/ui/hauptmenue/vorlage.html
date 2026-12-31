@@ -301,7 +301,7 @@ a{color:#3B8BFF}a:hover{color:#6AA6FF}
 .l-log.on .l-logbox{transform:none;transition:transform .55s cubic-bezier(.65,0,.35,1) .2s}
 .l-loginner{display:flex;flex-direction:column;min-height:0;flex:1}
 .l-tl{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column-reverse;padding:8px 24px 18px 22px;scrollbar-width:thin;scrollbar-color:#2A2F3A transparent}
-.l-tli{position:relative;display:grid;grid-template-columns:28px 1fr;gap:12px;padding:10px 0}
+.l-tli{position:relative;display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;padding:10px 0}
 .l-tli::before{content:"";position:absolute;left:8px;top:0;bottom:0;width:2px;background:#262A35}
 .l-tli.last::before{bottom:auto;height:22px}
 .l-tlday{position:relative;padding:16px 0 4px 40px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6B7385}
@@ -761,7 +761,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
 
   <!-- Kopfzeile rechts -->
   <div class="l-enter top e2 l-topbar">
-    <span style="font-size: 14px; color: #9AA3B5; margin-right: 10px;">{{bg.gruss}} · {{bg.datum}} · <span style="color: #F5F7FA; font-weight: 600;">{{bg.uhr}}</span></span>
+    <span style="font-size: 14px; color: #9AA3B5; margin-right: 10px;"><span class="l-gruss">{{bg.gruss}} · {{bg.datum}} · </span><span class="l-uhr" style="color: #F5F7FA; font-weight: 600;">{{bg.uhr}}</span></span>
     <button class="{{upd.cls}}" onClick="{{upd.go}}" aria-label="{{upd.aria}}">
       <sc-if value="{{upd.spin}}" hint-placeholder-val="{{false}}"><span class="l-spin" aria-hidden="true"></span></sc-if>
       <sc-if value="{{upd.dot}}" hint-placeholder-val="{{true}}"><span class="{{upd.dotCls}}" style="background: {{upd.color}};" aria-hidden="true"></span></sc-if>
@@ -774,7 +774,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
       <section id="l-check" class="{{chkCls}}" aria-label="Bereitschafts-Check">
         <div class="l-dropbox"><div class="l-dropinner">
           <div style="padding: 16px 20px 10px; border-bottom: 1px solid #23262F;">
-            <div style="font-size: 16px; font-weight: 600;">Alles bereit für die Schicht</div>
+            <div style="font-size: 16px; font-weight: 600;">{{chkTitel}}</div>
             <div style="font-size: 13px; color: #9AA3B5; margin-top: 2px;">Klick auf einen Punkt öffnet die passende Einstellung</div>
           </div>
           <div style="padding: 6px 10px 10px;">
@@ -844,7 +844,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
         <div class="l-logclip" style="--lh: 580px;"><div class="l-logbox" style="height: 580px;"><div class="l-loginner">
           <div style="padding: 18px 22px 12px; border-bottom: 1px solid #23262F;">
             <div style="font-size: 18px; font-weight: 600;">Entwicklungsfortschritt</div>
-            <div style="font-size: 13px; color: #9AA3B5; margin-top: 2px;">Woran gerade gebaut wird · live aus den Tickets</div>
+            <div style="font-size: 13px; color: #9AA3B5; margin-top: 2px;">Woran gerade gebaut wird · {{arbStand}}</div>
           </div>
           <div class="l-sscroll" style="max-height: none; flex: 1; min-height: 0; padding: 0 22px 10px;">
             <sc-for list="{{fortschritt}}" as="f" hint-placeholder-count="8">
@@ -991,6 +991,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
                   <div style="display: flex; gap: 6px; margin-top: 8px; align-items: center;">
                     <sc-for list="{{arten}}" as="b" hint-placeholder-count="4"><button class="{{b.cls}}" aria-pressed="{{b.on}}" title="{{b.title}}" onClick="{{b.flip}}">{{b.label}}</button></sc-for>
                   </div>
+                  <sc-if value="{{artenLeer}}" hint-placeholder-val="{{false}}"><p class="l-hint l-artenleer" role="status" style="margin: 8px 0 0; color: #FFC72C;">So kommen keine Einsätze. Klick mindestens eine Art an.</p></sc-if>
                 </div>
               </div>
               <div class="l-col l-sright">
@@ -1273,8 +1274,8 @@ select.l-select.dd-auf{border-color:#3B8BFF}
       <h2 id="l-quit-t">Willst du das Spiel verlassen?</h2>
       <p>Nicht gespeicherte Schichten gehen verloren.</p>
       <div class="l-quit-b">
-        <button class="l-ghost" ref="{{quitRef}}" onClick="{{quitNein}}">Zurück <span class="l-kbd">Esc</span></button>
-        <button class="l-btn" onClick="{{quitJa}}">Spiel verlassen <span class="l-kbd">Enter</span></button>
+        <button class="l-ghost" ref="{{quitNeinRef}}" onClick="{{quitNein}}">Zurück <span class="l-kbd">Esc</span></button>
+        <button class="l-btn" ref="{{quitRef}}" onClick="{{quitJa}}">Spiel verlassen <span class="l-kbd">Enter</span></button>
       </div>
     </div>
   </sc-if>

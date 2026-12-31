@@ -115,7 +115,7 @@ def leitstelle(b):
     funk = A.get_by_role("region", name="Funk", exact=True).first
     A.locator(".steuer button:visible", has_text="Text").first.click()
     A.wait_for_timeout(900)
-    nummern(A, [(".steuer button.ptt, .steuer button[title^='Gedrückt halten']", 1), (".segs.modus button:last-child", 2, 1), (".f-text .eing", 3)])
+    nummern(A, [(".steuer button.ptt, .steuer button[title^='Gedrückt halten']", 1), (".segs.modus button:last-child", 2, 1), (".f-text .eing", 3, 1)])
     bx = funk.bounding_box()
     speichern(A.screenshot(clip={"x": bx["x"], "y": bx["y"], "width": bx["width"], "height": min(310, bx["height"])}), "dispo-funk.webp", 900)
     nummern(A, [])

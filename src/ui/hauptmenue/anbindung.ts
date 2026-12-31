@@ -58,6 +58,8 @@ export function anbindungBauen(r: Rahmen) {
       /** Einführung wird geöffnet: „Ich habe beides gehört“ wieder anbieten */
       neu: () => hoerenNeu(),
       sprung: einfSprung,
+      /** Schalter für die anonyme Statistik gesehen: ab jetzt darf gesendet werden, kein eigenes Fenster mehr */
+      statistikGefragt: () => setzePers({ statistikHinweis: true }),
     },
     bilder: {
       "21x9-morgen": b21m, "21x9-mittag": b21t, "21x9-abend": b21a, "21x9-nacht": b21n,

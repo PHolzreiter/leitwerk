@@ -20,6 +20,7 @@ import { toast } from "../../dom";
 import { funkGlaetten } from "../../funkNamen";
 import { eigenerName, geraetId, gruppenName, pilotStatus, wenHoereIch } from "../../funkGeraet";
 import { sprachPrefs, tastenName } from "../../sprache";
+import { onPers } from "../../ws/persoenlich";
 import { belegung, tastenName as pilotTastenName } from "../../pilot/tasten";
 import { istPilot } from "../../pilot/modus";
 import {
@@ -87,7 +88,9 @@ function funkVersatz(zeilen: { s: { zeit: number; echt?: number } }[], i: number
 
 function modusGemerkt(): "sprechen" | "text" {
   try {
-    return localStorage.getItem("lw-funk-modus") === "text" ? "text" : "sprechen";
+    const m = localStorage.getItem("lw-funk-modus");
+    // noch nie umgestellt: wer ohne Stimme spielt, beginnt mit dem Textfeld
+    return m === "text" || (!m && !sprachPrefs().eingabe) ? "text" : "sprechen";
   } catch {
     return "sprechen";
   }
@@ -225,7 +228,7 @@ export function funkEinbinden(ziel: HTMLElement, props: FunkProps = {}): FunkFen
       ungelesen: mp.ungeleseneChats,
       leerText: mp.aktiv
         ? "Noch keine Nachrichten. Hier schreibt ihr euch untereinander."
-        : "Der Chat ist für Spiele mit mehreren Disponenten (Spiel → Multiplayer). Hier schreibt ihr euch untereinander.",
+        : "Der Chat ist für Spiele mit mehreren Disponenten (im Spielmenü unter „Multiplayer“). Hier schreibt ihr euch untereinander.",
     };
   }
 
@@ -239,14 +242,15 @@ export function funkEinbinden(ziel: HTMLElement, props: FunkProps = {}): FunkFen
     return beispiel;
   }
 
-  let modus = modusGemerkt();
+  let modus: "sprechen" | "text" | null = null;
   function daten() {
     // alle wählbaren Gruppen (eigene, 09, 10) – auch ohne Großeinsatz
     const offen = waehlbareGruppen();
     const meine = sprechGruppe();
     const pl = pilot();
     return {
-      modus,
+      // erst beim Zeichnen: Wer in der Einführung die Stimme ausschaltet, hat dieses Fenster schon offen
+      modus: modus ?? modusGemerkt(),
       gruppen: offen.map((k) => {
         const name = gruppenName(k);
         return { k: grKey(k), name, kurz: name.slice(-2), gs: k !== null };
@@ -408,6 +412,7 @@ export function funkEinbinden(ziel: HTMLElement, props: FunkProps = {}): FunkFen
     onFunkSenden(() => neuZeichnen()),
     onFunkEmpfang(() => neuZeichnen()),
     onFunkGruppen(() => neuZeichnen()),
+    onPers(() => neuZeichnen()),
   ];
   // Display (wer spricht, Pegel) und „tippt noch“ laufend
   let anzKey = "";

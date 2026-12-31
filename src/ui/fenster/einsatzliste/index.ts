@@ -200,7 +200,7 @@ function rdEintrag(e: Einsatz): Roh {
     const a = einsatzAusgang(e);
     if (a && a !== "transport") {
       const je = Object.entries(e.endegrund ?? {}).map(([id, g]) => `${sim.state.fahrzeuge[id]?.funkrufname ?? id}: ${ENDEGRUND_TEXT[g]}`);
-      mk.push(MK(AUSGANG_TEXT[a], "", `Storno/Endegrund${je.length ? ` – ${je.join(" · ")}` : ""} (je Fahrzeug in der Einsatzmaske änderbar)`));
+      mk.push(MK(AUSGANG_TEXT[a], "", `Storno/Endgrund${je.length ? ` – ${je.join(" · ")}` : ""} (je Fahrzeug in der Einsatzmaske änderbar)`));
     }
   }
   if (e.fremd) mk.push(MK(`Zone ${e.fremd.zone}`, "", "Einsatz einer anderen Zone – dort disponiert, deine Fahrzeuge fahren mit"));
@@ -419,6 +419,7 @@ export function einsatzlisteFenster(ctx: PanelKontext): PanelInstanz {
     },
     daten: () => daten,
     keineDaten: () => !daten.length,
+    keineArten: () => (["rdAktiv", "ktAktiv", "sekAktiv", "acnAktiv"] as const).every((k) => store.settings[k] === false),
     auswahlId: () => auswahl().id,
     oeffnen: (e) => {
       if (e.quelle === "kt") waehle("kt", e.id, { karte: false });

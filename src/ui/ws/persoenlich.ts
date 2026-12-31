@@ -40,7 +40,7 @@ export interface Persoenlich {
   erfolgTon?: boolean;
   /** Anonyme Spielstatistik an LeitWerk senden (Standard an, 1.0.2-beta) */
   statistikSenden?: boolean;
-  /** Hinweis auf die anonyme Statistik schon gezeigt */
+  /** Hinweis auf die anonyme Statistik beantwortet (Fenster oder Ende der Einführung); vorher wird nichts gesendet */
   statistikHinweis?: boolean;
   /** Pilot: Zielort ohne Vorschlag buchen („Selbst entscheiden“); sonst mit Vorschlag von LeitWerk (1.0.5-beta) */
   buchenSelbst?: boolean;

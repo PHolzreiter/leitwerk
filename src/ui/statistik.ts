@@ -67,6 +67,9 @@ interface Daten {
   kennung: Record<string, string>;
   /** zuletzt gesendet: Tag → Zeit */
   gesendet: Record<string, number>;
+  /** Senden ausgeschaltet: was in dieser Zeit dazukam, geht auch nach dem Einschalten nicht hinaus (Tag → Werte); stand = zuletzt gesehen */
+  abzug: Record<string, TagWerte>;
+  stand: Record<string, TagWerte>;
 }
 
 export const LEER: TagWerte = { ges: 0, dispo: 0, pilot: 0, flug: 0, nf: 0, kt: 0, sek: 0, anrufe: 0, pEins: 0, pUeb: 0, arten: [], sims: [] };
@@ -82,9 +85,9 @@ function laden(): Daten {
     // Bis 1.0.5-beta konnte eine zurückgestellte Uhr Zeiten unter 0 ergeben
     for (const w of Object.values(d.tage ?? {}))
       for (const z of [w, w.e ?? {}] as Record<string, unknown>[]) for (const [k, n] of Object.entries(z)) if (typeof n === "number" && n < 0) z[k] = 0;
-    return { tage: d.tage ?? {}, gezaehlt: d.gezaehlt ?? {}, offen: d.offen ?? {}, ausgang: d.ausgang ?? {}, kennung: d.kennung ?? {}, gesendet: d.gesendet ?? {} };
+    return { tage: d.tage ?? {}, gezaehlt: d.gezaehlt ?? {}, offen: d.offen ?? {}, ausgang: d.ausgang ?? {}, kennung: d.kennung ?? {}, gesendet: d.gesendet ?? {}, abzug: d.abzug ?? {}, stand: d.stand ?? {} };
   } catch {
-    return { tage: {}, gezaehlt: {}, offen: {}, ausgang: {}, kennung: {}, gesendet: {} };
+    return { tage: {}, gezaehlt: {}, offen: {}, ausgang: {}, kennung: {}, gesendet: {}, abzug: {}, stand: {} };
   }
 }
 
@@ -208,6 +211,7 @@ function takt(): void {
   zaehleZeit(heute(), sek, lage, aktiv);
   if (simQuelle) fertigZaehlen(simQuelle);
   if (simQuelle) endeZaehlen(simQuelle);
+  abzugMerken(sendenAus());
   speichern();
   gezaehltMelden?.();
 }
@@ -440,13 +444,43 @@ export function meldungFuer(tag: string, w: TagWerte, version: string): Meldung 
   };
 }
 
+const ZAHLEN = ["ges", "dispo", "pilot", "flug", "nf", "kt", "sek", "anrufe", "pEins", "pUeb"] as const;
+let sendenAus: () => boolean = () => false;
+
+/** Was dazukam, seit zuletzt nachgesehen wurde: Ist das Senden aus, kommt es in den Abzug */
+export function abzugMerken(aus: boolean): void {
+  const dd = d();
+  const ab = tagVon(Date.now() - 8 * 86_400_000);
+  for (const l of [dd.abzug, dd.stand]) for (const t of Object.keys(l)) if (t < ab) delete l[t];
+  for (const [t, w] of Object.entries(dd.tage)) {
+    if (t < ab) continue;
+    if (aus) {
+      const alt = dd.stand[t] ?? LEER;
+      const z = (dd.abzug[t] ??= { ...LEER, arten: [], sims: [] });
+      for (const k of ZAHLEN) z[k] += w[k] - alt[k];
+      for (const x of w.arten ?? []) if (!alt.arten.includes(x)) dazu(z.arten, x);
+      for (const x of w.sims ?? []) if (!alt.sims.includes(x)) dazu(z.sims, x);
+    }
+    dd.stand[t] = { ...LEER, ...Object.fromEntries(ZAHLEN.map((k) => [k, w[k]])), arten: [...(w.arten ?? [])], sims: [...(w.sims ?? [])] };
+  }
+}
+
+/** Werte eines Tages ohne das, was bei ausgeschaltetem Senden dazukam */
+export function sendbar(tag: string, w: TagWerte): TagWerte {
+  const z = d().abzug[tag];
+  if (!z) return w;
+  const r = { ...w, arten: (w.arten ?? []).filter((x) => !z.arten.includes(x)), sims: (w.sims ?? []).filter((x) => !z.sims.includes(x)) };
+  for (const k of ZAHLEN) r[k] = Math.max(0, w[k] - z[k]);
+  return r;
+}
+
 let letzteMeldung: Meldung | null = null;
 /** Für „Zeigen, was gesendet wird“ */
 export function letzteGesendet(): Meldung | null {
   return letzteMeldung;
 }
 export function vorschau(version: string): Meldung {
-  return meldungFuer(tagVon(), heute(), version);
+  return meldungFuer(tagVon(), sendbar(tagVon(), heute()), version);
 }
 
 async function senden(an: () => boolean, version: () => Promise<string>): Promise<void> {
@@ -457,10 +491,10 @@ async function senden(an: () => boolean, version: () => Promise<string>): Promis
   const heuteT = tagVon();
   // offene Tage: heute und alles, was sich seit dem letzten Senden geändert hat (höchstens 7 Tage zurück)
   const tage = Object.keys(dd.tage)
-    .filter((t) => t >= tagVon(Date.now() - 7 * 86_400_000) && dd.tage[t].ges >= 60)
+    .filter((t) => t >= tagVon(Date.now() - 7 * 86_400_000) && sendbar(t, dd.tage[t]).ges >= 60)
     .filter((t) => t === heuteT || !dd.gesendet[t] || dd.gesendet[t] < Date.parse(t) + 86_400_000);
   for (const t of tage) {
-    const m = meldungFuer(t, dd.tage[t], v);
+    const m = meldungFuer(t, sendbar(t, dd.tage[t]), v);
     try {
       const r = await fetch(`${STATISTIK_URL}/api/meldung`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(m), signal: AbortSignal.timeout(8000) });
       if (!r.ok) break;
@@ -476,10 +510,11 @@ async function senden(an: () => boolean, version: () => Promise<string>): Promis
 
 // ------------------------------------------------------------------ Start (Hauptfenster)
 
-export function statistikStarten(opt: { sim: Simulation; lage: () => Lage; senden: () => boolean; version: () => Promise<string>; gezaehlt?: () => void }): void {
+export function statistikStarten(opt: { sim: Simulation; lage: () => Lage; senden: () => boolean; aus: () => boolean; version: () => Promise<string>; gezaehlt?: () => void }): void {
   gezaehltMelden = opt.gezaehlt ?? null;
   lageQuelle = opt.lage;
   simQuelle = opt.sim;
+  sendenAus = opt.aus;
   letzterTakt = Date.now();
   opt.sim.nachBefehl = (name, args, ergebnis) => {
     try {
@@ -495,4 +530,4 @@ export function statistikStarten(opt: { sim: Simulation; lage: () => Lage; sende
 }
 
 /** nur für Tests */
-export const _test = { takt, endeZaehlen, fertigZaehlen, zaehleZeit, zuruecksetzen: () => ((daten = { tage: {}, gezaehlt: {}, offen: {}, ausgang: {}, kennung: {}, gesendet: {} }), speichern()), daten: () => d() };
+export const _test = { takt, abzugMerken, sendbar, meldungFuer, endeZaehlen, fertigZaehlen, zaehleZeit, zuruecksetzen: () => ((daten = { tage: {}, gezaehlt: {}, offen: {}, ausgang: {}, kennung: {}, gesendet: {}, abzug: {}, stand: {} }), speichern()), daten: () => d() };
