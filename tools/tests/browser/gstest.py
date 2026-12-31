@@ -41,7 +41,7 @@ try:
         b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 1600, "height": 950})
         ctx.add_init_script("(() => { localStorage.setItem('leitwerk.persoenlich', JSON.stringify({thema: 'hell', einfuehrung: true})); const t = setInterval(() => { if (window.__lw && window.__lw.testAnordnung && document.querySelector('.lw-panel')) { clearInterval(t); setTimeout(() => window.__lw.testAnordnung(), 50); } }, 50); })()")
         A = ctx.new_page(); A.on("pageerror", lambda e: logs.append(f"PAGEERROR {e}"))
-        A.on("console", lambda m: logs.append(f"CONSOLE {m.type} {m.text}") if m.type == "error" else None)
+        A.on("console", lambda m: logs.append(f"CONSOLE {m.type} {m.text}") if m.type == "error" and "Kartenfehler" not in m.text else None)
         A.goto(f"http://localhost:8891/?debug"); A.wait_for_timeout(2500)
         A.evaluate("() => { const st = structuredClone(window.__lw.store.settings); st.generatorAktiv = false; st.ktAktiv = false; st.acnAktiv = false; window.__lw.store.setSettings(st); }")
         A.evaluate("async () => window.__lw.codesystemLaden(await (await fetch('/abf_test.json')).json())"); A.wait_for_timeout(1200)

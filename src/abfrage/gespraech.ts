@@ -129,7 +129,7 @@ function freieAntwort(k: AnrufKontext, t: string): string | null {
     if (ja === null) return erzaehl();
     if (!ja) return x.selbst ? "Nein, verletzt bin ich nicht." : `Nein, verletzt ist ${patientW(k) ? "sie" : "er"} nicht.`;
     const wo = stelleOhneKi(k, true);
-    return wo ? `Ja, ${klein(wo)}` : "Ja.";
+    return wo ? `Ja, ${klein(wo)}` : `Ja. ${erzaehl()}`;
   };
   if (/wer (spricht|ruft|ist (da|dran|am telefon)|sind sie)|mit wem (spreche|rede)|wie heißen sie|(ihr|ihren) name/.test(f)) return werText(x);
   // Schlüsselsafe der Rufhilfe

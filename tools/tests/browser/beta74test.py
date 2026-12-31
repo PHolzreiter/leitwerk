@@ -45,7 +45,7 @@ try:
 
         # 2) Zustand aus dem laufenden Spiel: keine Einsatzinhalte
         r = A.evaluate("""async () => { const L = window.__lw, s = L.sim; s.settings.generatorAktiv = false; const h = L.hauptmenue; if (h.offen()) h.schliessen(); await new Promise(r => setTimeout(r, 400));
-            const e = await s.generiereFall(); s.anrufAnnehmen(e.id); s.aktualisiere(e.id, { adresse: { lat: e.wahr.lat, lon: e.wahr.lon, label: e.wahr.adresse } });
+            const e = await s.generiere(); s.anrufAnnehmen(e.id); s.aktualisiere(e.id, { adresse: { lat: e.wahr.lat, lon: e.wahr.lon, label: e.wahr.adresse } });
             const lage = L.discord.lage(); const a = L.discord.aktivitaet(lage);
             return { lage, a, adr: e.wahr.adresse, code: e.wahr.code }; }""")
         print("    ", r["lage"]["ort"], r["a"])

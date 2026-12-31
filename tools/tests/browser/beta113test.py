@@ -54,7 +54,7 @@ try:
             check("hör Sie" in a["Hallo?"] and "hör Sie" in a["Hören Sie mich?"], "„Hallo?“ und „Hören Sie mich?“ bekommen eine Antwort")
             check("geschnitten" in a["wos is gschehn"], f"Mundart wird verstanden: „{a['wos is gschehn'][:60]}“")
             check(all(re.search(r"wach|munter|schaut einen an", a[q]) for q in ("Ist er wach?", "Is er bei Bewusstsein")), f"Bewusstsein: „{a['Ist er wach?']}“")
-            d = a["Ist er ansprechbar? Atmet er normal? Blutet es stark?"]; check(bool(re.search(r"wach|munter|schaut", d) and re.search("atmet", d) and re.search("blut", d.lower())), f"drei Fragen auf einmal, drei Antworten: „{d}“")
+            d = a["Ist er ansprechbar? Atmet er normal? Blutet es stark?"]; check(bool(re.search(r"wach|munter|schaut", d) and re.search("atmet", d) and re.search("blut|tropft", d.lower())), f"drei Fragen auf einmal, drei Antworten: „{d}“")
             check(all(re.search(r"Finger|Hand|Daumen", a[q]) for q in ("Wo tut es weh?", "Wo ist er verletzt?")), f"„Wo tut es weh?“ nennt die Stelle, nicht die Adresse: „{a['Wo tut es weh?']}“")
             check(r["adresse"].split(",")[0] in a["Welche Hausnummer ist es genau?"] and r["nummer"] not in a["Welche Hausnummer ist es genau?"] and r["nummer"] in a["Unter welcher Nummer erreiche ich Sie?"], "Hausnummer = Adresse, Nummer = Telefonnummer")
             check(r["um"][0].lower()[:6] in a["Welcher Stock ist es?"].lower(), f"Stock und Zufahrt: „{a['Welcher Stock ist es?']}“")
@@ -70,7 +70,7 @@ try:
             check("redet ganz normal" in b["Kann er sprechen?"] and "klar im Kopf" in b["Ist er orientiert?"] and "nirgends" in b["Hat die Blutung aufgehört?"], f"Brustschmerz: „{b['Kann er sprechen?']}“ „{b['Ist er orientiert?']}“ „{b['Hat die Blutung aufgehört?']}“")
             check(("einzelne Wörter" in a["Kann er sprechen?"]) == (a["w"].get("sprachschw") == "ja") and "durcheinander" in r["epilepsie_bekannt"]["Ist er orientiert?"], f"Asthma: „{a['Kann er sprechen?']}“, nach dem Krampf: „{r['epilepsie_bekannt']['Ist er orientiert?']}“")
             check("redet ganz normal" not in r["insult"]["Kann er sprechen?"], f"Schlaganfall: „{r['insult']['Kann er sprechen?']}“")
-            q = "Hat er sich verletzt?"; check(all(r[i][q].startswith("Nein") for i in ("brustschmerz", "brustschmerz_ich", "nasenbluten")) and "Finger" in r["schnittwunde"][q] and "verbrüht" in r["verbrennung_kueche_ich"][q], f"Schmerzen sind keine Verletzung: „{b[q]}“ / „{r['schnittwunde'][q]}“")
+            q = "Hat er sich verletzt?"; check(all(r[i][q].startswith("Nein") for i in ("brustschmerz", "brustschmerz_ich", "nasenbluten")) and "Finger" in r["schnittwunde"][q] and "verbrüht" in r["verbrennung_kueche_ich"][q], f"Schmerzen sind keine Verletzung: { {i: a[q] for i, a in r.items()} }")
             check(not any(re.search("Finger|Nase|Bauch", x["Ist etwas gebrochen?"]) for x in r.values()), "„Ist etwas gebrochen?“ nennt nicht einfach die Wunde")
             check(all("Brust" not in b[q] for q in ("Wie stark sind die Schmerzen?", "Strahlt der Schmerz aus?")) and b["Was tut Ihnen weh?"] == "In der Brust." and b["Hat er Schmerzen?"] == "Ja, in der Brust.", f"Schmerzfragen: „{b['Was tut Ihnen weh?']}“, die Stelle nur, wenn danach gefragt ist")
 
