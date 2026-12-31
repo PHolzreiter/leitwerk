@@ -9,6 +9,9 @@ const ZEICHEN = /^(Key|Digit|Numpad|Intl|Bracket|Space$|Minus$|Equal$|Semicolon$
 
 export const menueOffen = (): boolean => !!document.querySelector(".hm-wurzel");
 
+/** Spielmenü offen (Pilot): Sprechtasten gehen weiter, Statustasten und Übungsflug nicht – man sieht dort nicht, was sie auslösen */
+export const spielmenueDavor = (): boolean => !!document.querySelector(".smw-wurzel:not(.zu)");
+
 export function schreibtGerade(z: EventTarget | null = document.activeElement): boolean {
   const t = z as HTMLElement | null;
   if (!t?.tagName) return false;

@@ -4,7 +4,7 @@
  */
 import { inTauri } from "../../platform";
 import { JOY, joystickPads } from "../joystick";
-import { menueOffen, schreibtGerade } from "../tastenSperre";
+import { menueOffen, schreibtGerade, spielmenueDavor } from "../tastenSperre";
 import { openDialog } from "../dialog";
 import { el, esc, toast } from "../dom";
 import { AKTIONEN, belegung, belegungSpeichern, HALTEN as NUR_FUNK, STATUS_HALTEN, kuerzelAus, kuerzelName, standardBelegung, tastenName, type Belegung, type PilotAktion } from "./tasten";
@@ -15,6 +15,9 @@ const HALTEN: PilotAktion[] = [...NUR_FUNK, ...STATUS_HALTEN];
 let ausloesen: ((a: PilotAktion, sofort?: boolean) => void) | null = null;
 let loslassen: ((a: PilotAktion) => void) | null = null;
 let lernt = false;
+/** offenes Spielmenü: nur die Sprechtasten wirken */
+const gesperrt = (a: PilotAktion): boolean => !NUR_FUNK.includes(a) && spielmenueDavor();
+
 /** gerade gedrückte Halte-Aktionen (Sprechtasten) und von wo */
 const gehalten = new Map<PilotAktion, Set<string>>();
 
@@ -58,7 +61,9 @@ function onKey(ev: KeyboardEvent): void {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const b = belegung();
   const a = (Object.keys(b.taste) as PilotAktion[]).find((k) => b.taste[k] === ev.code);
-  if (!a) return;
+  if (!a || gesperrt(a)) return;
+  // EKG-Ausdruck groß: dort sind die Zifferntasten zum Zoomen da (die 0) – ein Vertippen soll keinen Status senden
+  if (!NUR_FUNK.includes(a) && !ev.code.startsWith(JOY) && document.querySelector(".lwm-weg")) return;
   ev.preventDefault();
   if (HALTEN.includes(a)) halten(a, "taste", true);
   else ausloesen(a);
@@ -100,7 +105,7 @@ async function globalAnmelden(): Promise<void> {
       if (!k) continue;
       try {
         await gs.register(k, (ev) => {
-          if (lernt || (ev.state === "Pressed" && menueOffen())) return;
+          if (lernt || (ev.state === "Pressed" && (menueOffen() || gesperrt(a)))) return;
           if (HALTEN.includes(a)) halten(a, "global", ev.state === "Pressed");
           else if (ev.state === "Pressed") ausloesen?.(a);
         });
@@ -131,7 +136,7 @@ function joyAbfragen(): void {
       gedrueckt.set(k, btn.pressed);
       if (btn.pressed === war || lernt || !ausloesen || (btn.pressed && menueOffen())) return;
       const a = (Object.keys(b.joy) as PilotAktion[]).find((x) => b.joy[x]?.geraet === p.id && b.joy[x]?.taste === i);
-      if (!a) return;
+      if (!a || (btn.pressed && gesperrt(a))) return;
       if (HALTEN.includes(a)) halten(a, `joy:${k}`, btn.pressed);
       else if (btn.pressed) ausloesen(a);
     });
