@@ -47,6 +47,16 @@ const TAG_MS = 86_400_000;
 
 // ---------------------------------------------------------------- Sonnenaufgang/-untergang
 
+const WIEN_STUNDE = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", hour: "2-digit", hourCycle: "h23" });
+const versatz = new Map<number, number>();
+/** Minuten, die Österreich an diesem Tag vor UTC liegt – unabhängig von der Zeitzone des Rechners */
+function versatzOesterreich(datum: Date): number {
+  const mittag = Date.UTC(datum.getFullYear(), datum.getMonth(), datum.getDate(), 12);
+  let v = versatz.get(mittag);
+  if (v === undefined) versatz.set(mittag, (v = (Number(WIEN_STUNDE.format(mittag)) - 12) * 60));
+  return v;
+}
+
 /** Sonnenauf- und -untergang (Minuten nach Mitternacht, Ortszeit) – NOAA-Näherung, auf wenige Minuten genau */
 export function sonnenZeiten(datum: Date, lat: number, lon: number): { auf: number; unter: number } {
   const start = Date.UTC(datum.getFullYear(), 0, 0);
@@ -57,8 +67,8 @@ export function sonnenZeiten(datum: Date, lat: number, lon: number): { auf: numb
   const dekl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
   const cosH = (Math.cos(90.833 * rad) - Math.sin(lat * rad) * Math.sin(dekl)) / (Math.cos(lat * rad) * Math.cos(dekl));
   const h = Math.acos(Math.max(-1, Math.min(1, cosH))) / rad;
-  // UTC-Minuten → Ortszeit (Sommerzeit des jeweiligen Tages)
-  const offset = -new Date(datum.getFullYear(), datum.getMonth(), datum.getDate(), 12).getTimezoneOffset();
+  // UTC-Minuten → österreichische Zeit, wie die Spieluhr (Sommerzeit des jeweiligen Tages)
+  const offset = versatzOesterreich(datum);
   const auf = 720 - 4 * (lon + h) - eqt + offset;
   const unter = 720 - 4 * (lon - h) - eqt + offset;
   return { auf: Math.round(auf), unter: Math.round(unter) };

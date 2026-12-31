@@ -4,6 +4,8 @@
  * Alles ist so gebaut, dass alle Spieler dieselben Werte rechnen (Zufall je Tag ist fest).
  */
 
+import { sonnenZeiten } from "./dienst";
+
 export type WetterLage =
   | "klar"
   | "heiter"
@@ -463,8 +465,9 @@ function werte(t: number, a: WetterAbschnitt, o: WetterOpt, vorher?: { lage: Wet
   const lage = lageVon(a.lage);
   const i = LAGE[lage];
   const temp = temperatur(t, lage, o, vorher);
-  const h = new Date(t).getHours();
-  const nacht = h < 6 || h >= 20;
+  // Sonne für die Mitte Niederösterreichs
+  const s = sonne(t, 48.2, 15.63);
+  const nacht = s.auf < 0 || s.unter > 0;
   const wind = Math.max(0, Math.round((a.wind ?? i.wind) * (0.85 + stundenZufall(t, 1) * 0.3)));
   const boeen = Math.max(wind, boeenVon(lage, wind));
   let feuchte = i.feuchte + (nacht ? 8 : 0) - (temp > 28 ? 12 : temp > 22 ? 6 : 0) + Math.round((stundenZufall(t, 2) - 0.5) * 6);
@@ -635,24 +638,16 @@ export function lageArt(lage: WetterLage): Art {
   return LAGE[lageVon(lage)].art;
 }
 
-/** Sonnenauf- und -untergang (Stunden, lokale Zeit) für einen Ort – vereinfachte Formel, ±10 min. */
-export function sunTimes(date: Date, lat: number, lon: number): { auf: number; unter: number } {
-  const start = new Date(date.getFullYear(), 0, 0);
-  const day = Math.floor((date.getTime() - start.getTime()) / 86_400_000);
-  const decl = -23.44 * Math.cos(((2 * Math.PI) / 365) * (day + 10));
-  const latR = (lat * Math.PI) / 180;
-  const declR = (decl * Math.PI) / 180;
-  const cosH = (Math.cos((90.833 * Math.PI) / 180) - Math.sin(latR) * Math.sin(declR)) / (Math.cos(latR) * Math.cos(declR));
-  const h = (Math.acos(Math.min(1, Math.max(-1, cosH))) * 180) / Math.PI / 15;
-  const tzOffset = -date.getTimezoneOffset() / 60;
-  const solarNoon = 12 - lon / 15 + tzOffset;
-  return { auf: solarNoon - h, unter: solarNoon + h };
+/** Minuten seit Sonnenaufgang (negativ: noch nicht auf) und seit Sonnenuntergang (positiv: schon unten) */
+function sonne(now: number, lat: number, lon: number): { auf: number; unter: number } {
+  const d = new Date(now);
+  const t = d.getHours() * 60 + d.getMinutes();
+  const z = sonnenZeiten(d, lat, lon);
+  return { auf: t - z.auf, unter: t - z.unter };
 }
 
 /** Ist es zur Simulationszeit am Ort dunkel (inkl. 30 min Dämmerung)? */
 export function istNacht(now: number, lat: number, lon: number): boolean {
-  const d = new Date(now);
-  const t = d.getHours() + d.getMinutes() / 60;
-  const { auf, unter } = sunTimes(d, lat, lon);
-  return t < auf - 0.5 || t > unter + 0.5;
+  const { auf, unter } = sonne(now, lat, lon);
+  return auf < -30 || unter > 30;
 }
