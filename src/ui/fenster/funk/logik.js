@@ -21,6 +21,8 @@ export class FunkLogik extends DCLogic {
     this.setState({ toast: txt });
     this.tt = setTimeout(() => this.setState({ toast: "" }), 2200);
   }
+  behalten() { return ["entwurf"]; }
+  menues() { return ["hilfe"]; }
   renderVals() {
     const st = this.state || {};
     const app = this.props.app;

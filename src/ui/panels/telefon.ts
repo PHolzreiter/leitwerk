@@ -15,7 +15,7 @@ import { nummerAus } from "../../sim/rufnummer";
 import { istUeberstellung } from "../../sim/ktCodes";
 import { toast } from "../dom";
 import { funkPiepAktualisieren, klingeltonAktualisieren } from "../klingelton";
-import { dock, panelZeigen, registriere } from "../ws/arbeitsplatz";
+import { dock, onAnordnungFertig, panelZeigen, registriere } from "../ws/arbeitsplatz";
 import { waehle } from "../ws/auswahl";
 import { onPers, pers } from "../ws/persoenlich";
 import { telefonFenster } from "../fenster/telefon";
@@ -89,6 +89,11 @@ export function meinGespraech(): AnrufEintrag | null {
   return alleAnrufe().find((x) => x.anruf.status === "aktiv" && istMeins(x.anruf)) ?? null;
 }
 
+/** Klingelt gerade ein Anruf, den ich annehme? */
+export function klingeltFuerMich(): boolean {
+  return alleAnrufe().some((x) => x.anruf.status === "klingelt" && nehmeIchAn(x.typ));
+}
+
 // ---------------------------------------------------------------- Aktionen
 
 /** Annehmen, zurückrufen oder aus der Warteschleife holen; Abfrage-Fenster zeigen */
@@ -138,9 +143,16 @@ export function anrufAuflegen(art: AnrufArt, id: string): void {
       const karte = d?.getPanel("karte");
       if (abf && karte && abf.group === karte.group && !meinGespraech()) karte.api.setActive();
       waehle(art === "rd" ? "einsatz" : "kt", id);
+      // wartet schon der nächste Anruf: Abfrage bleibt vorne, dort wird abgehoben
+      if (klingeltFuerMich()) panelZeigen("abfrage");
     }),
   );
 }
+
+// Neue Anordnung mitten im Gespräch: die Abfrage bleibt offen und vorne
+onAnordnungFertig(() => {
+  if (meinGespraech()) panelZeigen("abfrage");
+});
 
 registriere({
   komponente: "telefon",

@@ -9,6 +9,13 @@ export class KarteLogik extends DCLogic {
   componentWillUnmount() { clearTimeout(this.tt); }
   /** kurze Rückmeldung unten in der Karte (wie im Entwurf) */
   zeige(txt) { clearTimeout(this.tt); this.setState({ toast: txt }); this.tt = setTimeout(() => this.setState({ toast: '' }), 2200); }
+  menues() { return ['ebOffen']; }
+  // das Rechtsklick-Menü gehört zur Karte selbst, nicht zum Zustand dieser Ansicht
+  offenesZu(felder) {
+    const rechts = felder.length > 0 && !!this.rechtsklick;
+    if (rechts) this.props.app.ctxZu();
+    return super.offenesZu(felder) || rechts;
+  }
   renderVals() {
     const st = this.state || {};
     const app = this.props.app;
@@ -31,6 +38,7 @@ export class KarteLogik extends DCLogic {
 
     // ---- Rechtsklick
     const ctx = v.ctx;
+    this.rechtsklick = ctx;
     const DIMS = [['2d', '2D'], ['3d', '3D']], BASEN = [['karte', 'Karte'], ['sat', 'Satellit']];
     const EBENEN = [['wachen', 'Dienststellen', ''], ['kh', 'Krankenhäuser', ''], ['poi', 'POIs', ''], ['funk', 'Funkgruppen', 'Grenze ' + v.funkgruppe], ['modelle', '3D-Fahrzeugmodelle', 'nur 3D, nah'], ['folgt', 'Karte folgt der Auswahl', '']]
       .concat(v.entwickler ? [['stellen', 'Einsatzstellen (unsichtbar)', 'Entwickler']] : []);

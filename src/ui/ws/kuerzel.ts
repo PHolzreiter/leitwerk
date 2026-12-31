@@ -2,6 +2,7 @@
 import { pers, type KuerzelId } from "./persoenlich";
 import { JOY, joyName } from "../joystick";
 import { menueOffen } from "../tastenSperre";
+import { eigenesEscOffen, escSchliesst } from "../escVorrang";
 
 /** Taste als Text, z. B. „Ctrl+F“, „F1“, „Escape“, „Space“ */
 export function tasteVon(e: KeyboardEvent): string {
@@ -47,6 +48,22 @@ function tippt(e: KeyboardEvent): boolean {
   return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
 }
 
+/** Esc in einem Feld: nur das Feld verlassen – außer es hat Esc selbst gebraucht (Trefferliste zu, Text geleert) */
+function feldVerlassen(e: KeyboardEvent): void {
+  const feld = e.target as HTMLInputElement;
+  const wert = feld.value;
+  window.setTimeout(() => {
+    if (!e.defaultPrevented && document.activeElement === feld && feld.value === wert) feld.blur();
+  }, 0);
+}
+
+/** F5 und Strg+R würden das Programm neu laden und das laufende Spiel beenden (Windows) – überall abfangen, auch in Dialogen und im Hauptmenü */
+export function neuLadenSperren(): void {
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "F5" || ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "r")) e.preventDefault();
+  }, true);
+}
+
 export function kuerzelStarten(): void {
   window.addEventListener("keydown", (e) => {
     if (aufnahme) {
@@ -61,15 +78,18 @@ export function kuerzelStarten(): void {
     }
     if (menueOffen()) return;
     const t = tasteVon(e);
+    if (t === "Escape") {
+      if (tippt(e)) return feldVerlassen(e);
+      // Esc schließt zuerst, was offen ist
+      if (escSchliesst(e)) return;
+    }
     const k = pers().kuerzel;
     for (const [id, taste] of Object.entries(k) as [KuerzelId, string][]) {
       if (!taste || taste !== t) continue;
       // Einfache Tasten (ohne Strg/F-Tasten) nicht, während man in ein Feld schreibt
-      if (tippt(e) && !/^(Ctrl|Alt|F\d+)/.test(taste) && taste !== "Escape") return;
-      // Esc in einem Feld: nur Feld verlassen
-      if (taste === "Escape" && tippt(e)) return;
-      // offene Dialoge, Menüs, Kamera-Folgen und Ort-Wählen haben Vorrang (vor allem bei Esc)
-      if (document.querySelector(".dlg-overlay:not([style*='none']), .gross-overlay:not([hidden]), .lw-menu, .kl-pop, .ctx-menu, .fz-folgt:not([hidden]), .pick-banner, .k-Karte .ctx, .k-Karte .folgt-chip, .k-Karte .waehl-banner")) return;
+      if (tippt(e) && !/^(Ctrl|Alt|F\d+)/.test(taste)) return;
+      // offene Dialoge, Menüs, Kamera-Folgen und Ort-Wählen haben Vorrang
+      if (eigenesEscOffen()) return;
       const fn = aktionen.get(id);
       if (!fn) return;
       const r = fn();

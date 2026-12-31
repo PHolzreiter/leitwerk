@@ -142,6 +142,18 @@ body {
   white-space: nowrap;
 }
 
+/* wird es eng, kürzt sich der Name – die Zahl bleibt immer ganz zu sehen */
+.lw-tab-titel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lw-tab > .lw-tab-n,
+.lw-tab > .lw-bdg {
+  flex: none;
+}
+
 /* Zahl am Reiter: graue Zahl (.tab-n) oder runde Marke (.bdg) in Rot/Gelb/Blau */
 .lw-tab-n {
   font-weight: 500;
