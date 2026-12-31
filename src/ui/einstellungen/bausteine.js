@@ -59,7 +59,8 @@ export function zusatzZeile(r, base, ctx) {
     // letzter Wochentag bleibt gewählt, mit Hinweis: eine Schicht ohne Tag gibt es nicht, und ohne Schicht wäre es „rund um die Uhr“
     const tage = (si, t) => t.length ? setz(sch.map((x, j) => j !== si ? x : { ...x, t }), zf) : this.setState({ [tagKey]: si });
     const falsch = Object.entries(zf)[0];
-    const h = x => { if (x === 'auf') return 6.8; if (x === 'unter') return 16.6; const [a, b] = String(x).split(':'); return (+a || 0) + (+b || 0) / 60; };
+    const sonne = Z ? Z.sonne() : { auf: 6.8, unter: 16.6 }, mitSonne = sch.some(s => s.von === 'auf' || s.bis === 'unter');
+    const h = x => { if (x === 'auf') return sonne.auf; if (x === 'unter') return sonne.unter; const [a, b] = String(x).split(':'); return (+a || 0) + (+b || 0) / 60; };
     let std2 = 0;
     const woche = TAGE.map((t, i) => ({ t, b: [].concat(...sch.filter(s => s.t.includes(i)).map(s => {
       const a = h(s.von), e0 = h(s.bis), e = e0 <= a ? 24 : e0; std2 += (e0 <= a ? 24 - a + e0 : e - a);
@@ -79,7 +80,7 @@ export function zusatzZeile(r, base, ctx) {
         weg: () => ohne(si) })),
       plus: () => setz([...(rund ? [] : sch), { t: [5, 6], von: '08:00', bis: '20:00' }], zf),
       summeCls: 'ei-psum' + (falsch ? ' rot' : ''),
-      summe: falsch ? '„' + falsch[1] + '“ ist keine Uhrzeit. Schreib zum Beispiel 07:00' : rund ? 'Rund um die Uhr im Dienst (zwei Teams: 07–19 und 19–07)' : Z.planText(sch) + ' · ' + Math.round(std2) + ' Stunden pro Woche',
+      summe: falsch ? '„' + falsch[1] + '“ ist keine Uhrzeit. Schreib zum Beispiel 07:00' : rund ? 'Rund um die Uhr im Dienst (zwei Teams: 07–19 und 19–07)' : Z.planText(sch) + ' · ' + Math.round(std2) + ' Stunden pro Woche' + (mitSonne ? ' (beim heutigen Sonnenstand, im Sommer mehr, im Winter weniger)' : ''),
       achse: [0, 6, 12, 18, 24].map(x => ({ x: x / 24 * 100, t: x })), woche: rund ? TAGE.map(t => ({ t, b: [{ x: '0', w: '100', tip: 'rund um die Uhr' }] })) : woche };
   }
 

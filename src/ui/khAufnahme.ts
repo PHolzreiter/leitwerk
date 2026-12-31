@@ -1,6 +1,6 @@
 /**
  * Fenster „KH-Aufnahme“: was jedes Krankenhaus bei Notfalleinsätzen aufnimmt (Zuweisung nach Symptom und Dringlichkeit).
- * Zeigt die Öffnungszeiten der Akut-Bereiche (mit Herkunft: recherchiert / Annahme / von Paul / von dir geändert)
+ * Zeigt die Öffnungszeiten der Akut-Bereiche (mit Herkunft: recherchiert / Annahme / Voreinstellung / von dir geändert)
  * und je Symptom und Dringlichkeit, ob das Haus es nimmt – einzeln ein- oder ausschaltbar, „Zurück auf Vorgabe“.
  * Lücken-Prüfung: Symptome, für die im Umkreis zu bestimmten Zeiten kein Haus offen ist.
  * Gilt nur für Notfalleinsätze (nicht für Krankentransporte und Überstellungen). Im Mehrspieler gelten die Daten des Hosts.
@@ -22,7 +22,7 @@ const WTAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
 /** Herkunft der mitgelieferten Zeiten (ohne Eintrag: recherchiert) */
 export const ANNAHME = "Annahme";
-const VON_PAUL = "von Paul";
+const VOREINSTELLUNG = "Voreinstellung";
 const QUELLE: Record<string, string> = {
   "kh023|fb_herzkatheter": ANNAHME,
   "kh024|fb_herzkatheter": ANNAHME,
@@ -35,15 +35,15 @@ const QUELLE: Record<string, string> = {
   "kh023|fb_angiographie": ANNAHME,
   "kh029|fb_angiographie": ANNAHME,
   "kh032|fb_angiographie": ANNAHME,
-  "kh002|fb_herzkatheter": VON_PAUL,
-  "kh004|fb_herzkatheter": VON_PAUL,
-  "kh034|fb_herzkatheter": VON_PAUL,
+  "kh002|fb_herzkatheter": VOREINSTELLUNG,
+  "kh004|fb_herzkatheter": VOREINSTELLUNG,
+  "kh034|fb_herzkatheter": VOREINSTELLUNG,
 };
 export function quelleVorgabe(h: Hospital, einr: string): string {
   const q = QUELLE[`${h.id}|${einr}`];
   if (q) return q;
   // Thrombektomie in NÖ rund um die Uhr (Vorgabe Paul)
-  if (einr === "fb_angiographie" && /^kh0(0\d|1\d|2[0-2])$/.test(h.id)) return VON_PAUL;
+  if (einr === "fb_angiographie" && /^kh0(0\d|1\d|2[0-2])$/.test(h.id)) return VOREINSTELLUNG;
   return "recherchiert";
 }
 

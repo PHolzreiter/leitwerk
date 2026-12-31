@@ -57,8 +57,10 @@ export interface EinstellungsBindung {
   schreiben(key: string, wert: unknown): boolean;
   /** Auswahl-Liste für sel/ton-Zeilen (undefined = die im Design) */
   optionen(key: string): string[] | undefined;
-  /** Tastenkürzel aufnehmen. Rückgabe: true = belegt (Taste gehört der Zeile) */
-  taste(key: string, e: KeyboardEvent): boolean;
+  /** Warum geht dieser Wert nicht? (undefined = geht) */
+  pruefen?(key: string, wert: unknown): string | undefined;
+  /** Tastenkürzel aufnehmen. Rückgabe: true = belegt (Taste gehört der Zeile), Text = Grund, warum es nicht geht */
+  taste(key: string, e: KeyboardEvent): boolean | string;
   /** Anzeige-Text einer Taste (undefined = Rohwert) */
   tasteText(key: string): string | undefined;
   /** Ton zur Probe abspielen (Rückgabe: Text für den Chip) */

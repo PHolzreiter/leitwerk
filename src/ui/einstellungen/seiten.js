@@ -311,6 +311,18 @@ export class SeitenBasis {
     if (this.app.feldWert) this.app.feldWert(k, v);
     this.setState({ ['s_' + k]: v });
   }
+  // Zeile „Taste drücken …“: die nächste Taste belegen (auch Esc); Entf/Rücktaste leert. Geht es nicht, steht der Grund in der Zeile
+  tasteFangen(e) {
+    const st = this.state || {}, k = st.keyCap, ok = 'ok_' + st.keyRk;
+    e.preventDefault(); e.stopPropagation();
+    if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+    const r = this.app.einst ? this.app.einst.taste(k, e) : false;
+    if (typeof r === 'string') return this.setState({ keyCap: null, [ok]: '⚠ ' + r });
+    if (r || (this.app.einst && this.app.einst.lesen(k) !== undefined)) return this.setState({ keyCap: null });
+    if (e.key === 'Delete' || e.key === 'Backspace') return this.setState({ ['s_' + k]: '–', keyCap: null });
+    const n = (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + (e.key === ' ' ? 'Leertaste' : e.key.length === 1 ? e.key.toUpperCase() : e.key);
+    this.setState({ ['s_' + k]: n, keyCap: null });
+  }
   // Seite direkt öffnen (Sprünge aus dem Spiel, z. B. „KH-Aufnahme …“, „Anordnungen verwalten …“)
   seiteOeffnen(sp, extra) {
     this.verlassen(() => this.seiteZeigen(sp, extra));
@@ -831,7 +843,7 @@ export class SeitenBasis {
       this.editInfo = null;
       // Eintrag inzwischen weg (z. B. von einem Mitspieler gelöscht): die Liste zeigen
       if (tab && (neu || tab.rows[ez])) {
-        const zeile = neu ? tab.cols.map(() => '') : tab.rows[ez];
+        const zeile = neu ? tab.cols.map((c, i) => (tab.vorgabe || [])[i] || '') : tab.rows[ez];
         const pre = this.editPre(st.edit);
         const feld = (label, typ, wert, k) => {
           const t = Array.isArray(typ) ? typ[0] : typ;
@@ -851,7 +863,7 @@ export class SeitenBasis {
         this.editInfo = { tab, felder: felder.filter(f => f.t !== 'head'), z: ez, pre };
         if (st.editHalt) felder.unshift({ t: 'info', label: 'Nicht gespeichert', value: st.editHalt.text, hint: 'Bessere es aus und klick auf „' + (neu ? 'Anlegen' : 'Fertig') + '“. Gehst du ohne Ausbessern weg, sind deine Änderungen verworfen.', dot: '#E5484D' });
         all.push({ id: 'bearbeiten', sub: true, parent: quelleP.id, gid: quelleP.gid, glabel: quelleP.glabel, scope: quelleP.scope, label: neu ? (tab.neu || 'Neu') : ding + ' bearbeiten', info: '', kw: '',
-          rows: [...felder, { t: 'btns', label: '', btns: [{ l: neu ? 'Anlegen' : 'Fertig', back: true, edit: 'speichern' }, { l: 'Abbrechen', back: true }, ...(neu ? [] : [{ l: 'Löschen', cfm: ding + ' „' + zeile[0] + '“ löschen? Das gilt sofort für alle im Spiel.', back: true, edit: 'loeschen' }])] }] });
+          rows: [...felder, { t: 'btns', label: '', btns: [{ l: neu ? 'Anlegen' : 'Fertig', back: true, edit: 'speichern' }, { l: 'Abbrechen', back: true }, ...(neu ? [] : [{ l: 'Löschen', cfm: ding + ' „' + zeile[0] + '“ löschen? Das gilt sofort für alle im Spiel.', ...(tab.loeschKnopf ? tab.loeschKnopf(ez) : {}), back: true, edit: 'loeschen' }])] }] });
       }
     }
     if (st.impVon) { const ip = all.find(p => p.id === 'csvImport'); const vp = all.find(p => p.id === st.impVon); if (ip && vp) { ip.parent = vp.id; ip.gid = vp.gid; ip.scope = vp.scope; ip.label = vp.label + ' – CSV importieren'; } }
@@ -926,7 +938,7 @@ export class SeitenBasis {
         const fang = st.keyCap === r.key;
         const txt = (this.app.einst && this.app.einst.tasteText(r.key)) || V(r.key, r.def);
         return { ...base, isKey: true, keyText: fang ? 'Taste drücken …' : txt, keyCls: 'l-key' + (fang ? ' fang' : ''), keyAria: r.label + ': ' + txt + ' – zum Ändern klicken',
-          keyClick: () => this.setState({ keyCap: fang ? null : r.key }),
+          keyClick: () => this.setState({ keyCap: fang ? null : r.key, keyRk: rk, ['ok_' + rk]: undefined }),
         };
       }
       if (r.t === 'btns') return { ...base, ...chip, isBtns: btns.length > 0, btns };
@@ -1032,7 +1044,7 @@ export class SeitenBasis {
         return { ...base, isTn: true, a: V(k(0), r.def[0]), b: V(k(1), r.def[1]), c: V(k(2), r.def[2]), d: V(k(3), r.def[3]), setA: setV(k(0)), setB: setV(k(1)), setC: setV(k(2)), setD: setV(k(3)),
           aria1: r.label + ' Tag von', aria2: r.label + ' Tag bis', aria3: r.label + ' Nacht von', aria4: r.label + ' Nacht bis' };
       }
-      if (r.t === 'stat') { const on = !!V(r.key + '_a', r.on); return { ...base, isStat: true, isTog: true, nr: V(r.key + '_n', r.nr), nm: V(r.key + '_m', r.nm), setNr: setV(r.key + '_n'), setNm: setV(r.key + '_m'), color: V(r.key + '_c', r.color), setColor: setV(r.key + '_c'), on: on ? 'true' : 'false', togCls: 'l-tog' + (on ? ' on' : ''), flip: () => this.wert(r.key + '_a', !on), aria1: r.label + ': Nummer', aria2: r.label + ': Bezeichnung', aria3: r.label + ': alarmierbar' }; }
+      if (r.t === 'stat') { const on = !!V(r.key + '_a', r.on); return { ...base, isStat: true, isTog: true, nr: V(r.key + '_n', r.nr), nm: V(r.key + '_m', r.nm), setNr: e => { const f = this.app.einst && this.app.einst.pruefen && this.app.einst.pruefen(r.key + '_n', e.target.value); if (!f) this.wert(r.key + '_n', e.target.value); this.setState({ ['ok_' + rk]: f ? '⚠ ' + f : undefined }); }, setNm: setV(r.key + '_m'), color: V(r.key + '_c', r.color), setColor: setV(r.key + '_c'), on: on ? 'true' : 'false', togCls: 'l-tog' + (on ? ' on' : ''), flip: () => this.wert(r.key + '_a', !on), aria1: r.label + ': Nummer', aria2: r.label + ': Bezeichnung', aria3: r.label + ': alarmierbar' }; }
       return base;
     });
     if (rows.length) rows[0].rowCls += ' first';
@@ -1045,6 +1057,7 @@ export class SeitenBasis {
       const neu = { cfm: null };
       Object.keys(st).forEach(k => { if (schluessel.some(s => k === 's_' + s || k.startsWith('s_' + s + '_'))) neu[k] = undefined; });
       if (this.app.einst) schluessel.forEach(s => { this.app.einst.schreiben(s, undefined); ['_0', '_1', '_2', '_3', '_l', '_n', '_m', '_c', '_a'].forEach(x => this.app.einst.schreiben(s + x, undefined)); });
+      page.rows.forEach(r => { if (r.t === 'table' && r.standard) r.standard(); });
       this.setState(neu);
     };
     const parent = page.sub ? all.find(p => p.id === page.parent) : null;
@@ -1053,7 +1066,7 @@ export class SeitenBasis {
       q: st.q || '',
             onQ: e => set('q', e.target.value),
             sgroups: data.map(g => ({ label: g.label, zu: gast && (g.id === 'sim' || g.id === 'daten'), cls: 'l-tab' + (g.id === sg ? ' on' : ''), pick: () => this.verlassen(() => this.setState({ sg: g.id, sp: g.pages[0].id, q: '', edit: null, sw: (st.sw || 0) + 1, swLate: false, cfm: null, warn: null, keyCap: null })) })),
-            spages: list.map(p => ({ label: p.label, info: p.info, cls: 'l-spage' + (p.id === page.id || p.id === page.parent ? ' on' : ''), pick: () => this.verlassen(() => this.setState({ sg: p.gid, sp: p.id, edit: null, sw: (st.sw || 0) + 1, swLate: false, cfm: null, warn: null, keyCap: null })) })),
+            spages: list.map(p => ({ label: p.label, info: p.info, cls: 'l-spage' + (p.id === page.id || p.id === page.parent ? ' on' : ''), pick: () => this.verlassen(() => this.setState({ sg: p.gid, sp: p.id, q: '', edit: null, sw: (st.sw || 0) + 1, swLate: false, cfm: null, warn: null, keyCap: null })) })),
             rowsCls: ((st.sw || 0) % 2 ? 'l-swapA' : 'l-swapB') + (st.swLate ? ' l-late' : '') + (gesperrt || st.editLaeuft ? ' ein-zu' : ''),
             ttlCls: (st.sw || 0) % 2 ? 'l-ttlA' : 'l-ttlB',
             hatQ: !!q, isSuche: !!q, notSuche: !q,

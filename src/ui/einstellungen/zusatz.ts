@@ -12,10 +12,10 @@ import { poiKategorien } from "../../data/orte";
 import { akutJetzt, buchung, EINRICHTUNGEN, EINRICHTUNG_TYP_LABEL, eignungJetzt, type EinrichtungTyp } from "../../data/klinik";
 import { SYMPTOME, zuweisungId, type Altersgruppe, type Dringlichkeit } from "../../data/zuweisung";
 import { MIT_ZEITEN } from "../../sim/khStatus";
-import { planLesen as dienstLesen, planText as dienstText, zeitLesen as dienstZeit, type Schicht } from "../../sim/dienst";
+import { planLesen as dienstLesen, planText as dienstText, sonnenZeiten, zeitLesen as dienstZeit, type Schicht } from "../../sim/dienst";
 import { sim } from "../../sim/engine";
 import { distanceM } from "../../sim/geo";
-import { pickTextFile } from "../../platform";
+import { dateiFehler, pickTextFile } from "../../platform";
 import { ablageName, ablageSichern } from "../../net/ablage";
 import { ANNAHME, luecken, nachAbteilungen, quelleVorgabe, schalter, vorgabe } from "../khAufnahme";
 import { KEIN_MERKMAL, KERN_MERKMALE, merkmalListe } from "../../abfrage/normalisieren";
@@ -165,6 +165,11 @@ export function zusatzBauen(r: ZusatzRahmen) {
       if (z === "SA") return feld === "von" ? "auf" : null;
       if (z === "SU") return feld === "bis" ? "unter" : null;
       return z;
+    },
+    /** Sonnenauf- und -untergang am Tag des Spiels, in Stunden (Mitte von NÖ) */
+    sonne(): { auf: number; unter: number } {
+      const z = sonnenZeiten(new Date(sim.state.zeit || Date.now()), 48.2, 15.63);
+      return { auf: z.auf / 60, unter: z.unter / 60 };
     },
     planText(sch: EdSchicht[]): string {
       const plan: Schicht[] = sch
@@ -430,7 +435,11 @@ export function zusatzBauen(r: ZusatzRahmen) {
         if (erkannt === "codes" || kind0 === "codes") throw new Error("Einsatzcodes lädt man unter Einstellungen › Eigene Dateien › Notruf (RD) hoch – als eine Datei zusammen mit der Abfrage");
         // nicht eindeutig: gewählte Art, sonst die Seite, von der man kommt
         const kind = erkannt ?? kind0 ?? SEITE_KIND[seite] ?? "vehicles";
-        return pruefen(f.name, f.text, kind, !!erkannt);
+        try {
+          return pruefen(f.name, f.text, kind, !!erkannt);
+        } catch (e) {
+          throw dateiFehler(e);
+        }
       },
       neu(alt: ImpInfo, kind: Kind): ImpInfo {
         return pruefen(alt.name, alt.text, kind, artErkennen(alt.text) === kind);

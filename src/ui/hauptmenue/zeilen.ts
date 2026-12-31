@@ -13,7 +13,7 @@ import { kontoVerbunden, onKonto } from "../../net/kontoSpeicher";
 import { kontoDialog, kontoName, seiteZeigen } from "../kontoDialog";
 import { dauerText, letzteGesendet, statistik as statistikWerte, vorschau as statistikVorschau } from "../statistik";
 import { openDialog } from "../dialog";
-import { decodeText, inTauri, saveTextFile } from "../../platform";
+import { dateiFehler, decodeText, inTauri, saveTextFile } from "../../platform";
 import { store } from "../../data/store";
 import {
   KIND_FILE,
@@ -57,7 +57,8 @@ import { joyCode } from "../joystick";
 import { einfSprung, type EinfArt, type Fehlt } from "../einfuehrung/schritte";
 import { invoke } from "@tauri-apps/api/core";
 import { audioArt } from "./bindung";
-import { LAYOUT_KEY, anordnungAnwenden, anordnungen, anordnungImportieren, anordnungLoeschen, dock, onPanelsGeaendert } from "../ws/arbeitsplatz";
+import { LAYOUT_KEY, anordnungAnwenden, anordnungen, anordnungHeil, anordnungImportieren, anordnungLoeschen, dock, onPanelsGeaendert } from "../ws/arbeitsplatz";
+import { NUR_JETZT } from "../../speicherVoll";
 import { alleFaelle, brauchtVon, eingebauterFall, faelleGeaendert, fallpaketExport, fallpaketImport, istFallAktiv, istGeaendert, kompetenzRang, type FallVorlage } from "../../abfrage/faelle";
 import { faellePruefen } from "../../abfrage/faellePruefen";
 import { fallEditorOeffnen } from "../fallEditor";
@@ -78,7 +79,7 @@ import BEISPIEL_NOTRUF from "../../../data/beispiele/beispiel_codesystem.json?ra
 import { STANDARD_CODESYSTEM_TEXT } from "../../data/standard";
 import { ktEditorOeffnen } from "../ktCodeEditor";
 import { namenVorlageSichern } from "../ablageStart";
-import { NAMEN_VORLAGE, namenKiAnleitung, namenLesen as ersetzungenLesen, namenVorlage } from "../../data/namen";
+import { NAMEN_VORLAGE, namenKiAnleitung, namenLesen as ersetzungenLesen, namenVorlage, type NamensRegel } from "../../data/namen";
 import { standardRecords } from "../../data/standard";
 
 const { ok: OK, grau: GRAU, gelb: GELB, blau: BLAU, rot: ROT } = FARBEN;
@@ -277,7 +278,17 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   const knopf = (l: string, fn: () => unknown, x: Partial<Knopf> = {}, nachher?: () => Promise<void> | void): Knopf => ({ l, ...x, act: tun(fn, nachher) });
   const dateiKnopf = (l: string, accept: string, fn: (f: File) => unknown, nachher?: () => Promise<void> | void): Knopf => ({
     l,
-    datei: { accept, f: (d: File[]) => tun(() => fn(d[0]), nachher)() },
+    datei: {
+      accept,
+      f: (d: File[]) =>
+        tun(async () => {
+          try {
+            return await fn(d[0]);
+          } catch (e) {
+            throw dateiFehler(e);
+          }
+        }, nachher)(),
+    },
   });
 
   /** Fortschritt in ladeStand führen, während fn läuft */
@@ -1187,6 +1198,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
                 return "Übernommen";
               }
               // vor dem Spiel: gilt beim nächsten Spielstart (Nebenfenster öffnet das Spiel nicht von selbst)
+              if (!anordnungHeil(x.haupt)) throw new Error("Diese Anordnung ist beschädigt. Lösche sie und lade sie neu.");
               localStorage.setItem(LAYOUT_KEY, JSON.stringify(x.haupt));
               return x.fenster.length ? "Gilt beim nächsten Spielstart (ohne Nebenfenster)" : "Gilt beim nächsten Spielstart";
             }),
@@ -1261,7 +1273,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
           const r = fallpaketImport(text, false);
           if (!r.neu && !r.ersetzt) throw new Error(r.fehler[0] ?? "Keine Fälle in der Datei");
           ablageSichern("Fälle", ablageName(f.name, "json"), text);
-          return `${r.neu} neu, ${r.ersetzt} ersetzt${r.fehler.length ? `, ${r.fehler.length} übersprungen (${r.fehler[0]})` : ""}`;
+          return `${r.neu} neu, ${r.ersetzt} ersetzt${r.fehler.length ? `, ${r.fehler.length} übersprungen (${r.fehler[0]})` : ""}${r.gespeichert ? "" : NUR_JETZT}`;
         }),
         knopf("Exportieren …", async () => {
           const liste = alleFaelle(true);
@@ -1288,6 +1300,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     store.setSettings(s);
     void sim.call("neuPlanen").catch(() => undefined);
   }
+  const stdStufe = (name: string | undefined) => defaultSettings().stufen.find((x) => x.stufe === name);
   function alarmierung(b: Bausteine): Zeile[] {
     const stufen = stufenListe();
     const zeile = (s: StufeDef) => [s.stufe, s.rettungsmittel || "– (Weitergabe)", s.nfsErforderlich ? "ja" : "nein", NOTARZT_LABEL[s.notarzt] ?? s.notarzt, s.sondersignal ? "ja" : "nein", KATEGORIE_LABEL[s.kategorie] ?? s.kategorie, `${s.transportProzent} %`];
@@ -1304,6 +1317,19 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
         zeileVon: (id: string) => stufen.findIndex((s) => s.stufe === id),
         fehler: () => tabFehler.alarmierung,
         fehlerWeg: () => void delete tabFehler.alarmierung,
+        // eingebaute Stufen lassen sich nicht löschen, nur zurücksetzen
+        loeschKnopf: (z: number) => {
+          const s = stufen[z]?.stufe;
+          return stdStufe(s) ? { l: "Auf Standard", cfm: `Stufe „${s}“ auf Standard zurücksetzen? Das gilt sofort für alle im Spiel.` } : {};
+        },
+        // „Diese Seite auf Standard zurücksetzen“: alles in einem Schritt, eigene Stufen bleiben
+        standard: () =>
+          settingsSchreiben((s) => {
+            const std = defaultSettings();
+            s.rendezvous = std.rendezvous;
+            s.toleranzMin = std.toleranzMin;
+            s.stufen = s.stufen.map((x) => stdStufe(x.stufe) ?? x);
+          }),
         speichern: (z: number, w: string[]) =>
           sicher("alarmierung", () => {
             const alt = z >= 0 ? stufen[z] : undefined;
@@ -1330,7 +1356,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
           sicher("alarmierung", () => {
             const alt = stufen[z];
             if (!alt) return;
-            const std = defaultSettings().stufen.find((x) => x.stufe === alt.stufe);
+            const std = stdStufe(alt.stufe);
             settingsSchreiben((s) => {
               // eingebaute Stufen kommen beim Laden wieder – sie werden auf die Standardwerte zurückgesetzt
               if (std) s.stufen = s.stufen.map((x) => (x.stufe === alt.stufe ? { ...std } : x));
@@ -1478,7 +1504,28 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       }),
     );
     out.push(importExport(b, kind));
+    out.push(...zurueckholen(b, kind));
     return out;
+  }
+  /** Mitgelieferte Einträge, die gelöscht oder geändert sind, wieder wie ausgeliefert */
+  function zurueckholen(b: Bausteine, kind: Kind): Zeile[] {
+    const weg = store.geloescht(kind).length;
+    const anders = store.geaendert(kind).length;
+    if (!weg && !anders) return [];
+    const btns: Knopf[] = [];
+    if (weg)
+      btns.push(
+        knopf(`Gelöschte wieder anzeigen (${zahl(weg)})`, () => (store.restoreHidden(kind), "Wieder da"), {
+          cfm: `Gelöschte mitgelieferte ${KIND_LABEL[kind]} zurückholen (${zahl(weg)})?${kind === "stations" ? " Ihre Fahrzeuge kommen mit zurück." : ""}`,
+        }),
+      );
+    if (anders)
+      btns.push(
+        knopf(`Eigene Änderungen verwerfen (${zahl(anders)})`, () => (store.aenderungenVerwerfen(kind), "Wieder wie mitgeliefert"), {
+          cfm: `Geänderte mitgelieferte ${KIND_LABEL[kind]} auf Standard zurücksetzen (${zahl(anders)})?${kind === "hospitals" ? " Das gilt auch für die KH-Aufnahme dieser Häuser." : ""} Was du selbst angelegt hast, bleibt.`,
+        }),
+      );
+    return [b.B("Mitgelieferte Daten", btns, "Holt zurück, was mit LeitWerk mitkommt")];
   }
   const basisVon = (alt: { id: string; herkunft: string; herkunftDetail?: string } | undefined, kind: Kind, hinweis: string) => ({
     id: alt?.id ?? store.newId(ID_PREFIX[kind]),
@@ -1502,11 +1549,15 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
         neu: "Neues Fahrzeug",
         ding: "Fahrzeug",
         typen: ["text", "text", ["sel", [...VEHICLE_CATEGORIES]], "text", "text", "plan", "tog"],
+        // neue Fahrzeuge sind aktiv, sonst fehlen sie im Spiel
+        vorgabe: ["", "", "", "", "", "", "ja"],
         extra: [["Nachtflug", "tog", "nein"], ["Ersatz für", "text", ""], ["Hinweis", "text", ""]],
       },
       bauen: (alt, w, altW) => {
         const funk = w[0].trim();
         if (!funk) throw new Error("Bitte einen Funkrufnamen eingeben");
+        const gleich = !alt || geaendert(w, altW, 0) ? store.list("vehicles").find((v) => v.id !== alt?.id && v.funkrufname.trim().toLowerCase() === funk.toLowerCase()) : undefined;
+        if (gleich) throw new Error(`Funkrufname „${funk}“ gibt es schon (${[gleich.kurzname, stName.get(gleich.dienststelleId)].filter(Boolean).join(", ") || gleich.typ})`);
         const kat = (VEHICLE_CATEGORIES as readonly string[]).includes(w[2]) ? (w[2] as VehicleCategory) : alt?.kategorie ?? "RTW";
         let dienststelleId = alt?.dienststelleId ?? "";
         if (geaendert(w, altW, 4) || !alt) {
@@ -1567,6 +1618,11 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
         suche: "Dienststelle suchen …",
         neu: "Neue Dienststelle",
         ding: "Dienststelle",
+        loeschKnopf: (z: number) => {
+          const s = tabDaten("stations", () => [], "dienststellen").recs[z];
+          const n = (s && anzahl.get(s.id)) || 0;
+          return n ? { cfm: `Dienststelle „${s.name}“ löschen? ${n === 1 ? "Auch das eine Fahrzeug" : `Auch die ${zahl(n)} Fahrzeuge`} dieser Dienststelle ${n === 1 ? "wird" : "werden"} gelöscht. Das gilt sofort für alle im Spiel.` } : {};
+        },
         typen: ["text", ["sel", typen], "text", "text", "fix"],
         extra: [["Adresse", "text", ""], ["Lage", "lage", ""], ["Hinweis", "text", ""]],
       },
@@ -1783,7 +1839,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       neu();
       void wechsel(v)
         .then((t) => (wahlMeldung[id] = { t, dot: OK }))
-        .catch((e) => (wahlMeldung[id] = { t: fehlerText(e), dot: ROT }))
+        .catch((e) => (wahlMeldung[id] = { t: fehlerText(dateiFehler(e)), dot: ROT }))
         .finally(() => {
           wahlStand[id] = (wahlStand[id] ?? 0) + 1;
           void Promise.all([teileLaden(), namenLaden()]).finally(neu);
@@ -1801,6 +1857,12 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   const teilHochladenKnopf = (t: Teil): Knopf => dateiKnopf("Datei wählen …", ".json,application/json", async (x) => teilHochladen(t, x.name, await dateiText(x)), teileLaden);
   const teilBeispielKnopf = (t: Teil): Knopf => knopf("Beispieldatei herunterladen …", async () => ((await saveTextFile(BEISPIEL[t].datei, BEISPIEL[t].text(), { name: "JSON-Datei", extensions: ["json"] })) ? `Gespeichert: ${BEISPIEL[t].datei}` : "Abgebrochen"));
   const namenBeispielKnopf = (): Knopf => knopf("Beispieldatei herunterladen …", async () => ((await saveTextFile(NAMEN_VORLAGE, namenVorlage(standardRecords()))) ? `Gespeichert: ${NAMEN_VORLAGE}` : "Abgebrochen"));
+  /** Wie viele Ersetzungen treffen einen Namen im Spiel? Bei keiner ist es die falsche Datei. */
+  const namenTreffer = (r: NamensRegel[]): number => {
+    const n = store.namenTreffer(r);
+    if (!n) throw new Error("Keiner der Namen links kommt im Spiel vor. Links muss der neutrale Name genau so stehen wie in der Beispieldatei.");
+    return n;
+  };
   const namenHochladenKnopf = (): Knopf =>
     dateiKnopf(
       "Datei wählen …",
@@ -1809,10 +1871,11 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
         const text = await dateiText(f);
         const r = ersetzungenLesen(text);
         if (!r.length) throw new Error("Keine Ersetzungen gefunden (Zeilen „neutral;eigen“, rechts ausgefüllt)");
+        const treffer = namenTreffer(r);
         const name = ablageName(f.name, "csv");
         await ablageSpeichern("Namen", name, text);
         store.setNamen(r, name);
-        return `${zahl(r.length)} Ersetzungen aktiv – „${name}“ in Dokumente/LeitWerk/Namen`;
+        return `${zahl(r.length)} Ersetzungen aktiv, ${zahl(treffer)} davon kommen im Spiel vor – „${name}“ in Dokumente/LeitWerk/Namen`;
       },
       namenLaden,
     );
@@ -1940,8 +2003,9 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   async function namenVerwenden(datei: string): Promise<string> {
     const r = ersetzungenLesen(await ablageLesen("Namen", datei));
     if (!r.length) throw new Error(datei === NAMEN_VORLAGE ? "Die Vorlage ist noch leer – rechts die eigenen Namen eintragen" : "Keine Ersetzungen in der Datei (rechte Spalte leer?)");
+    const treffer = namenTreffer(r);
     store.setNamen(r, datei);
-    return `${zahl(r.length)} Ersetzungen aktiv`;
+    return `${zahl(r.length)} Ersetzungen aktiv, ${zahl(treffer)} davon kommen im Spiel vor`;
   }
 
   // ---------------- Kartenpakete

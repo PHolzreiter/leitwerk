@@ -59,15 +59,7 @@ export class SpielmenueKomponente {
     // Liegt ein Fenster darüber (Mein Konto, Rückfrage …), gehört Esc diesem
     if ([...document.querySelectorAll('.dlg-overlay')].some(o => o.style.display !== 'none')) return;
     if (this.pop) return;
-    if (st.keyCap) {
-      e.preventDefault(); e.stopPropagation();
-      if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
-      if (this.app.einst && this.app.einst.taste(st.keyCap, e)) return this.setState({ keyCap: null });
-      if (this.app.einst && this.app.einst.lesen(st.keyCap) !== undefined) return this.setState({ keyCap: null });
-      if (e.key === 'Delete' || e.key === 'Backspace') return this.setState({ ['s_' + st.keyCap]: '–', keyCap: null });
-      const n = (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + (e.key === ' ' ? 'Leertaste' : e.key.length === 1 ? e.key.toUpperCase() : e.key);
-      return this.setState({ ['s_' + st.keyCap]: n, keyCap: null });
-    }
+    if (st.keyCap) return this.tasteFangen(e);
     if (e.key !== 'Escape') return;
     e.preventDefault(); e.stopPropagation();
     if (e.repeat) return; // Taste gehalten: zählt einmal
