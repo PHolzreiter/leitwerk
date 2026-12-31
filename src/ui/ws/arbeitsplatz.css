@@ -283,7 +283,7 @@ body {
 }
 
 /* … und dort klingelt gerade ein Anruf */
-.lw-dock .dv-tabs-and-actions-container:has(.lw-tab.klingelt.verdeckt .lw-bdg.rot) .dv-tabs-overflow-dropdown-default {
+.lw-dock .dv-tabs-and-actions-container:has(.dv-tab:not(.dv-active-tab) .lw-tab.klingelt.verdeckt .lw-bdg.rot) .dv-tabs-overflow-dropdown-default {
   background: var(--lw-rot);
   color: #fff;
   animation: lw-puls 1.1s ease-in-out infinite;

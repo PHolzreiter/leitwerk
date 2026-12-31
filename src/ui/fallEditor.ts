@@ -1468,7 +1468,7 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
   function startSperre(probe: boolean): string | null {
     if (sim.mode === "client") return `Im Multiplayer kann nur der Host ${probe ? "Proben" : "Fälle"} starten.`;
     if (!probe && menueOffen()) return "Dafür muss ein Spiel laufen: Starte zuerst im Hauptmenü eine Simulation. Im Spiel kommst du mit Esc → Fälle wieder hierher.";
-    if (!store.schema) return "Es ist kein Abfrageschema geladen (Einstellungen › Einsatzcodes & Abfrage).";
+    if (!store.schema) return "Es ist kein Abfrageschema geladen (Einstellungen › Leitstelle › Einsatzcodes & Abfrage).";
     if (!sim.settings.anrufe) return "Dafür muss „Einsätze kommen als Notruf“ eingeschaltet sein (Einstellungen › Spiel & Simulation › Notrufe & Anrufer).";
     const n = befundeJetzt().filter((b) => b.hart).length;
     return n ? `Der Fall hat noch ${n} Fehler – behebe zuerst, was oben rot steht.` : null;

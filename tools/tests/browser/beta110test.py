@@ -128,6 +128,8 @@ try:
 
         # 4) Handy und Tablet buchen zugleich
         T = geraet(b, A, "/efb", 1024, 700, aus)
+        t = T.inner_text("#st"); pc = A.evaluate("() => document.querySelector('[data-panel=pilot]')?.innerText ?? document.body.innerText"); check("Am Berufungsort" in t and "Am Berufungsort" in pc, f"Status heißt am Tablet wie am PC ({t!r})")
+        check("am Einsatzort (Status 3)" in lies("src", "ui", "pilot", "pilotView.ts") and "Buchen geht am Berufungsort" not in lies("src", "ui", "pilot", "pilotView.ts"), "Tablet: „Buchen geht am Einsatzort“ wie am Handy")
         H.click('#tabs [data-tab="einsaetze"]'); H.wait_for_timeout(300)
         if not H.locator("#buchen-auf").count(): H.locator("[data-e]").first.click()
         wahl = lambda g, n: g.locator("[data-seite]").filter(has_text=n).first.click()

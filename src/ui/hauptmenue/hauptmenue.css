@@ -328,6 +328,10 @@ a{color:#3B8BFF}a:hover{color:#6AA6FF}
 .l-spage.on{color:#3B8BFF;background:rgba(59,139,255,.10);font-weight:600}
 .l-srow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;padding:9px 0;border-top:1px solid #23262F;font-size:14px}
 .l-srow.first{border-top:0}
+/* Auswahl mit langen Knöpfen: Ist daneben zu wenig Platz für den Text, steht sie darunter */
+.l-srow:has(> .l-sctl > .l-segs){display:flex;flex-wrap:wrap;gap:8px 20px}
+.l-srow:has(> .l-sctl > .l-segs) > span:first-child{flex:1 1 170px;min-width:0}
+.l-srow > .l-sctl > .l-segs{flex-wrap:wrap}
 .l-sctl{display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .l-sscroll{max-height:302px;overflow:auto;padding-right:10px;scrollbar-width:thin;scrollbar-color:#2A2F3A transparent}
 .l-head{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6B7385;padding:14px 0 4px}
@@ -584,6 +588,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
 .l-okchip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:500;color:#4CC38A;background:rgba(76,195,138,.10);animation:l-okin .3s cubic-bezier(.2,.8,.2,1)}
 @keyframes l-okin{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 .l-strip{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 8px;padding:9px 12px;border-radius:9px;border:1px solid #2A2F3A;background:rgba(59,139,255,.06);font-size:13px;line-height:1.45;color:#C4CAD6;animation:l-okin .25s cubic-bezier(.2,.8,.2,1)}
+.l-strip{scroll-margin:12px 0}
 .l-strip.rot{border-color:rgba(229,72,77,.45);background:rgba(229,72,77,.07)}
 .l-strip.gelb{border-color:rgba(255,199,44,.45);background:rgba(255,199,44,.07);color:#E8DDB8}
 .l-stripb{display:flex;gap:8px;flex:none}
@@ -609,6 +614,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
 .l-tleer{margin:10px 8px;font-size:13px;color:#9AA3B5}
 .l-kurve{padding:2px 0 10px}
 .l-kkopf{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.l-kkopf .l-segs{flex:none}
 .l-kleg{display:flex;align-items:center;gap:6px;font-size:12px;color:#9AA3B5}
 .l-kleg i{width:9px;height:9px;border-radius:3px;margin-left:8px}
 .l-kleg i:first-child{margin-left:0}

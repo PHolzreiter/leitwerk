@@ -904,6 +904,8 @@ const ST_FARBE: Record<string, string> = new Proxy({} as Record<string, string>,
 const stFarbe = (nummer: string) => statusFarbeNr(nummer);
 const ST_KURZ: Partial<Record<StatusKey, string>> = { alarmiert: "Quittieren", freiWache: "Frei Wache", zumBO: "Zum BO", amBO: "Am BO", zumZO: "Zum ZO", amZO: "Am ZO", freiFunk: "Frei Funk", bereitschaft: "Bereit" };
 const ST_LANG: Partial<Record<StatusKey, string>> = { alarmiert: "Quittieren", freiWache: "Frei auf Wache", zumBO: "Zum Berufungsort", amBO: "Am Berufungsort", zumZO: "Zum Zielort", amZO: "Am Zielort", freiFunk: "Frei über Funk", bereitschaft: "Bereitschaft" };
+/** Name des aktuellen Status: am PC, am Handy und am Tablet gleich */
+const stName = (st: { key: StatusKey; name: string }) => (st.key !== "alarmiert" && ST_LANG[st.key]) || st.name;
 const SICHT_FARBE: Record<string, [string, string]> = { rot: ["#E5484D", "#fff"], gelb: ["#F5A524", "#15181c"], gruen: ["#4CC38A", "#15181c"], tot: ["#6B7385", "#fff"] };
 const ALARM_ST = ["alarmWache", "alarmFunk", "alarmiert"];
 const mmss = (sek: number) => `${Math.floor(sek / 60)}:${String(Math.floor(sek % 60)).padStart(2, "0")}`;
@@ -1857,7 +1859,7 @@ function ansichtDaten(): Record<string, unknown> {
 
   return {
     heli: fz ? { name: fz.kurzname || fz.funkrufname, zeile: `${fz.funkrufname} · ${fz.stationName}` } : { name: "Kein Hubschrauber", zeile: "Logo › Hubschrauber wechseln" },
-    st: { n: stN, t: st ? (ST_LANG[st.key] && st.key !== "alarmiert" ? ST_LANG[st.key] : st.name) : "–", f: stFarbe(stN), tip: st ? `Status ${st.nummer} · ${st.name}` : "" },
+    st: { n: stN, t: st ? stName(st) : "–", f: stFarbe(stN), tip: st ? `Status ${st.nummer} · ${st.name}` : "" },
     uhr: new Date(t).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
     wx: { ic: wk.symbol, lang: `${wk.kurz} ${wk.grad} · Böen ${j?.boeen ?? 0} km/h`, grad: wk.grad, flug },
     zr,
@@ -2516,7 +2518,7 @@ function tabletDaten(fz: SimFahrzeug | undefined, e: Einsatz | undefined, D: Rec
   // Sprechgruppe, in der er spricht – 09/10 ohne Großeinsatz als Warnung
   const sg = sprechGruppe();
   const gr = { n: (gruppenName(sg) || "RD-NOE-03").replace(/^RD-NOE-/, ""), warn: sg !== null && !sim.gsGruppeAktiv(sg) };
-  const kopf = { uhr, heli: fz.kurzname || fz.funkrufname, st: { n: st.nummer, t: st.name, f: ZEILE_FARBE[st.nummer] ?? st.farbe }, gr, meldung: meldungJetzt(), bereitIn: Math.round(sim.pilotVersorgtIn(fz) / 1000) };
+  const kopf = { uhr, heli: fz.kurzname || fz.funkrufname, st: { n: st.nummer, t: stName(st), f: ZEILE_FARBE[st.nummer] ?? st.farbe }, gr, meldung: meldungJetzt(), bereitIn: Math.round(sim.pilotVersorgtIn(fz) / 1000) };
   if (!e) {
     const kt = sim.pilotKt(fz);
     if (!kt) {
@@ -2698,7 +2700,7 @@ function tabletDaten(fz: SimFahrzeug | undefined, e: Einsatz | undefined, D: Rec
 function handyBuchungStand(fz: SimFahrzeug, e: Einsatz): Record<string, unknown> {
   const da = fz.status === "amBO" && !(e.gs && !e.gs.aufgehoben);
   const p = fz.pilot?.plan ?? null;
-  if (!da) return { da: false, plan: planText(p), text: e.gs && !e.gs.aufgehoben && fz.status === "amBO" ? "Großeinsatz – die Einsatzleitung teilt dir einen Patienten zu." : "Buchen geht am Berufungsort (Status 3)." };
+  if (!da) return { da: false, plan: planText(p), text: e.gs && !e.gs.aufgehoben && fz.status === "amBO" ? "Großeinsatz – die Einsatzleitung teilt dir einen Patienten zu." : "Buchen geht am Einsatzort (Status 3)." };
   zwVorbelegen(fz, e, p);
   const rtw = rtwDa(e);
   const grund = zw.sym ? zuweisungId(zw.sym.id, zw.dring, zw.alter) : "";

@@ -35,7 +35,10 @@ export async function fahrzeugFreigeben(fzId: string): Promise<boolean> {
     if (!w) return false;
     offen = w === "offen";
   } else if (anBord) {
-    const w = await wahlDialog("Patient ist an Bord", `${fz.funkrufname} hat den Patienten an Bord. Gibst du das Fahrzeug frei, kommt er nicht im Krankenhaus an.`, [{ id: "ja", label: "Trotzdem freigeben", kind: "danger" }]);
+    // Großeinsatz läuft noch: die Einsatzleitung schickt ein anderes Fahrzeug
+    const gs = e.gsKind ? sim.einsatz(e.gsKind.parent)?.gs : null;
+    const folge = gs && !gs.aufgehoben && gs.phase !== "ende" ? "muss ihn ein anderes Fahrzeug abholen" : "kommt er nicht im Krankenhaus an";
+    const w = await wahlDialog("Patient ist an Bord", `${fz.funkrufname} hat den Patienten an Bord. Gibst du das Fahrzeug frei, ${folge}.`, [{ id: "ja", label: "Trotzdem freigeben", kind: "danger" }]);
     if (!w) return false;
   }
   // während der Rückfrage weitergelaufen: gilt nur noch, wenn es derselbe Einsatz ist

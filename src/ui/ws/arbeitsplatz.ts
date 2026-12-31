@@ -131,13 +131,27 @@ class Reiter implements ITabRenderer {
     this.zeigeBadge();
     // die Liste hinter dem Pfeil baut eigene Reiter – nur der im Fensterkopf wird nachgeführt
     if (p.tabLocation !== "header") return;
-    const neu = () => this.zeigeBadge();
+    const neu = () => {
+      this.zeigeBadge();
+      // mit der Zahl wird der Reiter breiter: der vordere bleibt ganz zu sehen
+      if (p.api.isVisible) this.insBild();
+    };
     badgeHoerer.set(this.id, neu);
     this.aus.push(() => badgeHoerer.get(this.id) === neu && badgeHoerer.delete(this.id));
     // passt der Reiter nicht mehr in den Kopf, zeigt der Pfeil daneben, dass dort ein Anruf klingelt (arbeitsplatz.css)
     const blick = new IntersectionObserver((l) => this.element.classList.toggle("verdeckt", l[l.length - 1].intersectionRatio < 0.98), { threshold: [0, 0.98] });
     blick.observe(this.element);
     this.aus.push(() => blick.disconnect());
+  }
+
+  /** Reiterleiste so weit rollen, dass dieser Reiter ganz zu sehen ist */
+  private insBild(): void {
+    const r = this.element.closest<HTMLElement>(".dv-tab")?.getBoundingClientRect();
+    const leiste = this.element.closest<HTMLElement>(".dv-tabs-container");
+    if (!r || !leiste) return;
+    const l = leiste.getBoundingClientRect();
+    if (r.right > l.right) leiste.scrollLeft += Math.min(Math.ceil(r.right - l.right), Math.floor(r.left - l.left));
+    else if (r.left < l.left) leiste.scrollLeft -= Math.ceil(l.left - r.left);
   }
 
   private zeigeBadge(): void {

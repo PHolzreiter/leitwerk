@@ -60,7 +60,7 @@ try:
             A.evaluate(MASKE, k["id"]); A.wait_for_timeout(2500); t = band()
             check(re.search(r"spätestens morgen \d\d:\d\d losschicken", t), "N2-3: Übersicht sagt „spätestens morgen … losschicken“")
             A.evaluate("() => window.__lw.panelZeigen('einsatzliste')"); A.wait_for_timeout(800); t = A.evaluate("() => document.body.innerText")
-            check(re.search(r"Abholung (ab )?morgen \d\d:\d\d", t), "N2-3: Einsatzliste sagt „Abholung morgen …“")
+            check(re.search(r"(Abholung|ab) (ab )?morgen \d\d:\d\d", t), "N2-3: Einsatzliste sagt „Abholung morgen …“ (schmal: „ab morgen …“)")
             # auch zu sehen, nicht nur im Text: nichts abgeschnitten, bei jeder üblichen Breite (ganz schmal zeigt die Einsatzliste keinen Zustand)
             eng = """(s) => { const l = [...document.querySelectorAll(s)].filter((e) => e.offsetParent && /\\d:\\d\\d/.test(e.textContent)); const zu = l.filter((e) => { const r = document.createRange(); r.selectNodeContents(e); const t = r.getBoundingClientRect(), z = e.parentElement.parentElement.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || t.right > z.right + 9 || t.left < z.left - 1; }); return [l.length, zu.map((e) => e.textContent).slice(0, 3), l.some((e) => /morgen/.test(e.textContent))]; }"""
             for br, ho in ((1920, 1080), (1500, 950), (1280, 800)):

@@ -610,6 +610,17 @@ export abstract class GsKern {
     return k.zustand === "abgeschlossen" || !!k.patientWeg;
   }
 
+  /** Der Patient hat kein Fahrzeug mehr (von der Leitstelle freigegeben): die Einsatzleitung teilt ihn neu zu, auch wenn er festgelegt war */
+  protected gsWiederOffen(k: Einsatz): void {
+    const e = this.einsatz(k.gsKind!.parent);
+    // Großeinsatz schon zu Ende (alle waren unterwegs): niemand teilt mehr zu
+    if (!e?.gs || e.gs.aufgehoben || e.gs.phase === "ende" || e.zustand === "abgeschlossen") return this.pruefeAbschluss(k);
+    k.nahEntscheid = undefined;
+    k.gsKind!.naWartet = null;
+    if (e.gs.fest) delete e.gs.fest[k.gsKind!.nr];
+    this.log(e, `Patient ${k.gsKind!.nr} braucht ein neues Fahrzeug`);
+  }
+
   /** Ist der Transport geregelt (Rettungsmittel, NAH, der fliegt, bzw. Spieler-NAH, der nicht übergibt – oder schon weg)? */
   protected gsTrHat(e: Einsatz, nr: number): boolean {
     const k = this.einsatz(e.gs?.kinder[nr] ?? "");
@@ -622,7 +633,8 @@ export abstract class GsKern {
   protected gsNaHat(e: Einsatz, nr: number): boolean {
     const k = this.einsatz(e.gs?.kinder[nr] ?? "");
     if (!k) return false;
-    return this.gsPatientWeg(k) || this.einsatzFz(k).some((x) => this.mitNotarzt(x));
+    // der Spieler-NAH hat ihn ohne Notarztbegleitung übergeben: er braucht keinen mehr
+    return this.gsPatientWeg(k) || !!k.naFreigegeben || this.einsatzFz(k).some((x) => this.mitNotarzt(x));
   }
 
   /** Hat der Patient alles, was er braucht (Transport und – wenn er einen braucht – Notarzt)? */
@@ -1068,6 +1080,7 @@ export abstract class GsKern {
       // Spieler-NAH: neue Entscheidung für diesen Patienten
       if (fz.pilot) {
         fz.pilot.plan = null;
+        k.naFreigegeben = false;
         this.funk("Einsatzleitung", k.id, `${this.rufname(fz)}: Patient ${p.nr} übernehmen – ${p.muster}`, "warnung");
       }
     }

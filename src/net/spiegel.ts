@@ -9,6 +9,7 @@ export type Nachricht = { t: string; [k: string]: unknown };
 /** So viele der neuesten Einträge schickt eine Änderung höchstens. Kommen weniger, ist das die ganze Liste (z. B. nach „Neue Simulation“) */
 const FUNK_MAX = 60;
 const GESPRAECHE_MAX = 40;
+/** Statusänderungen: bei mehr neuen (Schichtwechsel) schickt der Host alle neuen */
 const STATUS_MAX = 80;
 
 function fzSchluessel(fz: SimFahrzeug): string {
@@ -35,6 +36,7 @@ function leer() {
     partner: "",
     khBel: "",
     statusLog: "",
+    statusLetzter: undefined as unknown,
     echt: "",
   };
 }
@@ -183,8 +185,10 @@ export class DeltaBauer {
     const sl = st.statusLog ?? [];
     const sKey = `${sl.length}|${sl[sl.length - 1]?.zeit ?? 0}|${sl[sl.length - 1]?.fzId ?? ""}`;
     if (sKey !== c.statusLog) {
-      d.statusLog = sl.slice(-STATUS_MAX);
+      // beim ersten Mal (letzter nicht gefunden) alles
+      d.statusLog = sl.slice(-Math.max(STATUS_MAX, sl.length - 1 - sl.lastIndexOf(c.statusLetzter as (typeof sl)[number])));
       c.statusLog = sKey;
+      c.statusLetzter = sl[sl.length - 1];
     }
     const chatN = letzteChatNr(st.chat);
     if (chatN !== c.chat) {
@@ -286,7 +290,10 @@ export function deltaAnwenden(d: Nachricht): void {
   if (d.statusLog) {
     const neu = d.statusLog as NonNullable<SimState["statusLog"]>;
     const ab = neu[0]?.zeit ?? Infinity;
-    st.statusLog = [...(neu.length < STATUS_MAX ? [] : (st.statusLog ?? [])).filter((x) => x.zeit < ab), ...neu].slice(-500);
+    // zur selben Zeit wie der erste geschickte (Schichtwechsel): behalten, was nicht mitgekommen ist
+    const id = (x: (typeof neu)[number]) => `${x.zeit}|${x.fzId}|${x.nach}`;
+    const da = new Set(neu.filter((x) => x.zeit === ab).map(id));
+    st.statusLog = [...(neu.length < STATUS_MAX ? [] : (st.statusLog ?? [])).filter((x) => x.zeit < ab || (x.zeit === ab && !da.has(id(x)))), ...neu].slice(-500);
   }
   sim.notify();
 }

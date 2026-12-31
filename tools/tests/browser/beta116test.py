@@ -164,6 +164,20 @@ try:
             ew("() => { for (const x of document.querySelectorAll('[data-panel=fahrzeuge] .f-such input, .k-Einsatzliste input')) { x.value = ''; x.dispatchEvent(new Event('input', { bubbles: true })); } }")
         teil("Anordnung im Gespräch", anordnung)
 
+        def reiter():
+            # ein Gespräch läuft, zwei Notrufe klingeln: Der offene Reiter bleibt ganz zu sehen, der Pfeil daneben meldet nur Verdecktes
+            G = neu(); G.evaluate("() => window.__lw.vorlage(0)"); G.wait_for_timeout(700)
+            MASS = """() => { const t = [...document.querySelectorAll('.dv-tab')].find((x) => x.classList.contains('dv-active-tab') && x.textContent.includes('Abfrage')); if (!t) return null; const r = t.getBoundingClientRect(), k = t.closest('.dv-tabs-container').getBoundingClientRect(), n = t.closest('.dv-tabs-and-actions-container').querySelector('.dv-tabs-overflow-dropdown-default');
+              return { zahl: t.querySelector('.lw-bdg:not([hidden])')?.textContent ?? '', links: Math.round(r.left - k.left), rechts: Math.round(k.right - r.right), pfeil: n ? getComputedStyle(n).animationName : 'none' }; }"""
+            for w in (1440, 1500, 1600):
+                G.set_viewport_size({"width": w, "height": 900}); G.evaluate(LEER); G.wait_for_timeout(300); G.evaluate(RUF); G.evaluate("async () => { await window.__notruf(); await window.__notruf(); window.__lw.sim.emit(); }"); G.wait_for_timeout(900)
+                r = G.evaluate(MASS); check(bool(r) and r["zahl"] != "" and r["links"] >= -1 and r["rechts"] >= -1 and r["pfeil"] == "none", f"{w} Pixel: Der offene Reiter „Abfrage“ ist samt Zahl ganz zu sehen, der Pfeil daneben ist ruhig ({r})")
+            # Einsatzarten in der Pause ausschalten: Der Hinweis kommt sofort
+            G.evaluate(LEER); G.evaluate("() => { const L = window.__lw, st = structuredClone(L.store.settings); st.rdAktiv = true; L.store.setSettings(st); L.sim.pause(); }"); G.wait_for_timeout(900); t = lambda: G.locator(".ew-einsatzliste").first.inner_text(); vor = "keine Einsatzarten" in t()
+            G.evaluate("() => { const L = window.__lw, st = structuredClone(L.store.settings); Object.assign(st, { rdAktiv: false, ktAktiv: false, sekAktiv: false, acnAktiv: false }); L.store.setSettings(st); }"); G.wait_for_timeout(900)
+            check(not vor and "keine Einsatzarten" in t() and "„Es kommen“" in t(), f"in der Pause alle Einsatzarten aus: Die Einsatzliste sagt es sofort ({vor}, {t()[-140:]!r})"); G.context.close()
+        teil("Reiter und Hinweis", reiter)
+
         def gross():
             ew(LEER); i = ew("""async () => { const L = window.__lw, s = L.sim; s.state.zeit = Date.parse('2026-10-20T07:10:00'); const id = await s.grossschadenAusloesen('gs_auffahr_b'); await s.call('anrufAnnehmen', id); L.sel.waehle('einsatz', id, { maske: false }); L.panelZeigen('abfrage');
                 await new Promise((r) => setTimeout(r, 400)); await s.call('abfrageSetze', id, 'anzahl_patienten', '6-10'); return id; }"""); warte(900)

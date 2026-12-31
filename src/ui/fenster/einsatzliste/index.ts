@@ -489,6 +489,8 @@ export function einsatzlisteFenster(ctx: PanelKontext): PanelInstanz {
   const aus = [
     sim.onChange(spaeter),
     mp.onChange(spaeter),
+    // Einsatzarten ein- und ausgeschaltet (auch in der Pause)
+    store.onChange(spaeter),
     onAuswahl(() => {
       render();
       // ausgewählten Eintrag sichtbar machen (z. B. „Zum Einsatz“ im Fahrzeug-Info auf der Karte)

@@ -1,6 +1,6 @@
 /**
  * Kopfleiste oben (Entwurf „Kopfleiste“, 09.11.): links „Spiel“, rechts „Ich“.
- * Logo · Pause/Weiter · Zeitraffer · Uhr · Wetter · „Neu“ RD/KT/SEK/ACN | Platz | „Ich nehme an“ · Fenster ▾ ·
+ * Logo · Pause/Weiter · Zeitraffer · Uhr · Wetter · „Es kommen“ RD/KT/SEK/ACN | Platz | „Ich nehme an“ · Fenster ▾ ·
  * Anordnung ▾ · Update (nur wenn eines da ist) · Status · Fehler melden · ⋯ (nur wenn etwas hineingewandert ist).
  *
  * Fließend: die Teile werden der Reihe nach kompakter bzw. wandern ins „⋯“, bis alles in die Breite passt

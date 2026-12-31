@@ -25,15 +25,19 @@ export function ktEditorOeffnen(opt: { satz?: KtSatz; name?: string; fertig?: ()
   nameFeld.append(el("span", { class: "fld-label" }, "Name der Datei"), nameIn);
   kopf.appendChild(nameFeld);
   const pruef = el("div", { class: "kte-pruefung" });
+  const anzahl = el("p", { class: "muted small" });
   const reiter = el("div", { class: "mh-reiter" });
   const inhalt = el("div", { class: "kte-inhalt" });
   body.append(kopf, pruef, reiter, inhalt);
+  const stand = () => JSON.stringify([nameIn.value, kt.codes]);
+  const anfang = stand();
   let suche = "";
   let bearbeitet: number | null = null;
 
   const pruefen = () => {
     const r = pruefeKtSatz({ codes: kt.codes }, standardKtAbfrage());
     pruef.innerHTML = "";
+    anzahl.textContent = `${kt.codes.length} Codes · die Fragen der KT-Hotline sind die eingebauten`;
     const kopfz = el("div", { class: `kte-status ${r.fehler.length ? "fehler" : "ok"}` });
     kopfz.textContent = r.fehler.length
       ? `${r.fehler.length} Problem${r.fehler.length === 1 ? "" : "e"} – so nur als Entwurf speicherbar`
@@ -165,7 +169,7 @@ export function ktEditorOeffnen(opt: { satz?: KtSatz; name?: string; fertig?: ()
 
   function zeichnen(): void {
     reiter.innerHTML = "";
-    reiter.appendChild(el("p", { class: "muted small" }, `${kt.codes.length} Codes · die Fragen der KT-Hotline sind die eingebauten`));
+    reiter.appendChild(anzahl);
     inhalt.innerHTML = "";
     codesZeichnen();
     pruefen();
@@ -196,8 +200,9 @@ export function ktEditorOeffnen(opt: { satz?: KtSatz; name?: string; fertig?: ()
     title: "KT/SEK-Codes bearbeiten",
     body,
     wide: true,
+    escKnopf: 0,
     actions: [
-      { label: "Abbrechen" },
+      { label: "Abbrechen", onClick: () => stand() === anfang || confirmDialog("Änderungen verwerfen?", "Die KT/SEK-Codes haben ungespeicherte Änderungen.", "Verwerfen", true) },
       { label: "Als Entwurf speichern", onClick: () => speichern(true) },
       { label: "Speichern & verwenden", kind: "primary", onClick: () => speichern(false) },
     ],
