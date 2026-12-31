@@ -337,7 +337,7 @@ export function ktKiAnleitung(): string[] {
     "",
     "## Ausgabe",
     "Gib am Ende **eine vollständige, gültige JSON-Datei** aus (doppelte Anführungszeichen, keine Kommentare). Das Feld „anleitung_fuer_ki“ darfst du weglassen.",
-    "Der Spieler lädt sie in LeitWerk hoch: Einstellungen › Eigene Dateien › Krankentransport & Überstellung (KT/SEK) › „Datei hochladen“. Passt sie noch nicht, speichert LeitWerk sie als Entwurf und zeigt im KT-Code-Editor, was fehlt.",
+    "Der Spieler lädt sie in LeitWerk hoch: Einstellungen › Eigene Dateien › KT/SEK › „Datei hochladen“. Passt sie noch nicht, speichert LeitWerk sie als Entwurf und zeigt im KT-Code-Editor, was fehlt.",
   ];
 }
 

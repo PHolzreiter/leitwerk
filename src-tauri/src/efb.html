@@ -795,8 +795,8 @@
     if (f.indexOf("dring") >= 0 && idx > f.indexOf("dring") && E.schritte && E.schritte[2]) aus.push(E.schritte[2].wert);
     if (aus.length) { h += '<div class="auswahl">'; for (i = 0; i < aus.length; i++) h += "<span>" + esc(aus[i]) + "</span>"; h += "</div>"; }
     var frage = "", hinw = "", o = [], suche = "", unten = "", fuss = "";
-    if (bs === "art") { frage = "Transportart oder Endegrund"; for (i = 0; i < (E.wahl || []).length; i++) o.push({ t: E.wahl[i].t, d: E.wahl[i].d, on: E.wahl[i].on, attr: 'data-seite="' + esc(E.wahl[i].id) + '"' }); }
-    else if (bs === "kein") { frage = "Endegrund"; hinw = "Kein Transport – warum? Danach frei über Funk (6)."; for (i = 0; i < (E.keinWahl || []).length; i++) o.push({ t: E.keinWahl[i].t, d: E.keinWahl[i].s, on: E.keinWahl[i].on, attr: 'data-kein="' + esc(E.keinWahl[i].id) + '"' }); }
+    if (bs === "art") { frage = "Transportart oder Endgrund"; for (i = 0; i < (E.wahl || []).length; i++) o.push({ t: E.wahl[i].t, d: E.wahl[i].d, on: E.wahl[i].on, attr: 'data-seite="' + esc(E.wahl[i].id) + '"' }); }
+    else if (bs === "kein") { frage = "Endgrund"; hinw = "Kein Transport – warum? Danach frei über Funk (6)."; for (i = 0; i < (E.keinWahl || []).length; i++) o.push({ t: E.keinWahl[i].t, d: E.keinWahl[i].s, on: E.keinWahl[i].on, attr: 'data-kein="' + esc(E.keinWahl[i].id) + '"' }); }
     else if (bs === "wer") {
       frage = "Wer bucht das Krankenhaus?";
       if (E.rtwFehlt) hinw = "Noch kein RTW im Einsatz – bitte bei der Leitstelle anfordern (Funk).";
@@ -1067,7 +1067,7 @@
   function bpVerdrahten() {
     if ($("vSelbst")) $("vSelbst").onclick = function () { danach("bu:selbst", { bs: "art", khWahl: "" }); };
     alle("[data-seite]", function (b) { b.onclick = function () { var id = this.getAttribute("data-seite"); senden("bu:seite:" + id); if (N().ent) N().ent.seite = id; schritt({ seite: id, seiteAb: Date.now() + 2500, bs: id === "kein" ? "kein" : id === "rtw" || id === "naMit" ? "wer" : "alter" }); }; }, "bpInh");
-    alle("[data-kein]", function (b) { b.onclick = function () { senden("bu:kein:" + this.getAttribute("data-kein")); fertig("Endegrund gebucht – danach frei über Funk (6)"); }; }, "bpInh");
+    alle("[data-kein]", function (b) { b.onclick = function () { senden("bu:kein:" + this.getAttribute("data-kein")); fertig("Endgrund gebucht – danach frei über Funk (6)"); }; }, "bpInh");
     alle("[data-rtw]", function (b) { b.onclick = function () { senden("bu:rtwbucht"); fertig("Übergabe gebucht – der RTW bucht selbst"); }; }, "bpInh");
     alle("[data-selbst]", function (b) { b.onclick = function () { schritt({ bs: "alter" }); }; }, "bpInh");
     alle("[data-alter]", function (b) { b.onclick = function () { senden("bu:alter:" + this.getAttribute("data-alter")); schritt({ bs: "symptom" }); }; }, "bpInh");

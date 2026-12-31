@@ -9,7 +9,7 @@ export function ensureCodes(onImported?: () => void): boolean {
   void onImported;
   const body = el("div", { class: "update-box" });
   body.innerHTML = `<p>Für die Simulation braucht LeitWerk <b>Einsatzcodes</b>. Das eingebaute LeitWerk-Codesystem ist abgeschaltet und keine eigene Datei aktiv.</p>
-    <p class="muted">Unter <b>Einstellungen → Eigene Dateien → Notruf (RD)</b> wählst du oben „Eingebaut“ oder lädst deine Notruf-Datei hoch (eine Datei mit Abfrage und Codes).</p>`;
+    <p class="muted">Unter <b>Einstellungen › Eigene Dateien › Notruf (RD)</b> wählst du oben „Eingebaut“ oder lädst deine Notruf-Datei hoch (eine Datei mit Abfrage und Codes).</p>`;
   openDialog({ title: "Keine Einsatzcodes", body, actions: [{ label: "OK", kind: "primary" }] });
   return false;
 }

@@ -146,7 +146,7 @@ export class FahrzeugeLogik extends DCLogic {
       istAlle: ansicht === 'alle', istAktive: ansicht === 'aktive', istLog: ansicht === 'log',
       listeCls: 'liste2 lay-' + lay + ' ' + (sw % 2 ? 'swA' : 'swB') + (st.zieht ? ' zieht' : '') + KEYS[lay].filter(k => !sichtK(lay).includes(k)).map(k => ' ohne-' + k + (k === 'ruf' && lay !== 'b' ? ' ohne-typ' : '')).join(''), logCls: 'liste2 ' + (sw % 2 ? 'swA' : 'swB'),
       dienststellen, aktive: ansicht === 'aktive' ? sortiere(aktiveRoh).map(zeile) : [],
-      keineAlle: ansicht === 'alle' && reihen.length === 0, keineAlleText: fz.length ? 'Nichts passt zum Filter.' : 'Keine Fahrzeuge – unter Einstellungen → Leitstelle → Fahrzeuge anlegen.',
+      keineAlle: ansicht === 'alle' && reihen.length === 0, keineAlleText: fz.length ? 'Nichts passt zum Filter.' : 'Keine Fahrzeuge – unter Einstellungen › Leitstelle › Fahrzeuge anlegen.',
       kopfN: kopf([['ruf', 'Fahrzeug'], ['status', 'Status'], ['fahrt', 'Fahrtziel'], ['code', 'Code'], ['eta', 'Ankunft', true]], 'n'),
       kopfB: kopf([['ruf', 'Funkkennung'], ['typ', 'Typ'], ['status', 'Status'], ['lst', 'Letzter Standort'], ['ziel', 'Fahrtziel'], ['code', 'Code'], ['eta', 'Ankunft', true]], 'b'),
       kopfS: kopf([['status', 'St'], ['ruf', 'Fahrzeug'], ['fahrt', 'Fahrtziel'], ['code', 'Code', true]], 's'),

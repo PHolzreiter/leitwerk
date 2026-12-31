@@ -963,7 +963,7 @@ export function steuerleisteBauen(kopf: HTMLElement): void {
       stat.title =
         s.rolle === "aus"
           ? `Allein spielen, Funkgruppe ${gruppenName()} – Spielstand und Multiplayer`
-          : `Mehrspieler (Code ${s.code}): ${mp.spieler.map((x) => `${x.name}${x.host ? " (Host)" : ""}${x.online ? "" : " – getrennt"}`).join(", ")} – Spielstand und Multiplayer`;
+          : `Multiplayer (Code ${s.code}): ${mp.spieler.map((x) => `${x.name}${x.host ? " (Host)" : ""}${x.online ? "" : " – getrennt"}`).join(", ")} – Spielstand und Multiplayer`;
       breite += statT;
 
       // Update (nur wenn eines da ist)

@@ -91,7 +91,7 @@ function panel(ctx: PanelKontext) {
   const wann = el("input", { type: "datetime-local", class: "kha-wann", title: "Zeitpunkt für „jetzt offen“" }) as HTMLInputElement;
   const such = el("input", { type: "search", class: "kha-such", placeholder: "Symptom filtern …" }) as HTMLInputElement;
   kopf.append(hSel, altSel, wann, such);
-  const hinweis = el("div", { class: "kha-hinweis muted" }, "Gilt nur für Notfalleinsätze – nicht für Krankentransporte und Überstellungen. Im Mehrspieler gelten die Einstellungen des Hosts.");
+  const hinweis = el("div", { class: "kha-hinweis muted" }, "Gilt nur für Notfalleinsätze – nicht für Krankentransporte und Überstellungen. Im Multiplayer gelten die Einstellungen des Hosts.");
   const zeitenBox = el("div", { class: "kha-zeiten" });
   const symBox = el("div", { class: "kha-sym" });
   const lueckeBox = el("div", { class: "kha-luecken" });

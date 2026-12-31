@@ -155,7 +155,7 @@ function einstellungen(): { root: HTMLElement; aus: () => void } {
   const root = el("div", { class: "dk-ein" });
   const schalter = el("input", { type: "checkbox", role: "switch" });
   const zeile = el("label", { class: "dk-schalter" });
-  zeile.append(el("span", {}, "Dienstgrad anderen zeigen"), schalter, el("small", {}, "In der Mehrspieler-Lobby, in deinem Discord-Profil und auf unserem Discord-Server. Dort werden auch neue Abzeichen, Erfolge und Dienstgrade gemeldet."));
+  zeile.append(el("span", {}, "Dienstgrad anderen zeigen"), schalter, el("small", {}, "In der Multiplayer-Lobby, in deinem Discord-Profil und auf unserem Discord-Server. Dort werden auch neue Abzeichen, Erfolge und Dienstgrade gemeldet."));
   schalter.addEventListener("change", async () => {
     schalter.disabled = true;
     if (!(await zeigenSetzen(schalter.checked))) {

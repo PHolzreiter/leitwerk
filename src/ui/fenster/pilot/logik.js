@@ -85,7 +85,7 @@ export class PilotLogik extends DCLogic {
     const idx = bs === "manuell" ? folge.indexOf("vorschlag") : Math.max(0, folge.indexOf(bs));
     const geh = (x) => this.setState({ bs: x, khHov: "" });
     const fertig = (t) => this.buchenZu(t);
-    const NAME = { art: "Transportart", kein: "Endegrund", wer: "Wer bucht", alter: "Alter", symptom: "Symptom", dring: "Dringlichkeit", vorschlag: "Vorschläge", manuell: "Alle Krankenhäuser" };
+    const NAME = { art: "Transportart", kein: "Endgrund", wer: "Wer bucht", alter: "Alter", symptom: "Symptom", dring: "Dringlichkeit", vorschlag: "Vorschläge", manuell: "Alle Krankenhäuser" };
     const opt = (o) => ({ d: "", r: "", st: "", merk: null, rein: null, raus: null, ...o, cls: "pvn-o" + (o.on ? " an" : "") + (o.extra || "") });
     Object.assign(b, { bVor: null, bSelbst: null, bSchrittT: "Schritt " + (idx + 1) + " von " + folge.length + " · " + NAME[bs], bBalken: folge.map((x, i) => (i <= idx ? "an" : "")), bFrage: "", bHinweis: "", bSuche: false, bOpt: null, bLeer: "", bManuell: null, bAbschluss: null, bAbText: "", bAbCls: "kn prim pvn-ab", bFuss: "", bTreffer: null, bQ: "", bPh: "", bSucheCls: "pvn-such" });
     b.bAbbrechen = () => fertig("");
@@ -100,12 +100,12 @@ export class PilotLogik extends DCLogic {
     if (idx > folge.indexOf("dring") && folge.indexOf("dring") >= 0 && E.schritte[2]) aus.push(E.schritte[2].wert);
     b.bAuswahl = aus.length ? aus : null;
     if (bs === "art") {
-      b.bFrage = "Transportart oder Endegrund";
+      b.bFrage = "Transportart oder Endgrund";
       b.bOpt = E.wahl.map((x) => opt({ t: x.t, d: x.d, on: x.on, klick: () => { x.klick(); this.setState({ bSeite: x.id }); geh(x.id === "kein" ? "kein" : x.id === "rtw" || x.id === "naMit" ? "wer" : "alter"); } }));
     } else if (bs === "kein") {
-      b.bFrage = "Endegrund";
+      b.bFrage = "Endgrund";
       b.bHinweis = "Kein Transport – warum? Danach frei über Funk (6).";
-      b.bOpt = (E.keinWahl || []).map((x) => opt({ t: x.t, d: x.s, on: x.on, klick: () => { x.klick(); fertig("Endegrund gebucht – danach frei über Funk (6)"); } }));
+      b.bOpt = (E.keinWahl || []).map((x) => opt({ t: x.t, d: x.s, on: x.on, klick: () => { x.klick(); fertig("Endgrund gebucht – danach frei über Funk (6)"); } }));
     } else if (bs === "wer") {
       b.bFrage = "Wer bucht das Krankenhaus?";
       if (E.rtwFehlt) b.bHinweis = "Noch kein RTW im Einsatz – bitte bei der Leitstelle anfordern (Funk oder Chat).";
