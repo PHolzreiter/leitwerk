@@ -18,7 +18,9 @@ HELFER = r"""() => { const s = window.__lw.sim, T = window.__t = {};
   // keine zufälligen Defekte beim Ausrücken
   const zufall = Math.random.bind(Math); Math.random = () => Math.max(0.005, zufall());
   T.km = km; T.zeit = () => Date.now();
-  T.schritt = async (min, bis) => { const halt = performance.now() + 45000; for (let i = 0; i < min * 4 && performance.now() < halt; i++) { if (bis && bis()) return true;
+  // hängt etwas, nach 45 Sekunden aufgeben (Schlafpausen des Rechners zählen nicht)
+  T.uhr = () => { let rest = 45000, v = performance.now(); return () => { const n = performance.now(); rest -= Math.min(1000, n - v); v = n; return rest > 0; }; };
+  T.schritt = async (min, bis) => { const uhr = T.uhr(); for (let i = 0; i < min * 4 && uhr(); i++) { if (bis && bis()) return true;
       s.state.zeit += 15000; const t = s.state.zeit;
       for (const fz of Object.values(s.state.fahrzeuge)) if (fz.einsatzId) s.updateVehicle(fz, t);
       s.partnerTick(t); s.gsTick(t); s.checkKhAnfragen(t); s.lageTick(t); s.funkTick(t);
@@ -45,7 +47,8 @@ HELFER = r"""() => { const s = window.__lw.sim, T = window.__t = {};
     const f = Object.values(s.state.fahrzeuge).filter((x) => s.verfuegbar(x) && !x.kt && x.rmTyp === 'KTW' && !x.wechselOffen && km(x, x.heim) < 0.1).sort((a, b) => km(a, k.d.von) - km(b, k.d.von))[0]; await s.ktVormerken(k.id, f.id); s.ktSchicken(f.id); return { k, f }; };
   // nächster Vormittag: die Hubschrauber sind im Dienst
   T.vormittag = () => { const d = new Date(s.state.zeit + 86400000); d.setHours(10, 0, 0, 0); s.state.zeit = d.getTime(); s.setWetter('klar'); s.dienstTick(s.state.zeit, true); T.heim(); };
-  T.ktBis = async (k, bis) => { const halt = performance.now() + 45000; for (let i = 0; i < 1600 && !bis() && performance.now() < halt; i++) { s.state.zeit += 15000; const f = s.state.fahrzeuge[k.fz]; if (f) s.updateVehicle(f, s.state.zeit); await T.rechnet(); } return !!bis(); }; }"""
+  // Fußwege überspringen: ohne Straßennetz enden die Fahrten im Test oft weit weg von der Adresse
+  T.ktBis = async (k, bis) => { const uhr = T.uhr(); for (let i = 0; i < 1600 && !bis() && uhr(); i++) { s.state.zeit += 15000; const f = s.state.fahrzeuge[k.fz]; if (f?.fuss && f.phase === 'ktHalt') { f.fuss = null; f.phaseEnde = s.state.zeit; } if (f) s.updateVehicle(f, s.state.zeit); await T.rechnet(); } return !!bis(); }; }"""
 
 LADEN = r"""async () => { const s = window.__lw.sim, T = window.__t, r = {};
   const nochmal = async (e, f, alt) => { const id = f.id; T.laden(alt); await T.rechnet(); const e2 = s.einsatz(e.id), f2 = s.state.fahrzeuge[id]; return [f2.phase, await T.schritt(300, () => e2.zustand === 'abgeschlossen'), !f2.einsatzId]; };
