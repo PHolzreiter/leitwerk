@@ -862,8 +862,9 @@ export class SeitenBasis {
         (tab.extra || []).forEach(([l, typ, def], i) => felder.push(...[].concat(feld(l, typ, neu ? '' : (zeile[tab.cols.length + i] ?? def), 'x' + i))));
         this.editInfo = { tab, felder: felder.filter(f => f.t !== 'head'), z: ez, pre };
         if (st.editHalt) felder.unshift({ t: 'info', label: 'Nicht gespeichert', value: st.editHalt.text, hint: 'Bessere es aus und klick auf „' + (neu ? 'Anlegen' : 'Fertig') + '“. Gehst du ohne Ausbessern weg, sind deine Änderungen verworfen.', dot: '#E5484D' });
+        const knopf = (!neu && tab.loeschKnopf && tab.loeschKnopf(ez)) || {};
         all.push({ id: 'bearbeiten', sub: true, parent: quelleP.id, gid: quelleP.gid, glabel: quelleP.glabel, scope: quelleP.scope, label: neu ? (tab.neu || 'Neu') : ding + ' bearbeiten', info: '', kw: '',
-          rows: [...felder, { t: 'btns', label: '', btns: [{ l: neu ? 'Anlegen' : 'Fertig', back: true, edit: 'speichern' }, { l: 'Abbrechen', back: true }, ...(neu ? [] : [{ l: 'Löschen', cfm: ding + ' „' + zeile[0] + '“ löschen? Das gilt sofort für alle im Spiel.' + (tab.loeschHinweis ? tab.loeschHinweis(ez) : ''), ...(tab.loeschKnopf ? tab.loeschKnopf(ez) : {}), back: true, edit: 'loeschen' }])] }] });
+          rows: [...felder, { t: 'btns', label: '', btns: [{ l: neu ? 'Anlegen' : 'Fertig', back: true, edit: 'speichern' }, { l: 'Abbrechen', back: true }, ...(neu ? [] : [{ l: 'Löschen', ...knopf, cfm: (knopf.cfm || ding + ' „' + zeile[0] + '“ löschen? Das gilt sofort für alle im Spiel.') + (tab.loeschHinweis ? tab.loeschHinweis(ez) : ''), back: true, edit: 'loeschen' }])] }] });
       }
     }
     if (st.impVon) { const ip = all.find(p => p.id === 'csvImport'); const vp = all.find(p => p.id === st.impVon); if (ip && vp) { ip.parent = vp.id; ip.gid = vp.gid; ip.scope = vp.scope; ip.label = vp.label + ' – CSV importieren'; } }
