@@ -68,7 +68,7 @@ def tabelle(A):
         check("Umbenannt" in zeile(A, 0).inner_text(), f"{p}: bleibt in Zeile 1"); auf(A, 1); w = feld(A, f).input_value(); zurueck(A); check(w == g, f"{p}: Zeile 2 zeigt sich selbst ({w!r})")
     # Alarmstufe ändern und zurücksetzen
     seite(A, "Spiel", "Alarmierung"); auf(A, 0); alt = feld(A, "Rettungsmittel").input_value(); feld(A, "Rettungsmittel").fill("KTW"); knopf(A, "Fertig")
-    auf(A, 0); knopf(A, "Löschen"); A.locator(".l-strip:visible .l-ja").first.click(); A.wait_for_timeout(300); auf(A, 0); w = feld(A, "Rettungsmittel").input_value(); knopf(A, "Fertig")
+    auf(A, 0); knopf(A, "Auf Standard"); A.locator(".l-strip:visible .l-ja").first.click(); A.wait_for_timeout(300); auf(A, 0); w = feld(A, "Rettungsmittel").input_value(); knopf(A, "Fertig")
     check(w == alt and alt in zeile(A, 0).inner_text(), f"Alarmstufe nach dem Zurücksetzen: Standard ({w!r})")
 
 def verlassen(A):

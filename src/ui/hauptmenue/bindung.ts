@@ -12,7 +12,7 @@ import { DEFAULT_STATUS, defaultAusrueck, defaultSettings, defaultStunden, type 
 import { vorlageVon } from "../../sim/stufenKurven";
 import { WETTER_LABEL, type WetterLage } from "../../sim/weather";
 import { FUNK_FARBEN } from "../../sim/funkgruppen";
-import { istDunkel, KUERZEL_STANDARD, pers, setzePers, STANDARD as PERS_STANDARD, type KuerzelId, type Persoenlich } from "../ws/persoenlich";
+import { istDunkel, KUERZEL_STANDARD, pers, setzePers, STANDARD as PERS_STANDARD, KUERZEL_LABEL, type KuerzelId, type Persoenlich } from "../ws/persoenlich";
 import { VORLAGEN as FARB_VORLAGEN } from "../ws/farben";
 import { tasteText as kuerzelText, tasteVon } from "../ws/kuerzel";
 import { DATEI_REGELN, eigeneDateien, IST_KLINGELTON, spielen, STANDARD_SOUND, VORLAGEN as TON_VORLAGEN, type EigeneDatei, type SoundEreignis } from "../sounds";
@@ -23,7 +23,7 @@ import { funkGruppenSetzen, funkGruppenWahl, telefonModus } from "../sprechfunk"
 import { ALARM_AUFNAHMEN, ALARM_STANDARD, ALARM_VORLAGEN, alarmPrefs, alarmPrefsSetzen, eigeneAlarmtoene, probeSpielen, type AlarmArt } from "../pilot/alarmToene";
 import { carlsAn, carlsUmschalten, gtnAn, gtnUmschalten, vorgabe, vorgabeSetzen } from "../pilot/flugsim";
 import { tabletAppSetzen } from "../pilot/handy";
-import { belegung, belegungSpeichern, standardBelegung, tastenName as pilotTastenName, type PilotAktion } from "../pilot/tasten";
+import { AKTIONEN, belegung, belegungSpeichern, standardBelegung, tastenName as pilotTastenName, type PilotAktion } from "../pilot/tasten";
 import { abfrageAnsicht, setzeAbfrageAnsicht } from "../abfrageAnsicht";
 
 type Eintrag = { l: () => unknown; s: (w: unknown) => boolean };
@@ -92,6 +92,13 @@ export function simSetzen(f: (s: Settings) => void): boolean {
   store.setSettings(s);
   void sim.call("neuPlanen").catch(() => undefined);
   return true;
+}
+/** Warum geht diese Status-Nummer nicht? Sie steht groß in Listen und am Funk, jede gibt es nur einmal. */
+function statusNummerFehler(i: number, nr: string): string | undefined {
+  if (!nr) return "Bitte eine Nummer oder einen Buchstaben eingeben";
+  if (nr.length > 3) return "Höchstens 3 Zeichen";
+  const wer = store.settings.status.find((s, j) => j !== i && s.nummer.toLowerCase() === nr.toLowerCase());
+  return wer && `„${nr}“ hat schon der Status „${wer.name}“`;
 }
 const STD = defaultSettings();
 const set = () => store.settings;
@@ -179,24 +186,33 @@ const PILOT_TASTEN: Record<string, PilotAktion> = {
 const KUERZEL: Record<string, KuerzelId> = { k1: "annehmen", k2: "auflegen", k3: "halten", k4: "fahrzeugSuchen", k5: "neuerEinsatz", k6: "einsatzliste", k7: "karte", k8: "funk" };
 const LEER = (w: unknown) => w === "" || w === "–" || w === null;
 
-function sprachTasteSetzen(feld: SprachTaste, code: string): boolean {
-  if (!code && SPRACH_PFLICHT.includes(feld)) return false;
-  if (code && (Object.values(SPRACH_TASTEN) as SprachTaste[]).some((k) => k !== feld && sprachPrefs()[k] === code)) return false;
+const SPRACH_NAME: Record<SprachTaste, string> = { taste: "Sprechtaste fürs Telefon", funkTaste: "Sprechtaste für den Funk", funkTasteNormal: "Eigene Funktaste: normale Gruppe", funkTaste09: "Eigene Funktaste: RD-NOE-09", funkTaste10: "Eigene Funktaste: RD-NOE-10" };
+const vergeben = (wofuer: string) => `Diese Taste ist schon vergeben für „${wofuer}“`;
+const GEHT_NICHT = "Enter und Tab braucht LeitWerk selbst, nimm eine andere Taste";
+const gesperrt = (e: KeyboardEvent) => ["Enter", "NumpadEnter", "Tab"].includes(e.code) || e.key === "Enter" || e.key === "Tab";
+
+/** Taste belegen: true oder der Grund, warum es nicht geht (ebenso pilotTasteSetzen und kuerzelSetzen) */
+function sprachTasteSetzen(feld: SprachTaste, code: string): true | string {
+  if (!code && SPRACH_PFLICHT.includes(feld)) return "Ohne diese Taste kannst du nicht sprechen. Du kannst sie ändern, aber nicht leeren";
+  const wer = code && (Object.values(SPRACH_TASTEN) as SprachTaste[]).find((k) => k !== feld && sprachPrefs()[k] === code);
+  if (wer) return vergeben(SPRACH_NAME[wer]);
   setzeSprache({ [feld]: code } as Partial<SprachPrefs>);
   return true;
 }
-function pilotTasteSetzen(a: PilotAktion, code: string | undefined): boolean {
+function pilotTasteSetzen(a: PilotAktion, code: string | undefined): true | string {
   const b = belegung();
-  if (code && (Object.keys(b.taste) as PilotAktion[]).some((k) => k !== a && b.taste[k] === code)) return false;
+  const wer = code && (Object.keys(b.taste) as PilotAktion[]).find((k) => k !== a && b.taste[k] === code);
+  if (wer) return vergeben(AKTIONEN.find((x) => x.id === wer)?.name ?? wer);
   const taste = { ...b.taste };
   if (code) taste[a] = code;
   else delete taste[a];
   belegungSpeichern({ ...b, taste });
   return true;
 }
-function kuerzelSetzen(id: KuerzelId, t: string): boolean {
+function kuerzelSetzen(id: KuerzelId, t: string): true | string {
   const k = pers().kuerzel;
-  if (t && (Object.keys(k) as KuerzelId[]).some((x) => x !== id && k[x] === t)) return false;
+  const wer = t && (Object.keys(k) as KuerzelId[]).find((x) => x !== id && k[x] === t);
+  if (wer) return vergeben(KUERZEL_LABEL[wer] ?? wer);
   setzePers({ kuerzel: { ...k, [id]: t } });
   return true;
 }
@@ -573,15 +589,15 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
     ),
     rdv: simBool("rendezvous", true),
     ktVerschl: simZahl("ktVerschlechterungProzent", 1, 0, 10),
-    tol: simZahl("toleranzMin", STD.toleranzMin, 0),
+    tol: simZahl("toleranzMin", STD.toleranzMin, 0, 60),
     khg: simBool("khGrundAktiv", true),
     khgF: {
       l: () => Math.round((set().khGrundFaktor ?? 1) * 100),
       s: (w) => simSetzen((s) => (s.khGrundFaktor = w === undefined ? 1 : grenze(zahl(w, 100), 10, 200) / 100)),
     },
-    dia: simZahl("dauerDialyseJeKh", STD.dauerDialyseJeKh, 0),
-    strahl: simZahl("dauerStrahlJeKh", STD.dauerStrahlJeKh, 0),
-    chemo: simZahl("dauerChemoJeKh", STD.dauerChemoJeKh, 0),
+    dia: simZahl("dauerDialyseJeKh", STD.dauerDialyseJeKh, 0, 30),
+    strahl: simZahl("dauerStrahlJeKh", STD.dauerStrahlJeKh, 0, 30),
+    chemo: simZahl("dauerChemoJeKh", STD.dauerChemoJeKh, 0, 30),
     tagV: {
       l: () => set().ausrueck.tagVon,
       s: (w) => simSetzen((s) => (s.ausrueck.tagVon = w === undefined ? defaultAusrueck().tagVon : grenze(Math.round(zahl(w, 5)), 0, 23))),
@@ -592,14 +608,14 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
     },
     unterwegs: {
       l: () => set().ausrueck.unterwegs,
-      s: (w) => simSetzen((s) => (s.ausrueck.unterwegs = w === undefined ? defaultAusrueck().unterwegs : Math.max(0, zahl(w, 10)))),
+      s: (w) => simSetzen((s) => (s.ausrueck.unterwegs = w === undefined ? defaultAusrueck().unterwegs : grenze(zahl(w, 10), 0, 600))),
     },
     bereit: {
       l: () => set().ausrueck.bereitschaftPlusMin,
-      s: (w) => simSetzen((s) => (s.ausrueck.bereitschaftPlusMin = w === undefined ? defaultAusrueck().bereitschaftPlusMin : Math.max(0, zahl(w, 5)))),
+      s: (w) => simSetzen((s) => (s.ausrueck.bereitschaftPlusMin = w === undefined ? defaultAusrueck().bereitschaftPlusMin : grenze(zahl(w, 5), 0, 60))),
     },
     sosi: simZahl("sondersignalFaktor", STD.sondersignalFaktor, 0.1, 2),
-    vort: simZahl("verortungRadius", STD.verortungRadius, 0),
+    vort: simZahl("verortungRadius", STD.verortungRadius, 0, 5000),
     wsim: simBool("wetterAktiv", true),
     wecht: simBool("wetterEcht", false),
     wwech: {
@@ -739,7 +755,7 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
       const feld = m[2];
       if (!set().status[i]) return undefined;
       const std = DEFAULT_STATUS.find((d) => d.key === set().status[i].key) ?? DEFAULT_STATUS[i];
-      if (feld === "n") return { l: () => set().status[i].nummer, s: (w) => simSetzen((s) => (s.status[i].nummer = w === undefined ? std.nummer : String(w).trim())) };
+      if (feld === "n") return { l: () => set().status[i].nummer, s: (w) => (w === undefined || !statusNummerFehler(i, String(w).trim())) && simSetzen((s) => (s.status[i].nummer = w === undefined ? std.nummer : String(w).trim())) };
       if (feld === "m") return { l: () => set().status[i].name, s: (w) => simSetzen((s) => (s.status[i].name = w === undefined ? std.name : String(w))) };
       if (feld === "c")
         return {
@@ -765,7 +781,9 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
         s: (w) =>
           simSetzen((s) => {
             const paar = [...s.ausrueck[feld]] as [number, number];
-            paar[j] = w === undefined ? defaultAusrueck()[feld][j] : Math.max(0, Math.round(zahl(w, paar[j] / 60) * 60));
+            paar[j] = w === undefined ? defaultAusrueck()[feld][j] : grenze(Math.round(zahl(w, paar[j] / 60) * 60), 0, 3600);
+            // „von“ ist nie größer als „bis“: die andere Zahl geht mit
+            paar[1 - j] = j ? Math.min(paar[0], paar[1]) : Math.max(paar[0], paar[1]);
             s.ausrueck[feld] = paar;
           }),
       };
@@ -796,7 +814,7 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
       const feld = SPRACH_TASTEN[key];
       return {
         l: () => sprachTastenName(sprachPrefs()[feld]),
-        s: (w) => sprachTasteSetzen(feld, w === undefined ? SPRACH_STANDARD[feld] : LEER(w) ? "" : String(w)),
+        s: (w) => sprachTasteSetzen(feld, w === undefined ? SPRACH_STANDARD[feld] : LEER(w) ? "" : String(w)) === true,
       };
     }
     // Pilot-Tasten
@@ -804,7 +822,7 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
       const a = PILOT_TASTEN[key];
       return {
         l: () => pilotTastenName(belegung().taste[a]),
-        s: (w) => pilotTasteSetzen(a, w === undefined ? standardBelegung().taste[a] : LEER(w) ? undefined : String(w)),
+        s: (w) => pilotTasteSetzen(a, w === undefined ? standardBelegung().taste[a] : LEER(w) ? undefined : String(w)) === true,
       };
     }
     // Tastenkürzel
@@ -812,7 +830,7 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
       const id = KUERZEL[key];
       return {
         l: () => (pers().kuerzel[id] ? kuerzelText(pers().kuerzel[id]) : "–"),
-        s: (w) => kuerzelSetzen(id, w === undefined ? KUERZEL_STANDARD[id] : LEER(w) ? "" : String(w)),
+        s: (w) => kuerzelSetzen(id, w === undefined ? KUERZEL_STANDARD[id] : LEER(w) ? "" : String(w)) === true,
       };
     }
     return undefined;
@@ -859,8 +877,13 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
       }
       return undefined;
     },
+    pruefen(key, wert) {
+      const m = key.match(/^st(\d+)_n$/);
+      return m ? statusNummerFehler(Number(m[1]) - 1, String(wert ?? "").trim()) : undefined;
+    },
     taste(key, e) {
       const loeschen = e.key === "Delete" || e.key === "Backspace" || e.code === "Delete" || e.code === "Backspace";
+      if (gesperrt(e)) return GEHT_NICHT;
       if (KUERZEL[key]) {
         if (loeschen) return kuerzelSetzen(KUERZEL[key], "");
         const t = tasteVon(e);
@@ -869,12 +892,12 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
       }
       if (SPRACH_TASTEN[key]) {
         if (loeschen) return sprachTasteSetzen(SPRACH_TASTEN[key], "");
-        if (!e.code || e.code === "Enter" || e.code === "NumpadEnter") return false;
+        if (!e.code) return false;
         return sprachTasteSetzen(SPRACH_TASTEN[key], e.code);
       }
       if (PILOT_TASTEN[key]) {
         if (loeschen) return pilotTasteSetzen(PILOT_TASTEN[key], undefined);
-        if (!e.code || e.code === "Enter" || e.code === "NumpadEnter") return false;
+        if (!e.code) return false;
         return pilotTasteSetzen(PILOT_TASTEN[key], e.code);
       }
       return false;

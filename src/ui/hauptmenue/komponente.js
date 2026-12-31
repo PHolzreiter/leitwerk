@@ -72,16 +72,7 @@ export class Komponente {
     if ([...document.querySelectorAll('.dlg-overlay')].some(o => o.style.display !== 'none')) return;
     const intro = st.intro || ((this.props.intro ?? true) ? 'splash' : 'done');
     if (st.beendet) return;
-    // Tastenkürzel wird gerade aufgenommen: die nächste Taste wird belegt (auch Esc); Entf/Rücktaste leert
-    if (st.keyCap) {
-      e.preventDefault(); e.stopPropagation();
-      if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
-      if (this.app.einst && this.app.einst.taste(st.keyCap, e)) return this.setState({ keyCap: null });
-      if (this.app.einst && this.app.einst.lesen(st.keyCap) !== undefined) return this.setState({ keyCap: null });
-      if (e.key === 'Delete' || e.key === 'Backspace') return this.setState({ ['s_' + st.keyCap]: '–', keyCap: null });
-      const n = (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + (e.key === ' ' ? 'Leertaste' : e.key.length === 1 ? e.key.toUpperCase() : e.key);
-      return this.setState({ ['s_' + st.keyCap]: n, keyCap: null });
-    }
+    if (st.keyCap) return this.tasteFangen(e);
     if (e.repeat && this.istEsc(e)) { e.preventDefault(); e.stopPropagation(); return; } // Taste gehalten: zählt einmal
     if (st.quit) {
       if (this.istEsc(e)) { e.preventDefault(); e.stopPropagation(); this.quitZu(); }

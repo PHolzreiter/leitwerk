@@ -31,6 +31,31 @@ export interface SpielstandDatei {
 
 // ------------------------------------------------------------------ Kopf lesen
 
+/** Nur Angaben mit dem richtigen Typ übernehmen: Eine veränderte Datei darf die Liste nicht lahmlegen */
+function infoPruefen(roh: Record<string, unknown>): SpielstandInfo {
+  const text = (k: string) => (typeof roh[k] === "string" ? (roh[k] as string) : undefined);
+  const zahl = (k: string) => (typeof roh[k] === "number" && Number.isFinite(roh[k]) ? (roh[k] as number) : undefined);
+  // außerhalb davon gibt es kein Datum
+  const zeit = (k: string) => (Math.abs(zahl(k) ?? Infinity) <= 8.64e15 ? zahl(k) : undefined);
+  const sp = roh.spieler;
+  return {
+    name: text("name"),
+    gespeichert: zeit("gespeichert"),
+    simZeit: zeit("simZeit"),
+    funkgruppe: text("funkgruppe"),
+    einsaetze: zahl("einsaetze"),
+    offen: zahl("offen"),
+    wetter: text("wetter"),
+    spieler: Array.isArray(sp) ? sp.filter((x): x is string => typeof x === "string") : undefined,
+    version: text("version"),
+    spiel: text("spiel"),
+    abgelegt: text("abgelegt"),
+  };
+}
+
+/** Name in der Liste: der Dateiname, denn nur der ist eindeutig und ändert sich beim Umbenennen */
+export const anzeigeName = (datei: string): string => datei.replace(/\.leitwerk$/i, "");
+
 /** Das Objekt nach "info": aus dem Anfang der Datei herauslösen (ohne die ganze Datei zu lesen) */
 export function infoAusKopf(kopf: string): SpielstandInfo | null {
   const i = kopf.indexOf('"info":');
@@ -49,7 +74,7 @@ export function infoAusKopf(kopf: string): SpielstandInfo | null {
     else if (c === "{") tiefe++;
     else if (c === "}" && --tiefe === 0) {
       try {
-        return JSON.parse(kopf.slice(start, j + 1)) as SpielstandInfo;
+        return infoPruefen(JSON.parse(kopf.slice(start, j + 1)) as Record<string, unknown>);
       } catch {
         return null;
       }

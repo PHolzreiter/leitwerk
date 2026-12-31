@@ -23,6 +23,7 @@ import * as ordner from "../../net/spielstandOrdner";
 import { inTauri, pickTextFile, saveTextFile } from "../../platform";
 import { wetterKurz } from "../ws/kopfleisteInhalt";
 import { karteWaehlen } from "../ws/auswahl";
+import { NUR_JETZT } from "../../speicherVoll";
 import { alleFaelle, eingebauterFall, faelleGeaendert, fallpaketExport, fallpaketImport, istFallAktiv, istGeaendert, type FallVorlage } from "../../abfrage/faelle";
 import { faellePruefen } from "../../abfrage/faellePruefen";
 import { themaLabel } from "../../abfrage/themen";
@@ -315,7 +316,7 @@ function bauen(): void {
         for (const s of saves) {
           const i = s.info ?? {};
           const teile = [i.einsaetze != null ? einsatzText(i.einsaetze) : "", i.simZeit ? `Spielzeit ${uhrzeit(i.simZeit)}` : "", wann(i.gespeichert ?? s.geaendert)].filter(Boolean);
-          l.push({ datei: s.datei, name: i.name || s.datei.replace(/\.leitwerk$/, ""), info: teile.join(" · ") });
+          l.push({ datei: s.datei, name: ordner.anzeigeName(s.datei), info: teile.join(" · ") });
         }
         return l;
       },
@@ -420,7 +421,7 @@ function bauen(): void {
       const r = fallpaketImport(f.text, false);
       if (!r.neu && !r.ersetzt) throw new Error(r.fehler[0] ?? "Keine Fälle in der Datei");
       ablageSichern("Fälle", ablageName(f.name, "json"), f.text);
-      return `${r.neu} neu, ${r.ersetzt} ersetzt${r.fehler.length ? `, ${r.fehler.length} übersprungen` : ""}`;
+      return `${r.neu} neu, ${r.ersetzt} ersetzt${r.fehler.length ? `, ${r.fehler.length} übersprungen` : ""}${r.gespeichert ? "" : NUR_JETZT}`;
     },
     async faelleExportieren(): Promise<string | null> {
       const liste = alleFaelle(true);

@@ -10,6 +10,7 @@
  * - varianten: Ausgang mit Wahrscheinlichkeit, Zeitleiste (Verlauf, Anrufer meldet sich wieder),
  *   was die Besatzung sieht (Lagemeldung), Notarzt-Bedarf nach Kompetenz, Partner, Krankenhaus.
  */
+import { merken } from "../speicherVoll";
 import { FAELLE_NEU } from "./faelleNeu";
 import { FAELLE_SPEZIAL } from "./faelleSpezial";
 import { FAELLE_SONDER } from "./faelleSonder";
@@ -1917,13 +1918,11 @@ function sammlungLaden(): FallSammlung {
   return { eigene: [], geaendert: {}, aus: [] };
 }
 
-function sammlungSpeichern(): void {
-  try {
-    localStorage.setItem(SAMMLUNG_KEY, JSON.stringify(sammlung));
-  } catch {
-    /* kein Speicher */
-  }
+/** false = nicht gespeichert, die Änderung gilt nur bis zum Beenden (der Spieler bekommt eine Meldung) */
+function sammlungSpeichern(): boolean {
+  const ok = merken(SAMMLUNG_KEY, JSON.stringify(sammlung));
   for (const h of hoerer) h();
+  return ok;
 }
 
 /** Bei Änderungen benachrichtigen (gibt die Abmeldung zurück) */
@@ -2015,8 +2014,8 @@ export function fallFormFehler(x: unknown): string | null {
  * Fallpaket einlesen. Eigene Fälle mit gleicher ID werden ersetzt; eingebaute nur mit Admin-Freigabe
  * (sonst kommt der Fall als eigener mit neuer ID dazu).
  */
-export function fallpaketImport(text: string, admin: boolean): { neu: number; ersetzt: number; fehler: string[] } {
-  const out = { neu: 0, ersetzt: 0, fehler: [] as string[] };
+export function fallpaketImport(text: string, admin: boolean): { neu: number; ersetzt: number; fehler: string[]; gespeichert: boolean } {
+  const out = { neu: 0, ersetzt: 0, fehler: [] as string[], gespeichert: true };
   let j: unknown;
   try {
     j = JSON.parse(text);
@@ -2057,6 +2056,6 @@ export function fallpaketImport(text: string, admin: boolean): { neu: number; er
     }
     ids.add(f.id);
   }
-  sammlungSpeichern();
+  out.gespeichert = sammlungSpeichern();
   return out;
 }

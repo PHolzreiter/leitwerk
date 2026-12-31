@@ -156,6 +156,8 @@ body:has(.smw-wurzel) .gross-overlay,body:has(.smw-wurzel) .dlg-overlay,body:has
 /* Eingabefelder der Einstellungen: Regeln des Spiels für input/select hier nicht anwenden */
 .smw-wurzel .l-input,.smw-wurzel .l-select,.smw-wurzel .l-num{box-sizing:border-box;padding:9px 12px;background-color:#111216;border:1px solid #2A2F3A;border-radius:8px;color:#F5F7FA;font:500 14px Inter,sans-serif;box-shadow:none;height:auto}
 .smw-wurzel .l-num{padding:7px 10px}
+.smw-wurzel .l-ssuche input,.smw-wurzel .l-ssuche input:focus{all:unset;flex:1;min-width:0;font:500 14px Inter,sans-serif;color:#F5F7FA}
+.smw-wurzel .l-ssuche input::placeholder{color:#6B7385}
 .smw-wurzel .l-input::placeholder{color:#6B7385}
 .smw-wurzel .l-input:focus,.smw-wurzel .l-select:focus,.smw-wurzel .l-num:focus{outline:2px solid #3B8BFF;outline-offset:1px;border-color:#2A2F3A}
 .smw-wurzel .sm-feld{background-color:#111216;color:#F5F7FA;border:1px solid #2A2F3A}

@@ -507,6 +507,8 @@ export function importCsv<K extends Kind>(kind: K, text: string, ctx: ImportCont
     ).filter(
       (k) => k !== "",
     );
+  // steht irgendwo KTW-B oder ist es ein Export (nur dort gibt es dienststelle_name), unterscheidet die Datei selbst: dann gilt, was drinsteht
+  const mitKtwB = kind === "vehicles" && (mapped.includes("dienststelle_name") || rows.slice(1).some((z) => typNormal(z[mapped.indexOf("typ")] ?? "") === "KTW-B"));
   const existingIds = new Set((ctx.existing ?? []).map((e) => e.id));
   const existingByKey = new Map<string, string>();
   for (const e of ctx.existing ?? []) for (const k of keysOf(e)) if (!existingByKey.has(k)) existingByKey.set(k, e.id);
@@ -559,10 +561,16 @@ export function importCsv<K extends Kind>(kind: K, text: string, ctx: ImportCont
           throw new RowError(`Dienststelle „${ref}“ nicht gefunden – zuerst die Dienststellen importieren`);
         }
         let typ = typNormal(get("typ"));
-        // KTW: zufällig KTW oder KTW-B (Zivildienst, ohne Blaulicht) – fest je Funkrufname
-        if ((typ === "KTW" || typ === "KTW-B") && ctx.zufallKtw !== false) typ = streuung(funk) < 0.3 ? "KTW" : "KTW-B";
+        const vorhandenId = id && existingIds.has(id) ? id : keysOf({ funkrufname: funk, kurzname: get("kurzname") }).map((k) => existingByKey.get(k)).find((m) => m !== undefined);
+        const vorhanden = vorhandenId === undefined ? undefined : ((ctx.existing ?? []).find((e) => e.id === vorhandenId) as Partial<Vehicle> | undefined);
+        // Die Datei unterscheidet KTW und KTW-B nicht: Neue werden zufällig KTW oder KTW-B (Zivildienst, ohne Blaulicht),
+        // fest je Funkrufname. Vorhandene bleiben, wie sie sind; nur selbst angelegte richten sich nach der Datei
+        if (typ === "KTW" && !mitKtwB && ctx.zufallKtw !== false) {
+          if (!vorhanden) typ = streuung(funk) < 0.3 ? "KTW" : "KTW-B";
+          else if (vorhanden.typ === "KTW-B" && vorhanden.herkunft !== "manuell") typ = "KTW-B";
+        }
         const kategorie = parseCategory(get("kategorie"), typ, funk, warn, derived);
-        const aufbau = aufbauLesen(get("aufbau")) ?? (typ === "RTW-C" ? "gross" : typ === "RTW" ? "klein" : undefined);
+        const aufbau = aufbauLesen(get("aufbau")) ?? (typ === "RTW-C" ? "gross" : typ === "RTW" && !vorhanden ? "klein" : undefined);
         const aktivRaw = get("aktiv");
         const aktiv = aktivRaw === "" ? ACTIVE_CATEGORIES.includes(kategorie) : parseBool(aktivRaw, "aktiv");
         id = id || `fz-${slug(funk)}`;

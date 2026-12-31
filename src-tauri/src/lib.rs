@@ -175,6 +175,11 @@ fn store_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(dir.join("leitstelle.json"))
 }
 
+/// Liest eine Textdatei. Auch eine beschädigte (kein gültiger Text) wird geliefert: das Programm legt sie dann zur Seite.
+fn text_lesen(path: &std::path::Path) -> std::io::Result<String> {
+    fs::read(path).map(|b| String::from_utf8_lossy(&b).into_owned())
+}
+
 /// Lädt die gespeicherte Leitstelle (JSON) oder nichts, wenn noch keine existiert.
 #[tauri::command]
 fn store_load(app: tauri::AppHandle) -> Result<Option<String>, String> {
@@ -182,19 +187,34 @@ fn store_load(app: tauri::AppHandle) -> Result<Option<String>, String> {
     if !path.is_file() {
         return Ok(None);
     }
-    fs::read_to_string(&path)
+    text_lesen(&path)
         .map(Some)
         .map_err(|e| format!("Leitstelle konnte nicht geladen werden: {e}"))
 }
 
 /// Speichert die Leitstelle. Erst in eine Hilfsdatei, dann umbenennen,
 /// damit bei einem Absturz keine halbe Datei zurückbleibt.
+/// Die vorige Fassung bleibt als leitstelle.json.bak liegen (nur, wenn sie lesbar ist).
 #[tauri::command]
 fn store_save(app: tauri::AppHandle, json: String) -> Result<(), String> {
     let path = store_path(&app)?;
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, json).map_err(|e| format!("Speichern fehlgeschlagen: {e}"))?;
+    if ist_json(&path) {
+        let _ = fs::copy(&path, path.with_extension("json.bak"));
+    }
     fs::rename(&tmp, &path).map_err(|e| format!("Speichern fehlgeschlagen: {e}"))
+}
+
+/// Ist die Datei vollständiges JSON?
+fn ist_json(path: &std::path::Path) -> bool {
+    fs::read(path).is_ok_and(|b| serde_json::from_slice::<serde::de::IgnoredAny>(&b).is_ok())
+}
+
+/// Die vorige Fassung der Leitstelle, falls die aktuelle beschädigt ist.
+#[tauri::command]
+fn store_load_bak(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    Ok(text_lesen(&store_path(&app)?.with_extension("json.bak")).ok())
 }
 
 /// Automatische Sicherung des laufenden Spiels (Spielstand).
@@ -212,8 +232,7 @@ fn autosave_read(app: tauri::AppHandle) -> Result<Option<String>, String> {
     if !path.is_file() {
         return Ok(None);
     }
-    // auch eine beschädigte Datei (kein gültiger Text) liefern: das Programm legt sie dann zur Seite
-    fs::read(&path).map(|b| Some(String::from_utf8_lossy(&b).into_owned())).map_err(|e| e.to_string())
+    text_lesen(&path).map(Some).map_err(|e| e.to_string())
 }
 
 /// Ort der gespeicherten Leitstelle (zur Anzeige).
@@ -611,6 +630,7 @@ pub fn run() {
             map_files,
             store_load,
             store_save,
+            store_load_bak,
             store_location,
             autosave_write,
             autosave_read,

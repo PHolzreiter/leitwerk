@@ -4,8 +4,8 @@
  * Dazu eine automatische Sicherung jede Minute. Bevor ein anderer Stand sie ersetzt, kommt die bisherige
  * als eigene Datei „Vorheriges Spiel – …“ in den Ordner der Spielstände (Näheres bei aufheben()).
  */
-import type { Persisted } from "../data/model";
-import { store } from "../data/store";
+import { emptyPersisted, type Persisted } from "../data/model";
+import { datenLesbar, store } from "../data/store";
 import { autosaveRead, autosaveWrite, saveTextFile } from "../platform";
 import { sim, type SimState } from "../sim/engine";
 import type { KtAuftrag } from "../sim/kt";
@@ -16,6 +16,7 @@ import * as ordner from "./spielstandOrdner";
 import type { SpielstandInfo } from "./spielstandOrdner";
 
 const FORMAT = "leitwerk-spielstand";
+const BESCHAEDIGT = "Der Spielstand ist beschädigt und lässt sich nicht laden. Dein bisheriges Spiel und deine eigenen Daten sind unverändert.";
 
 export interface Spielstand {
   format: typeof FORMAT;
@@ -105,14 +106,22 @@ function erstellen(name?: string): Spielstand {
   };
 }
 
-function pruefen(text: string): Spielstand {
+/** Text einer Datei als Spielstand lesen; wirft mit einem Satz für den Spieler, wenn es keiner ist oder er beschädigt ist */
+export function pruefen(text: string): Spielstand {
   let d: Spielstand;
   try {
     d = JSON.parse(text) as Spielstand;
   } catch {
     throw new Error("Die Datei ist kein LeitWerk-Spielstand");
   }
-  if (d.format !== FORMAT || !d.state || !d.store) throw new Error("Die Datei ist kein LeitWerk-Spielstand");
+  if (d?.format !== FORMAT) throw new Error("Die Datei ist kein LeitWerk-Spielstand");
+  const { state: st, store: daten } = d;
+  const heil = !!st && Array.isArray(st.einsaetze) && !!st.fahrzeuge && typeof st.fahrzeuge === "object" && (st.kt === undefined || Array.isArray(st.kt)) && !!daten?.eigene && datenLesbar(daten);
+  if (!heil) throw new Error(BESCHAEDIGT);
+  // ältere Spielstände: Arten, die es damals noch nicht gab
+  const leer = emptyPersisted();
+  if (Object.keys(leer.eigene).some((k) => !(k in daten.eigene))) daten.eigene = { ...leer.eigene, ...daten.eigene };
+  daten.ausgeblendet ??= [];
   return d;
 }
 
@@ -120,16 +129,21 @@ function pruefen(text: string): Spielstand {
 function anwenden(d: Spielstand, ausDatei: boolean): void {
   if (mp.status.rolle === "client") throw new Error("Als Mitspieler kann kein Spielstand geladen werden – zuerst das Spiel verlassen");
   const vorher = store.inSession ? store.snapshot() : null;
+  const spiel = sim.state;
   d.state.spielId = kennung(d);
-  store.enterSession(d.store);
   try {
+    store.enterSession(d.store);
+    void store.settings;
+    store.effective();
     sim.ladeZustand(d.state);
   } catch (e) {
-    // Spielstand kaputt: keine fremden Daten zurücklassen
+    console.error("Spielstand laden", e);
+    // Spielstand kaputt: keine fremden Daten und kein halbes Spiel zurücklassen
+    sim.state = spiel;
     if (vorher) store.enterSession(vorher);
     else store.leaveSession();
-    console.error("Spielstand laden", e);
-    throw new Error("Der Spielstand ist beschädigt und lässt sich nicht laden");
+    sim.notify();
+    throw new Error(BESCHAEDIGT);
   }
   // eine Datei hat ihre Änderung schon, da zählt erst eine neue
   geladenMerken(ausDatei, !ausDatei && !!d.geaendert);
@@ -232,6 +246,9 @@ let imMenue = false;
  */
 let gesichert: { spiel?: string; state: SimState } | null = null;
 const schonGesichert = (state = sim.state, spiel = sim.state.spielId): boolean => gesichert?.state === state && gesichert.spiel === spiel;
+/** Inhalt der letzten Sicherung ohne Speicherzeiten: In der Pause ändert sich nichts, dann wird auch nicht geschrieben */
+let letzterInhalt = "";
+const ohneZeit = (json: string): string => json.replace(/"gespeichert":\d+,?/g, "");
 /** Sicherungen der Reihe nach schreiben */
 let kette: Promise<void> = Promise.resolve();
 
@@ -296,7 +313,10 @@ async function aufheben(neu: string): Promise<void> {
     if (entbehrlich(alt, pruefen(neu))) return;
   } catch (e) {
     console.warn("Bisherige Sicherung ist beschädigt", e);
-    await ordner.schreiben(`Beschädigte Sicherung – ${zeitText(Date.now())}`, t).catch((x) => console.warn("Beschädigte Sicherung aufheben", x));
+    await ordner
+      .schreiben(`Beschädigte Sicherung – ${zeitText(Date.now())}`, t)
+      .then(() => toast("Die letzte automatische Sicherung war beschädigt. Sie liegt als „Beschädigte Sicherung …“ bei deinen Spielständen, von jetzt an wird neu gesichert.", "error"))
+      .catch((x) => console.warn("Beschädigte Sicherung aufheben", x));
     return;
   }
   const dateien = await ordner.liste();
@@ -346,6 +366,7 @@ function schreiben(json: string): Promise<void> {
       });
     await autosaveWrite(json);
     gesichert = { spiel, state };
+    letzterInhalt = ohneZeit(json);
     sicherungsZeit = Date.now();
   });
   kette = p.catch(() => undefined);
@@ -363,12 +384,14 @@ export function letzteAutosicherung(): number {
   return sicherungsZeit;
 }
 
-/** Jede Minute sichern, solange es etwas zu sichern gibt */
+/** Jede Minute sichern, wenn sich etwas geändert hat */
 export function autosaveStarten(): void {
   let gemeldet = false;
   window.setInterval(() => {
     if (!zuSichern()) return;
-    schreiben(JSON.stringify(erstellen())).then(
+    const json = JSON.stringify(erstellen());
+    if (schonGesichert() && ohneZeit(json) === letzterInhalt) return;
+    schreiben(json).then(
       () => (gemeldet = false),
       (e) => {
         console.warn("Automatische Sicherung", e);

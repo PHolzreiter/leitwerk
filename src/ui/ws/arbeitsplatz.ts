@@ -426,14 +426,20 @@ export function anordnungLaden(json?: unknown): boolean {
   if (!api) return false;
   const daten = json ?? (() => {
     const s = lsGet(LAYOUT_KEY);
-    return s ? (JSON.parse(s) as unknown) : null;
+    try {
+      return s ? (JSON.parse(s) as unknown) : null;
+    } catch {
+      return null;
+    }
   })();
   if (!daten) return false;
+  const vorher = json === undefined ? null : anordnungJson();
   laedt = true;
   try {
     api.fromJSON(daten as Parameters<DockviewApi["fromJSON"]>[0]);
     // Fenster, die es nicht (mehr) gibt, entfernen
     for (const p of [...api.panels]) if (!DEFS.has(komponenteVon(p))) p.api.close();
+    if (vorher && !api.panels.length) throw new Error("Anordnung ohne Fenster");
     // neu seit 0.40: „Statusänderungen“ einmal neben „Aktive Fahrzeuge“ anlegen (schließt man ihn, bleibt er zu)
     const NEU_KEY = "leitwerk.neu.statuslog";
     if (!json && !lsGet(NEU_KEY) && api.getPanel("aktive") && !api.panels.some((p) => komponenteVon(p) === "statuslog")) add(api, "statuslog", { ref: "aktive", dir: "within" });
@@ -442,6 +448,8 @@ export function anordnungLaden(json?: unknown): boolean {
   } catch (e) {
     console.warn("Anordnung konnte nicht geladen werden", e);
     api.clear();
+    // eine kaputte Anordnung lässt keinen leeren Arbeitsplatz zurück
+    if (vorher) api.fromJSON(vorher as Parameters<DockviewApi["fromJSON"]>[0]);
     return false;
   } finally {
     laedt = false;
@@ -944,19 +952,29 @@ export function anordnungLoeschen(name: string): void {
 }
 
 export async function anordnungAnwenden(a: GespeicherteAnordnung): Promise<void> {
+  if (!anordnungHeil(a.haupt) || !anordnungLaden(a.haupt)) throw new Error("Diese Anordnung ist beschädigt. Deine bisherige bleibt.");
   bus.senden({ t: "fensterSchliessen" });
   offenIn.clear();
-  if (!anordnungLaden(a.haupt)) {
-    toast("Die Anordnung konnte nicht geladen werden", "error");
-    return;
-  }
   aufbauSetzen(a.name);
   for (const f of a.fenster) await oeffner?.([], f.layout, f.bounds ?? undefined);
 }
 
+/** Hat eine Anordnung den Aufbau, den der Arbeitsplatz laden kann (Raster mit Fenstern)? */
+export function anordnungHeil(haupt: unknown): boolean {
+  const h = haupt as { grid?: { root?: unknown }; panels?: Record<string, unknown> } | null;
+  const obj = (x: unknown) => !!x && typeof x === "object" && !Array.isArray(x);
+  return obj(h) && obj(h!.grid) && obj(h!.grid!.root) && obj(h!.panels) && Object.values(h!.panels!).every(obj);
+}
+
 export function anordnungImportieren(text: string): GespeicherteAnordnung {
-  const a = JSON.parse(text) as GespeicherteAnordnung;
-  if (!a || typeof a !== "object" || !a.haupt) throw new Error("Keine LeitWerk-Anordnung");
+  let a: GespeicherteAnordnung;
+  try {
+    a = JSON.parse(text) as GespeicherteAnordnung;
+  } catch {
+    throw new Error("Die Datei ist leer oder beschädigt. Lass sie dir noch einmal schicken.");
+  }
+  if (!a || typeof a !== "object" || !a.haupt) throw new Error("Das ist keine Datei mit einer LeitWerk-Anordnung");
+  if (!anordnungHeil(a.haupt)) throw new Error("Diese Anordnung ist beschädigt. Lass dir die Datei noch einmal schicken.");
   a.name = String(a.name || "Importiert");
   a.fenster = Array.isArray(a.fenster) ? a.fenster : [];
   anordnungenSetzen([...anordnungen().filter((x) => x.name !== a.name), a]);
