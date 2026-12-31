@@ -6,7 +6,8 @@ import { esc } from "./dom";
 type Stand = MeinTicket["status"];
 const FERTIG: Stand[] = ["eingebaut", "erledigt", "abgelehnt"];
 const SATZ: Record<Stand, string> = {
-  wartet: "Wird geschickt, sobald du wieder Internet hast.",
+  wartet: "Wird automatisch nachgeschickt, sobald unser Server erreichbar ist.",
+  nicht_angenommen: "Unser Server hat das Ticket so nicht genommen. Du kannst es ändern und noch einmal senden.",
   eingegangen: "Dein Ticket ist bei uns. Wir sehen es uns an.",
   in_arbeit: "Wir arbeiten gerade daran.",
   rueckfrage: "Wir brauchen noch etwas von dir.",
@@ -51,16 +52,19 @@ export function ticketGross(id: string): string {
   if (!t) return "";
   const mitte = t.status === "rueckfrage" ? "Rückfrage" : "In Arbeit";
   const ende = FERTIG.includes(t.status) ? wort(t) : "Fertig";
-  const schritte = t.status === "abgelehnt" ? ["Eingegangen", ende] : ["Eingegangen", mitte, ende];
-  const jetzt = t.status === "wartet" ? -1 : t.status === "eingegangen" ? 0 : FERTIG.includes(t.status) ? schritte.length - 1 : 1;
+  const nicht = t.status === "nicht_angenommen";
+  const schritte = nicht ? [wort(t)] : t.status === "abgelehnt" ? ["Eingegangen", ende] : ["Eingegangen", mitte, ende];
+  const jetzt = t.status === "wartet" ? -1 : nicht || t.status === "eingegangen" ? 0 : FERTIG.includes(t.status) ? schritte.length - 1 : 1;
   const frage = t.status === "rueckfrage" && !t.beantwortet;
   const tun =
     t.status === "wartet"
       ? `<button type="button" class="ska-knopf" data-verwerfen="${esc(t.id)}">Nicht mehr senden</button>`
+      : nicht
+      ? `<button type="button" class="ska-knopf voll" data-aendern="${esc(t.id)}">Ändern und neu senden</button><button type="button" class="ska-knopf" data-verwerfen="${esc(t.id)}">Löschen</button>`
       : t.nr
         ? `<button type="button" class="ska-knopf${frage ? " voll" : ""}" data-antworten="${t.nr}">${frage ? "Rückfrage beantworten" : "Etwas ergänzen"}</button><button type="button" class="ska-knopf" data-seite="#t${t.nr}">Auf leitwerk.org ansehen</button>`
         : "";
   return `<small>${t.nr ? `#${t.nr}, ` : ""}${esc(ART_LABEL[t.art] ?? "Ticket")}, geschrieben am ${tag(t.erstellt)}</small><h2>${esc(t.titel)}</h2>
 <ol class="ska-lauf s-${t.status}">${schritte.map((w, n) => `<li${n <= jetzt ? ' class="da"' : ""}${n === jetzt ? ' aria-current="step"' : ""}>${esc(w)}</li>`).join("")}</ol>
-<p>${t.beantwortet ? `Deine Antwort #${t.beantwortet} ist bei uns. Wir sehen sie uns an.` : SATZ[t.status]}</p>${t.antwort ? `<div class="ska-antwort"><h3>Antwort vom Team</h3><p>${esc(t.antwort)}</p></div>` : ""}${t.text ? `<h3 class="ska-deins">Deine Meldung</h3><p>${esc(t.text)}</p>` : ""}<div class="ska-tun">${tun}</div>`;
+<p>${t.beantwortet ? `Deine Antwort #${t.beantwortet} ist bei uns. Wir sehen sie uns an.` : SATZ[t.status]}</p>${nicht && t.grund ? `<div class="ska-antwort"><h3>Grund</h3><p>${esc(t.grund)}</p></div>` : ""}${t.antwort ? `<div class="ska-antwort"><h3>Antwort vom Team</h3><p>${esc(t.antwort)}</p></div>` : ""}${t.text ? `<h3 class="ska-deins">Deine Meldung</h3><p>${esc(t.text)}</p>` : ""}<div class="ska-tun">${tun}</div>`;
 }

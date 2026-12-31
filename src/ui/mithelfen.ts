@@ -537,12 +537,13 @@ function meineHtml(): string {
   const mitStand = kontoVerbunden();
   return `<div class="mh-meine">${l
     .map((t) => {
-      const status = mitStand || t.status === "wartet" ? t.status : "gesendet";
+      const status = mitStand || t.status === "wartet" || t.status === "nicht_angenommen" ? t.status : "gesendet";
       const stand = status === "gesendet" ? "gesendet" : status === "eingebaut" && t.version ? `eingebaut in Version ${esc(t.version)}` : esc(STATUS_LABEL[status]);
       return `<div class="mh-ticket${mitStand && t.neu ? " neu" : ""}" data-id="${esc(t.id)}">
         <div class="mh-ticket-kopf"><b>${t.nr ? `#${t.nr}` : "–"}</b> ${esc(t.titel)}<span class="mh-stand s-${status}">${stand}</span></div>
         <div class="muted small">${esc(ART_LABEL[t.art] ?? t.art)} · ${new Date(t.erstellt).toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" })}</div>
         ${mitStand && t.antwort ? `<div class="mh-antwort"><b>Antwort:</b> ${esc(t.antwort)}</div>` : ""}
+        ${t.status === "nicht_angenommen" ? `<div class="small">${esc(t.grund ?? "")} <button class="btn small" data-verwerfen="${esc(t.id)}">Löschen</button></div>` : ""}
         ${t.status === "wartet" ? `<div class="small">Wird geschickt, sobald der Ticket-Dienst erreichbar ist. <button class="btn small" data-verwerfen="${esc(t.id)}">Verwerfen</button></div>` : ""}
       </div>`;
     })

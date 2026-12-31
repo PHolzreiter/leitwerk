@@ -103,7 +103,7 @@
 .ska-tickets .s-in_arbeit { --s: #6ea8ff; }
 .ska-tickets .s-rueckfrage { --s: #ffc72c; }
 .ska-tickets :is(.s-eingebaut, .s-erledigt) { --s: #5fd39a; }
-.ska-tickets .s-abgelehnt { --s: #ff8a8d; }
+.ska-tickets .s-abgelehnt, .ska-tickets .s-nicht_angenommen { --s: #ff8a8d; }
 .ska-tickets nav { overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #566070 transparent; }
 .ska .ska-tickets nav h3 { margin: 0 0 6px 14px; }
 .ska-tickets nav [data-schreiben] { margin: 2px 0 calc(var(--e) * 18) 2px; }

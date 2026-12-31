@@ -1,8 +1,9 @@
 /** „Mein Konto“ mit verbundenem Konto: ein Stück groß in der Mitte, unten alle in einer Reihe. Ein neues Abzeichen steht von selbst in der Reihe. Zweite Ansicht: „Meine Tickets“ (kontoTickets.ts). */
 import { ERFOLGE, FARBEN, STUFEN, abzeichenBild, bereiche, bildOderBuchstabe, gradName, grad, html, klappe, laufbahn, leistung, naechsterRang, rangKarte, seitText, stand, stufe, zahl, zielStufe, type Abzeichen, type Profil } from "../konto/dienstgrade.js";
-import { onKonto } from "../net/kontoSpeicher";
+import { konto, onKonto } from "../net/kontoSpeicher";
 import { ticketsHolen } from "../net/konto";
 import { alleGelesen, eigeneTickets, meineTickets, onTickets, standAbgleichen, ticketVerwerfen, ungelesen } from "../net/tickets";
+import { confirmDialog } from "./dialog";
 import { el } from "./dom";
 import { erstesTicket, ticketFolge, ticketGross, ticketListe, woandersDa } from "./kontoTickets";
 import { ticketFormular, type TicketFormular } from "./ticketFormular";
@@ -63,8 +64,16 @@ function gross(id: string, p: Profil): string {
 
 let zuletztGefragt = 0;
 const MINUTE = 60_000;
-/** Angefangene Tickets („neu“ oder Nummer des Tickets, auf das man antwortet) bleiben stehen, auch wenn man das Profil schließt */
+/** Angefangene Tickets („neu“, Nummer des Tickets, auf das man antwortet, oder „neu:“ und die Kennung eines nicht angenommenen) bleiben stehen, auch wenn man das Profil schließt */
 const entwuerfe = new Map<string, TicketFormular>();
+/** Anderes Konto oder getrennt: Was angefangen war, geht die nächste Person nichts an */
+let entwuerfeVon = konto()?.schluessel;
+onKonto(() => {
+  const jetzt = konto()?.schluessel;
+  if (jetzt === entwuerfeVon) return;
+  entwuerfeVon = jetzt;
+  entwuerfe.clear();
+});
 /** Das offene Profil bekommt Bescheid, wenn ein Entwurf fertig ist oder abgebrochen wird */
 let nachEntwurf: ((schluessel: string, gesendet: boolean) => void) | null = null;
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
@@ -109,10 +118,13 @@ export function schaukasten(o: { profil: () => Profil | null; zu: () => void; ei
   const entwurf = (schluessel: string): TicketFormular => {
     let f = entwuerfe.get(schluessel);
     if (!f) {
+      const dieser = (): boolean => entwuerfe.get(schluessel) === f;
       f = ticketFormular({
+        vorher: schluessel.startsWith("neu:") ? eigeneTickets().find((t) => t.id === schluessel.slice(4)) : undefined,
         zu: eigeneTickets().find((t) => String(t.nr) === schluessel),
         erstes: !ticketFolge().length,
         fertig: () => {
+          if (!dieser()) return;
           entwuerfe.delete(schluessel);
           nachEntwurf?.(schluessel, true);
         },
@@ -138,7 +150,7 @@ export function schaukasten(o: { profil: () => Profil | null; zu: () => void; ei
       if (f.parentElement !== ticket) ticket.replaceChildren(f);
       alt.delete(ticket);
     } else setzen(ticket, ticketGross(offenes));
-    const markiert = s ? da.find((t) => String(t.nr) === s)?.id : offenes;
+    const markiert = s ? da.find((t) => String(t.nr) === s || s === `neu:${t.id}`)?.id : offenes;
     for (const x of liste.querySelectorAll<HTMLElement>("[data-ticket]")) x.setAttribute("aria-pressed", String(x.dataset.ticket === markiert));
   };
   const zeichnen = (): void => {
@@ -205,8 +217,11 @@ export function schaukasten(o: { profil: () => Profil | null; zu: () => void; ei
   const schreiben = (schluessel: string): void => ticketWaehlen(`schreiben:${schluessel}`);
   nachEntwurf = (schluessel, gesendet) => {
     if (schreibt() !== schluessel) return;
-    const zurueck = eigeneTickets().find((t) => String(t.nr) === schluessel)?.id ?? "";
-    ticketWaehlen(schluessel === "neu" && gesendet ? (meineTickets()[0]?.id ?? "") : zurueck);
+    const zurueck = eigeneTickets().find((t) => String(t.nr) === schluessel || schluessel === `neu:${t.id}`)?.id ?? "";
+    ticketWaehlen(/^neu(:|$)/.test(schluessel) && gesendet ? (meineTickets()[0]?.id ?? "") : zurueck);
+  };
+  const verwerfen = async (id: string): Promise<void> => {
+    if (await confirmDialog("Ticket löschen?", "Das Ticket wird nicht gesendet und dein Text ist danach weg.", "Löschen", true)) ticketVerwerfen(id);
   };
   const klappen = (auf = wer.getAttribute("aria-expanded") !== "true"): void => {
     wer.setAttribute("aria-expanded", String(auf));
@@ -228,7 +243,8 @@ export function schaukasten(o: { profil: () => Profil | null; zu: () => void; ei
     else if (d.antworten) schreiben(d.antworten);
     else if ("schreiben" in d) schreiben("neu");
     else if (d.seite !== undefined) o.seite(d.seite);
-    else if (d.verwerfen) ticketVerwerfen(d.verwerfen);
+    else if (d.aendern) schreiben(`neu:${d.aendern}`);
+    else if (d.verwerfen) void verwerfen(d.verwerfen);
     else if ("zu" in d) o.zu();
   });
   // Mausrad über der Reihe schiebt sie zur Seite

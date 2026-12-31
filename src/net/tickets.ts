@@ -26,7 +26,10 @@ export const ART_LABEL: Record<TicketArt, string> = {
   hubschrauber: "Hubschrauber-Wunsch",
   fehler: "Fehler",
 };
-export const STATUS_LABEL: Record<TicketStatus | "wartet", string> = {
+/** Dazu, was es nur hier im Programm gibt: noch nicht gesendet, oder vom Dienst aus technischen Gründen nicht genommen (z. B. Text zu kurz) */
+export type TicketStand = TicketStatus | "wartet" | "nicht_angenommen";
+export const STATUS_LABEL: Record<TicketStand, string> = {
+  nicht_angenommen: "nicht angenommen",
   wartet: "noch nicht gesendet",
   eingegangen: "eingegangen",
   in_arbeit: "in Arbeit",
@@ -63,6 +66,8 @@ export interface HilfePunkt {
 }
 
 export interface TicketEingabe {
+  /** zufällig je Ticket: Daran kann der Dienst erkennen, dass eine Wiederholung dasselbe Ticket ist */
+  kennung?: string;
   art: TicketArt;
   titel: string;
   text?: string;
@@ -83,7 +88,9 @@ export interface MeinTicket {
   art: TicketArt;
   titel: string;
   erstellt: number;
-  status: TicketStatus | "wartet";
+  status: TicketStand;
+  /** bei „nicht angenommen“: warum */
+  grund?: string;
   version?: string;
   antwort?: string;
   /** was man geschrieben hat */
@@ -92,7 +99,7 @@ export interface MeinTicket {
   beantwortet?: number;
   /** neuer Stand, noch nicht angesehen */
   neu?: boolean;
-  /** nur solange nicht gesendet */
+  /** nur solange nicht gesendet (auch bei „nicht angenommen“, damit man es ändern und neu senden kann) */
   eingabe?: TicketEingabe;
 }
 
@@ -231,7 +238,8 @@ let meineSpeicher: MeinTicket[] | null = null;
 const hoerer = new Set<() => void>();
 
 export function meineTickets(): MeinTicket[] {
-  return meineSpeicher ?? lesen<MeinTicket[]>(LS_MEINE, []);
+  // Bis 1.0.5-beta stand eine technische Ablehnung wie eine Absage vom Team da
+  return (meineSpeicher ?? lesen<MeinTicket[]>(LS_MEINE, [])).map((t) => (t.status === "abgelehnt" && !t.nr ? { ...t, status: "nicht_angenommen", grund: t.antwort?.replace(/^Nicht angenommen: /, ""), antwort: undefined } : t));
 }
 
 /** Zum Anzeigen: mit Konto nur, was dazugehört (nicht die Tickets eines früheren Kontos auf diesem Rechner) */
@@ -314,6 +322,7 @@ async function senden(e: TicketEingabe): Promise<{ nr: number; geheim: string; s
  * Rückgabe: gesendet (mit Nummer), wartet, oder Fehler (Ticket nicht angenommen).
  */
 export async function ticketSchicken(e: TicketEingabe): Promise<{ ergebnis: "gesendet"; nr: number } | { ergebnis: "wartet" } | { ergebnis: "fehler"; fehler: string }> {
+  e = { ...e, kennung: crypto.randomUUID() };
   const r = await senden(e);
   if ("fehler" in r && r.endgueltig) return { ergebnis: "fehler", fehler: r.fehler };
   // Fehlerberichte und Bilder sind für die Warteschlange (Browser-Speicher) zu groß
@@ -340,7 +349,7 @@ async function warteschlangeLeeren(): Promise<number> {
       gesendet++;
       meineSetzen(meineTickets().map((x) => (x.id === t.id ? { ...x, nr: r.nr, geheim: r.geheim, status: r.status, eingabe: undefined } : x)));
     } else if (r.endgueltig) {
-      meineSetzen(meineTickets().map((x) => (x.id === t.id ? { ...x, status: "abgelehnt", antwort: `Nicht angenommen: ${r.fehler}`, eingabe: undefined, neu: true } : x)));
+      meineSetzen(meineTickets().map((x) => (x.id === t.id ? { ...x, status: "nicht_angenommen", grund: r.fehler, neu: true } : x)));
     } else break;
   }
   return gesendet;
@@ -354,9 +363,9 @@ export function beantwortetMerken(nr: number, mit: number): void {
   meineSetzen(meineTickets().map(dazu));
 }
 
-/** Wartendes Ticket verwerfen */
+/** Nicht gesendetes Ticket verwerfen (ist es inzwischen angekommen, bleibt es) */
 export function ticketVerwerfen(id: string): void {
-  meineSetzen(meineTickets().filter((t) => t.id !== id));
+  meineSetzen(meineTickets().filter((t) => t.id !== id || t.nr));
 }
 
 /** Stand der gesendeten Tickets holen; Änderungen werden gemeldet */

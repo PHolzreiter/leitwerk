@@ -474,7 +474,7 @@ export function ablaufBauen(neuZeichnen: () => void, schliessen: () => void) {
     fortschritt: () => fortschritt,
     hilfe: () => hilfe,
     /** ohne Discord-Konto sieht man nur, was man geschickt hat, nicht den Stand */
-    tickets: () => (kontoVerbunden() ? eigeneTickets() : meineTickets().map((t) => ({ ...t, status: t.status === "wartet" ? t.status : "gesendet" }))),
+    tickets: () => (kontoVerbunden() ? eigeneTickets() : meineTickets().map((t) => ({ ...t, status: t.status === "wartet" || t.status === "nicht_angenommen" ? t.status : "gesendet" }))),
     konto: () => ({ verbunden: kontoVerbunden(), name: kontoName(), oeffnen: kontoDialog, knopf: kontoKnopf() }),
     async ticket(art: TicketArt, titel: string, text: string, daten: Record<string, unknown>, hilfeId?: string): Promise<string | null> {
       const r = await ticketSchicken({ art, titel, text, daten, hilfeId, funkgruppe: store.settings.funkgruppe });
