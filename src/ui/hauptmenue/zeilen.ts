@@ -1857,11 +1857,12 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   const teilHochladenKnopf = (t: Teil): Knopf => dateiKnopf("Datei wählen …", ".json,application/json", async (x) => teilHochladen(t, x.name, await dateiText(x)), teileLaden);
   const teilBeispielKnopf = (t: Teil): Knopf => knopf("Beispieldatei herunterladen …", async () => ((await saveTextFile(BEISPIEL[t].datei, BEISPIEL[t].text(), { name: "JSON-Datei", extensions: ["json"] })) ? `Gespeichert: ${BEISPIEL[t].datei}` : "Abgebrochen"));
   const namenBeispielKnopf = (): Knopf => knopf("Beispieldatei herunterladen …", async () => ((await saveTextFile(NAMEN_VORLAGE, namenVorlage(standardRecords()))) ? `Gespeichert: ${NAMEN_VORLAGE}` : "Abgebrochen"));
-  /** Wie viele Ersetzungen treffen einen Namen im Spiel? Bei keiner ist es die falsche Datei. */
-  const namenTreffer = (r: NamensRegel[]): number => {
+  /** Rückmeldung: Wie viele Ersetzungen treffen einen Namen im Spiel? Bei keiner ist es wohl die falsche Datei. */
+  const namenAktiv = (r: NamensRegel[]): string => {
     const n = store.namenTreffer(r);
-    if (!n) throw new Error("Keiner der Namen links kommt im Spiel vor. Links muss der neutrale Name genau so stehen wie in der Beispieldatei.");
-    return n;
+    return n
+      ? `${zahl(r.length)} Ersetzungen aktiv, ${zahl(n)} davon kommen im Spiel vor`
+      : "⚠ Übernommen, aber keiner der Namen links kommt im Spiel vor. Links muss der neutrale Name genau so stehen wie in der Beispieldatei";
   };
   const namenHochladenKnopf = (): Knopf =>
     dateiKnopf(
@@ -1871,11 +1872,10 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
         const text = await dateiText(f);
         const r = ersetzungenLesen(text);
         if (!r.length) throw new Error("Keine Ersetzungen gefunden (Zeilen „neutral;eigen“, rechts ausgefüllt)");
-        const treffer = namenTreffer(r);
         const name = ablageName(f.name, "csv");
         await ablageSpeichern("Namen", name, text);
         store.setNamen(r, name);
-        return `${zahl(r.length)} Ersetzungen aktiv, ${zahl(treffer)} davon kommen im Spiel vor – „${name}“ in Dokumente/LeitWerk/Namen`;
+        return `${namenAktiv(r)} – „${name}“ in Dokumente/LeitWerk/Namen`;
       },
       namenLaden,
     );
@@ -2003,9 +2003,8 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   async function namenVerwenden(datei: string): Promise<string> {
     const r = ersetzungenLesen(await ablageLesen("Namen", datei));
     if (!r.length) throw new Error(datei === NAMEN_VORLAGE ? "Die Vorlage ist noch leer – rechts die eigenen Namen eintragen" : "Keine Ersetzungen in der Datei (rechte Spalte leer?)");
-    const treffer = namenTreffer(r);
     store.setNamen(r, datei);
-    return `${zahl(r.length)} Ersetzungen aktiv, ${zahl(treffer)} davon kommen im Spiel vor`;
+    return namenAktiv(r);
   }
 
   // ---------------- Kartenpakete

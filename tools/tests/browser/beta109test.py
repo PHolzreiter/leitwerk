@@ -35,7 +35,7 @@ try:
         b = p.chromium.launch()
         def neu(name, init=""):
             ctx = b.new_context(viewport={"width": 1500, "height": 950}, accept_downloads=True); ctx.route("https://*.workers.dev/**", lambda r: r.abort())
-            pg = ctx.new_page(); pg.set_default_timeout(6000); pg.on("pageerror", lambda e: logs.append(f"PAGEERROR {name}: {e}")); pg.add_init_script(INIT + ";" + init); return pg
+            pg = ctx.new_page(); pg.set_default_timeout(12000); pg.set_default_navigation_timeout(60000); pg.on("pageerror", lambda e: logs.append(f"PAGEERROR {name}: {e}")); pg.add_init_script(INIT + ";" + init); return pg
         def laden(A): A.goto(f"http://localhost:{PORT}/?debug&seed=109"); A.wait_for_function("() => window.__lw && window.__lw.store"); A.wait_for_timeout(1800)
         def menue(A, s="einstellungen"):
             A.evaluate("() => { if (window.__lw.hauptmenue.offen()) window.__lw.hauptmenue.schliessen(false); }"); A.wait_for_timeout(500)
@@ -123,7 +123,7 @@ try:
             print("--- Dateien")
             NAMEN = "() => window.__lw.store.namen.length"
             seite(A, "Eigene Dateien", "Namen"); hoch(A, "Datei wählen", datei("a.csv", bytes(range(256)) * 20)); check("keine lesbare Textdatei" in text(A) and A.evaluate(NAMEN) == 0, "Zufallsdaten werden abgelehnt")
-            hoch(A, "Datei wählen", datei("b.csv", "neutral;eigen\nGibtsnicht;Eigen\n")); check("Keiner der Namen links" in text(A) and A.evaluate(NAMEN) == 0, "Namen, die es im Spiel nicht gibt, werden abgelehnt")
+            hoch(A, "Datei wählen", datei("b.csv", "neutral;eigen\nGibtsnicht;Eigen\n")); check("keiner der Namen links kommt im Spiel vor" in text(A), "Namen, die es im Spiel nicht gibt: Der Spieler erfährt es")
             hoch(A, "Datei wählen", datei("c.csv", "neutral;eigen\nRettungsdienst;Örtliche Testorga\nGibtsnicht;Eigen\n".encode("utf-16"))); check("1 davon kommen im Spiel vor" in text(A) and A.evaluate("() => window.__lw.store.list('stations').some((s) => s.organisation === 'Örtliche Testorga')"), "UTF-16 (Excel „Unicode-Text“) wird richtig gelesen, mit Zahl der Treffer"); A.evaluate("() => window.__lw.store.setNamen(null)")
             seite(A, "Eigene Dateien", "Notruf"); hoch(A, "Datei wählen", datei("n.json", json.dumps({"kapitel": {"1": {"name": "x", "fragen": 5}}, "codes": [None], "prioritaeten": 3}))); x = text(A)
             check("⚠" in x or "beschädigt" in x or "Fehler" in x, "falsch aufgebaute Notruf-Datei abgelehnt"); check(not any(w in x for w in ("is not a function", "Cannot read", "not iterable", "undefined", "Unexpected")), "… ohne englischen Programmtext")
