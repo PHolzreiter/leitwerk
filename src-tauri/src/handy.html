@@ -861,7 +861,9 @@ function verdrahten() {
     tonGesendet(); vib([60, 40, 60, 40, 60]);
     A.sendet = k.nummer; A.fehlt = ""; zeichnen(false);
     // „gesendet“ erst, wenn der Status am PC steht; sonst bleibt die Auswahl für den nächsten Versuch
-    const fehlt = await sicher(k.aktion, () => !!st(k.nummer)?.aktiv);
+    // (oder schon weitergesprungen ist, z. B. nach der 6 gleich der nächste Alarm: abgelehnt hätte der PC mit einer Meldung)
+    const jetzt = () => (stand.neu?.alleSt || []).find((x) => x.aktiv)?.nummer || "", vorher = jetzt();
+    const fehlt = await sicher(k.aktion, () => !!stand.heli && (jetzt() === k.nummer || jetzt() !== vorher));
     A.sendet = "";
     if (fehlt) { if (A.wahl) A.fehlt = fehlt; return zeichnen(false); }
     A.gesendet = k.nummer; A.wahl = ""; zeichnen(false);

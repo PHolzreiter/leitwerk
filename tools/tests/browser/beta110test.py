@@ -1,6 +1,7 @@
 # Paket 2 aus dem Spielertest (31.12.2026), Pilotenansicht: Tasten bei offenem Spielmenü und EKG-Ausdruck; das Handy sagt „gesendet“ erst,
 # wenn der PC den Status hat (abgelehnt, ohne Verbindung, ohne Hubschrauber); Alarm am quer gehaltenen Handy; zwei Geräte buchen zugleich;
-# eigener Platz im Krankenhaus; Texte zu Status 6, Hubschrauberwechsel, Testmodus und Statustasten.
+# eigener Platz im Krankenhaus; Texte zu Status 6, Hubschrauberwechsel, Testmodus und Statustasten; Überstellung: Status 6 mit gleich
+# folgendem Alarm am Handy, und nach dem Abgeben bringt der Computer sie zu Ende.
 # Aufruf: python3 beta110test.py <arbeitsordner> <web-build>
 import json, os, re, subprocess, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -60,6 +61,16 @@ def geraet(b, A, pfad, w, h, netz):
     g.route("**/stand?*", stand); g.route("**/befehl*", befehl)
     g.goto("http://localhost:9038" + pfad); g.wait_for_timeout(1500)
     return g
+
+# Überstellung bis zu einem Status fliegen, abgeben: der Computer macht sie fertig und der Hubschrauber ist wieder verfügbar
+UEBERST = r"""async ({ stufe, ort }) => { const s = window.__lw.sim, k = await s.generiereSek('online'); await s.call('ktSetze', k.id, { sofort: true });
+  const h = (await s.ktVorschlaege(k.id, true)).find((x) => ['ITH', 'NAH'].includes(x.fz.rmTyp) && s.verfuegbar(x.fz)).fz.id; await s.call('pilotUebernehmen', h);
+  await s.call('ktVormerken', k.id, h, 'neu', null); await s.call('ktSchicken', h); const f = s.state.fahrzeuge[h];
+  for (const q of ['alarmiert', 'zumBO', 'amBO', 'zumZO', 'amZO']) { if (ort && (q === 'amBO' || q === 'amZO')) { const z = s.pilotKt(f).ziel; f.lat = z.lat; f.lon = z.lon; } const r = s.pilotStatus(h, q); if (r) return { fehler: r }; if (q === stufe) break; }
+  await s.call('pilotAbgeben', h); return { k: k.id, h, gleich: f.status }; }"""
+FERTIG = r"""async (x) => { const s = window.__lw.sim, f = s.state.fahrzeuge[x.h], k = s.ktAuftrag(x.k); await s.call('start');
+  for (let i = 0; i < 400 && !(k.status === 'erledigt' && !f.kt && s.verfuegbar(f)); i++) { s.state.zeit += 60000; await new Promise((r) => setTimeout(r, 60)); }
+  return [k.status, !!f.kt, s.verfuegbar(f)]; }"""
 
 def joy(A):
     A.evaluate("() => { window.__joy = true; }"); A.wait_for_timeout(200); A.evaluate("() => { window.__joy = false; }"); A.wait_for_timeout(300)
@@ -147,9 +158,25 @@ try:
         A.locator(".sm-strip button:has-text('Abbrechen')").first.click(); menue_zu(A)
         joy(A); check(A.evaluate(STATUS) == "zumBO", "Menü zu: der Joystick wirkt wieder"); A.keyboard.press("4"); A.wait_for_timeout(400); check(A.evaluate(STATUS) == "zumZO", "Menü zu: die Taste auch")
 
+        # 6b) Überstellung, die nächste ist schon vorgemerkt: nach der 6 kommt gleich der Alarm, das Handy meldet keinen Fehler
+        r = [A.evaluate(DRUECKE, q) for q in ("amZO", "freiFunk")]
+        r += A.evaluate("""async () => { const s = window.__lw.sim, h = window.__heli, r = []; for (let i = 0; i < 2; i++) { const k = await s.generiereSek('online'); await s.call('ktSetze', k.id, { sofort: true }); await s.call('ktVormerken', k.id, h, 'neu', null); }
+          await s.call('ktSchicken', h); for (const q of ['alarmiert', 'zumBO', 'amBO', 'zumZO', 'amZO']) r.push(s.pilotStatus(h, q)); return r; }"""); check(not any(r), f"zwei Überstellungen, die erste bis Status 5 ({r})")
+        H.click('#tabs [data-tab="status"]'); H.wait_for_timeout(1500); H.click('[data-st="6"]'); H.click("#st-senden"); H.wait_for_selector("#st-senden.gut", state="attached"); t = H.inner_text("#st-senden"); H.wait_for_timeout(5500)
+        check("Status 6 gesendet" in t and A.evaluate(STATUS) == "alarmFunk" and H.locator("#alarm").is_visible(), f"Status 6 und gleich der nächste Alarm: „{t}“")
+        check(H.evaluate("() => document.getElementById('toast').hidden || document.getElementById('toast').className !== 'rot'") and "Nicht" not in H.inner_text("#st-senden"), "… ohne falsche Fehlermeldung"); H.screenshot(path=f"{S}/b110_naechster_alarm.png")
+
         # 7) Ohne Hubschrauber lässt sich am Handy nichts senden
         A.evaluate("() => { localStorage.removeItem('leitwerk.pilot.letzterHeli'); return window.__lw.sim.call('pilotAbgeben', window.__heli); }"); H.click('#tabs [data-tab="status"]'); H.wait_for_timeout(1800)
-        check(H.locator("[data-st]").count() == 0 and "Kein Hubschrauber" in H.inner_text("#st-senden"), "ohne Hubschrauber: Statustasten gesperrt"); b.close()
+        check(H.locator("[data-st]").count() == 0 and "Kein Hubschrauber" in H.inner_text("#st-senden"), "ohne Hubschrauber: Statustasten gesperrt")
+
+        # 8) Überstellung abgeben: der Computer bringt sie wirklich zu Ende
+        U = b.new_page(); U.set_default_timeout(60000); U.on("pageerror", lambda e: logs.append(f"PAGEERROR {e}")); U.goto("http://localhost:9037/?debug&seed=8931"); U.wait_for_timeout(2500)
+        U.evaluate("async () => { const s = window.__lw.sim, d = new Date(s.state.zeit); d.setHours(10, 0, 0, 0); s.state.zeit = d.getTime(); s.settings.generatorAktiv = false; s.settings.rate = 0; s.settings.ktAktiv = false; s.settings.wetterAktiv = false; s.setWetter('klar'); await s.call('start'); await new Promise((r) => setTimeout(r, 800)); await s.call('pause'); }")
+        for stufe, ort, soll in (("alarmiert", False, "alarmiert"), ("zumBO", False, "zumBO"), ("amBO", True, "amBO"), ("amBO", False, "zumBO"), ("zumZO", True, "zumZO"), ("amZO", True, "amZO")):
+            x = U.evaluate(UEBERST, {"stufe": stufe, "ort": ort}); r = U.evaluate(FERTIG, x) if x.get("k") else x; U.evaluate("() => window.__lw.sim.call('pause')")
+            check(x.get("gleich") == soll and r == ["erledigt", False, True], f"Überstellung bei {stufe}{'' if ort or stufe != 'amBO' else ' (weit weg vom Abholort)'} abgegeben: Computer bringt sie zu Ende ({x.get('gleich')}, {r})")
+        b.close()
     for l in logs: print("   ", l)
     check(not logs, f"keine Seitenfehler ({len(logs)})")
 finally:

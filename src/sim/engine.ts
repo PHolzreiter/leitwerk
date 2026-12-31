@@ -10255,6 +10255,7 @@ export class Simulation extends GsKern {
     const e = fz.einsatzId ? this.einsatz(fz.einsatzId) : undefined;
     if (e) this.log(e, `${fz.funkrufname}: ${grund} – Computer fliegt weiter`);
     this.funk(fz.funkrufname, fz.einsatzId, `${grund} – Computer fliegt weiter`, "info");
+    if (!e && fz.kt?.aktiv) return this.ktComputerWeiter(fz, `${grund} – Computer fliegt weiter`);
     if (!e) {
       if (fz.status === "freiWache" || fz.status === "abgemeldet" || fz.status === "bereitschaft") {
         fz.phase = "frei";
@@ -10306,6 +10307,34 @@ export class Simulation extends GsKern {
       default:
         this.freigeben(fz);
     }
+  }
+
+  /** Überstellung eines Spieler-NAH: der Computer macht beim aktuellen Halt weiter (Alarm, Flug, am Abhol- oder Zielort) */
+  private ktComputerWeiter(fz: SimFahrzeug, text: string): void {
+    const plan = fz.kt!;
+    const t = this.state.zeit;
+    for (const id of plan.fahrten[0] ?? []) {
+      const k = this.ktAuftrag(id);
+      if (k) this.ktLog(k, `${fz.funkrufname}: ${text}`);
+    }
+    if (["alarmWache", "alarmFunk", "alarmiert"].includes(fz.status)) {
+      fz.phase = "ausruecken";
+      fz.phaseEnde = t + 30_000;
+      return;
+    }
+    if (fz.phase === "ktReinigung") {
+      fz.phaseEnde = t + rnd(5, 10) * MIN;
+      return;
+    }
+    while (plan.halt < plan.halte.length && !this.ktHaltGilt(fz, plan.halte[plan.halt])) plan.halt++;
+    const z = this.pilotKt(fz);
+    if (z && fz.status === (z.art === "ab" ? "amBO" : "amZO") && distanceM(fz, z.ziel) <= 600) {
+      // steht schon dort: wie eben angekommen, Ein- bzw. Ausladen läuft
+      fz.phase = "ktFahrt";
+      fz.phaseEnde = t;
+      return;
+    }
+    this.ktNaechsterHalt(fz);
   }
 
   /** Transportiert in diesem Einsatz ein Spieler-NAH den Patienten selbst? */
