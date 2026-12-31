@@ -159,6 +159,17 @@ try:
             A.evaluate(K, "d" * 64); A.wait_for_timeout(500); check(feld("titel").count() == 0 or feld("titel").input_value() == "", "anderes Konto: der Entwurf ist weg"); A.keyboard.press("Escape")
         teil("Tickets", tickets)
 
+        def mithelfen():
+            alt = lambda i, titel, status, **x: {"id": i, "art": "hubschrauber", "titel": titel, "erstellt": 1, "status": status, "text": "Mein Text " + i, "eingabe": {"art": "hubschrauber", "titel": titel, "text": "Mein Text " + i, "kontakt": "Bauli", "daten": {"modell": "H145"}}, **x}
+            dienst_art["wie"] = "500"; A.evaluate("(t) => { localStorage.setItem('lw.tickets', JSON.stringify(t)); localStorage.removeItem('leitwerk.konto.v1'); }", [alt("t1", "Wartet", "wartet"), alt("t2", "Abgelehnt", "nicht_angenommen", grund="Titel zu kurz")]); auf(A)
+            A.evaluate("() => window.__lw.konto.mithelfen({ reiter: 'hubschrauber', oben: true })"); A.click(".mh-reiter-b[data-r=meine]"); A.wait_for_timeout(500); t = A.inner_text(".mh-meine"); check("Mein Text t1" in t and "Mein Text t2" in t and "Titel zu kurz" in t, f"Mithelfen ohne Konto: Text und Grund stehen da ({t!r})")
+            for i, n in (("t1", "„Nicht mehr senden“"), ("t2", "„Löschen“")):
+                A.click(f".mh-meine [data-verwerfen={i}]"); A.wait_for_timeout(300); check(len(A.evaluate(TIX)) == 2 and "Ticket löschen?" in A.locator(".dlg-head").last.inner_text(), f"Mithelfen: {n} fragt nach"); A.screenshot(path=f"{S}/b111_mithelfen.png"); ja("Abbrechen"); A.wait_for_timeout(200); check(len(A.evaluate(TIX)) == 2, "… Abbrechen: Ticket bleibt")
+            A.click(".mh-meine [data-verwerfen=t1]"); ja("Löschen"); A.wait_for_timeout(300); check([x["id"] for x in A.evaluate(TIX)] == ["t2"] and A.locator(".mh-ticket").count() == 1, "… Löschen: nur dieses ist weg")
+            f = lambda n: A.locator(f".mh-form [name={n}]"); A.click(".mh-meine [data-aendern=t2]"); check([f("neu-titel").input_value(), f("neu-text").input_value()] == ["Abgelehnt", "Mein Text t2"], "Mithelfen: „Ändern und neu senden“ zeigt Titel und Text"); A.screenshot(path=f"{S}/b111_mithelfen_aendern.png")
+            dienst_art["wie"] = "400"; f("neu-titel").fill("Besserer Titel"); ja("Abschicken"); A.wait_for_timeout(500); check(f("neu-titel").input_value() == "Besserer Titel" and len(A.evaluate(TIX)) == 1, "… wieder abgelehnt: alles bleibt stehen")
+            dienst_art["wie"] = "ok"; ja("Abschicken"); A.wait_for_timeout(600); l = A.evaluate(TIX); g = gesendet[-1]; check(len(l) == 1 and bool(l[0].get("nr")) and [g["titel"], g["text"], g.get("kontakt"), g["daten"]] == ["Besserer Titel", "Mein Text t2", "Bauli", {"modell": "H145"}], f"… neu gesendet mit allen Angaben, das alte ist weg ({g})"); check(A.locator(".mh-ticket").count() == 1 and f("neu-titel").count() == 0 or not f("neu-titel").is_visible(), "… danach steht wieder die Liste da")
+
         def erfolg():
             A.evaluate("() => { const a = JSON.parse(localStorage.getItem('leitwerk.konto.v1')); a.konto.gemeldet = {}; a.vergeben = {}; localStorage.setItem('leitwerk.konto.v1', JSON.stringify(a)); }"); auf(A)
             r = A.evaluate("""async () => { const s = window.__lw.sim, T = window.__lw.statistik.test; const e = await s.generiereFall('brustschmerz', 'A'); await s.call('anrufAnnehmen', e.id); T.daten().tage = { [Object.keys(T.daten().tage)[0]]: { ges: 60, dispo: 60, pilot: 0, flug: 0, nf: 0, kt: 0, sek: 0, anrufe: 0, pEins: 0, pUeb: 0, arten: [], sims: [], e: { geb: 1 } } }; T.takt(); await new Promise((r) => setTimeout(r, 600));
@@ -167,6 +178,7 @@ try:
             A.evaluate("() => { window.__em = []; new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.classList?.contains('em')) window.__em.push(n.textContent); }).observe(document.body, { childList: true }); }")
             A.wait_for_function("() => document.querySelector('.em') || window.__em.length", timeout=20000); check(True, "nach dem Neustart kommt die Meldung"); A.wait_for_timeout(300); n = A.evaluate("() => (JSON.parse(localStorage.getItem('leitwerk.konto.v1')).konto.ausstehend ?? []).length"); check(n < r[0], f"gezeigt heißt erledigt (noch {n} offen)")
         teil("Erfolge", erfolg)
+        teil("Mithelfen › Meine Tickets", mithelfen)
         b.close()
 finally:
     srv.terminate()

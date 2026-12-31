@@ -2,10 +2,9 @@
 import { ERFOLGE, FARBEN, STUFEN, abzeichenBild, bereiche, bildOderBuchstabe, gradName, grad, html, klappe, laufbahn, leistung, naechsterRang, rangKarte, seitText, stand, stufe, zahl, zielStufe, type Abzeichen, type Profil } from "../konto/dienstgrade.js";
 import { konto, onKonto } from "../net/kontoSpeicher";
 import { ticketsHolen } from "../net/konto";
-import { alleGelesen, eigeneTickets, meineTickets, onTickets, standAbgleichen, ticketVerwerfen, ungelesen } from "../net/tickets";
-import { confirmDialog } from "./dialog";
+import { alleGelesen, eigeneTickets, meineTickets, onTickets, standAbgleichen, ungelesen } from "../net/tickets";
 import { el } from "./dom";
-import { erstesTicket, ticketFolge, ticketGross, ticketListe, woandersDa } from "./kontoTickets";
+import { erstesTicket, ticketFolge, ticketGross, ticketListe, ticketLoeschenFragen, woandersDa } from "./kontoTickets";
 import { ticketFormular, type TicketFormular } from "./ticketFormular";
 import abend from "./hauptmenue/bilder/bg-21x9-abend.jpg?url";
 import mittag from "./hauptmenue/bilder/bg-21x9-mittag.jpg?url";
@@ -220,9 +219,6 @@ export function schaukasten(o: { profil: () => Profil | null; zu: () => void; ei
     const zurueck = eigeneTickets().find((t) => String(t.nr) === schluessel || schluessel === `neu:${t.id}`)?.id ?? "";
     ticketWaehlen(/^neu(:|$)/.test(schluessel) && gesendet ? (meineTickets()[0]?.id ?? "") : zurueck);
   };
-  const verwerfen = async (id: string): Promise<void> => {
-    if (await confirmDialog("Ticket löschen?", "Das Ticket wird nicht gesendet und dein Text ist danach weg.", "Löschen", true)) ticketVerwerfen(id);
-  };
   const klappen = (auf = wer.getAttribute("aria-expanded") !== "true"): void => {
     wer.setAttribute("aria-expanded", String(auf));
     klapp.inert = !auf;
@@ -244,7 +240,7 @@ export function schaukasten(o: { profil: () => Profil | null; zu: () => void; ei
     else if ("schreiben" in d) schreiben("neu");
     else if (d.seite !== undefined) o.seite(d.seite);
     else if (d.aendern) schreiben(`neu:${d.aendern}`);
-    else if (d.verwerfen) void verwerfen(d.verwerfen);
+    else if (d.verwerfen) void ticketLoeschenFragen(d.verwerfen);
     else if ("zu" in d) o.zu();
   });
   // Mausrad über der Reihe schiebt sie zur Seite

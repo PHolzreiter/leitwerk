@@ -14,6 +14,7 @@ import {
   STATUS_LABEL,
   alleGelesen,
   anhaengePruefen,
+  beantwortetMerken,
   bytes,
   dateiAlsAnhang,
   BINAER_ENDUNG,
@@ -23,6 +24,7 @@ import {
   ticketSchicken,
   ticketVerwerfen,
   type HilfePunkt,
+  type MeinTicket,
   type TicketArt,
   type TicketEingabe,
 } from "../net/tickets";
@@ -31,6 +33,7 @@ import { kontoKarte } from "./kontoDialog";
 import { searchAddress } from "../sim/geo";
 import { planText, type Schicht } from "../sim/dienst";
 import { openDialog, type DialogHandle } from "./dialog";
+import { ticketLoeschenFragen } from "./kontoTickets";
 import { dienstplanEditor } from "./dienstplanEditor";
 import { el, esc, toast } from "./dom";
 import { inTauri } from "../platform";
@@ -529,6 +532,32 @@ function hubschrauberForm(): Formular {
   };
 }
 
+/** Nicht angenommenes Ticket ändern: Titel und Text, alles andere geht wieder so mit */
+function aendernForm(t: MeinTicket): Formular {
+  const titel = eingabe("", "neu-titel");
+  titel.maxLength = 200;
+  titel.value = t.titel;
+  const vorher = t.eingabe?.text ?? t.text ?? "";
+  const text = el("textarea", { rows: "6", name: "neu-text", maxlength: String(GRENZEN.text) }) as HTMLTextAreaElement;
+  text.value = vorher;
+  const root = el("div", { class: "form-grid" });
+  root.append(
+    el("p", { class: "fld wide" }, `Nicht angenommen: ${t.grund ?? "ohne Angabe"}`),
+    feld("Titel *", titel, { breit: true }),
+    feld("Beschreibung", text, { breit: true }),
+    el("p", { class: "fld wide muted small" }, "Deine übrigen Angaben von damals werden wieder mitgeschickt."),
+  );
+  return {
+    root,
+    zerstoeren: () => {},
+    lesen: () => {
+      if (!titel.value.trim()) return "Bitte einen Titel angeben";
+      if (vorher && !text.value.trim()) return "Bitte beschreiben, worum es geht";
+      return { art: t.art, ...t.eingabe, titel: titel.value.trim(), text: text.value.trim() || undefined };
+    },
+  };
+}
+
 // ------------------------------------------------------------------ Meine Tickets
 
 function meineHtml(): string {
@@ -539,12 +568,14 @@ function meineHtml(): string {
     .map((t) => {
       const status = mitStand || t.status === "wartet" || t.status === "nicht_angenommen" ? t.status : "gesendet";
       const stand = status === "gesendet" ? "gesendet" : status === "eingebaut" && t.version ? `eingebaut in Version ${esc(t.version)}` : esc(STATUS_LABEL[status]);
+      const nichtGesendet = t.status === "wartet" || t.status === "nicht_angenommen";
       return `<div class="mh-ticket${mitStand && t.neu ? " neu" : ""}" data-id="${esc(t.id)}">
         <div class="mh-ticket-kopf"><b>${t.nr ? `#${t.nr}` : "–"}</b> ${esc(t.titel)}<span class="mh-stand s-${status}">${stand}</span></div>
         <div class="muted small">${esc(ART_LABEL[t.art] ?? t.art)} · ${new Date(t.erstellt).toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" })}</div>
+        ${nichtGesendet && t.text ? `<div class="mh-text small">${esc(t.text)}</div>` : ""}
         ${mitStand && t.antwort ? `<div class="mh-antwort"><b>Antwort:</b> ${esc(t.antwort)}</div>` : ""}
-        ${t.status === "nicht_angenommen" ? `<div class="small">${esc(t.grund ?? "")} <button class="btn small" data-verwerfen="${esc(t.id)}">Löschen</button></div>` : ""}
-        ${t.status === "wartet" ? `<div class="small">Wird geschickt, sobald der Ticket-Dienst erreichbar ist. <button class="btn small" data-verwerfen="${esc(t.id)}">Verwerfen</button></div>` : ""}
+        ${t.status === "nicht_angenommen" ? `<div class="small">${esc(t.grund ?? "")} <button class="btn small primary" data-aendern="${esc(t.id)}">Ändern und neu senden</button> <button class="btn small" data-verwerfen="${esc(t.id)}">Löschen</button></div>` : ""}
+        ${t.status === "wartet" ? `<div class="small">Wird geschickt, sobald der Ticket-Dienst erreichbar ist. <button class="btn small" data-verwerfen="${esc(t.id)}">Nicht mehr senden</button></div>` : ""}
       </div>`;
     })
     .join("")}</div>`;
@@ -618,13 +649,18 @@ export function mithelfenOeffnen(opt: { reiter?: Reiter; hilfe?: HilfePunkt; obe
 
   let reiter: Reiter = opt.reiter ?? (opt.hilfe ? (["fahrzeug", "dienststelle", "poi", "krankenhaus"].includes(opt.hilfe.art) ? (opt.hilfe.art as Reiter) : "vorschlag") : "fahrzeug");
   let form: Formular | null = null;
+  /** Nicht angenommenes Ticket, das gerade geändert wird */
+  let vorher: MeinTicket | null = null;
 
   const meineZeigen = () => {
     meine.innerHTML = meineHtml();
     meine.querySelectorAll<HTMLButtonElement>("[data-verwerfen]").forEach((b) =>
+      b.addEventListener("click", () => void ticketLoeschenFragen(b.dataset.verwerfen!)),
+    );
+    meine.querySelectorAll<HTMLButtonElement>("[data-aendern]").forEach((b) =>
       b.addEventListener("click", () => {
-        ticketVerwerfen(b.dataset.verwerfen!);
-        meineZeigen();
+        vorher = eigeneTickets().find((t) => t.id === b.dataset.aendern) ?? null;
+        zeigen();
       }),
     );
   };
@@ -633,9 +669,10 @@ export function mithelfenOeffnen(opt: { reiter?: Reiter; hilfe?: HilfePunkt; obe
     form?.zerstoeren();
     form = null;
     reiterLeiste.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.classList.toggle("aktiv", b.dataset.r === reiter));
-    const istMeine = reiter === "meine";
-    formOrt.hidden = gemeinsam.hidden = istMeine;
-    kopf.hidden = istMeine || !opt.hilfe;
+    const istMeine = reiter === "meine" && !vorher;
+    formOrt.hidden = istMeine;
+    gemeinsam.hidden = istMeine || !!vorher;
+    kopf.hidden = istMeine || !!vorher || !opt.hilfe;
     meineWrap.hidden = !istMeine;
     dlg?.setActionEnabled(0, !istMeine);
     if (istMeine) {
@@ -644,6 +681,11 @@ export function mithelfenOeffnen(opt: { reiter?: Reiter; hilfe?: HilfePunkt; obe
       void standAbgleichen(false).then(() => {
         if (reiter === "meine") meineZeigen();
       });
+      return;
+    }
+    if (vorher) {
+      form = aendernForm(vorher);
+      formOrt.replaceChildren(form.root);
       return;
     }
     if (opt.hilfe) kopf.innerHTML = `<b>Offener Punkt:</b> ${esc(opt.hilfe.titel)}<div class="small muted">${esc(opt.hilfe.text)}</div>`;
@@ -662,6 +704,7 @@ export function mithelfenOeffnen(opt: { reiter?: Reiter; hilfe?: HilfePunkt; obe
     const b = el("button", { type: "button", class: "mh-reiter-b", "data-r": r }, label);
     b.addEventListener("click", () => {
       reiter = r;
+      vorher = null;
       zeigen();
     });
     reiterLeiste.appendChild(b);
@@ -674,17 +717,19 @@ export function mithelfenOeffnen(opt: { reiter?: Reiter; hilfe?: HilfePunkt; obe
       toast(r, "error");
       return false;
     }
-    if (r.art === "vorschlag" || r.art === "hilfe" || r.art === "idee" || r.art === "fehler" ? !text.value.trim() && !anhaenge.length : false) {
+    const alt = vorher;
+    if (!alt && (r.art === "vorschlag" || r.art === "hilfe" || r.art === "idee" || r.art === "fehler") && !text.value.trim() && !anhaenge.length) {
       toast("Bitte beschreiben, worum es geht (oder eine Datei anhängen)", "error");
       return false;
     }
-    const f = anhaengePruefen(anhaenge);
+    const f = alt ? null : anhaengePruefen(anhaenge);
     if (f) {
       toast(f, "error");
       return false;
     }
     const version = (document.getElementById("app-version")?.textContent ?? "").trim().replace(/^v/, "");
-    const e: TicketEingabe = {
+    // beim Ändern stehen Text, Kontakt und Anhänge von damals schon in r
+    const e: TicketEingabe = alt ? r : {
       ...r,
       text: text.value.trim() || undefined,
       kontakt: kontakt.value.trim() || undefined,
@@ -710,9 +755,16 @@ export function mithelfenOeffnen(opt: { reiter?: Reiter; hilfe?: HilfePunkt; obe
     }
     toast(erg.ergebnis === "gesendet" ? `Danke! Ticket #${erg.nr} ist angekommen.` : "Danke! Ticket gespeichert – es wird geschickt, sobald eine Verbindung besteht.");
     // weiter zu „Meine Tickets“
-    text.value = "";
-    anhaenge = [];
-    dateienZeigen();
+    if (alt) {
+      const zu = alt.eingabe?.daten?.zu as number | undefined;
+      if (zu && erg.ergebnis === "gesendet") beantwortetMerken(zu, erg.nr);
+      ticketVerwerfen(alt.id);
+      vorher = null;
+    } else {
+      text.value = "";
+      anhaenge = [];
+      dateienZeigen();
+    }
     reiter = "meine";
     zeigen();
     return false;

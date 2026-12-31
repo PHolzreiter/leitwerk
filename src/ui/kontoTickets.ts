@@ -1,6 +1,7 @@
 /** „Meine Tickets“ in „Mein Konto“: links alle Tickets, rechts das gewählte mit Stand und Antwort. Zusammengesetzt in schaukasten.ts */
-import { ART_LABEL, STATUS_LABEL, eigeneTickets, type MeinTicket } from "../net/tickets";
+import { ART_LABEL, STATUS_LABEL, eigeneTickets, ticketVerwerfen, type MeinTicket } from "../net/tickets";
 import { konto } from "../net/kontoSpeicher";
+import { confirmDialog } from "./dialog";
 import { esc } from "./dom";
 
 type Stand = MeinTicket["status"];
@@ -35,6 +36,11 @@ const woanders = (): number => {
 };
 
 export const woandersDa = (): boolean => woanders() > 0;
+
+/** Nicht gesendetes Ticket löschen, aber erst nach einer Rückfrage */
+export async function ticketLoeschenFragen(id: string): Promise<void> {
+  if (await confirmDialog("Ticket löschen?", "Das Ticket wird nicht gesendet und dein Text ist danach weg.", "Löschen", true)) ticketVerwerfen(id);
+}
 
 export function ticketListe(neu: Set<string>): string {
   const gruppe = (name: string, l: MeinTicket[]): string =>

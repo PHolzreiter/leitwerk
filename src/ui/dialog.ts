@@ -23,6 +23,8 @@ export function openDialog(opts: {
   wide?: boolean;
 }): DialogHandle {
   const overlay = el("div", { class: "dlg-overlay" });
+  // liegt ein angehobener Dialog offen (z. B. über dem Hauptmenü), kommt der neue auf dieselbe Ebene und damit darüber
+  overlay.style.zIndex = [...document.querySelectorAll<HTMLElement>(".dlg-overlay")].at(-1)?.style.zIndex ?? "";
   const box = el("div", { class: `dlg${opts.wide ? " wide" : ""}`, role: "dialog", "aria-modal": "true" });
   const head = el("div", { class: "dlg-head" }, opts.title);
   const body = el("div", { class: "dlg-body" });
