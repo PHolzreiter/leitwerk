@@ -795,6 +795,7 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
     hilfe.innerHTML = `<summary>Platzhalter und Bedingungen</summary>
       <table>
         <tr><td><code>{P}</code> / <code>{p}</code></td><td>die Person aus Sicht des Anrufers („Mein Mann“, „Die Frau“) – groß/klein</td></tr>
+        <tr><td><code>{Pwen}</code> / <code>{Pwem}</code></td><td>dieselbe Person im Satz: „Ich hab <b>meinen Mann</b> gefunden“ / „<b>Meinem Mann</b> geht es schlecht“</td></tr>
         <tr><td><code>{er} {Er} {ihn} {ihm} {sein} {seine} …</code></td><td>wird bei Frauen zu „sie, Sie, sie, ihr, ihr, ihre …“</td></tr>
         <tr><td><code>{beim Essen|beim Fernsehen}</code></td><td>eines davon zufällig – mehr Abwechslung (<code>{rechten|linken}</code> bleibt im ganzen Fall gleich)</td></tr>
         <tr><td><code>{ort}</code> <code>{name}</code></td><td>Gemeinde, Name des Patienten</td></tr>
@@ -1698,7 +1699,7 @@ FELDER
 - "varianten": 1–3 Ausgänge, zusammen p = 1. Jeder: { "id": "A", "p": 0.8, "sichtung": "gruen"|"gelb"|"rot", "lage": "Lagebild der Besatzung, kurz, fachlich", "braucht": "RS"|"NFS"|"NKV"|"NKI"|"NA" (Kompetenz vor Ort nach der Scope-of-Practice-Matrix: NFS = Arzneimittelliste 1 wie Salbutamol oder Methoxyfluran, NKV = Venenzugang und Liste 2 wie Esketamin, Glukose i.v., Urapidil, NKI = Intubation, NA = Opioide, Katecholamine, NIV, Kardioversion, Reanimation), "symptom": eine ID aus der Symptomliste, "dringlichkeit": 10 (stabil, grün) | 20 (dringend, gelb) | 30 (Schockraum/Intensiv, rot), optional "fest": {"bw":…, "at":…}, optional "ereignis": { "nachMin": [von, bis], "text": "so meldet es der Anrufer, z. B. {Er} wird ganz blau.", "bw": …, "at": …, "sichtung": …, "lage": … } }
 
 PLATZHALTER (in geschehen, hergang, details, stelle, verlauf, ereignis.text)
-{P} = die Person aus Sicht des Anrufers („Mein Mann“, „Die Frau“), {er}/{Er}/{ihn}/{ihm}/{sein}/{seine}/{seinem} = Pronomen, {a|b|c} = eines davon zufällig (für Abwechslung – nutze das oft). {rechten|linken} bzw. {rechts|links} ergibt im ganzen Fall dieselbe Seite.
+{P} = die Person aus Sicht des Anrufers („Mein Mann“, „Die Frau“), {Pwen}/{Pwem} = dieselbe Person im vierten bzw. dritten Fall („Ich hab {Pwen} gefunden“, „{Pwem} geht es schlecht“), {er}/{Er}/{ihn}/{ihm}/{sein}/{seine}/{seinem} = Pronomen, {a|b|c} = eines davon zufällig (für Abwechslung – nutze das oft). {rechten|linken} bzw. {rechts|links} ergibt im ganzen Fall dieselbe Seite.
 
 BEDINGUNGEN
 Ein Text, der nur manchmal gilt, beginnt mit einer Bedingung in eckigen Klammern: [variante=B] nur in Ausgang B, [variante!=A] nicht in A, [ort=wohnung|haus] nur an diesen Orten, [selbst=ja] nur wenn der Patient selbst anruft, [wissen=fremd] nur wenn der Anrufer ihn nicht kennt, [anrufer_typ=passant]. Damit unterscheiden sich die Ausgänge schon im Gespräch: Was der Anrufer bei einem ernsten Ausgang anders sieht, gehört in eine Zeile mit [variante=…].

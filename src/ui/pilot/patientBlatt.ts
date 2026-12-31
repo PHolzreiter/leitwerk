@@ -97,7 +97,7 @@ export function patientBlatt(e: Einsatz): PatientBlatt | null {
   const name = sz?.patient.name ?? "";
   const bild = teile.bildZuKern(kern);
   const verdacht = verdachtText(e);
-  const werte = v?.fehleinsatz || ohneMessung(kern) ? null : patientWerte({ id: e.id, lage: kern, alter: p0.alter, bw: p0.bw, at: p0.at, sichtung: p0.sichtung, verdacht, bild, vorerkrankungen: sz?.patient.vorerkrankungen });
+  const werte = v?.fehleinsatz || ohneMessung(kern) ? null : patientWerte({ id: e.id, lage: kern, alter: p0.alter, bw: p0.bw, at: p0.at, sichtung: p0.sichtung, verdacht, bild, vorerkrankungen: sz?.patient.vorerkrankungen, ursache: `${v?.lage ?? ""} ${zuweisungLesen(e.wahr.verdacht)?.s.name ?? ""}` });
   const [ampel, stufe, farbe] = AMPEL[werte?.still === "tot" || v?.tot ? "tot" : p0.sichtung] ?? AMPEL.gelb;
   const unt = bild ? fuer(bild, w, name) : inAlltag(kern, p0.alter).join(", ");
   const vg: PatientBlatt["vg"] = [];
@@ -156,6 +156,8 @@ function passendesHaus(e: Einsatz): string {
   if (erste.includes("ak_psychiatrie")) return "ein Krankenhaus mit Psychiatrie";
   if (erste.includes("ak_urologie")) return "ein Krankenhaus mit Urologie";
   if (erste.includes("ak_neurochirurgie")) return "ein Krankenhaus mit Neurochirurgie";
+  if (erste.includes("ak_gefaesschirurgie")) return "ein Krankenhaus mit Gefäßchirurgie";
+  if (erste.includes("ak_herzchirurgie")) return "ein Krankenhaus mit Herzchirurgie";
   if (erste.includes("ak_neurologie")) return "ein Krankenhaus mit Neurologie";
   if (b?.schock === "trauma") return "ein Unfallzentrum mit Schockraum";
   if (b?.schock === "intern") return "einen Schockraum";

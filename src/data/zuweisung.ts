@@ -1,6 +1,6 @@
 /**
  * Zuweisung (Notfalleinsätze): Symptom + Altersgruppe + Dringlichkeit → welche Häuser aufnehmen.
- * 121 Symptome mit Kategorie, Synonymen und erlaubten Dringlichkeiten (zuweisung.json). Je Symptom steht,
+ * 124 Symptome mit Kategorie, Synonymen und erlaubten Dringlichkeiten (zuweisung.json). Je Symptom steht,
  * welche Akut-Abteilungen es braucht (stabil/dringend bzw. Schockraum/Intensiv), ob es zeitkritisch ist und
  * welcher Platz belegt wird. Daraus entsteht eine Buchung wie in klinik.ts (ID „avn:<symptom>:<dringlichkeit>:<alter>“),
  * die das bestehende Vorschlags-System (Öffnungszeiten, Plätze, Entfernung) verwendet.
@@ -226,15 +226,15 @@ const PAAR: Record<string, string> = {
   bu_acs_ohne_st_hebung_unklarer_thoraxschmer: "acs_ohne_ekg_diagnostik",
   bu_reanimation_mit_rosc: "reanimation_medizinische_ursache",
   bu_laufende_reanimation_ecpr: "reanimation_medizinische_ursache",
-  bu_aortendissektion: "thoraxschmerz_nicht_traumatisch",
-  bu_rupturiertes_bauchaortenaneurysma: "akutes_abdomen",
+  bu_aortendissektion: "aortendissektion_verdacht",
+  bu_rupturiertes_bauchaortenaneurysma: "bauchaortenaneurysma_rupturiert",
   bu_akuter_arterieller_extremitaetenverschlu: "extremitaetenischaemie",
   bu_instabile_rhythmusstoerung: "herzrhythmusstoerung",
   bu_lungenembolie: "atemnot",
   bu_hypertensiver_notfall: "hypertensiver_notfall",
   bu_schlaganfall: "schlaganfall_apss_1_3",
   bu_schlaganfall_mit_v_a_grossen_gefaessvers: "schlaganfall_apss_4_9",
-  bu_intrakranielle_blutung: "bewusstseinsstoerung_gcs_3_8",
+  bu_intrakranielle_blutung: "hirnblutung_verdacht",
   bu_erstmaliger_krampfanfall: "krampfanfall_erstmalig_unklar",
   bu_status_epilepticus: "status_epilepticus",
   bu_polytrauma: "polytrauma_ohne_sht",

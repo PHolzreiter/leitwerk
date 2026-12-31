@@ -9,7 +9,7 @@ import { ortProfil, PERSONAL } from "../data/ortProfile";
 import { fragtNachZustand, hinweisZurArt, type NachrichtArt } from "./runde";
 import { antwortLabel, frageFuer, frageIndex, type Antworten, type Frage, type Schema } from "./schema";
 import { ist, merkmaleInSchema, thema } from "./themen";
-import { bezugFuer, fallakte, faktSaetze, fuellen, ORT_IM_FREIEN, SELBSTVERSTAENDLICH, type AnruferTyp, type OrtArt, type OrtModus, type Szenario } from "./szenario";
+import { bezugFall, bezugFuer, fallakte, faktSaetze, fuellen, ORT_IM_FREIEN, SELBSTVERSTAENDLICH, type AnruferTyp, type OrtArt, type OrtModus, type Szenario } from "./szenario";
 import { einstiegHinweis, personaText, type Persona } from "./persona";
 import { frageMitPronomen } from "./sprechfrage";
 
@@ -310,7 +310,8 @@ export function anruferWaehlen(
         const i = prof.anrufer.indexOf(k[0].typ!);
         if (i >= 0) k[1] = n - i;
         const rolle = k[0].typ ? prof.rollen?.[k[0].typ] : undefined;
-        k[0] = { ...k[0], ...(rolle ? { rolle } : {}), ort: ortKategorie(geschichte.ortKat!)?.label ?? k[0].ort };
+        // neue Rolle („Reitlehrerin“ statt „Trainer“): Das Geschlecht richtet sich nach ihr
+        k[0] = { ...k[0], ...(rolle ? { rolle, geschlecht: undefined } : {}), ort: ortKategorie(geschichte.ortKat!)?.label ?? k[0].ort };
       }
     }
   }
@@ -397,7 +398,8 @@ export function werText(x: Anrufer): string {
   };
   if (x.typ && fremd[x.typ]) return fremd[x.typ]!;
   if (x.typ === "pflege") return `${x.name}, ich bin ${x.geschlecht === "w" ? "diplomierte Pflegerin" : "diplomierter Pfleger"} hier im Heim.`;
-  const art = /^(Pflegekraft|Mitarbeiterin|Lehrerin|Nachbarin|Ehefrau|Lebensgefährtin|Mutter|Tochter|Arbeitskollegin|Ordinationsassistentin|Freundin|Kellnerin)/.test(r) ? "die" : /^(Hausärztin|Hausarzt)/.test(r) ? (x.geschlecht === "w" ? "die" : "der") : "der";
+  // „die Reitlehrerin“, „der Trainer“: weiblich sind die Rollen auf „…in“ und ein paar einzelne Wörter
+  const art = /^(Pflegekraft|Ehefrau|Mutter|Tochter|Aufsicht|Security)(?![a-zäöüß])|^\S+in(?![a-zäöüß])/.test(r) ? "die" : "der";
   return `Ich bin ${art} ${r.replace(/, die dabei ist$|, der dabei ist$/, "")}.`;
 }
 
@@ -421,7 +423,7 @@ export function veraenderungText(x: Anrufer, patientW: boolean, neu: { bw: strin
   if (x.art === "polizei") return `${folge ? "Landesleitzentrale der Polizei nochmal – " : ""}die Streife meldet: ${was}`;
   if (x.art === "einrichtung") return `${folge ? `${x.stelle} nochmal, ${x.name}. ` : ""}Der Zustand hat sich verändert: ${was}`;
   if (!folge) return besserung ? was : `Moment … ${was}`;
-  return `Ich hab vorhin schon angerufen wegen ${wer === "ich" ? "mir" : dativ(wer)}! ${was}${besserung ? "" : " Wo bleibt die Rettung?"}`;
+  return `Ich hab vorhin schon angerufen wegen ${wer === "ich" ? "mir" : bezugFall(wer, "wem")}! ${was}${besserung ? "" : " Wo bleibt die Rettung?"}`;
 }
 
 // ------------------------------------------------------------------ Sonderfälle (Kapitel gibt den Anrufer vor)
@@ -968,6 +970,12 @@ const LAIE: Record<string, Record<string, string>> = {
   },
 };
 
+/** Atmung, wenn der Patient selbst anruft (LAIE beschreibt ihn von außen) */
+const ICH_ATMUNG: Record<string, { ki: string; satz: string }> = {
+  normal: { ki: "du kriegst normal Luft", satz: "Ich krieg normal Luft, das Atmen geht ohne Probleme." },
+  abnorm: { ki: "du kriegst ganz schlecht Luft und musst schnaufen", satz: "Ich krieg ganz schlecht Luft." },
+};
+
 /** Kleinkinder reden nicht: dafür eigene Worte */
 const LAIE_KLEIN: Record<string, Record<string, string>> = {
   bw: { ja: "{ist wach und schaut einen an|ist munter und weint|ist wach und reagiert, wenn man {ihn} anspricht}" },
@@ -1023,7 +1031,8 @@ function wahrheitTextSicher(k: AnrufKontext, f: Frage): string | null {
   }
   if (LAIE[f.id]?.[String(wert)]) {
     const t = fuellen(laieWort(k, f.id, String(wert))!, { w, bezug: "", ort: "", name: "" }, Math.random);
-    return k.anrufer.selbst && f.id === "bw" ? "du bist wach, aber dir geht es nicht gut" : t;
+    if (k.anrufer.selbst && f.id === "bw") return "du bist wach, aber dir geht es nicht gut";
+    return (k.anrufer.selbst && f.id === "at" && ICH_ATMUNG[String(wert)]?.ki) || t;
   }
   // „weiß nicht“ als Antwort: so sagt es der Anrufer, nicht als Etikett
   if (wert === "unbekannt") return "das weißt du nicht";
@@ -1112,29 +1121,13 @@ function bezug(k: AnrufKontext): string {
   return bezugVon(k.anrufer, k.wahrheit.geschlecht === "w");
 }
 
-/** „mein Mann“ → „meinem Mann“, „ein Patient“ → „einem Patienten“ */
-function dativ(b: string): string {
-  return b
-    .replace(/^eine ältere Frau$/, "einer älteren Frau")
-    .replace(/^ein älterer Herr$/, "einem älteren Herrn")
-    .replace(/^eine junge Frau$/, "einer jungen Frau")
-    .replace(/^ein junger Mann$/, "einem jungen Mann")
-    .replace(/^mein /, "meinem ")
-    .replace(/^meine /, "meiner ")
-    .replace(/^ein Patient$/, "einem Patienten")
-    .replace(/^ein Kollege$/, "einem Kollegen")
-    .replace(/^ein /, "einem ")
-    .replace(/^eine /, "einer ")
-    .replace(/\b(Kollege|Bursch|Herr|Patient|Nachbar|Bub|Junge|Mensch)$/, (m) => (m === "Herr" || m === "Nachbar" ? `${m}n` : m === "Kollege" || m === "Junge" ? `${m}n` : `${m}en`));
-}
-
 function bezugVon(x: Anrufer, w: boolean): string {
   const r = x.rolle.toLowerCase();
   if (x.selbst) return "ich";
   if (/ehemann|ehefrau|lebensgef/.test(r)) return w ? "meine Frau" : "mein Mann";
   if (/^mutter|^vater/.test(r)) return w ? "meine Tochter" : "mein Sohn";
   if (/tochter|sohn/.test(r)) return w ? "meine Mutter" : "mein Vater";
-  if (/pflege/.test(r)) return w ? "eine Bewohnerin" : "ein Bewohner";
+  if (/\bpflege/.test(r)) return w ? "eine Bewohnerin" : "ein Bewohner";
   if (/arzt|ärzt/.test(r)) return w ? "eine Patientin" : "ein Patient";
   if (/lehrer/.test(r)) return w ? "eine Schülerin" : "ein Schüler";
   if (/kolleg/.test(r)) return w ? "eine Kollegin" : "ein Kollege";
@@ -1395,12 +1388,12 @@ function promptGeschichte(k: AnrufKontext): string {
     : art === "polizei"
       ? `Du bist ${x.rolle}. Du meldest dich mit „Landesleitzentrale der Polizei, ${x.name}“. Du sprichst für die Streife vor Ort: Was in der Fallakte steht, hat sie dir gemeldet. Weißt du etwas nicht, sagst du „Moment, ich frag bei der Streife nach …“ und gibst dann eine Antwort, die zur Fallakte passt. Du sprichst ruhig, sachlich und knapp, wie Polizei am Telefon.`
       : telefon
-        ? `Du bist ${x.rolle}${x.stelle && !x.rolle.includes(x.stelle) ? ` (${x.stelle})` : ""}. Du bist NICHT beim Patienten, sondern hast gerade mit ${dativ(bz)} telefoniert und forderst jetzt die Rettung an. Du sprichst ruhig, fachlich und knapp; was du nicht weißt, sagst du ehrlich („Das hab ich nicht gefragt“).`
+        ? `Du bist ${x.rolle}${x.stelle && !x.rolle.includes(x.stelle) ? ` (${x.stelle})` : ""}. Du bist NICHT beim Patienten, sondern hast gerade mit ${bezugFall(bz, "wem")} telefoniert und forderst jetzt die Rettung an. Du sprichst ruhig, fachlich und knapp; was du nicht weißt, sagst du ehrlich („Das hab ich nicht gefragt“).`
         : art === "einrichtung"
-      ? `Du bist ${x.rolle}${x.stelle ? ` (${x.stelle})` : ""} und rufst wegen ${dativ(bz)} an. Du sprichst ruhig und fachlich, aber knapp.`
+      ? `Du bist ${x.rolle}${x.stelle ? ` (${x.stelle})` : ""} und rufst wegen ${bezugFall(bz, "wem")} an. Du sprichst ruhig und fachlich, aber knapp.`
       : x.typ === "pflege"
-        ? `Du bist ${x.rolle}${gemeinde ? ` (Pflegeheim in ${gemeinde})` : ""} und rufst wegen ${dativ(bz)} an.`
-        : `Du bist ${x.rolle} und rufst wegen ${dativ(bz).replace(/^meinem /, "deinem ").replace(/^meiner /, "deiner ")} an.`;
+        ? `Du bist ${x.rolle}${gemeinde ? ` (Pflegeheim in ${gemeinde})` : ""} und rufst wegen ${bezugFall(bz, "wem")} an.`
+        : `Du bist ${x.rolle} und rufst wegen ${bezugFall(bz, "wem").replace(/^meinem /, "deinem ").replace(/^meiner /, "deiner ")} an.`;
   const ort = k.ortUnbekannt
     ? `Wo du bist, weißt du NICHT genau. Auf die Frage nach dem Ort beschreibst du nur, was du weißt und siehst: „${k.adresse}“. Straße und Hausnummer kennst du nicht. Beschreib immer dieselbe Stelle (nicht einmal „vor“ und einmal „nach“ dem Ort).`
     : imFreien(k)
@@ -1521,10 +1514,10 @@ export function systemPrompt(k: AnrufKontext): string {
     art === "polizei"
       ? `Du bist ${x.rolle}. Du sprichst für die Streife vor Ort: Was die Streife gemeldet hat, weißt du; anderes fragst du bei der Streife nach („Moment, ich frag bei der Streife nach … “) und gibst dann die Antwort.`
       : art === "einrichtung"
-        ? `Du bist ${x.rolle} (${x.stelle}). Du rufst wegen ${dativ(bezug(k))} an. Du sprichst ruhig und fachlich korrekt, aber knapp.`
+        ? `Du bist ${x.rolle} (${x.stelle}). Du rufst wegen ${bezugFall(bezug(k), "wem")} an. Du sprichst ruhig und fachlich korrekt, aber knapp.`
         : x.selbst
           ? "Du bist selbst der Patient."
-          : `Du bist ${x.rolle} und rufst wegen ${dativ(bezug(k)).replace(/^meinem /, "deinem ").replace(/^meiner /, "deiner ")} an.`;
+          : `Du bist ${x.rolle} und rufst wegen ${bezugFall(bezug(k), "wem").replace(/^meinem /, "deinem ").replace(/^meiner /, "deiner ")} an.`;
   const ort = k.ortUnbekannt
     ? `Du weißt NICHT genau, wo du bist. Wenn nach dem Ort gefragt wird, beschreibst du nur grob, was du weißt und siehst: „${k.adresse}“. Eine Straße mit Hausnummer kennst du nicht.`
     : `Die Adresse, die du nennst: ${k.adresse}. Stockwerk, Tür oder Zufahrt sagst du nur, wenn extra danach gefragt wird.`;
@@ -1795,6 +1788,9 @@ export function istBekannt(x: Anrufer, id: string): boolean {
   return ["ort_adresse", "rueckrufnummer", "schilderung", "anrufer"].includes(id) || x.nurBekannt.some((b) => id === b || id.startsWith(`${b}_`));
 }
 
+/** „Bluten tut sie nicht“, „es blutet nicht“ – aber nicht „es blutet nicht so stark“ */
+const BLUTET_NICHT = /\bbluten tut \S+ (?:gar )?nicht\b|\bblutet (?:(?:es|er|sie) )?(?:gar )?nicht\b(?! (?:(?:mehr|so) )*stark)/gi;
+
 /** Antwort ohne KI auf eine Schemafrage: die wahre Antwort in einfacher Form */
 export function antwortOhneKi(k: AnrufKontext, frage: Frage): string {
   if (frage.id === "ort_adresse") return k.ortUnbekannt ? `Ich weiß nicht genau … ${k.adresse}.` : k.adresse;
@@ -1805,6 +1801,7 @@ export function antwortOhneKi(k: AnrufKontext, frage: Frage): string {
   if (!istBekannt(k.anrufer, frage.id)) return k.anrufer.unbekanntSatz ?? "Das wissen wir nicht.";
   if (LAIE[frage.id] && typeof k.wahrheit[frage.id] === "string") {
     if (k.anrufer.selbst && frage.id === "bw") return "Ja, ich bin wach, aber mir geht's gar nicht gut.";
+    if (k.anrufer.selbst && frage.id === "at" && ICH_ATMUNG[String(k.wahrheit.at)]) return ICH_ATMUNG[String(k.wahrheit.at)].satz;
     const stufe = wissenStufe(k, frage.id);
     if (stufe === "unbekannt") return "Das weiß ich nicht.";
     const t = wahrheitTextSicher(k, frage);
@@ -1819,6 +1816,8 @@ export function antwortOhneKi(k: AnrufKontext, frage: Frage): string {
   // Kategorie-Fragen: konkret statt der Antwortmöglichkeit (Beta 60)
   const kon = KONKRET_FRAGEN.has(frage.id) ? konkretSagen(frage, String(w), zusammenhang(k)) : null;
   if (kon) return stufe === "ungefaehr" ? `Ich glaub … ${kon.satz.charAt(0).toLowerCase()}${kon.satz.slice(1, -1)}, ganz sicher bin ich nicht.` : kon.satz;
+  // „Blutet es stark?“ – nein, aber es blutet: nicht nur „Nein.“, sonst klingt es wie „es blutet gar nicht“
+  if (frage.id === "blutung_stark" && w === "nein" && stufe === "sicher" && /\bblute[tn]\b|platzwunde/i.test(zusammenhang(k).text.replace(BLUTET_NICHT, " "))) return "Nein, stark nicht, aber es blutet schon.";
   const label = antwortLabel(frage, w);
   if (stufe === "ungefaehr" && label !== "Unbekannt" && label !== "unbekannt") return `Ich glaub … ${label.charAt(0).toLowerCase()}${label.slice(1)}, ganz sicher bin ich nicht.`;
   if (label === "Unbekannt" || label === "unbekannt") return "Das weiß ich nicht.";

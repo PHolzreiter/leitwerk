@@ -41,6 +41,8 @@ export interface WerteEingabe {
   /** was man sieht (Untersuchung) – nur für das Bewusstsein */
   bild?: string;
   vorerkrankungen?: string[];
+  /** womit es angefangen hat (nach einer Verschlechterung steht das nicht mehr im Lagebild) */
+  ursache?: string;
 }
 
 export function hash(s: string): number {
@@ -279,7 +281,9 @@ export function patientWerte(e: WerteEingabe): PatientWerte {
     if (tot) (ekg.fall = "asystolie"), (ekg.variante = "asys"), (af = 0), (et = 0);
     else {
       // Wiederbelebung: Beatmung mit niedrigem CO₂
-      if (/Asystolie/i.test(L)) (ekg.fall = "asystolie"), (ekg.variante = "asys");
+      // Sauerstoffmangel (Ersticken, Ertrinken, Asthma) und Kinder: meist Asystolie; steht der Rhythmus im Lagebild, gilt der
+      const asys = /Asystolie/i.test(L) || (!/Kammerflimmern/i.test(L) && (a < 12 || /Erstick|Ertrink|Ertrunken|Bolus|Fremdkörper|Asthma|Atemweg/i.test(`${L} ${e.verdacht ?? ""} ${e.ursache ?? ""}`)));
+      if (asys) (ekg.fall = "asystolie"), (ekg.variante = "asys");
       else (ekg.fall = "vf"), (ekg.variante = eins(["grob", "fein"]));
       af = a < 12 ? 20 : 10;
       et = 16 + z.et;

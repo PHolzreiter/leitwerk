@@ -879,6 +879,71 @@
    "schock": null
   },
   {
+   "id": "aortendissektion_verdacht",
+   "kategorie": "Herz/Kreislauf",
+   "name": "Verdacht auf Aortendissektion",
+   "synonyme": [
+    "Riss der Hauptschlagader",
+    "Aorteneinriss"
+   ],
+   "dringlichkeiten": [
+    20,
+    30
+   ],
+   "art": "intern",
+   "o": [
+    [
+     "ak_herzchirurgie",
+     "ak_ct"
+    ]
+   ],
+   "s": [
+    [
+     "ak_herzchirurgie",
+     "ak_ct"
+    ]
+   ],
+   "zeitkritisch": true,
+   "platz": null,
+   "ausweich": null,
+   "kinder": false,
+   "pvz": false,
+   "schock": null
+  },
+  {
+   "id": "bauchaortenaneurysma_rupturiert",
+   "kategorie": "Herz/Kreislauf",
+   "name": "Verdacht auf geplatzte Bauchschlagader",
+   "synonyme": [
+    "Bauchaortenaneurysma",
+    "Aneurysma",
+    "BAA"
+   ],
+   "dringlichkeiten": [
+    20,
+    30
+   ],
+   "art": "intern",
+   "o": [
+    [
+     "ak_gefaesschirurgie",
+     "ak_ct"
+    ]
+   ],
+   "s": [
+    [
+     "ak_gefaesschirurgie",
+     "ak_ct"
+    ]
+   ],
+   "zeitkritisch": true,
+   "platz": null,
+   "ausweich": null,
+   "kinder": false,
+   "pvz": false,
+   "schock": null
+  },
+  {
    "id": "akutes_abdomen",
    "kategorie": "Magen/Darm",
    "name": "Akutes Abdomen",
@@ -1738,6 +1803,40 @@
     ],
     [
      "ak_innere_intensiv"
+    ]
+   ],
+   "zeitkritisch": true,
+   "platz": null,
+   "ausweich": null,
+   "kinder": null,
+   "pvz": false,
+   "schock": null
+  },
+  {
+   "id": "hirnblutung_verdacht",
+   "kategorie": "Neurologie - Erkrankung",
+   "name": "Verdacht auf Hirnblutung",
+   "synonyme": [
+    "Intrakranielle Blutung",
+    "Subarachnoidalblutung",
+    "SAB",
+    "Vernichtungskopfschmerz"
+   ],
+   "dringlichkeiten": [
+    20,
+    30
+   ],
+   "art": "intern",
+   "o": [
+    [
+     "ak_neurochirurgie",
+     "ak_ct"
+    ]
+   ],
+   "s": [
+    [
+     "ak_neurochirurgie",
+     "ak_ct"
     ]
    ],
    "zeitkritisch": true,

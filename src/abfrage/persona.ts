@@ -94,6 +94,7 @@ function nennWoerter(typ: AnruferTyp | undefined, rolle: string, w: boolean, alt
     if (alter < 6) return [w ? "die Kleine" : "der Kleine", w ? `die ${vorname}` : `der ${vorname}`, er];
     return [w ? "meine Tochter" : "mein Sohn", w ? `die ${vorname}` : `der ${vorname}`, er];
   }
+  if ((typ === "nachbar" || /nachbar/.test(r)) && alter < 14) return ["das Kind von den Nachbarn", w ? "die Kleine" : "der Kleine", er];
   if (typ === "nachbar" || /nachbar/.test(r)) return [w ? "meine Nachbarin" : "mein Nachbar", w ? `die Frau ${nachname}` : `der Herr ${nachname}`, er];
   if (typ === "kollege" || /kolleg/.test(r)) return [w ? "meine Kollegin" : "mein Kollege", w ? `die ${vorname}` : `der ${vorname}`, er];
   if (typ === "begleiter" || /freund/.test(r)) return [w ? "meine Freundin" : "mein Freund", w ? `die ${vorname}` : `der ${vorname}`, er];

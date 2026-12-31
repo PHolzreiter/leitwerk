@@ -215,7 +215,32 @@ function zwischen(a: number, b: number, rnd: Rnd): number {
   return Math.round(a + rnd() * (b - a));
 }
 
-/** Platzhalter füllen: {er} {Er} {ihn} {ihm} {sein…} {P} {p} {ort} {name} {vorname} {a|b|c} */
+/**
+ * „mein Mann“ → „meinen Mann“ (wen) bzw. „meinem Mann“ (wem) – für alles, was als Bezug vorkommt:
+ * mein/ein/der/das …, „ich“, „er“ und „sie“.
+ */
+export function bezugFall(b: string, fall: "wen" | "wem"): string {
+  const wen = fall === "wen";
+  const einzeln: Record<string, [string, string]> = { ich: ["mich", "mir"], er: ["ihn", "ihm"], sie: ["sie", "ihr"] };
+  if (einzeln[b]) return einzeln[b][wen ? 0 : 1];
+  const m = /^(mein|ein|der|das|meine|eine|die)( .*)$/.exec(b);
+  if (!m) return b;
+  const [, artikel, rest] = m;
+  const weiblich = /e$/.test(artikel);
+  const saechlich = artikel === "das" || / (?:Mädchen|Kind|Baby)$/.test(rest);
+  if (wen && (weiblich || saechlich)) return b;
+  const neu = weiblich ? (artikel === "die" ? "der" : `${artikel}r`) : artikel === "der" || artikel === "das" ? (wen ? "den" : "dem") : `${artikel}${wen ? "en" : "em"}`;
+  return (
+    neu +
+    rest
+      .replace(/^ ([a-zäöüß]+?)(?:er|e|es)(?= [A-ZÄÖÜ])/, " $1en")
+      .replace(/ (?:Kollege|Junge|Kunde)$/, "$&n")
+      .replace(/ (?:Herr|Nachbar)$/, "$&n")
+      .replace(/ (?:Bursch|Patient|Bub|Mensch)$/, "$&en")
+  );
+}
+
+/** Platzhalter füllen: {er} {Er} {ihn} {ihm} {sein…} {P} {p} {Pwen} {Pwem} {ort} {name} {vorname} {a|b|c} */
 export function fuellen(t: string, v: { w: boolean; bezug: string; ort: string; name: string; seite?: number }, rnd: Rnd): string {
   const pr: Record<string, [string, string]> = {
     er: ["er", "sie"],
@@ -250,7 +275,11 @@ export function fuellen(t: string, v: { w: boolean; bezug: string; ort: string; 
   s = s.replace(/\{(\w+)\}/g, (m, k: string, pos: number, ganz: string) => {
     if (pr[k]) return pr[k][v.w ? 1 : 0];
     // {P} am Satzanfang groß, mitten im Satz klein („Dann ist meine Mutter …“)
-    if (k === "P") return /(^|[.!?:„“"]\s*)$/.test(ganz.slice(0, pos)) ? v.bezug.charAt(0).toUpperCase() + v.bezug.slice(1) : v.bezug;
+    // {Pwen}/{Pwem}: dieselbe Person im vierten bzw. dritten Fall („Ich hab meinen Vater gefunden“, „Meinem Vater geht es schlecht“)
+    if (k === "P" || k === "Pwen" || k === "Pwem") {
+      const b = k === "P" ? v.bezug : bezugFall(v.bezug, k === "Pwen" ? "wen" : "wem");
+      return /(^|[.!?:„“"]\s*)$/.test(ganz.slice(0, pos)) ? b.charAt(0).toUpperCase() + b.slice(1) : b;
+    }
     if (k === "p") return v.bezug;
     if (k === "ort") return v.ort;
     if (k === "name") return v.name;
@@ -270,6 +299,9 @@ export function patientSatz(t: string, w: boolean): string {
     .replace(/\bBei der Patient\b/g, "Beim Patienten")
     .replace(/\bbei der Patient\b/g, "beim Patienten")
     .replace(/\bvon der Patient\b/gi, "vom Patienten")
+    .replace(/\b([Vv])on dem Patienten\b/g, "$1om Patienten")
+    .replace(/\b([Bb])ei dem Patienten\b/g, "$1eim Patienten")
+    .replace(/\b([Zz])u dem Patienten\b/g, "$1um Patienten")
     .replace(/\b(mit|zu) der Patient\b/g, "$1 dem Patienten")
     .replace(/Die Bewohnerin der Patient/g, "Der Patient")
     // „Ein Auto hat … der Patient … übersehen“, „und hat der Patient am Bein eingeklemmt“: vierter Fall
@@ -398,7 +430,7 @@ const SEIT_TEXT = (min: number): string =>
           : min < 360
             ? `vor ein paar Stunden (etwa ${Math.round(min / 60)})`
             : min < 1440
-              ? "seit heute früh"
+              ? `seit vielen Stunden (etwa ${Math.round(min / 60)})`
               : "seit gestern";
 
 function umgebung(ort: OrtArt, alter: number, rnd: Rnd): string[] {
@@ -524,14 +556,16 @@ export function bezugFuer(anruferRolle: string, selbst: boolean, w: boolean, alt
   if (/tochter|sohn/.test(r)) return w ? "meine Mutter" : "mein Vater";
   if (/hotline|mobilen hauskranken/.test(r)) return w ? "eine Patientin" : "ein Patient";
   if (/insass|beifahr/.test(r)) return w ? "die Lenkerin" : "der Lenker";
-  if (/pflege/.test(r)) return w ? "eine Bewohnerin" : "ein Bewohner";
+  if (/\bpflege/.test(r)) return w ? "eine Bewohnerin" : "ein Bewohner";
   if (/arzt|ärzt|ordination/.test(r)) return w ? "eine Patientin" : "ein Patient";
   if (/lehrer/.test(r)) return w ? "eine Schülerin" : "ein Schüler";
   if (/kolleg/.test(r)) return w ? "meine Kollegin" : "mein Kollege";
   if (/trainer/.test(r)) return w ? "eine Spielerin" : "ein Spieler";
   if (/freund|begleit/.test(r)) return w ? "meine Freundin" : "mein Freund";
-  if (/nachbar/.test(r)) return w ? "meine Nachbarin" : "mein Nachbar";
+  if (/nachbar/.test(r)) return alter < 14 ? "das Kind von den Nachbarn" : w ? "meine Nachbarin" : "mein Nachbar";
   if (alter < 14) return w ? "ein Mädchen" : "ein Bub";
+  if (alter < 18) return w ? "ein junges Mädchen" : "ein Bursch";
+  if (alter < 25) return w ? "eine junge Frau" : "ein junger Mann";
   if (alter >= 70) return w ? "eine ältere Frau" : "ein älterer Herr";
   return w ? "eine Frau" : "ein Mann";
 }
@@ -947,8 +981,9 @@ export function sichtUnbekannt(schema: Schema, kapitel: string, ohneSicht: boole
 /** „Ich hat sich geschnitten“ → „Ich hab mich geschnitten“ (Hergang in 3. Person, aber der Patient ruft selbst an) */
 export function ichFix(t: string): string {
   const fest: Record<string, string> = { hat: "hab", ist: "bin", kann: "kann", muss: "muss", will: "will", weiß: "weiß", war: "war", hatte: "hatte", darf: "darf", soll: "soll", mag: "mag", wird: "werd", nimmt: "nehm", isst: "ess", sieht: "seh", spricht: "sprech", liegt: "lieg", kriegt: "krieg" };
+  // „sich“ nur bis zum Beistrich: „Ich bin so schwach, mir dreht sich alles“ bleibt
   return t
     .replace(/\bIch ([a-zäöüß]+)\b/g, (m, v: string) => (fest[v] ? `Ich ${fest[v]}` : /et$/.test(v) ? `Ich ${v.slice(0, -1)}` : /[^s]t$/.test(v) ? `Ich ${v.slice(0, -1)}e` : m))
-    .replace(/\b(Ich \S+(?: \S+){0,4}?) sich\b/g, "$1 mich")
+    .replace(/\b(Ich [^\s,]+(?: [^\s,]+){0,4}?) sich\b/g, "$1 mich")
     .replace(/\b(Ich [^.!?]*?)\bsein(e[nmrs]?)?\b/g, (_m, a: string, e?: string) => `${a}mein${e ?? ""}`);
 }
