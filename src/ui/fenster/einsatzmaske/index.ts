@@ -20,6 +20,7 @@ import { mp } from "../../../net/mehrspieler";
 import { distanceM, searchAddress } from "../../../sim/geo";
 import { KATEGORIE_LABEL } from "../../../sim/settings";
 import { toast } from "../../dom";
+import { fahrzeugFreigeben, schliessenFragen } from "../../freigeben";
 import { verstummen } from "../../sprache";
 import { pers } from "../../ws/persoenlich";
 import { panelZeigen, type PanelKontext } from "../../ws/arbeitsplatz";
@@ -144,7 +145,7 @@ export function einsatzFenster(ctx: PanelKontext): { el: HTMLElement; dispose():
   const fehler = (x: unknown) => toast(String((x as Error)?.message ?? x), "error");
 
   /** Schlüssel, bei dem die Vorauswahl neu bestimmt wird */
-  const vsKey = (e: Einsatz) => `${e.id}|${e.adresse?.lat},${e.adresse?.lon}|${e.code}|${e.fahrzeuge.join("+")}`;
+  const vsKey = (e: Einsatz) => `${e.id}|${e.adresse?.lat},${e.adresse?.lon}|${e.code}|${e.fahrzeuge.join("+")}|${(e.nachforderungen ?? []).filter((n) => !n.erledigt).map((n) => `${n.anzahl}${n.art}`).join("+")}`;
   const freiKey = () =>
     Object.values(sim.state.fahrzeuge)
       .filter((f) => sim.verfuegbar(f))
@@ -533,11 +534,7 @@ export function einsatzFenster(ctx: PanelKontext): { el: HTMLElement; dispose():
           return true;
         }
         case "storno": {
-          const fz = sim.state.fahrzeuge[arg[0] as string];
-          if (!fz) return false;
-          const unterwegs = fz.phase === "ausruecken" || fz.phase === "anfahrt" || fz.phase === "routing" || fz.phase === "suche";
-          await sim.call(unterwegs ? "storno" : "entlasse", fz.id);
-          return true;
+          return await fahrzeugFreigeben(arg[0] as string);
         }
         case "ende":
           await sim.call("endegrundSetzen", e.id, arg[0] as string, ((arg[1] as string) || null) as Endegrund | null);
@@ -550,6 +547,7 @@ export function einsatzFenster(ctx: PanelKontext): { el: HTMLElement; dispose():
           await sim.call("partnerAnfordern", e.id, arg[0] as PartnerArt);
           return true;
         case "schliessen": {
+          if (!(await schliessenFragen(e))) return false;
           // das Gespräch endet mit dem Einsatz: der Anrufer redet nicht weiter
           if (e.anruf?.status === "aktiv" && (await import("../../panels/telefon")).istMeins(e.anruf)) verstummen();
           await sim.call("schliesse", e.id, e.fahrzeuge.length ? "durch Leitstelle" : "ohne Fahrzeug (z. B. Telemedizin, Beratung)");

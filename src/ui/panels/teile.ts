@@ -6,6 +6,7 @@ import { mp } from "../../net/mehrspieler";
 import { searchAddress, type AddressHit } from "../../sim/geo";
 import type { StatusKey } from "../../sim/settings";
 import { openDialog } from "../dialog";
+import { fahrzeugFreigeben } from "../freigeben";
 import { el, esc, toast } from "../dom";
 
 const STUFE_FARBE: Record<string, string> = {
@@ -293,7 +294,7 @@ export function statusMenu(fz: SimFahrzeug, x: number, y: number) {
     const b = el("button", {}, "Aus dem Einsatz freigeben");
     b.addEventListener("click", () => {
       m.remove();
-      void fehlerZeigen(sim.call("entlasse", fz.id));
+      void fehlerZeigen(fahrzeugFreigeben(fz.id));
     });
     m.appendChild(b);
   }

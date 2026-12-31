@@ -12,6 +12,7 @@ import type { StatusKey } from "../../../sim/settings";
 import { funkgruppe, inFunkgruppe } from "../../../sim/funkgruppen";
 import { store } from "../../../data/store";
 import { toast } from "../../dom";
+import { fahrzeugFreigeben } from "../../freigeben";
 import type { PanelKontext, PanelInstanz } from "../../ws/arbeitsplatz";
 import { fahrzeugZeigen, karteZeigen, waehle } from "../../ws/auswahl";
 import { besetzungDialog, dienstSchicht, fehlerZeigen, istFunkStatus } from "../../panels/teile";
@@ -348,7 +349,7 @@ export function fahrzeugeFenster(ctx: PanelKontext, ansicht: "alle" | "aktive" |
       if (!fz) return [];
       const l: { t: string; klick: () => void }[] = [];
       if (fz.besetzung.length || REGELN[fz.rmTyp]?.length) l.push({ t: "Besetzung ändern …", klick: () => besetzungDialog(sim.state.fahrzeuge[id] ?? fz) });
-      if (fz.einsatzId) l.push({ t: "Aus dem Einsatz freigeben", klick: () => void fehlerZeigen(sim.call("entlasse", id)) });
+      if (fz.einsatzId) l.push({ t: "Aus dem Einsatz freigeben", klick: () => void fehlerZeigen(fahrzeugFreigeben(id)) });
       return l;
     },
   };

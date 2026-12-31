@@ -1470,6 +1470,8 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
           });
           return ok && id;
         },
+        // Zusatz zur Löschfrage (Fahrzeug gerade im Einsatz)
+        loeschHinweis: (z: number) => (d.recs[z] ? sim.loeschHinweis(kind, d.recs[z].id) : ""),
         loeschen: (z: number) =>
           sicher(seite, () => {
             const alt = d.recs[z];

@@ -103,7 +103,8 @@ function bauen(von: Node, nach: Node, b: Bereich, w: Werte): void {
       if (EV[name]) {
         neu.removeAttribute(at.name);
         const f = m ? nachsehen(m[1], b, w) : undefined;
-        for (const t of EV[name]) neu.__h[t] = typeof f === "function" ? (f as (e: Event) => void) : undefined;
+        // Auswahllisten melden „input“ und „change“ immer gemeinsam: nur eines davon nehmen, sonst zählt die Wahl doppelt
+        for (const t of tag === "select" && name === "onchange" ? ["change"] : EV[name]) neu.__h[t] = typeof f === "function" ? (f as (e: Event) => void) : undefined;
         continue;
       }
       if (name === "onfertig") {
