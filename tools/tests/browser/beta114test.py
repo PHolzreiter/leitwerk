@@ -1,7 +1,7 @@
 # Paket 2 aus dem Spielertest (31.12.2026), Fall-Editor und Vorlagen: gewünschter Fall oder gar keiner, Probe-Anrufe beim ersten Klick,
 # offene Grundfragen, Esc bei KI-Entwurf und Testlauf, Durchspielen nur im Spiel, 0 %, Alter, Import des offenen Falls, Speichern mit
 # Fehlern, Dringlichkeit, anklickbare Hinweise, deckender Hintergrund, Esc über dem Spielmenü, Meldung und Code der Einsatzvorlagen,
-# Fahrzeugtypen in den Alarmstufen, Seite „Begriffe“.
+# Fahrzeugtypen in den Alarmstufen, Seite „Begriffe“, Alter und Geschlecht aus der Einsatzvorlage.
 # Aufruf: python3 beta114test.py <arbeitsordner> <web-build>
 import subprocess, sys, time
 from playwright.sync_api import sync_playwright
@@ -59,6 +59,19 @@ def imSpiel(A):
         for lage, bw in (("nicht ganz bei Bewusstsein", None), ("bei Bewusstsein, atmet normal", "ja")):
             A.evaluate(FALL, {"id": "pt_offen", "name": "PT offen", "varianten": [{"id": "A", "p": 1, "sichtung": "gruen", "lage": lage, "braucht": "RS", "buchung": "bu_hausaerztlich"}]})
             r = A.evaluate(PROBE, ["pt_offen", 1]); check(r[0] and r[0]["a"].get("bw") == bw, f"Lagebild „{lage}“: Bewusstsein {bw or 'offen'}")
+        def lagen(liste, bw, at, was, **mehr):
+            falsch = []
+            for lage in liste:
+                A.evaluate(FALL, {"id": "pt_offen", "name": "PT offen", **{k: v for k, v in mehr.items() if k != "sichtung"}, "varianten": [{"id": "A", "p": 1, "sichtung": mehr.get("sichtung", "gruen"), "lage": lage, "braucht": "RS", "buchung": "bu_hausaerztlich"}]})
+                r = A.evaluate(PROBE, ["pt_offen", 1])[0]; ist = r and (r["a"].get("bw"), r["a"].get("at"))
+                if not r or (bw != "egal" and ist[0] != bw) or ist[1] != at: falsch.append((lage, ist))
+            check(not falsch, f"{was} {falsch}")
+        lagen(["nicht erweckbar, liegt am Boden", "wacht nicht auf", "rührt sich nicht", "bewegt sich nicht mehr", "kollabiert", "zusammengebrochen, Augen zu", "GCS 3", "nur auf Schmerzreiz ansprechbar"], None, None, "nicht wach: Bewusstsein und Atmung bleiben offen")
+        lagen(["ist blau angelaufen", "würgt, Stück Fleisch im Hals", "hat sich verschluckt, kann nicht reden", "hyperventiliert", "keucht", "untergegangen"], "egal", None, "Atmung gestört: bleibt offen")
+        lagen(["wach, ansprechbar, stabil", "wach und ansprechbar", "ansprechbar, orientiert", "kein Bewusstseinsverlust", "Atemwege frei, wach"], "ja", "normal", "übliche Lagebilder: wach und atmet normal")
+        lagen(["liegt im Park"], None, None, "Thema Bewusstlos: ohne Angabe im Text offen", thema="bewusstlos", geschehen=["{P} braucht Hilfe."])
+        lagen(["wach, ansprechbar, atmet normal"], "ja", "normal", "Thema Bewusstlos: steht es im Text, gilt es", thema="bewusstlos", geschehen=["{P} braucht Hilfe."])
+        lagen(["schwer betroffen"], None, None, "rot: ohne Angabe im Text offen", sichtung="rot")
     teil("Grundfragen", grund)
     def probe():
         editor(A, "pt_fall", "Grundlagen"); feld(A, "Name").locator("input").fill("PT Fall neu"); geh(A, "Prüfen")
@@ -68,6 +81,10 @@ def imSpiel(A):
     teil("Probe", probe)
     def flaeche():
         editor(A, "pt_fall"); bg = A.evaluate("() => getComputedStyle(document.querySelector('.gross.fe')).backgroundColor"); check(bg == "rgb(255, 255, 255)", f"Editor hat einen deckenden Hintergrund ({bg})"); zu(A)
+    def punkt():
+        A.set_viewport_size({"width": 820, "height": 560}); editor(A, "pt_fall", "Prüfen"); h = A.evaluate("() => [...document.querySelectorAll('.fe-befunde li')].map((l) => { const b = l.firstChild; return [getComputedStyle(b).verticalAlign, b.getBoundingClientRect().height > 30]; })")
+        check(any(x[1] for x in h) and all(x[0] == "top" for x in h), f"Punkt steht bei langen Hinweisen an der ersten Zeile ({h[:3]})"); A.locator(".fe-befunde").screenshot(path=f"{S}/b114_hinweise.png"); zu(A); A.set_viewport_size({"width": 1500, "height": 950})
+    teil("Hinweise", punkt)
     teil("Hintergrund", flaeche)
     def alter():
         editor(A, "pt_fall", "Grundlagen"); f = feld(A, "Alter").locator("input"); f.nth(1).fill("900"); f.nth(0).fill("-20"); f.nth(0).blur(); check([f.nth(0).input_value(), f.nth(1).input_value()] == ["0", "110"], "Alter bleibt zwischen 0 und 110")
@@ -130,6 +147,10 @@ def imSpiel(A):
           s.settings.generatorQuelle = 'zufall'; return out; }""")
         check(all("Kirschbaum" in x["g"] for x in r), f"Meldung der Einsatzvorlage kommt beim Anrufer an, Vorlagen mit unbekanntem Code kommen nicht ({r[0]})")
         check(all(x["alter"] == 44 for x in r), f"Alter der Vorlage gilt auch für den Anrufer ({[x['alter'] for x in r]})")
+        r = A.evaluate("""async () => { const L = window.__lw; const s = L.sim; const code = window.__vor[0].code; const out = {}; s.settings.generatorQuelle = 'vorlagen';
+          for (const m of ['Bewohnerin bekommt schlecht Luft', 'Mann ist gestürzt']) { window.__vor = [{ ...window.__vor[0], code, meldung: m }]; out[m] = []; for (let i = 0; i < 6; i++) { const e = await s.generiere(); out[m].push(e.wahr.abfrage.szenario.patient.geschlecht); } }
+          s.settings.generatorQuelle = 'zufall'; return out; }""")
+        check(set(r["Bewohnerin bekommt schlecht Luft"]) == {"w"} and set(r["Mann ist gestürzt"]) == {"m"}, f"Geschlecht des Patienten passt zur Meldung ({r})")
     teil("Einsatzvorlage", vorlage)
 
 def menueSeite(A, reiter, name):
@@ -156,6 +177,14 @@ def imMenue(A):
         A.locator(".l-sscroll button:visible:has-text('Anlegen')").first.click(); A.wait_for_timeout(700)
         check("GIBTSNICHT-1" in toasts(A) and "GIBTSNICHT-1" in A.evaluate("() => window.__lw.store.list('templates').map((t) => t.code)"), f"unbekannter Code in der Vorlage: gespeichert, mit Hinweis ({toasts(A)[-120:]})")
     teil("Vorlage mit unbekanntem Code", vorlageCode)
+    def vorlageAlter():
+        A.evaluate("async () => window.__lw.codesystemLaden(await (await fetch('/abf_test.json')).json())"); A.wait_for_timeout(800)
+        for alter, hinweis in (("44", True), ("89", False)):
+            A.evaluate("() => document.querySelectorAll('.toast').forEach((t) => t.remove())"); menueSeite(A, "Leitstelle", "Einsatzvorlagen"); A.locator(".l-sscroll button:visible:has-text('Neue Vorlage')").first.click(); A.wait_for_timeout(300)
+            for i, w in enumerate(["RD-5D2", "Testgasse 3", "Plötzlich starke Rückenschmerzen", "48.41, 15.60", alter]): A.locator(".l-sscroll input:visible").nth(i).fill(w)
+            A.locator(".l-sscroll button:visible:has-text('Anlegen')").first.click(); A.wait_for_timeout(1500)
+            check(("passt nicht zum Alter" in toasts(A)) == hinweis, f"Vorlage mit Alter {alter}: {'Hinweis, dass der Code nicht passt' if hinweis else 'kein Hinweis'} ({toasts(A)[-140:]})")
+    teil("Vorlage mit unpassendem Alter", vorlageAlter)
     def stufe():
         menueSeite(A, "Spiel", "Alarmierung"); STUFE = "() => window.__lw.store.settings.stufen[0].rettungsmittel"; alt = A.evaluate(STUFE); A.locator(".l-tbl .l-tedit:visible").first.click(); A.wait_for_timeout(300)
         A.locator("[aria-label='Rettungsmittel']:visible").first.fill("BANANE"); A.locator(".l-sscroll button:visible:has-text('Fertig')").first.click(); A.wait_for_timeout(700)

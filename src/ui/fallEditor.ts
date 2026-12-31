@@ -940,7 +940,7 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
   function schrittAbfrage(): void {
     const f = entwurf!;
     const schema = store.schema as Schema | null;
-    const a = abschnitt("Wie geht die Abfrage aus?", "Hier legst du fest, was der Anrufer auf die Fragen der Abfrage antwortet – die Wahrheit. Der Code ergibt sich daraus von selbst (er steht nicht im Fall). Bleibt etwas offen, sagt der Anrufer, dass er es nicht weiß. Nur dass eine Person betroffen ist, dass sie wach ist und normal atmet, ergänzt das Spiel selbst, wenn die Texte des Falls nicht dagegen sprechen.");
+    const a = abschnitt("Wie geht die Abfrage aus?", "Hier legst du fest, was der Anrufer auf die Fragen der Abfrage antwortet – die Wahrheit. Der Code ergibt sich daraus von selbst (er steht nicht im Fall). Bleibt etwas offen, sagt der Anrufer, dass er es nicht weiß. Nur dass eine Person betroffen ist, dass sie wach ist und normal atmet, ergänzt das Spiel selbst, wenn Texte, Thema und Schwere des Falls nicht dagegen sprechen.");
     formular.appendChild(a);
     if (!schema) {
       a.appendChild(el("div", { class: "fe-sperre" }, "Es ist kein Abfrageschema geladen (Einstellungen → Einsatzcodes & Abfrage). Ohne Schema lassen sich die Antworten nicht festlegen."));

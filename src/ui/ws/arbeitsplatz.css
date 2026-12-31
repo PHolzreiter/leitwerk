@@ -2874,6 +2874,8 @@ button.weather.offen {
 }
 .fe-befunde button {
   all: unset;
+  /* sonst steht der Punkt bei mehreren Zeilen neben der letzten */
+  vertical-align: top;
   cursor: pointer;
 }
 .fe-befunde button:hover,

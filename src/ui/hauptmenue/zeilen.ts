@@ -32,6 +32,7 @@ import {
   type Vehicle,
   type VehicleCategory,
 } from "../../data/model";
+import { wahrheitFuer } from "../../abfrage/schema";
 import { exportCsv, landeplatzLesen, landeplatzText, zufahrtLesen, zufahrtText } from "../../data/schema";
 import { akutAbteilung, AKUT, EINRICHTUNGEN, einrichtung } from "../../data/klinik";
 import { ORT_KATEGORIEN, kategorieLabel, kategorienText, poiKategorien } from "../../data/orte";
@@ -1771,6 +1772,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
         };
         // nur warnen: mit einer eigenen Codeliste kann es den Code geben
         if (codeFehlt) toast(`Gespeichert, aber den Code „${code}“ gibt es in der geladenen Codeliste nicht – so kommt die Vorlage im Spiel nicht vor`, "error");
+        else if (store.schema && t.patientAlter !== null && !wahrheitFuer(store.schema, code, Math.random, { alter: t.patientAlter }) && wahrheitFuer(store.schema, code)) toast(`Gespeichert, aber der Code „${code}“ passt nicht zum Alter ${t.patientAlter} – der Patient bekommt im Spiel ein anderes Alter`, "error");
         return [t];
       },
     });

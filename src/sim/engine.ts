@@ -96,6 +96,14 @@ const FLUG_BILD: Record<string, string> = {
   herz: "Herzprobleme",
 };
 
+const WORT_WEIBLICH = /\b(?:(?:ehe)?frau|dame|mutter|mama|oma|großmutter|tochter|schwester|tante|mädchen|schwangere|seniorin|freundin|kollegin|kundin|(?:bewohner|patient|nachbar|schüler|lehrer|fahrer|lenker|beifahrer|radfahrer|motorradfahrer|fußgänger|reiter|arbeiter|mitarbeiter|pensionist|urlauber|wander|besucher|partner)in)\b/i;
+const WORT_MAENNLICH = /\b(?:(?:ehe)?mann|herr|vater|papa|opa|großvater|sohn|bruder|onkel|bub|bursche|senior|freund|kollege|kunde|bewohner|patient|nachbar|schüler|lehrer|fahrer|lenker|beifahrer|radfahrer|motorradfahrer|fußgänger|reiter|arbeiter|mitarbeiter|pensionist|urlauber|wanderer|besucher|partner)\b/i;
+/** Geschlecht des Patienten aus der Meldung einer Einsatzvorlage („Bewohnerin …“) – nur, wenn es eindeutig ist */
+function geschlechtAus(meldung: string): "m" | "w" | undefined {
+  const w = WORT_WEIBLICH.test(meldung);
+  return w === WORT_MAENNLICH.test(meldung) ? undefined : w ? "w" : "m";
+}
+
 /** Meldung der Flughafen-Leitstelle (nur, was gemeldet wurde) */
 function flughafenMeldung(art: FlughafenArt, ortName: string, f: Fall, flug: Flug | null, flugNr: string, th: string): { meldung: string; bekannt: string[]; unbekannt: string } {
   const a = f.antworten;
@@ -5261,14 +5269,14 @@ export class Simulation extends GsKern {
       if (vorlagen.length) {
         const v = pick(vorlagen);
         const code = findCode(v.code)!;
-        const fall = schema ? this.fallFuerCode(schema, code.code, v.patientAlter) : null;
+        const fall = schema ? this.fallFuerCode(schema, code.code, v.patientAlter, geschlechtAus(v.meldung)) : null;
         return this.erstelleEinsatz({
           lat: v.lat,
           lon: v.lon,
           adresse: v.adresse || "Adresse lt. Vorlage",
           code,
           meldung: v.meldung,
-          patientAlter: v.patientAlter ?? (typeof fall?.antworten.alter === "number" ? fall.antworten.alter : null),
+          patientAlter: typeof fall?.antworten.alter === "number" ? fall.antworten.alter : v.patientAlter,
           transport: v.transport,
           fall,
           vorlageObj: fall ? this.geschichteAusVorlage(v, fall) : undefined,
@@ -5677,10 +5685,14 @@ export class Simulation extends GsKern {
     return wahrheitAnpassen(schema, a);
   }
 
-  private fallFuerCode(schema: Schema, code: string, alter?: number | null): Fall | null {
+  private fallFuerCode(schema: Schema, code: string, alter?: number | null, geschlecht?: "m" | "w"): Fall | null {
     const kap = kapitelVonCode(schema, code);
-    // Alter aus der Einsatzvorlage gilt auch für den Anrufer – außer der Code passt nicht dazu
-    const a = (alter != null ? wahrheitFuer(schema, code, Math.random, { alter }) : null) ?? wahrheitFuer(schema, code);
+    // Alter und Geschlecht aus der Einsatzvorlage gelten auch für den Anrufer – außer der Code passt nicht dazu
+    const g: Antworten = geschlecht ? { geschlecht } : {};
+    const mitAlter: Antworten = alter != null ? { alter } : {};
+    const versuche: Antworten[] = [{ ...mitAlter, ...g }, mitAlter, g, {}];
+    let a: Antworten | null = null;
+    for (const fest of versuche.filter((x, i) => versuche.findIndex((y) => Object.keys(x).join() === Object.keys(y).join()) === i)) if ((a = wahrheitFuer(schema, code, Math.random, fest))) break;
     return kap && a ? { kapitel: kap, antworten: a, code } : null;
   }
 
