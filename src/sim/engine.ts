@@ -11,7 +11,7 @@ import { funkSprechform, zahlenAlsZiffern } from "./funkErkennung";
 import { fahrzeugAmAnfang, fahrzeugUngefaehr, fahrzeugZuName, rufnamen } from "./funkname";
 import { aktuelleSchicht, dienstEnde, imDienst, naechsterBeginn, type Schicht } from "./dienst";
 import { nachKlick } from "../klick";
-import { ACTIVE_CATEGORIES, bereicheVon, khAnkunft, khLandung, type Hospital, type Station, type Vehicle, type Zufahrt } from "../data/model";
+import { ACTIVE_CATEGORIES, bereicheVon, khAnkunft, khLandung, type Einsatzvorlage, type Hospital, type Station, type Vehicle, type Zufahrt } from "../data/model";
 import { bestesKh, buchung, buchungName, eignung as khEignung, khVorschlaege, noeZuerst, type KhVorschlag } from "../data/klinik";
 import { grundbelegungTick, platzFuer, RESSOURCE, ressourcenFuer, type BelegungMap } from "./khStatus";
 import {  GS_SZENARIEN, type GsAnrufer, type GsOrt, type GsPatient, type NfStufe } from "./grossschaden";
@@ -153,7 +153,7 @@ import { echtwetterLaden } from "./echtwetter";
 import { sekZufall } from "./sek";
 import { bedarf, ereignisseEinplanen, istStillstand, lageAusFall, lageErzeugen, lagemeldungText, patientText, rtwBedarf, type Lage } from "./lage";
 import { gruppeVon, THEMA_ANTEIL_JE } from "../abfrage/themaAnteil";
-import { alleFaelle, anleitungAus, brauchtAusNa, brauchtVon, fallPaare, fallVariante, fallUndVariante, fallVorlage, kompetenzRang, varianteWaehlen, type FallVariante, type FallVorlage, type Kompetenz } from "../abfrage/faelle";
+import { alleFaelle, anleitungAus, brauchtAusNa, brauchtVon, fallPaare, fallVariante, fallUndVariante, fallVorlage, grundAntworten, kompetenzRang, varianteWaehlen, type FallVariante, type FallVorlage, type Kompetenz } from "../abfrage/faelle";
 import { nachrichtArt } from "../abfrage/runde";
 import { nahFallZiehen, nahStufe, nahZusatz } from "./nahTest";
 
@@ -5255,12 +5255,13 @@ export class Simulation extends GsKern {
     await stellenLaden();
     if (!hasCodes() || nr !== this.spielNr) return null;
     const schema = s.anrufe ? store.schema : null;
-    if (s.generatorQuelle === "vorlagen") {
-      const vorlagen = store.list("templates");
+    if (s.generatorQuelle === "vorlagen" && !this.fallWunsch) {
+      // Vorlagen, deren Code es (mit der geladenen Codeliste) nicht gibt, kommen nicht
+      const vorlagen = store.list("templates").filter((v) => findCode(v.code));
       if (vorlagen.length) {
         const v = pick(vorlagen);
-        const code = findCode(v.code) ?? pick(allCodes());
-        const fall = schema ? this.fallFuerCode(schema, code.code) : null;
+        const code = findCode(v.code)!;
+        const fall = schema ? this.fallFuerCode(schema, code.code, v.patientAlter) : null;
         return this.erstelleEinsatz({
           lat: v.lat,
           lon: v.lon,
@@ -5270,6 +5271,7 @@ export class Simulation extends GsKern {
           patientAlter: v.patientAlter ?? (typeof fall?.antworten.alter === "number" ? fall.antworten.alter : null),
           transport: v.transport,
           fall,
+          vorlageObj: fall ? this.geschichteAusVorlage(v, fall) : undefined,
         });
       }
     }
@@ -5289,6 +5291,8 @@ export class Simulation extends GsKern {
         fall = kf.fall;
       }
     }
+    // Gewünschter Fall ist nicht spielbar: kein fremder Notruf an seiner Stelle
+    if (this.fallWunsch && !fall) return null;
     if (schema && !fall) {
       // Fall aus dem Abfrageschema ziehen: Antworten und Code passen garantiert zusammen
       const temp = this.temperatur();
@@ -5541,6 +5545,7 @@ export class Simulation extends GsKern {
       const v = gezogen?.v ?? (wunsch?.variante ? fallVariante(f, wunsch.variante) : undefined) ?? varianteWaehlen(f, this.settings.komplikationen ?? "normal", Math.random);
       const a: Antworten = { ...vorlageFest(f, Math.random), ...(v.fest ?? {}) };
       altersPlausibel({ alter: f.alter, fest: { ...(f.fest ?? {}), ...(v.fest ?? {}) }, anrufer: f.anrufer }, a, Math.random);
+      grundAntworten(f, v, a);
       // erst der Ort, dann die Antworten, die vom Ort abhängen (außerorts schneller als im Ort), dann der Code
       const ortArt = this.ortArtWaehlen(f, typeof a.alter === "number" ? a.alter : null, f.thema);
       // Rufhilfe: Schlüsselsafe (Nummer und Ort) – kommt ins Band und ist die richtige Antwort
@@ -5625,6 +5630,7 @@ export class Simulation extends GsKern {
       for (let i = 0; i < N; i++) {
         const a: Antworten = { ...vorlageFest(f, Math.random), ...(v.fest ?? {}) };
         altersPlausibel({ alter: f.alter, fest: { ...(f.fest ?? {}), ...(v.fest ?? {}) }, anrufer: f.anrufer }, a, Math.random);
+        grundAntworten(f, v, a);
         const ortArt = f.orte[Math.floor(Math.random() * f.orte.length)] ?? "wohnung";
         ortRegeln(ortArt, f.thema, a, new Set([...Object.keys(f.fest ?? {}), ...Object.keys(v.fest ?? {})]));
         sichtUnbekannt(schema, kap, f.ohneSicht, a);
@@ -5671,10 +5677,29 @@ export class Simulation extends GsKern {
     return wahrheitAnpassen(schema, a);
   }
 
-  private fallFuerCode(schema: Schema, code: string): Fall | null {
+  private fallFuerCode(schema: Schema, code: string, alter?: number | null): Fall | null {
     const kap = kapitelVonCode(schema, code);
-    const a = wahrheitFuer(schema, code);
+    // Alter aus der Einsatzvorlage gilt auch für den Anrufer – außer der Code passt nicht dazu
+    const a = (alter != null ? wahrheitFuer(schema, code, Math.random, { alter }) : null) ?? wahrheitFuer(schema, code);
     return kap && a ? { kapitel: kap, antworten: a, code } : null;
+  }
+
+  /** Einsatzvorlage: Die eigene Meldung ist das, was passiert ist – der Anrufer erzählt sie */
+  private geschichteAusVorlage(v: Einsatzvorlage, fall: Fall): SzenarioVorlage | undefined {
+    const text = v.meldung.replace(/[{}[\]]/g, "").trim();
+    if (!text) return undefined;
+    const alter = typeof fall.antworten.alter === "number" ? fall.antworten.alter : 50;
+    const satz = /[.!?…]$/.test(text) ? text : `${text}.`;
+    return {
+      id: "einsatzvorlage",
+      thema: thema(fall.kapitel) ?? "",
+      alter: [alter, alter],
+      orte: [/\d/.test(v.adresse) ? "haus" : "strasse"],
+      stelle: [""],
+      anrufer: ["partner", "kind", "eltern", "nachbar", "passant"],
+      geschehen: [satz],
+      hergang: [satz],
+    };
   }
 
   // ------------------------------------------------------------------ Anrufe

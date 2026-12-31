@@ -1849,7 +1849,34 @@ export function varianteWaehlen(f: FallVorlage, komplikationen: "ruhig" | "norma
     r -= w;
     if (r <= 0) return v;
   }
-  return liste[liste.length - 1][0];
+  // alle Ausgänge auf 0 %: der erste
+  return liste.at(-1)?.[0] ?? f.varianten[0];
+}
+
+/** Hinweise in den Texten, dass der Patient nicht einfach wach ist bzw. nicht normal atmet */
+const NICHT_WACH = /bewusstlos|ohnmächtig|ansprechbar|reagiert|nicht wach|wach zu|benommen|schläfrig|verwirrt|desorientiert|somnolen|sopor|koma|getrübt|weggetreten|bewusstsein|krampf|reanim|stillstand|leblos|\btot\b|verstorben/i;
+const NICHT_NORMAL = /atmet|atmung|atem|luft|röchel|schnapp|schnauf|dyspno|zyano|erstick|erstickt|stridor|reanim|stillstand|leblos|\btot\b|verstorben/i;
+/** … auch verneint: „nicht ganz bei Bewusstsein“ */
+const NICHT_KLAR = /\b(?:nicht|kaum|schlecht)(?: mehr| ganz| so| richtig| gut| voll| normal)* (?:ansprechbar|bei (?:vollem )?bewusstsein)/i;
+/** … und was davon doch heißt, dass alles in Ordnung ist */
+const IN_ORDNUNG = /keine? (?:atemnot|atembeschwerden|bewusstlosigkeit|luftnot)|(?:atmet|atmung)(?: ist)?(?: ganz)? (?:normal|ruhig|unauffällig|frei)|(?:be)?kommt (?:gut|normal) luft|nicht (?:bewusstlos|ohnmächtig|benommen|verwirrt|schläfrig)|(?:gut |voll |normal )ansprechbar|bei (?:vollem )?bewusstsein|reagiert normal|bewusstseinsklar/gi;
+
+/**
+ * Offene Grundfragen aus der Lage des Patienten beantworten: eine Person, wach, atmet normal (so sieht ihn auch die
+ * Besatzung, siehe lageAusFall). Sonst wüsste der Anrufer nicht einmal, ob der Patient neben ihm wach ist. Klingen
+ * die Texte des Falls nach etwas anderem, bleibt die Frage offen – der Editor weist darauf hin.
+ */
+export function grundAntworten(f: FallVorlage, v: FallVariante, a: Antworten): void {
+  if (f.ohnePatient || f.spezial) return;
+  const gilt = (t: string) => {
+    const m = /^\[[^\]]*\bvariante(!?)=([^,\]]*)/.exec(t);
+    return !m || m[2].split("|").includes(v.id) !== (m[1] === "!");
+  };
+  const roh = [v.lage, ...[...(f.geschehen ?? []), ...(f.details ?? []), ...f.hergang, ...(f.hergangIch ?? [])].filter(gilt)].join(" ");
+  const text = roh.replace(IN_ORDNUNG, " ");
+  if (a.anzahl_patienten === undefined && a.anzahl === undefined && a.verletzte === undefined && a.mehrere_verletzte === undefined) a.anzahl_patienten = "1";
+  if (a.bw === undefined && !v.tot && !v.wahr?.bw && !NICHT_KLAR.test(roh) && !NICHT_WACH.test(text)) a.bw = "ja";
+  if (a.at === undefined && !v.tot && !v.wahr?.at && !NICHT_NORMAL.test(text)) a.at = "normal";
 }
 
 // ------------------------------------------------------------------ Anleitungen am Telefon erkennen

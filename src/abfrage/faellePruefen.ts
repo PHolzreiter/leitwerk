@@ -3,18 +3,28 @@
  * Abfrageschema spielbar? (läuft in den Tests und in den Einstellungen → Daten)
  */
 import { buchung } from "../data/klinik";
-import { symptom } from "../data/zuweisung";
-import { alleFaelle, type AnleitungTyp, type FallVariante, type FallVorlage } from "./faelle";
+import { DRINGLICHKEIT_NAME, symptom } from "../data/zuweisung";
+import { alleFaelle, grundAntworten, type AnleitungTyp, type FallVariante, type FallVorlage } from "./faelle";
 import { abweichungenVon, BAUSTEINE } from "./anleitungen";
-import { bestimmeCode, fragenImAblauf, type Antworten, type Schema } from "./schema";
+import { bestimmeCode, codeGesperrt, fragenImAblauf, type Antworten, type Schema } from "./schema";
 import { altersPlausibel, sichtUnbekannt, vorlageFest } from "./szenario";
-import { kapitelZuThema, merkmaleInSchema } from "./themen";
+import { kapitelZuThema, merkmaleInSchema, themaLabel } from "./themen";
 
 export interface FallBefund {
   fall: string;
   variante?: string;
   fehler: string;
+  /** Schritt im Fall-Editor (1–5), in dem man es ändert */
+  schritt?: number;
+  /** Frage des Abfrageschemas, um die es geht */
+  frage?: string;
+  /** nur eine offene Frage – der Fall ist trotzdem spielbar */
+  offen?: boolean;
 }
+
+const SICHTUNG_NAME: Record<FallVariante["sichtung"], string> = { gruen: "grün – leicht", gelb: "gelb – dringend", rot: "rot – kritisch" };
+/** älteste Patienten im Spiel */
+const ALTER_MAX = 110;
 
 /** Zustände, die sich widersprechen */
 function widerspruch(a: Antworten): string | null {
@@ -24,23 +34,23 @@ function widerspruch(a: Antworten): string | null {
 }
 
 function varianteSoll(f: FallVorlage, v: FallVariante, out: FallBefund[]): void {
-  const add = (fehler: string) => out.push({ fall: f.id, variante: v.id, fehler });
+  const add = (fehler: string, schritt = 4) => out.push({ fall: f.id, variante: v.id, fehler, schritt });
   if (v.buchung && !buchung(v.buchung)) add(`Buchung „${v.buchung}“ gibt es nicht`);
-  if (!v.buchung && !v.symptom && v.transport !== false) add("weder Symptom noch Buchung – der RTW weiß nicht, wohin");
+  if (!v.buchung && !v.symptom && v.transport !== false) add("„Symptom (Zuweisung)“ fehlt – der RTW weiß nicht, wohin");
   // Sichtung und Dringlichkeit müssen zusammenpassen (grün 10, gelb 20, rot 30)
-  if (v.dringlichkeit && ((v.sichtung === "rot" && v.dringlichkeit === 10) || (v.sichtung === "gruen" && v.dringlichkeit === 30))) add(`Sichtung ${v.sichtung} passt nicht zur Dringlichkeit ${v.dringlichkeit}`);
+  if (v.dringlichkeit && ((v.sichtung === "rot" && v.dringlichkeit === 10) || (v.sichtung === "gruen" && v.dringlichkeit === 30))) add(`„Beim Eintreffen: ${SICHTUNG_NAME[v.sichtung]}“ passt nicht zu „Dringlichkeit: ${DRINGLICHKEIT_NAME[v.dringlichkeit]}“`);
   if (f.spezial && v.transport !== false) add("besonderer Anruf ohne Notfall, aber mit Transport");
   const fest = { ...(f.fest ?? {}), ...(v.fest ?? {}) } as Record<string, unknown>;
   const schw = fest.schwanger;
-  if (f.geschlecht === "m" && (schw === "ja" || (Array.isArray(schw) && schw.includes("ja")))) add("Mann, aber schwanger");
+  if (f.geschlecht === "m" && (schw === "ja" || (Array.isArray(schw) && schw.includes("ja")))) add("Mann, aber schwanger", 3);
   const sy = symptom(v.symptom);
   if (v.symptom && !sy) add(`Symptom „${v.symptom}“ gibt es nicht`);
-  if (sy && v.dringlichkeit && !sy.dringlichkeiten.includes(v.dringlichkeit)) add(`Dringlichkeit ${v.dringlichkeit} gibt es bei „${sy.name}“ nicht`);
+  if (sy && v.dringlichkeit && !sy.dringlichkeiten.includes(v.dringlichkeit)) add(`Dringlichkeit „${DRINGLICHKEIT_NAME[v.dringlichkeit]}“ gibt es bei „${sy.name}“ nicht`);
   for (const ev of v.verlauf ?? []) {
-    if (ev.wechselZu && !f.varianten.some((x) => x.id === ev.wechselZu)) add(`Wechsel zu unbekannter Variante „${ev.wechselZu}“`);
-    if (ev.nachMin[0] > ev.nachMin[1]) add("Zeitfenster verkehrt");
+    if (ev.wechselZu && !f.varianten.some((x) => x.id === ev.wechselZu)) add(`Der Verlauf wechselt zum Ausgang „${ev.wechselZu}“, den es nicht gibt`);
+    if (ev.nachMin[0] > ev.nachMin[1]) add("Im Verlauf ist die Zeit „von“ größer als „bis“");
   }
-  if (!v.lage) add("Lagebild fehlt");
+  if (!v.lage.trim()) add("Lagebild fehlt");
 }
 
 /** Der Code, den eine ehrliche Abfrage ergibt: nur Antworten auf Fragen, die auch gestellt werden */
@@ -60,14 +70,25 @@ function anleitungSoll(f: FallVorlage, out: FallBefund[]): void {
   for (const [typ, ids] of Object.entries(f.anleitung ?? {})) {
     const bekannt = new Set(abweichungenVon(typ as AnleitungTyp).map(([id]) => id));
     if (!BAUSTEINE[typ as AnleitungTyp]) {
-      out.push({ fall: f.id, fehler: `Anleitung „${typ}“ gibt es nicht` });
+      out.push({ fall: f.id, fehler: `Anleitung „${typ}“ gibt es nicht`, schritt: 2 });
       continue;
     }
     for (const x of ids ?? []) {
       const id = x.replace(/^\[[^\]]*\]\s*/, "");
-      if (!bekannt.has(id)) out.push({ fall: f.id, fehler: `Abweichung „${id}“ gibt es bei „${typ}“ nicht` });
+      if (!bekannt.has(id)) out.push({ fall: f.id, fehler: `Abweichung „${id}“ gibt es bei „${typ}“ nicht`, schritt: 2 });
     }
   }
+}
+
+/** Ergibt sich immer ein gesperrter Code: Welche offenen Fragen führen, richtig beantwortet, zu einem erlaubten? */
+function fragenGegenSperre(schema: Schema, kap: string, ant: Antworten): string[] {
+  return fragenImAblauf(schema, kap, ant)
+    .map(({ frage }) => frage)
+    .filter((q) => ant[q.id] === undefined && q.optionen?.some((o) => {
+      const c = bestimmeCode(schema, kap, { ...ant, [q.id]: o.wert })?.code;
+      return !!c && !!schema.codes[c] && !codeGesperrt(schema, c);
+    }))
+    .map((q) => q.id);
 }
 
 /** Alle Fälle prüfen; mit Schema auch: Kapitel vorhanden, Code ergibt sich, jede Abfragefrage beantwortbar */
@@ -86,41 +107,62 @@ export function faellePruefen(schema: Schema | null, liste: FallVorlage[] = alle
 export function fallPruefen(f: FallVorlage, schema: Schema | null): FallBefund[] {
   const out: FallBefund[] = [];
   anleitungSoll(f, out);
+  const verkehrt = f.alter[0] > f.alter[1];
+  if (f.alter.some((x) => !Number.isFinite(x) || x < 0 || x > ALTER_MAX)) out.push({ fall: f.id, fehler: `Alter muss zwischen 0 und ${ALTER_MAX} Jahren liegen`, schritt: 1 });
+  else if (verkehrt) out.push({ fall: f.id, fehler: `Alter: „von“ (${f.alter[0]}) ist größer als „bis“ (${f.alter[1]})`, schritt: 1 });
+  if (f.seitMin && f.seitMin[0] > f.seitMin[1]) out.push({ fall: f.id, fehler: `Seit wann: „von“ (${f.seitMin[0]}) ist größer als „bis“ (${f.seitMin[1]})`, schritt: 2 });
   {
     const summe = f.varianten.reduce((s, v) => s + v.p, 0);
-    if (Math.abs(summe - 1) > 0.001) out.push({ fall: f.id, fehler: `Wahrscheinlichkeiten ergeben ${Math.round(summe * 100)} % statt 100 %` });
+    if (Math.abs(summe - 1) > 0.001) out.push({ fall: f.id, fehler: `Wahrscheinlichkeiten ergeben ${Math.round(summe * 100)} % statt 100 %`, schritt: 4 });
     for (const v of f.varianten) {
       varianteSoll(f, v, out);
       if (!schema || v.p === 0) continue;
       const kap = kapitelZuThema(f.thema, schema);
       if (!kap) {
-        out.push({ fall: f.id, fehler: `kein Kapitel zum Thema „${f.thema}“` });
+        out.push({ fall: f.id, fehler: `Das Abfrageschema hat kein Kapitel zum Thema „${themaLabel(f.thema)}“`, schritt: 1 });
         break;
       }
       // mehrere Ziehungen, weil feste Antworten Listen sein können
+      let gesperrt: { code: string; ant: Antworten } | null = null;
+      let spielbar = false;
       for (let i = 0; i < 6; i++) {
         const a: Antworten = { ...vorlageFest(f, Math.random), ...(v.fest ?? {}) };
-      altersPlausibel({ alter: f.alter, fest: { ...(f.fest ?? {}), ...(v.fest ?? {}) }, anrufer: f.anrufer }, a, Math.random);
-      sichtUnbekannt(schema, kap, f.ohneSicht, a);
+        altersPlausibel({ alter: f.alter, fest: { ...(f.fest ?? {}), ...(v.fest ?? {}) }, anrufer: f.anrufer }, a, Math.random);
+        grundAntworten(f, v, a);
+        sichtUnbekannt(schema, kap, f.ohneSicht, a);
         const w = widerspruch(a);
-        if (w) out.push({ fall: f.id, variante: v.id, fehler: `Widerspruch: ${w}` });
+        if (w) out.push({ fall: f.id, variante: v.id, fehler: `Widerspruch: ${w}`, schritt: 3 });
         const ant = merkmaleInSchema(schema, a);
         const erg = bestimmeCode(schema, kap, ant);
         if (!erg || !schema.codes[erg.code]) {
-          out.push({ fall: f.id, variante: v.id, fehler: "kein Code aus den Antworten" });
+          out.push({ fall: f.id, variante: v.id, fehler: "Aus den Antworten ergibt sich kein Code – es fehlen Antworten", schritt: 3 });
           break;
         }
-        if (erfragterCode(schema, kap, ant) !== erg.code) out.push({ fall: f.id, variante: v.id, fehler: `Der hinterlegte Code (${schema.codes[erg.code].name}) hängt an Antworten, nach denen im Gespräch nicht gefragt wird` });
+        if (codeGesperrt(schema, erg.code)) gesperrt ??= { code: erg.code, ant };
+        else spielbar = true;
+        if (erfragterCode(schema, kap, ant) !== erg.code) out.push({ fall: f.id, variante: v.id, fehler: `Der hinterlegte Code (${schema.codes[erg.code].name}) hängt an Antworten, nach denen im Gespräch nicht gefragt wird`, schritt: 3 });
         for (const { frage } of fragenImAblauf(schema, kap, ant)) {
           if (frage.typ === "text" || frage.typ === "kapitelwahl") continue;
           // Arbeitsunfall ergibt sich aus dem Ort (an der Arbeit, auf der Baustelle)
           if (frage.id === "arbeitsunfall") continue;
           if (["alter", "geschlecht", "anzahl_patienten", "bw", "at"].includes(frage.id) && ant[frage.id] !== undefined) continue;
           if (ant[frage.id] === undefined) {
-            const msg = `Frage „${frage.id}“ (${frage.text}) hat keine Antwort`;
-            if (!out.some((x) => x.fall === f.id && x.variante === v.id && x.fehler === msg)) out.push({ fall: f.id, variante: v.id, fehler: msg });
+            const msg = `Frage „${frage.text}“ hat keine Antwort`;
+            if (!out.some((x) => x.fall === f.id && x.variante === v.id && x.fehler === msg)) out.push({ fall: f.id, variante: v.id, fehler: msg, schritt: 3, frage: frage.id, offen: true });
           }
         }
+      }
+      // solche Codes überspringt das Spiel – der Fall käme nie
+      if (gesperrt && !spielbar) {
+        const offen = fragenGegenSperre(schema, kap, gesperrt.ant);
+        const texte = fragenImAblauf(schema, kap, gesperrt.ant).filter(({ frage }) => offen.includes(frage.id)).map(({ frage }) => `„${frage.text}“`);
+        out.push({
+          fall: f.id,
+          variante: v.id,
+          fehler: `Aus den Antworten ergibt sich der Code ${gesperrt.code}, der im Spiel nicht vorkommt – ${texte.length ? `lege die Antwort auf ${texte.slice(0, 2).join(" oder ")} fest` : "ändere eine Antwort oder das Thema"}`,
+          schritt: 3,
+          frage: offen[0],
+        });
       }
     }
   }
@@ -200,8 +242,8 @@ function satzPasstNicht(f: FallVorlage, satz: string): string | null {
  */
 export function fallHinweise(f: FallVorlage): FallBefund[] {
   const out: FallBefund[] = [];
-  const add = (fehler: string, variante?: string) => {
-    if (!out.some((x) => x.fehler === fehler && x.variante === variante)) out.push({ fall: f.id, variante, fehler });
+  const add = (fehler: string, variante?: string, schritt = 2) => {
+    if (!out.some((x) => x.fehler === fehler && x.variante === variante)) out.push({ fall: f.id, variante, fehler, schritt });
   };
   const fakten = [...(f.geschehen ?? []), ...(f.details ?? [])].filter((t) => t.trim());
   const alleTexte = [...fakten, ...f.hergang, ...(f.hergangIch ?? []), ...f.stelle, ...(f.verlauf ?? [])];
@@ -223,15 +265,15 @@ export function fallHinweise(f: FallVorlage): FallBefund[] {
   if (f.anrufer.includes("eltern") && amin >= 45) add("Eltern als Anrufer, aber der Patient ist mindestens 45");
   if (f.anrufer.includes("kind") && amax < 30) add("Sohn/Tochter als Anrufer, aber der Patient ist höchstens 30");
   if (f.anrufer.includes("lehrer") && amin >= 20) add("Lehrer/in als Anrufer, aber der Patient ist erwachsen");
-  if (f.orte.some((o) => o === "schule") && f.tageszeit === "nacht") add("Schule, aber nur nachts");
+  if (f.orte.some((o) => o === "schule") && f.tageszeit === "nacht") add("Schule, aber nur nachts", undefined, 1);
   // Wissensstufen: nur Antworten, die der Fall auch kennt
   const bekannt = new Set([...Object.keys(f.fest ?? {}), ...f.varianten.flatMap((v) => Object.keys(v.fest ?? {})), ...Object.keys(f.extra ?? {}), "seit", "alter", "geschlecht"]);
   for (const x of [...(f.wissen?.ungefaehr ?? []), ...(f.wissen?.unbekannt ?? [])]) {
     const id = ohneKlammer(x);
-    if (!bekannt.has(id) && !/^(diabetiker|epilepsie|herz_vg|herzleiden|blutverduenner|vg_schlaganfall|vg_tia|psych_vorerkrankung|aneurysma|bluter|lungenerkrankung|drogen_12h|drogen_welche|kokain|aelter6h)$/.test(id)) add(`Wissensstufe für „${id}“, aber der Fall hat dazu keine Antwort`);
+    if (!bekannt.has(id) && !/^(diabetiker|epilepsie|herz_vg|herzleiden|blutverduenner|vg_schlaganfall|vg_tia|psych_vorerkrankung|aneurysma|bluter|lungenerkrankung|drogen_12h|drogen_welche|kokain|aelter6h)$/.test(id)) add(`Wissensstufe für „${id}“, aber der Fall hat dazu keine Antwort`, undefined, 3);
   }
   for (const t of fakten) if (ZEIT.test(ohneKlammer(t))) add(`Zeitangabe im Text „${ohneKlammer(t).slice(0, 60)}…“ – die Zeit kommt aus „seit wann“ (Minuten); sonst widerspricht sie sich`);
-  for (const s of f.stelle) if (/\b(stock|stiege|tür \d|hausnummer)\b/i.test(ohneKlammer(s))) add(`Stelle „${ohneKlammer(s)}“ nennt Stockwerk/Tür – das erzeugt das Programm, sonst widerspricht es sich`);
+  for (const s of f.stelle) if (/\b(stock|stiege|tür \d|hausnummer)\b/i.test(ohneKlammer(s))) add(`Stelle „${ohneKlammer(s)}“ nennt Stockwerk/Tür – das erzeugt das Programm, sonst widerspricht es sich`, undefined, 1);
   const doppelt = fakten.map(ohneKlammer).filter((t, i, l) => l.indexOf(t) !== i);
   for (const d of new Set(doppelt)) add(`doppelter Text „${d.slice(0, 50)}…“`);
   // je Ausgang: was gilt gemeinsam?
@@ -262,13 +304,13 @@ export function fallHinweise(f: FallVorlage): FallBefund[] {
   if (aktiv.length > 1) {
     const unterscheidbar = (v: FallVariante) => !!v.fest || !!v.verlauf?.some((e) => e.text) || alleTexte.some((t) => bedingungen(t).some((b) => b.key === "variante" && b.werte.includes(v.id)));
     const gleich = aktiv.filter((v) => !unterscheidbar(v));
-    if (gleich.length > 1) add(`Ausgänge ${gleich.map((v) => v.id).join(", ")} klingen am Telefon gleich – wenn das so gewollt ist (Unterschied erst vor Ort), passt es; sonst Texte mit [variante=…] oder eigene feste Antworten ergänzen`);
+    if (gleich.length > 1) add(`Ausgänge ${gleich.map((v) => v.id).join(", ")} klingen am Telefon gleich – wenn das so gewollt ist (Unterschied erst vor Ort), passt es; sonst Texte mit [variante=…] oder eigene feste Antworten ergänzen`, undefined, 3);
   }
   // gilt ein Hinweis für jeden Ausgang, steht er nur einmal da (ohne Ausgang)
   const zusammen: FallBefund[] = [];
   for (const b of out) {
     if (b.variante && aktiv.length > 1 && aktiv.every((v) => out.some((x) => x.variante === v.id && x.fehler === b.fehler))) {
-      if (!zusammen.some((x) => !x.variante && x.fehler === b.fehler)) zusammen.push({ fall: b.fall, fehler: b.fehler });
+      if (!zusammen.some((x) => !x.variante && x.fehler === b.fehler)) zusammen.push({ fall: b.fall, fehler: b.fehler, schritt: b.schritt });
     } else zusammen.push(b);
   }
   return zusammen;
