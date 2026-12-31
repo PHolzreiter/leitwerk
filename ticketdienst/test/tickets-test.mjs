@@ -79,6 +79,15 @@ let letzter = 0;
 for (let i = 0; i < GRENZEN.proStunde + 2; i++) letzter = (await oeffentlich.fetch(anfrage("/api/tickets", { method: "POST", body: { art: "vorschlag", titel: `T${i}` }, ip: "5.5.5.5" }), env)).status;
 check(letzter === 429, `Grenze ${GRENZEN.proStunde} Tickets je Stunde und Adresse`);
 
+// dieselbe Sendung noch einmal (Antwort ging verloren): kein zweites Ticket, auch bei erreichter Stundengrenze nicht
+{
+  const kennung = crypto.randomUUID();
+  const senden = async (k, ip) => (await oeffentlich.fetch(anfrage("/api/tickets", { method: "POST", body: { art: "vorschlag", titel: "Verloren", text: "Antwort ging verloren", kennung: k }, ip }), env)).json();
+  const a = await senden(kennung, "7.7.7.7"), b = await senden(kennung, "7.7.7.7"), c = await senden(crypto.randomUUID(), "7.7.7.7");
+  check(a.nr > 0 && b.nr === a.nr && b.geheim === a.geheim, "gleiche Kennung: vorhandenes Ticket statt eines zweiten");
+  check(c.nr > a.nr, "andere Kennung: eigenes Ticket");
+}
+
 // Stand nur mit Geheimwort
 r = await oeffentlich.fetch(anfrage("/api/status", { method: "POST", body: { tickets: [{ nr: eins.nr, geheim: eins.geheim }, { nr: eins.nr, geheim: "falsch" }, { nr: 999, geheim: "x" }] } }), env);
 j = await r.json();

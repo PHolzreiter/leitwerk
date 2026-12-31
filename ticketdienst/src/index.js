@@ -178,6 +178,8 @@ export class TicketStore extends DurableObject {
       reihenfolge INTEGER NOT NULL DEFAULT 0, aktiv INTEGER NOT NULL DEFAULT 1, geaendert INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS rate (ip TEXT NOT NULL, zeit INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`);
+    // Kennung der Sendung: kommt dasselbe Ticket noch einmal (Antwort ging verloren), gibt es kein zweites
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS kennungen (kennung TEXT PRIMARY KEY, nr INTEGER NOT NULL)`);
     const geimpft = this.sql.exec(`SELECT v FROM meta WHERE k = 'hilfe_start'`).toArray();
     if (!geimpft.length) {
       const t = Date.now();
@@ -227,6 +229,11 @@ export class TicketStore extends DurableObject {
       if (Array.isArray(b.anhaenge) && b.anhaenge.length) return { fehler: "Fragen haben keine Anhänge" };
       if (b.daten !== undefined && b.daten !== null) return { fehler: "Ungültiges Ticket" };
     }
+    const kennung = typeof b.kennung === "string" && /^[0-9a-f-]{36}$/i.test(b.kennung) ? b.kennung.toLowerCase() : "";
+    if (kennung) {
+      const da = this.sql.exec(`SELECT t.nr, t.geheim, t.status, t.erstellt FROM kennungen k JOIN tickets t ON t.nr = k.nr WHERE k.kennung = ?`, kennung).toArray()[0];
+      if (da) return { nr: da.nr, geheim: da.geheim, status: da.status, erstellt: da.erstellt };
+    }
     // Grenze je Stunde
     this.sql.exec(`DELETE FROM rate WHERE zeit < ?`, jetzt - 3_600_000);
     const n = this.sql.exec(`SELECT COUNT(*) AS n FROM rate WHERE ip = ?`, ipHash).one().n;
@@ -270,6 +277,7 @@ export class TicketStore extends DurableObject {
         this.sql.exec(`INSERT INTO anhaenge (nr, name, groesse, teil, inhalt) VALUES (?, ?, ?, ?, ?)`, nr, d.name, d.bytes, teil, d.inhalt.slice(i, i + TEIL));
       }
     }
+    if (kennung) this.sql.exec(`INSERT OR REPLACE INTO kennungen (kennung, nr) VALUES (?, ?)`, kennung, nr);
     this.sql.exec(`INSERT INTO rate (ip, zeit) VALUES (?, ?)`, ipHash, jetzt);
     return { nr, geheim, status: "eingegangen", erstellt: jetzt };
   }
