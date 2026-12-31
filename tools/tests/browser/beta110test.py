@@ -44,9 +44,9 @@ AMORT = f"async () => {{ const s = {SIM}; await s.call('pilotStatus', window.__h
 STATUS = "() => window.__lw.sim.state.fahrzeuge[window.__heli].status"
 DRUECKE = "async (k) => { try { return await window.__lw.sim.call('pilotStatus', window.__heli, k); } catch (e) { return 'X ' + e.message; } }"
 PLANE = "async (p) => { try { return await window.__lw.sim.call('pilotPlan', window.__heli, p); } catch (e) { return 'X ' + e.message; } }"
-# Joystick mit einer Taste, belegt mit Status 2 (Gamepad-Schnittstelle des Fensters)
+# Joystick mit einer Taste, belegt mit Status 5 (Gamepad-Schnittstelle des Fensters)
 JOY = """() => { window.__joy = false; navigator.getGamepads = () => [{ id: 'Teststick', buttons: [{ pressed: window.__joy }] }];
-  localStorage.setItem('leitwerk.pilot.tasten', JSON.stringify({ joy: { s2: { geraet: 'Teststick', taste: 0 } } })); }"""
+  localStorage.setItem('leitwerk.pilot.tasten', JSON.stringify({ joy: { s5: { geraet: 'Teststick', taste: 0 } } })); }"""
 
 def geraet(b, A, pfad, w, h, netz):
     g = b.new_context(viewport={"width": w, "height": h}).new_page(); g.set_default_timeout(8000)
@@ -151,12 +151,12 @@ try:
             if not r: break
             A.evaluate("() => { window.__lw.sim.state.zeit += 60000; }")
         A.wait_for_timeout(500); check(A.evaluate(STATUS) == "zumZO", f"unterwegs ins Krankenhaus ({r})")
-        menue_auf(A); A.keyboard.press("2"); A.wait_for_timeout(400); check(A.evaluate(STATUS) == "zumZO", "Spielmenü offen: Taste 2 ändert nichts")
+        menue_auf(A); A.keyboard.press("5"); A.wait_for_timeout(400); check(A.evaluate(STATUS) == "zumZO", "Spielmenü offen: Taste 5 ändert nichts")
         joy(A); check(A.evaluate(STATUS) == "zumZO", "Spielmenü offen: Joystick-Taste ändert nichts")
         A.locator(".sm-nav:visible:has-text('Hubschrauber wechseln')").click(); A.wait_for_timeout(700); A.locator("button:visible:has-text('Übernehmen')").first.click(); A.wait_for_timeout(300); t = A.locator(".sm-karte:visible").first.inner_text()
         check("erst nach Status" not in t and "fliegt der Computer ihn zu Ende" in t and "Du bist im Einsatz" in t, "Hubschrauber wechseln: Text und Nachfrage sagen, was mit dem Einsatz passiert"); A.screenshot(path=f"{S}/b110_wechseln.png")
         A.locator(".sm-strip button:has-text('Abbrechen')").first.click(); menue_zu(A)
-        joy(A); check(A.evaluate(STATUS) == "zumBO", "Menü zu: der Joystick wirkt wieder"); A.keyboard.press("4"); A.wait_for_timeout(400); check(A.evaluate(STATUS) == "zumZO", "Menü zu: die Taste auch")
+        joy(A); check(A.evaluate(STATUS) == "amZO", "Menü zu: der Joystick wirkt wieder"); A.keyboard.press("4"); A.wait_for_timeout(400); check(A.evaluate(STATUS) == "zumZO", "Menü zu: die Taste auch")
 
         # 6b) Überstellung, die nächste ist schon vorgemerkt: nach der 6 kommt gleich der Alarm, das Handy meldet keinen Fehler
         r = [A.evaluate(DRUECKE, q) for q in ("amZO", "freiFunk")]
