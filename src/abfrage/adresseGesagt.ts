@@ -33,7 +33,7 @@ export function gesagteAdresse(adresse: string, texte: string[]): string | null 
   const alles = texte.join(" ");
   const n = norm(alles);
   const z = zahlen(alles);
-  const [strTeil, ...rest] = adresse.split(",").map((t) => t.trim());
+  const [strTeil, ...rest] = adresse.split(/,(?!\d)/).map((t) => t.trim());
   const ortTeil = rest.join(", ");
   const nr = (strTeil.match(/\s(\d+\s?[a-zA-Z]?(?:[-/]\d+)?)\s*$/) ?? [])[1] ?? "";
   const strName = nr ? strTeil.slice(0, strTeil.length - nr.length).trim() : strTeil;

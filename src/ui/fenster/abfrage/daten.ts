@@ -263,7 +263,8 @@ export function istMeinGespraech(a: Anruf): boolean {
 }
 
 function beginn(a: Anruf): number {
-  const m = a.gespraech.find((x) => x.von === "system" && /angenommen|Rückruf/.test(x.text)) ?? a.gespraech[0];
+  // das jetzige Gespräch zählt: beim Rückruf ab dem Rückruf, nicht ab dem ersten Anruf
+  const m = [...a.gespraech].reverse().find((x) => x.von === "system" && /angenommen|Rückruf/.test(x.text)) ?? a.gespraech[0];
   return m?.zeit ?? a.seit;
 }
 
@@ -574,15 +575,17 @@ function ortSchrittNotruf(e: Einsatz, f: Frage, _stelle: unknown, stellen: (() =
     karteZeigen(o.lat, o.lon, 15);
   };
   const o = a.ortung;
+  // Rückruf, weil die Besatzung nicht hinfindet: Die Ortsfrage ist wieder offen, am schnellsten hilft die Handy-Ortung
+  const pruefen = e.adressePruefen && a.rueckruf && a.status === "aktiv";
   const bezug = o?.status === "fertig" && o.lat != null && o.lon != null ? { lat: o.lat, lon: o.lon } : null;
   const ab = (p: { lat: number; lon: number }) => (bezug ? km(distanceM(bezug, p)) : "");
   return schritt({
     id: f.id,
     teil: "Einsatzort",
     text: "Wo genau ist der Notfallort?",
-    hinweis: undefined,
+    hinweis: pruefen ? `Die Besatzung findet bei „${e.adresse?.label ?? "der Adresse"}“ niemanden. Am sichersten ist jetzt die Handy-Ortung, danach den neuen Ort übernehmen.` : undefined,
     typ: "ort",
-    antwort: e.adresse?.label,
+    antwort: pruefen ? undefined : e.adresse?.label,
     ortPlatz: "Adresse oder Einrichtung eintippen, z. B. „wiener str 12 krems“ – Enter übernimmt",
     stellen,
     treffer: (q) => {
@@ -622,7 +625,7 @@ function ortSchrittNotruf(e: Einsatz, f: Frage, _stelle: unknown, stellen: (() =
       text: o?.status === "laeuft" ? "Ortung läuft …" : o?.status === "fertig" ? "Neu orten" : "Handy-Ortung",
       titel: "Handy-Ortung anfordern (Standort aus dem Netz)",
       aus: a.status !== "aktiv" || o?.status === "laeuft" || !istGespraechsfuehrer(e),
-      wichtig: !!e.wahr.abfrage?.ortUnbekannt && !o,
+      wichtig: (!!e.wahr.abfrage?.ortUnbekannt && !o) || (pruefen && (!o || (o.status === "fertig" && o.fertigUm < beginn(a)))),
       klick: () => fehler(sim.call("ortung", e.id)),
     },
   });
@@ -683,7 +686,7 @@ function abschlussSchritte(e: Einsatz, schema: Schema): Schritt[] {
       out.push(
         schritt({
           id: "__aufwertung", teil: "Abschluss", text: "Muss aufgewertet werden?", typ: "wahl",
-          hinweis: "Aufwertung und Zusatzkennung ergeben sich aus den Antworten",
+          hinweis: "Nur wenn es schlimmer klingt, als der Code sagt. Im Zweifel: keine Aufwertung.",
           antwort: w ? `Aufwerten auf ${w}` : b.has("__aufwertung") ? "keine Aufwertung" : undefined,
           optionen: ["keine Aufwertung", ...stufen.map((s) => `Aufwerten auf ${s}`)],
           an: [w ? stufen.indexOf(w) + 1 : b.has("__aufwertung") ? 0 : -1].filter((i) => i >= 0),

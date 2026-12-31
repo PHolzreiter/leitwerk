@@ -30,7 +30,7 @@ export const KT_FRAGEN: KtFrage[] = [
   { id: "termin", text: "Wann ist der Termin?" },
   { id: "abholung", text: "Wann soll der Patient abgeholt werden?" },
   { id: "grund", text: "Was ist der Grund für den Transport?" },
-  { id: "lage", text: "Wollen Sie sitzen oder liegen? – Kann der Patient sitzen, oder muss er liegen?" },
+  { id: "lage", text: "Kann der Patient sitzen, oder muss er liegen?" },
   { id: "begleitung", text: "Fährt eine Begleitperson mit?" },
   { id: "sauerstoff", text: "Braucht der Patient Sauerstoff?" },
   { id: "infektion", text: "Gibt es eine Infektion oder Isolation?" },
@@ -88,12 +88,13 @@ export function ktAntwortOhneKi(k: KtAuftrag, f: KtFrage): string {
 function ktAntwortRoh(k: KtAuftrag, f: KtFrage): string {
   const w = k.wahr.d;
   const zuHause = !w.von?.khId;
+  // ruft der Patient selbst an, redet er in der Ich-Form
   const ich = ktSelbst(k);
   const weiblich = w.patient.geschlecht === "w";
   switch (f.id) {
     case "wer": {
       const a = k.wahr.anrufer;
-      const anliegen = w.sek ? ` Ich bräuchte eine Überstellung${w.sofort ? ", dringend" : ""}${w.sek.bit ? " – der Patient ist sehr schwer, wir brauchen den BIT" : ""}.` : w.sofort && !w.von?.khId ? " Wir bräuchten einen Transport für eine Einweisung." : "";
+      const anliegen = w.sek ? ` Ich bräuchte eine Überstellung${w.sofort ? ", dringend" : ""}${w.sek.bit ? " – der Patient ist sehr schwer, wir brauchen den BIT" : ""}.` : w.sofort && !w.von?.khId ? ` ${ich ? "Ich bräuchte" : "Wir bräuchten"} einen Transport für eine Einweisung.` : "";
       return (
         (a.rolle.startsWith("Pflegekraft") || a.rolle.startsWith("Ärzt") || a.rolle.startsWith("Arzt")
           ? `Grüß Gott, ${a.name}, ${a.rolle}.`
@@ -101,7 +102,7 @@ function ktAntwortRoh(k: KtAuftrag, f: KtFrage): string {
       );
     }
     case "patient":
-      return `${w.patient.name}, ${jahreWort(w.patient.alter)}.`;
+      return `${ich ? "Das bin ich selbst: " : ""}${w.patient.name}, ${jahreWort(w.patient.alter)}.`;
     case "von":
       if (w.von?.einrichtung) return `${einrichtungBei(k, w.von)}: ${ort(w.von)}.`;
       return zuHause ? `Bei ${ich ? "mir" : weiblich ? "ihr" : "ihm"} zu Hause: ${ort(w.von)}.` : `${ort(w.von)}.`;

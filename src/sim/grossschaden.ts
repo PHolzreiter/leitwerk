@@ -204,10 +204,11 @@ export const NF_KRAEFTE: Record<NfStufe, { na: number; rm: number; bel: number }
 /** Schnelleinsatzgruppe (zum Berufungsort) */
 export const SEG = { bel: 1, nef: 2, rtw: 3 };
 
+/** nach „wegen“ */
 const WETTER_GRUND: Record<string, string> = {
-  nebel: "dichten Nebel",
-  regen: "die nasse Fahrbahn",
-  gewitter: "die nasse Fahrbahn",
+  nebel: "dichten Nebels",
+  regen: "der nassen Fahrbahn",
+  gewitter: "der nassen Fahrbahn",
   schnee: "Schneefahrbahn",
   eis: "Glatteis",
 };
@@ -237,7 +238,7 @@ const auffahrBundesstrasse: GsSzenario = {
   bauen(k) {
     const r = k.rnd;
     const autos = zwischen(r, 3, 5);
-    const grund = WETTER_GRUND[k.wetter] ?? (k.stunde < 9 && r() < 0.5 ? "die tiefstehende Sonne" : "Unaufmerksamkeit");
+    const grund = WETTER_GRUND[k.wetter] ?? (k.stunde < 9 && r() < 0.5 ? "der tiefstehenden Sonne" : "Unaufmerksamkeit");
     const eingeklemmt = r() < 0.75;
     const familieVorne = r() < 0.5;
     const rotPool: PoolEintrag[] = eingeklemmt
@@ -829,7 +830,7 @@ const messeTulln: GsSzenario = {
         stelle: [`vor ${halle}`],
         hergang: ["Hier ist die Security der Messe Tulln, in einer Halle brennt es, es gibt viele Verletzte!"],
         geschehen: [...geschehen, "Du bist von der Messe-Security und koordinierst draußen die Leute."],
-        details: ["Die Halle wird gerade geräumt.", "Ein Sanitäter der Messe gibt es heute nicht."],
+        details: ["Die Halle wird gerade geräumt.", "Einen Sanitäter der Messe gibt es heute nicht."],
         verlauf: ["Du bist gestresst, aber bemühst dich, klar zu reden."],
         fest: { ...fest, anzahl_patienten: schaetzen(r, n, 0.3) },
         patient: { alter: ca(r, 70), geschlecht: "w" },

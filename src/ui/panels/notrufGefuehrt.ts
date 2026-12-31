@@ -66,41 +66,48 @@ function norm(t: string): string {
 
 /** Alltagsworte des Anrufers → Thema (Kapitel im geladenen Codesystem über das Thema) */
 const ALLTAG: [RegExp, string][] = [
-  [/bauch|magen|erbrech|kotz|übel/, "bauch"],
+  [/bauch|magen|erbrech|erbricht|kotz|speib|übel/, "bauch"],
   [/allerg|wespe|biene|quaddel|ausschlag|anaphyl|geschwollen/, "allergie"],
-  [/gebissen|biss|hund/, "tierbiss"],
+  [/gebissen|\bbiss(?!chen|erl|l)|[a-zäöü]biss|\bhund(e|es)?\b/, "tierbiss"],
   [/geschlagen|schlägerei|rauferei|überfall|prügel|verprügelt|angegriffen/, "gewalt"],
   [/rücken|kreuzweh|bandscheib|hexenschuss/, "ruecken"],
   [/luft|atemnot|atmet schwer|keucht|asthma|schnauft/, "atemnot"],
-  [/brand|brennt|feuer|verbrannt|verbrüh|explosion/, "brand"],
+  [/brand|brennt|feuer|grill|verbrannt|verbrüh|explosion/, "brand"],
   [/\bgas\b|gasgeruch|rauch|chemikal|kohlenmonoxid/, "gefahrstoff"],
-  [/reanim|leblos|\btot\b|atmet nicht|kein puls|herzstillstand/, "stillstand"],
+  [/reanim|leblos|\btot\b|atmet nicht|kein puls|(atem|herz|kreislauf)stillstand/, "stillstand"],
   [/brust|infarkt|herzinfarkt/, "brustschmerz"],
   [/verschluckt|erstick|steckt im hals|bonbon/, "ersticken"],
   [/krampf|zuckt|epilep|anfall/, "krampf"],
   [/zucker|diabet|insulin/, "zucker"],
   [/ertrunk|ertrink|im wasser|pool|schwimm/, "wasser"],
-  [/strom|elektr/, "strom"],
-  [/\baug/, "auge"],
-  [/gestürzt|sturz|gefallen|hingefallen|ausgerutscht|gestolpert|leiter|stiege runter/, "sturz"],
+  [/strom|steckdose|elektr(?!o\s?-?(roller|rad|auto|fahrrad|moped|scooter|bike))/, "strom"],
+  [/\baug(?!ust)/, "auge"],
+  [/gestürzt|sturz|gefallen|hingefallen|ausgerutscht|gestolpert|leiter|stiege runter|\bs(k|ch)i(fahr|unfall|piste)?\b|snowboard/, "sturz"],
   [/kopfweh|kopfschmerz|migräne/, "kopfschmerz"],
   [/herzrasen|herzstolpern|herzklopfen|puls/, "herz"],
   [/hitze|sonnenstich|unterkühl|erfror|kälte/, "hitze_kaelte"],
-  [/blut|schnitt|nasenbluten/, "blutung"],
+  [/blut(?!druck|zucker|verd|werte|abnahme|hochdruck)|schnitt|nasenbluten/, "blutung"],
   [/eingeklemmt|eingeschlossen|eingesperrt|steckt fest/, "eingeklemmt"],
-  [/tablette|vergift|überdos|drogen|betrunken|besoffen|alkohol|pilze/, "vergiftung"],
-  [/schwanger|wehen|geburt|fruchtblase|entbind/, "schwangerschaft"],
+  [/tablette|vergift|überdos|drogen|betrunken|besoffen|alkohol|pilze|(putz|reinigungs|spül|wasch|abfluss|lösungs)mittel|abflussreiniger|frostschutz/, "vergiftung"],
+  [/schwanger|wehen|geburt|fruchtblase|entbind|nabelschnur|(kind|baby) kommt/, "schwangerschaft"],
   [/suizid|selbstmord|umbringen|depress|psych|panikattacke/, "psych"],
-  [/krank|schwach|unwohl|schwindl|geht.{0,12}schlecht/, "krank"],
+  [/krank|schwach|unwohl|schwindl|durchfall|verwirrt|blut(hoch)?druck|zahn(weh|schmerz)|ohren?(weh|schmerz)|geht.{0,12}schlecht/, "krank"],
   [/messer|stich|geschossen|schuss/, "stich_schuss"],
-  [/schlaganfall|gelähmt|lähmung|verwaschen|mundwinkel|kann nicht (mehr )?reden/, "schlaganfall"],
-  [/unfall|\bauto|pkw|lkw|motorrad|radfahrer|zusammensto|kollision|angefahren/, "verkehrsunfall"],
-  [/verletzt|(?<!zusammen)gebrochen|bruch|verstaucht|verdreht|wunde/, "verletzung"],
+  [/schlaganfall|gelähmt|lähmung|verwaschen|mundwinkel|kann nicht (mehr )?reden|(redet|spricht) (so |ganz |auf einmal |plötzlich )*(komisch|undeutlich|wirr|unverständlich)|(arm|gesicht|mund)\w* hängt|hängende[rn]? (arm|mund)/, "schlaganfall"],
+  [/unfall|\bauto|pkw|lkw|motorrad|moped|elektroroller|e-?scooter|radfahrer|zusammensto|kollision|angefahren/, "verkehrsunfall"],
+  [/verletzt|(?<!zusammen)gebrochen|bruch|verstaucht|verdreht|wunde|(motor|ketten|kreis|hand)säge/, "verletzung"],
   [/bewusstlos|ohnmächtig|umgekippt|kollab|zusammengebrochen|zusammengesackt|reagiert nicht/, "bewusstlos"],
   [/fieber|grippe|husten|infekt|corona/, "infekt"],
 ];
 
 const FUELLWORTE = new Set(["der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "und", "oder", "ist", "sind", "hat", "haben", "war", "wird", "mit", "auf", "bei", "von", "vom", "zum", "zur", "aus", "nach", "sich", "sie", "ihr", "ihm", "ihn", "mein", "meine", "meiner", "nicht", "kein", "keine", "sehr", "ganz", "jetzt", "gerade", "hier", "dort", "plötzlich", "seit", "stunde", "stunden", "minuten", "mann", "frau", "kind", "patient", "patientin", "mutter", "vater", "oma", "opa", "nachbar", "nachbarin", "bitte", "schnell", "glaub", "glaube", "irgendwie", "einfach", "auch", "noch", "schon"]);
+
+/** Gleicher Wortstamm („schmerzhaft“ und „Schmerzen“)? Nur ein gleicher Anfang reicht nicht („Motorsäge“ ist kein „Motorrad“). */
+function verwandt(a: string, b: string): boolean {
+  let n = 0;
+  while (n < a.length && n < b.length && a[n] === b[n]) n++;
+  return n >= 5 && n >= Math.min(a.length, b.length) * 0.7;
+}
 
 /** Kapitel passend zum Freitext „Was ist passiert?“ – nach Anzahl der Treffer */
 export function kapitelZumText(schema: Schema, text: string): { kapitel: string; titel: string; punkte: number }[] {
@@ -123,7 +130,7 @@ export function kapitelZumText(schema: Schema, text: string): { kapitel: string;
       if (w === norm(k.kapitel)) dazu(k.kapitel, 5);
       else if (titel.includes(w)) dazu(k.kapitel, 3);
       else if (stich.some((s) => s.includes(w) || (s.length >= 5 && w.includes(s)))) dazu(k.kapitel, 2);
-      else if (w.length >= 6 && (titel.includes(w.slice(0, 5)) || stich.some((s) => s.startsWith(w.slice(0, 5))))) dazu(k.kapitel, 1);
+      else if (w.length >= 6 && [...titel.split(/[^a-z0-9]+/), ...stich].some((s) => verwandt(w, s))) dazu(k.kapitel, 1);
     }
   }
   return [...punkte.entries()]

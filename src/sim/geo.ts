@@ -3,6 +3,7 @@ import { stellenSuchen } from "../data/einsatzstellen";
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../platform";
 import { store } from "../data/store";
+import { GS_SZENARIEN } from "./grossschaden";
 
 export interface LatLon {
   lat: number;
@@ -122,8 +123,25 @@ export async function travelTimes(to: LatLon, sources: LatLon[]): Promise<(numbe
  */
 export const geoTest: { adressen: null | { zufall(bbox: [number, number, number, number], count: number, seed: number): Promise<AddressHit[]>; suche(query: string, limit: number): Promise<AddressHit[]> } } = { adressen: null };
 
+/** Feste Orte der Großschadensfälle, die unter ihrem Namen gesucht werden („Tunnel Dürnstein“ hat keine Hausnummer) */
+function festeOrte(query: string): AddressHit[] {
+  if (!/\b(tunnel|kremschem|messe)\b/i.test(query)) return [];
+  const woerter = query.toLowerCase().split(/[^a-z0-9äöüß]+/).filter((w) => w && !/^(im|in|am|an|auf|bei|beim|der|dem|die|das|den|und)$/.test(w));
+  return GS_SZENARIEN.flatMap(({ ort: o }) => {
+    if (o.art !== "fest") return [];
+    const text = `${o.adresse} ${o.gemeldet}`.toLowerCase().split(/[^a-z0-9äöüß]+/);
+    return woerter.every((w) => text.some((t) => t.startsWith(w))) ? [{ label: o.adresse, street: o.adresse, number: "", postcode: "", city: o.gemeinde, lat: o.lat, lon: o.lon, place: false }] : [];
+  });
+}
+
 export async function searchAddress(query: string, limit = 12): Promise<AddressHit[]> {
   if (query.trim().length < 2) return [];
+  const fest = festeOrte(query);
+  if (fest.length) return [...fest, ...(await adressenSuchen(query, limit)).filter((h) => h.label !== fest[0].label)].slice(0, limit);
+  return adressenSuchen(query, limit);
+}
+
+async function adressenSuchen(query: string, limit: number): Promise<AddressHit[]> {
   // Straßen-Angaben ohne Hausnummer: „A1 85“ (Autobahn-Kilometer), „B37 Gföhl“
   const strasse = (await stellenSuchen(query, 6)).map((h) => ({ label: h.label, street: h.label, number: "", postcode: "", city: "", lat: h.lat, lon: h.lon, place: false }));
   if (strasse.length) return strasse.slice(0, limit);

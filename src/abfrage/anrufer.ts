@@ -3,11 +3,12 @@
  * Erzeugt die Anweisung für das Sprachmodell und einfache Antworten ohne KI.
  */
 import { KONKRET_FRAGEN, konkretSagen, type Zusammenhang } from "./koerperstelle";
+import { ausGeschichte, freiGesagt, schmerzStelle, unsicherGesagt, wertGesagt, zeitSatz, type Gesagt } from "./gesagt";
 import { anleitungAkte, autoAbweichungen } from "./anleitungen";
 import { ortKategorie } from "../data/orte";
 import { ortProfil, PERSONAL } from "../data/ortProfile";
 import { fragtNachZustand, hinweisZurArt, type NachrichtArt } from "./runde";
-import { antwortLabel, frageFuer, frageIndex, type Antworten, type Frage, type Schema } from "./schema";
+import { antwortLabel, frageFuer, frageIndex, mehrere, type Antworten, type Frage, type Schema } from "./schema";
 import { ist, merkmaleInSchema, thema } from "./themen";
 import { bezugFall, bezugFuer, fallakte, faktSaetze, fuellen, ORT_IM_FREIEN, SELBSTVERSTAENDLICH, type AnruferTyp, type OrtArt, type OrtModus, type Szenario } from "./szenario";
 import { einstiegHinweis, personaText, type Persona } from "./persona";
@@ -941,6 +942,10 @@ export interface AnrufKontext {
   /** wie oft schon angerufen wurde (Rückruf nach verpasstem Anruf) */
   versuche: number;
   rueckrufDurchLeitstelle: boolean;
+  /** bei diesem Rückruf: Man hat vorher schon miteinander geredet (nicht nur einen Anruf versäumt) */
+  schonGesprochen?: boolean;
+  /** Rückruf, weil die Besatzung nicht hinfindet: „falsch“ = der Anrufer hat sich vertan (man muss orten), „richtig“ = seine Adresse stimmt */
+  adresseGeprueft?: "falsch" | "richtig";
   /** Anrufer weiß nicht genau, wo er ist (Ortung nötig) */
   ortUnbekannt: boolean;
   /** was sich im Gespräch schon verändert hat (Verlauf, vom Anrufer gemeldet) */
@@ -1053,7 +1058,7 @@ function wahrheitTextSicher(k: AnrufKontext, f: Frage): string | null {
 function zusammenhang(k: AnrufKontext): Zusammenhang {
   const sz = k.szenario;
   const text = sz ? [sz.hergang, ...(sz.geschehen ?? []), ...sz.details].join(" ") : "";
-  return { text, schluessel: `${k.adresse}|${k.lage}|${sz?.patient.name ?? ""}|${k.kapitel}`, w: patientW(k), selbst: k.anrufer.selbst };
+  return { text, hergang: sz ? `${sz.hergang} ${sz.hergangIch ?? ""}` : undefined, schluessel: `${k.adresse}|${k.lage}|${sz?.patient.name ?? ""}|${k.kapitel}`, w: patientW(k), selbst: k.anrufer.selbst };
 }
 
 /** Fragen zur Vorgeschichte – weiß nur, wer den Patienten gut kennt */
@@ -1394,7 +1399,9 @@ function promptGeschichte(k: AnrufKontext): string {
       : x.typ === "pflege"
         ? `Du bist ${x.rolle}${gemeinde ? ` (Pflegeheim in ${gemeinde})` : ""} und rufst wegen ${bezugFall(bz, "wem")} an.`
         : `Du bist ${x.rolle} und rufst wegen ${bezugFall(bz, "wem").replace(/^meinem /, "deinem ").replace(/^meiner /, "deiner ")} an.`;
-  const ort = k.ortUnbekannt
+  const ort = k.adresseGeprueft === "falsch"
+    ? "Wo genau ihr seid, weißt du nicht mehr sicher (siehe unten: Rückruf der Leitstelle)."
+    : k.ortUnbekannt
     ? `Wo du bist, weißt du NICHT genau. Auf die Frage nach dem Ort beschreibst du nur, was du weißt und siehst: „${k.adresse}“. Straße und Hausnummer kennst du nicht. Beschreib immer dieselbe Stelle (nicht einmal „vor“ und einmal „nach“ dem Ort).`
     : imFreien(k)
       ? `Die Adresse, die du nennst: ${k.adresse} – das ist die nächste Hausnummer; der Notfall ist ${sz.stelle} gleich dort. Sag das so, wenn man nach dem Ort fragt.`
@@ -1467,7 +1474,7 @@ function promptGeschichte(k: AnrufKontext): string {
     sprachText(x),
     x.schwerhoerig ? "Du hörst schlecht und fragst ab und zu nach („Wie bitte?“)." : "",
     k.versuche > 1 ? `Du hast vorhin schon angerufen und niemand hat abgehoben – das sagst du gleich am Anfang vorwurfsvoll oder verzweifelt.` : "",
-    k.rueckrufDurchLeitstelle ? "Die Leitstelle ruft dich zurück, weil dein Anruf vorhin nicht angenommen wurde." : "",
+    rueckrufGrund(k),
     laie && x.persona ? personaText(x.persona, patientW(k), ich) : "",
     laie && !profi ? `So ungefähr KANN es klingen (nur der Ton, nicht wörtlich): ${fuellen(BEISPIELE[x.emotion] ?? BEISPIELE.gefasst, { w: patientW(k), bezug: "", ort: "", name: "" }, Math.random)}\nNicht so: „Patient männlich, 67 Jahre, wach, ansprechbar, Atmung normal.“` : "",
     profi ? `So ungefähr KANN es klingen (nur der Ton, nicht wörtlich): „Moment, ich schau in die Doku … seit gestern Abend, heute früh 38,6.“ / „Nein, das ist nicht bekannt.“` : "",
@@ -1518,7 +1525,9 @@ export function systemPrompt(k: AnrufKontext): string {
         : x.selbst
           ? "Du bist selbst der Patient."
           : `Du bist ${x.rolle} und rufst wegen ${bezugFall(bezug(k), "wem").replace(/^meinem /, "deinem ").replace(/^meiner /, "deiner ")} an.`;
-  const ort = k.ortUnbekannt
+  const ort = k.adresseGeprueft === "falsch"
+    ? "Wo genau ihr seid, weißt du nicht mehr sicher (siehe unten: Rückruf der Leitstelle)."
+    : k.ortUnbekannt
     ? `Du weißt NICHT genau, wo du bist. Wenn nach dem Ort gefragt wird, beschreibst du nur grob, was du weißt und siehst: „${k.adresse}“. Eine Straße mit Hausnummer kennst du nicht.`
     : `Die Adresse, die du nennst: ${k.adresse}. Stockwerk, Tür oder Zufahrt sagst du nur, wenn extra danach gefragt wird.`;
   const laie = art === "privat";
@@ -1542,7 +1551,7 @@ export function systemPrompt(k: AnrufKontext): string {
     sprachText(x),
     x.schwerhoerig ? "Du hörst schlecht und fragst ab und zu nach („Wie bitte?“)." : "",
     k.versuche > 1 ? `Du hast vorhin schon angerufen und niemand hat abgehoben – das sagst du gleich am Anfang vorwurfsvoll oder verzweifelt.` : "",
-    k.rueckrufDurchLeitstelle ? "Die Leitstelle ruft dich zurück, weil dein Anruf vorhin nicht angenommen wurde." : "",
+    rueckrufGrund(k),
     laie ? `Beispiele, wie es klingen soll:\nLeitstelle: Wo genau ist der Notfallort? → „Hauptstraße 12 in Gföhl.“\nLeitstelle: Ist er wach? → „Ja … also er schaut mich an, aber er sagt nix Gscheites.“\nLeitstelle: Also reagiert er nicht mehr? (obwohl er wach ist) → „Doch, doch, er schaut mich eh an.“\nFALSCH wäre: „Patient männlich, 67 Jahre, wach, ansprechbar, Atmung normal.“` : "",
   ]
     .filter(Boolean)
@@ -1750,7 +1759,7 @@ export function erinnerung(
   if (z && k.anrufer.art !== "leitstelle" && (umZustand || (art === "frage" && !k.szenario))) teile.push(z);
   if (schemaFrage) {
     let t: string | null;
-    if (schemaFrage.id === "ort_adresse") t = einstieg && ["problem", "unvollstaendig"].includes(k.anrufer.persona!.einstieg) ? null : k.ortUnbekannt ? `du weißt es nicht genau: ${k.adresse}` : k.adresse;
+    if (schemaFrage.id === "ort_adresse") t = einstieg && ["problem", "unvollstaendig"].includes(k.anrufer.persona!.einstieg) ? null : k.adresseGeprueft ? adresseGesagt(k) : k.ortUnbekannt ? `du weißt es nicht genau: ${k.adresse}` : k.adresse;
     else if (schemaFrage.id === "schilderung")
       t = k.szenario?.geschehen?.length
         ? `sag in deinen eigenen Worten nur das Wichtigste, was passiert ist (siehe WAS WIRKLICH PASSIERT IST)${k.szenario.stil?.length ? ` – worum es geht: ${kernWoerter(k.szenario.stil[Math.floor(Math.random() * k.szenario.stil.length)])} (daraus machst DU einen eigenen Satz)` : ""}. ${k.anrufer.persona?.wissen === "profi" ? "Ein, zwei kurze sachliche Sätze" : "EIN kurzer Satz, so wie man es aufgeregt ins Telefon sagt"}. Atmung, Bewusstsein, Verletzungen, Alter, Vorerkrankungen und wann es war, sagst du NICHT von dir aus – das fragt die Leitstelle nach`
@@ -1782,6 +1791,23 @@ export function ersterSatzOhneKi(k: AnrufKontext): string {
 }
 
 
+/** „Wo sind Sie?“ ohne KI – beim Rückruf wegen einer falschen Adresse wiederholt er sie nicht stur, sondern bittet um die Ortung */
+export function adresseGesagt(k: AnrufKontext): string {
+  if (k.adresseGeprueft === "falsch") return `Ich hab ${k.adresse} gesagt … aber sicher bin ich mir nicht mehr, ich bin ganz durcheinander. Können Sie mein Handy orten?`;
+  if (k.adresseGeprueft === "richtig") return `${k.adresse} – ja, das stimmt ganz sicher!`;
+  return k.ortUnbekannt ? `Ich weiß nicht genau … ${k.adresse}.` : k.adresse;
+}
+
+/** Warum die Leitstelle zurückruft (für die KI) */
+function rueckrufGrund(k: AnrufKontext): string {
+  if (k.adresseGeprueft === "falsch")
+    return `Die Leitstelle ruft dich zurück: Ihr habt vorhin schon miteinander geredet, aber die Rettung findet euch nicht. Die Adresse, die du genannt hast (${k.adresse}), stimmt nicht – du hast dich in der Aufregung vertan und weißt die richtige nicht. Fragt man nach Ort, Straße oder Hausnummer, sagst du, dass du dir nicht mehr sicher bist, und bittest, dein Handy zu orten. Du erfindest KEINE andere Adresse.`;
+  if (k.adresseGeprueft === "richtig")
+    return `Die Leitstelle ruft dich zurück: Ihr habt vorhin schon miteinander geredet, aber die Rettung findet euch nicht. Deine Adresse (${k.adresse}) stimmt – sag sie noch einmal ganz genau und dass sie sicher richtig ist.`;
+  if (k.schonGesprochen) return "Die Leitstelle ruft dich zurück, weil sie noch etwas wissen will. Ihr habt vorhin schon miteinander geredet.";
+  return k.rueckrufDurchLeitstelle ? "Die Leitstelle ruft dich zurück, weil dein Anruf vorhin nicht angenommen wurde." : "";
+}
+
 /** Weiß der Anrufer das? (nur bei Anrufern mit eingeschränktem Wissen, z. B. Flughafen-Leitstelle) */
 export function istBekannt(x: Anrufer, id: string): boolean {
   if (!x.nurBekannt) return true;
@@ -1793,7 +1819,7 @@ const BLUTET_NICHT = /\bbluten tut \S+ (?:gar )?nicht\b|\bblutet (?:(?:es|er|sie
 
 /** Antwort ohne KI auf eine Schemafrage: die wahre Antwort in einfacher Form */
 export function antwortOhneKi(k: AnrufKontext, frage: Frage): string {
-  if (frage.id === "ort_adresse") return k.ortUnbekannt ? `Ich weiß nicht genau … ${k.adresse}.` : k.adresse;
+  if (frage.id === "ort_adresse") return adresseGesagt(k);
   if (frage.id === "rueckrufnummer") return k.anrufer.nummer;
   if (frage.id === "schilderung") return schilderung(k);
   if (frage.id === "anrufer") return werText(k.anrufer);
@@ -1803,7 +1829,8 @@ export function antwortOhneKi(k: AnrufKontext, frage: Frage): string {
     if (k.anrufer.selbst && frage.id === "bw") return "Ja, ich bin wach, aber mir geht's gar nicht gut.";
     if (k.anrufer.selbst && frage.id === "at" && ICH_ATMUNG[String(k.wahrheit.at)]) return ICH_ATMUNG[String(k.wahrheit.at)].satz;
     const stufe = wissenStufe(k, frage.id);
-    if (stufe === "unbekannt") return "Das weiß ich nicht.";
+    // „unbekannt“ ist in LAIE eine Anweisung an die KI, kein Satz zum Vorlesen
+    if (stufe === "unbekannt" || k.wahrheit[frage.id] === "unbekannt") return `Das weiß ich nicht, ich seh ${patientW(k) || mehrere(k.wahrheit) ? "sie" : "ihn"} von hier nicht.`;
     const t = wahrheitTextSicher(k, frage);
     const wer = k.anrufer.selbst ? "Ich" : patientW(k) ? "Sie" : "Er";
     if (t && stufe === "ungefaehr") return `Ich glaub, ${wer.toLowerCase() === "ich" ? "ich" : wer.toLowerCase()} ${t} – ganz sicher bin ich nicht.`;
@@ -1812,16 +1839,79 @@ export function antwortOhneKi(k: AnrufKontext, frage: Frage): string {
   const stufe = wissenStufe(k, frage.id);
   if (stufe === "unbekannt") return "Das weiß ich nicht.";
   const w = k.wahrheit[frage.id];
-  if (w === undefined || w === null) return "Das weiß ich nicht.";
+  const g = gesagtAus(k);
+  // Fragen, die der Fall nicht vorgesehen hat: Antwort aus der Geschichte, bevor es „weiß ich nicht“ heißt
+  if (w === undefined || w === null) return ausGeschichte(frage, g) ?? "Das weiß ich nicht.";
+  if (w === "unbekannt") return (frage.id === "schmerzort" && schmerzStelle(g.zusammenhang.text)) || "Das weiß ich nicht.";
+  if (frage.id === "alter" && typeof w === "number") return alterGesagt(k, w);
+  // „Wer fordert an?“ – er selbst: Ärztefunkdienst, Pflege …
+  if (frage.id === "anforderer" && w === "normal") return werText(k.anrufer);
   // Kategorie-Fragen: konkret statt der Antwortmöglichkeit (Beta 60)
   const kon = KONKRET_FRAGEN.has(frage.id) ? konkretSagen(frage, String(w), zusammenhang(k)) : null;
   if (kon) return stufe === "ungefaehr" ? `Ich glaub … ${kon.satz.charAt(0).toLowerCase()}${kon.satz.slice(1, -1)}, ganz sicher bin ich nicht.` : kon.satz;
   // „Blutet es stark?“ – nein, aber es blutet: nicht nur „Nein.“, sonst klingt es wie „es blutet gar nicht“
   if (frage.id === "blutung_stark" && w === "nein" && stufe === "sicher" && /\bblute[tn]\b|platzwunde/i.test(zusammenhang(k).text.replace(BLUTET_NICHT, " "))) return "Nein, stark nicht, aber es blutet schon.";
-  const label = antwortLabel(frage, w);
-  if (stufe === "ungefaehr" && label !== "Unbekannt" && label !== "unbekannt") return `Ich glaub … ${label.charAt(0).toLowerCase()}${label.slice(1)}, ganz sicher bin ich nicht.`;
-  if (label === "Unbekannt" || label === "unbekannt") return "Das weiß ich nicht.";
-  return label.replace(/^Ja\b.*/, (m) => (m === "Ja" ? "Ja." : m)).replace(/^Nein$/, "Nein.");
+  // sonst die Auswahl des Schemas so, wie man sie am Telefon sagt
+  const satz = wertGesagt(frage, String(w), g);
+  return stufe === "ungefaehr" ? unsicherGesagt(satz) : satz;
+}
+
+/** Frei getippte Frage zu einem Feld der Abfrage: eine Aussage statt Ja/Nein, weil auch umgekehrt gefragt sein kann („Ist sie orientiert?“) */
+export function freiOhneKi(k: AnrufKontext, frage: Frage): string {
+  const w = k.wahrheit[frage.id];
+  const stufe = wissenStufe(k, frage.id);
+  const satz = w === undefined || w === null || stufe === "unbekannt" || !istBekannt(k.anrufer, frage.id) ? null : freiGesagt(frage.id, String(w), gesagtAus(k));
+  if (!satz) return antwortOhneKi(k, frage);
+  return stufe === "ungefaehr" ? unsicherGesagt(satz) : satz;
+}
+
+/** Was die gesprochenen Antworten (gesagt.ts) über diesen Anruf wissen müssen */
+function gesagtAus(k: AnrufKontext): Gesagt {
+  const sz = k.szenario;
+  return { w: patientW(k), selbst: k.anrufer.selbst, alter: Number(sz?.patient.alter ?? k.wahrheit.alter ?? 99), seit: sz?.seit?.replace(/ \((etwa [^)]*)\)/, ", $1"), seitMin: sz?.seitMin, gefunden: !!sz?.gefunden, hergang: schilderung(k), wahrheit: k.wahrheit, zusammenhang: zusammenhang(k) };
+}
+
+/** „Seit wann?“ als Satz des Anrufers ohne KI */
+export function zeitOhneKi(k: AnrufKontext): string {
+  const g = gesagtAus(k);
+  return g.seit ? zeitSatz(g) : "Das weiß ich nicht genau.";
+}
+
+/** Sätze, die von einer Verletzung bzw. von Schmerzen reden (sonst wird aus „die Beine hochgelegt“ eine Verletzung am Bein) */
+const SATZ_WUNDE = /verletz|wunde|blute|(?<!ab|durch)schnitt|gebroch|(?<!zusammen|aus|ein)bruch|verdreht|umgeknickt|prell|schürf|verbogen|gestoch|gebissen|biss\b|getroffen|(an|auf)geschlagen|verbrannt|verbrüh|verbrenn|platzwunde|beule|quetsch|eingeklemmt|stich(?!t)|(?<!hexen)schuss/i;
+const SATZ_SCHMERZ = /schmerz|weh\b|druck|drück|sticht|zieht|krämpf|taub|kribbel/i;
+
+/** Hat sich der Patient verletzt? Schmerzen oder eine Blutung von selbst sind keine Verletzung (null: das gibt die Geschichte nicht her) */
+export function istVerletzt(k: AnrufKontext): boolean | null {
+  const v = k.wahrheit.verletzt;
+  if (v === "ja" || v === "nein") return v === "ja";
+  if (k.wahrheit.ursache === "medizinisch") return false;
+  const saetze = zusammenhang(k).text.split(/(?<=[.!?…\n])\s*/);
+  return saetze.some((s) => SATZ_WUNDE.test(s.replace(/\S*blut\S*/gi, " ")) && !/\b(nicht|keine?|nichts)\b/i.test(s)) ? true : null;
+}
+
+/** Wo es weh tut bzw. wo die Verletzung ist – ohne KI und ohne passende Schemafrage */
+export function stelleOhneKi(k: AnrufKontext, verletzung: boolean): string | null {
+  const g = gesagtAus(k);
+  const region = frageIndex(k.schema, k.kapitel).get("region");
+  // nur die Sätze, die davon reden
+  const aus = (re: RegExp) => {
+    const nur = (t: string) => t.split(/(?<=[.!?…\n])\s*/).filter((s) => re.test(s)).join(" ");
+    const z = g.zusammenhang;
+    const text = nur(z.text);
+    return region && text ? ausGeschichte({ ...region, id: "wunde" }, { ...g, hergang: "", zusammenhang: { ...z, text, hergang: nur(z.hergang ?? "") } }) : null;
+  };
+  const wunde = region ? (typeof k.wahrheit.region === "string" && k.wahrheit.region !== "unbekannt" ? antwortOhneKi(k, region) : aus(SATZ_WUNDE)) : null;
+  const weh = schmerzStelle(g.zusammenhang.text);
+  return verletzung ? wunde : weh ?? aus(SATZ_SCHMERZ) ?? wunde;
+}
+
+function alterGesagt(k: AnrufKontext, alter: number): string {
+  if (k.anrufer.selbst) return `Ich bin ${alter}.`;
+  if (alter < 1) return "Noch kein Jahr.";
+  if (alter === 1) return "Ein Jahr.";
+  const wissen = k.anrufer.persona?.wissen;
+  return alter >= 14 && (wissen === "fremd" || wissen === "bekannt") ? `So um die ${alter}.` : `${alter} Jahre.`;
 }
 
 /** Anrufer, die das Alter des Patienten genau kennen (Familie, Pflege, Ärzte, der Patient selbst) */

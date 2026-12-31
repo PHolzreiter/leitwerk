@@ -29,6 +29,10 @@ export interface Baustein {
   name: string;
   /** feste Antworten beim Ausführen (eine davon) */
   sagt: string[];
+  /** dasselbe, wenn der Patient selbst anruft (fehlt es, passt „sagt“ auch für ihn) */
+  sagtIch?: string[];
+  /** Fremdkörper: dasselbe beim Griff in den Oberbauch statt Schlägen auf den Rücken */
+  sagtGriff?: string[];
   /** typische Rückfrage eines Laien – kommt höchstens einmal, nicht immer */
   rueckfrage?: string[];
   /** Abweichungen, die ein Fall setzen kann */
@@ -46,7 +50,7 @@ export const BAUSTEINE: Record<AnleitungTyp, Baustein> = {
         einmal: true,
         akte: "Du bist selbst alt und nicht mehr so kräftig – Herzdruckmassage strengt dich enorm an, nach kurzer Zeit kannst du kaum mehr.",
         kern: "Du versuchst es, aber du bist selbst alt und schwach – du sagst, dass du nicht weißt, wie lange du das schaffst.",
-        sagt: "Ich versuch's … ich bin selber nicht mehr die Jüngste … eins, zwei, drei …",
+        sagt: "Ich versuch's … ich bin selber nicht mehr jung … eins, zwei, drei …",
       },
       bett: {
         name: "Patient liegt im Bett",
@@ -75,6 +79,7 @@ export const BAUSTEINE: Record<AnleitungTyp, Baustein> = {
   fremdkoerper: {
     name: "Fremdkörper (Rückenschläge, Heimlich)",
     sagt: ["Okay, ich klopf {ihm} auf den Rücken … fest …", "Ja, ich mach … ich schlag zwischen die Schulterblätter …"],
+    sagtGriff: ["Okay, ich steh hinter {ihm} … ich zieh fest nach oben …", "Ja, ich mach … ich drück {ihm} fest in den Bauch …"],
     rueckfrage: ["Wie fest darf ich denn schlagen?", "Soll ich {ihm} nicht in den Mund greifen?"],
     abweichungen: {
       klein: {
@@ -97,6 +102,7 @@ export const BAUSTEINE: Record<AnleitungTyp, Baustein> = {
   seitenlage: {
     name: "Stabile Seitenlage",
     sagt: ["Okay, ich dreh {ihn} auf die Seite …", "Ja … so … {er} liegt jetzt auf der Seite."],
+    sagtIch: ["Okay, ich dreh mich auf die Seite … so.", "Ja, ich lieg jetzt auf der Seite."],
     rueckfrage: ["Auf welche Seite denn?", "Und den Kopf – wie soll der liegen?"],
     abweichungen: {
       zu_schwer: {
@@ -111,6 +117,7 @@ export const BAUSTEINE: Record<AnleitungTyp, Baustein> = {
   oberkoerper_hoch: {
     name: "Oberkörper hoch lagern",
     sagt: ["Okay, ich setz {ihn} auf … so.", "Ja, {er} sitzt jetzt aufrecht."],
+    sagtIch: ["Okay, ich setz mich auf … so.", "Ja, ich sitz jetzt aufrecht."],
     abweichungen: {
       will_nicht: {
         name: "Patient will nicht anders sitzen",
@@ -123,6 +130,7 @@ export const BAUSTEINE: Record<AnleitungTyp, Baustein> = {
   beine_hoch: {
     name: "Beine hoch lagern",
     sagt: ["Okay, ich leg {ihm} die Beine hoch, auf einen Sessel.", "Ja, die Beine sind oben."],
+    sagtIch: ["Okay, ich leg mich hin und die Beine hoch.", "Ja, die Beine sind oben."],
     abweichungen: {},
   },
   druck_blutung: {
@@ -149,11 +157,13 @@ export const BAUSTEINE: Record<AnleitungTyp, Baustein> = {
   beruhigen: {
     name: "Beruhigen / langsam atmen",
     sagt: ["Okay … ich red mit {ihm} … ruhig, ganz ruhig.", "Ja, ich versuch, dass {er} langsam atmet."],
+    sagtIch: ["Okay … ich atme langsam … ein … und aus.", "Ja, ich versuch, ruhig zu bleiben."],
     abweichungen: {},
   },
   zucker: {
     name: "Zucker geben",
     sagt: ["Okay, ich geb {ihm} einen Saft … {er} trinkt.", "Ja, ich hol was Süßes … {er} schluckt."],
+    sagtIch: ["Okay, ich trink einen Saft …", "Ja, ich nehm was Süßes … ich trink schon."],
     rueckfrage: ["Reicht ein Saft, oder soll ich Zucker nehmen?"],
     abweichungen: {
       nichts_suesses: {
@@ -167,11 +177,13 @@ export const BAUSTEINE: Record<AnleitungTyp, Baustein> = {
   spray: {
     name: "Spray nehmen",
     sagt: ["Okay, {er} nimmt noch zwei Hübe.", "Ja, das Spray … zwei Hübe."],
+    sagtIch: ["Okay, ich nehm noch zwei Hübe.", "Ja, das Spray … zwei Hübe."],
     abweichungen: {},
   },
   geburt: {
     name: "Geburt",
     sagt: ["Okay, ich hol Handtücher … sie liegen bereit.", "Ja, Handtücher sind da."],
+    sagtIch: ["Okay, die Handtücher liegen neben mir.", "Ja, Handtücher sind da."],
     rueckfrage: ["Was mach ich, wenn das Baby jetzt kommt?", "Muss ich die Nabelschnur durchschneiden?"],
     abweichungen: {
       kopf_sichtbar: {
@@ -193,6 +205,7 @@ export const BAUSTEINE: Record<AnleitungTyp, Baustein> = {
   nicht_bewegen: {
     name: "Nicht bewegen, zudecken",
     sagt: ["Okay, ich lass {ihn} liegen und deck {ihn} zu.", "Ja, {er} bleibt so liegen."],
+    sagtIch: ["Okay, ich bleib liegen und deck mich zu.", "Ja, ich beweg mich nicht."],
     abweichungen: {
       will_aufstehen: {
         name: "Patient will aufstehen",
@@ -210,6 +223,7 @@ export const BAUSTEINE: Record<AnleitungTyp, Baustein> = {
   tuer: {
     name: "Tür öffnen / einweisen",
     sagt: ["Okay, ich sperr unten auf.", "Ja, jemand geht runter zur Tür."],
+    sagtIch: ["Okay, ich schau, dass die Tür offen ist."],
     abweichungen: {},
   },
 };

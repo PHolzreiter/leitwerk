@@ -6,17 +6,17 @@
 import { leitungFuer } from "./leitung";
 import { store } from "../data/store";
 import { sim, type Einsatz } from "../sim/engine";
-import { antwortOhneKi, anruferAlter, EMOTIONEN, panikStufe, stimmBild, stimmKlang, erinnerung, werText, ersterSatzOhneKi, istBekannt, sprachFilter, systemPrompt, zusammenfassungPruefen, type AnrufKontext } from "./anrufer";
+import { adresseGesagt, antwortOhneKi, freiOhneKi, istVerletzt, anruferAlter, patientW, stelleOhneKi, zeitOhneKi, EMOTIONEN, panikStufe, stimmBild, stimmKlang, erinnerung, werText, ersterSatzOhneKi, istBekannt, sprachFilter, systemPrompt, zusammenfassungPruefen, type AnrufKontext } from "./anrufer";
 import { kiBereit, kiPrefs, kiStatus, type KiNachricht } from "./ki";
-import { kiAntwortNeu, nachrichtArt, ohneVorspann } from "./runde";
+import { hochdeutsch, kiAntwortNeu, nachrichtArt, ohneVorspann } from "./runde";
 import { liveAktiv, liveFrage, liveSperren, liveSprechen, livePrefs, sitzungDa, sitzungFuer, type LiveErgebnis, type SitzungOpt } from "./liveKi";
 import { inTauri } from "../platform";
-import { fragenImAblauf, type Frage } from "./schema";
+import { type Frage } from "./schema";
 import { anruferSagt, satzSprecher, systemAnsage } from "../ui/sprache";
 import { ohnePatientWort } from "./sprechfrage";
 import { ist } from "./themen";
 import { buchstabiert, fragtSchreibweise, namensTeil } from "./buchstabieren";
-import { antwortKern, antwortPruefen, anweisungKern, anweisungPruefen, kernAntwort, kernFuerFrage, schemaFrageZu, themenErkennen, themenZuFeld, type AnweisungKern, type Kern, type Thema } from "./verstehen";
+import { antwortKern, antwortPruefen, anweisungKern, anweisungPruefen, frageZu, ichSagt, kernAntwort, kernFuerFrage, schemaFrageZu, themaFrage, themenErkennen, themenZuFeld, type AnweisungKern, type Kern, type Thema } from "./verstehen";
 import { ABLOESE, aktiveAbweichungen, BAUSTEINE, fuellePerson, helferDa, LAUTSPRECHER } from "./anleitungen";
 
 /** Welche Schemafragen in diesem Notruf schon gestellt wurden (die Formulierung wechselt) */
@@ -55,6 +55,13 @@ export function wieGesagt(a: string): string {
 
 export const ERÖFFNUNG = "Notruf 144, Rettungsdienst. Wo genau ist der Notfallort?";
 
+/** Hat der Anrufer schon vor dem jetzigen Rückruf etwas gesagt? */
+function vorherGesprochen(e: Einsatz): boolean {
+  const g = e.anruf?.gespraech ?? [];
+  const jetzt = g.map((m) => m.von === "system" && /^Rückruf durch/.test(m.text)).lastIndexOf(true);
+  return g.slice(0, Math.max(0, jetzt)).some((m) => m.von === "anrufer");
+}
+
 export function kontext(e: Einsatz): AnrufKontext | null {
   const w = e.wahr.abfrage;
   const schema = store.schema;
@@ -70,6 +77,8 @@ export function kontext(e: Einsatz): AnrufKontext | null {
     patientAlter: e.wahr.patientAlter,
     versuche: e.anruf.versuche,
     rueckrufDurchLeitstelle: e.anruf.rueckruf,
+    schonGesprochen: e.anruf.rueckruf && vorherGesprochen(e),
+    adresseGeprueft: e.adressePruefen && e.anruf.rueckruf && vorherGesprochen(e) && !w.ortUnbekannt ? (e.meldung.adresseFalsch ? "falsch" : "richtig") : undefined,
     ortUnbekannt: !!w.ortUnbekannt,
     szenario: w.szenario,
     verlauf: w.verlauf,
@@ -84,32 +93,136 @@ export function antwortetGerade(id: string): boolean {
   return laufend.has(id);
 }
 
+/** Fragt die Leitstelle nach dem Einsatzort? („Wo tut es weh?“ und „Wo liegt er?“ sind etwas anderes) */
+function fragtNachOrt(t: string): boolean {
+  if (WO_WEH.test(t)) return false;
+  return /notfallort|einsatzort|adresse|hausnummer|\bwohin\b|\bwo\b[^.?!]*\b(sind sie|seid ihr|befinden sie|sind wir|ist das|ist es|ist der notfall|ist der unfall|genau ist|passiert|geschehen|müssen wir hin|hin(kommen|fahren)?|wohnen|wohnt)\b|welche[rmns]? (ort|gemeinde|straße|stadt|ortschaft)|^(und )?wo( genau)?[?.! ]*$/i.test(t);
+}
+/** „Wo tut es weh?“, „Wo ist er verletzt?“, „Welche Stelle blutet?“ */
+const WO_WEH = /(\bwo(ran)?\b|\bwelche[rmns]? (stelle|seite|körper\w*|arm|bein|hand|fuß))[^.?!]*(\bweh|schmerz|verletz|blute|blutung|wunde|gebroch|gestochen|gebissen|getroffen|geschnitten)/i;
+/** „Hallo?“, „Hören Sie mich?“, „Sind Sie noch dran?“ */
+const HALLO = /^(hallo|hören sie( mich)?|können sie mich (hören|verstehen)|verstehen sie mich|sind sie noch (da|dran|am telefon))\b[^a-zäöü]*(hören sie mich|sind sie noch (da|dran))?[?.! ]*$/i;
+/** Einzelne Vorerkrankung in der Frage → Feld der Abfrage */
+const KRANKHEIT: [RegExp, string][] = [
+  [/zuckerkrank|diabet|\bzucker\b/i, "diabetiker"],
+  [/epilep/i, "epilepsie"],
+  [/infarkt/i, "herz_vg"],
+  [/\bherz/i, "herzleiden"],
+  [/asthma|copd|\blunge/i, "lungenerkrankung"],
+  [/schlaganfall/i, "vg_schlaganfall"],
+  [/blutverdünn|marcoumar/i, "blutverduenner"],
+];
+
+/** Eine einzelne getippte Frage ohne KI beantworten (null: nicht verstanden) */
+function freieAntwort(k: AnrufKontext, t: string): string | null {
+  const x = k.anrufer;
+  const f = t.toLowerCase();
+  const sz = k.szenario;
+  const wahr = (id: string) => k.wahrheit[id] !== undefined && k.wahrheit[id] !== null;
+  const ihm = patientW(k) ? "ihr" : "ihm";
+  const satz = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.!?…]$/.test(s) ? "" : "."}`;
+  const klein = (s: string) => `${s.charAt(0).toLowerCase()}${s.slice(1)}`;
+  const erzaehl = () => antwortOhneKi(k, { id: "schilderung", typ: "text", text: t } as Frage);
+  /** „Hat er sich verletzt?“ – steht es nicht fest, erzählt der Anrufer, was passiert ist */
+  const verletzt = () => {
+    const ja = istVerletzt(k);
+    if (ja === null) return erzaehl();
+    if (!ja) return x.selbst ? "Nein, verletzt bin ich nicht." : `Nein, verletzt ist ${patientW(k) ? "sie" : "er"} nicht.`;
+    const wo = stelleOhneKi(k, true);
+    return wo ? `Ja, ${klein(wo)}` : "Ja.";
+  };
+  if (/wer (spricht|ruft|ist (da|dran|am telefon)|sind sie)|mit wem (spreche|rede)|wie heißen sie|(ihr|ihren) name/.test(f)) return werText(x);
+  // Schlüsselsafe der Rufhilfe
+  if (/schlüssel|\bsafe\b/.test(f) && (wahr("rh_safe_ort") || wahr("rh_safe_nr"))) {
+    const id = /nummer|code|zahl/.test(f) && wahr("rh_safe_nr") ? "rh_safe_nr" : wahr("rh_safe_ort") ? "rh_safe_ort" : "rh_safe_nr";
+    return satz(String(k.wahrheit[id]));
+  }
+  if (/schlüssel|\bsafe\b/.test(f)) return "Von einem Schlüssel weiß ich nichts.";
+  if (WO_WEH.test(f)) {
+    const verletzung = /verletz|wunde|blut|gebroch|gestochen|gebissen|getroffen|geschnitten/.test(f);
+    // Nasenbluten hat eine Stelle, ist aber keine Verletzung
+    const wo = /verletz|gebroch/.test(f) && istVerletzt(k) === false ? null : stelleOhneKi(k, verletzung);
+    if (wo) return wo;
+    if (!verletzung || istVerletzt(k) !== false) return erzaehl();
+    return x.selbst ? "Eine Verletzung hab ich nicht." : "Eine Verletzung seh ich nicht.";
+  }
+  if (/\bwo\b[^.?!]*\b(liegt|sitzt|steht|befindet|ist)\b[^.?!]*\b(er|sie|der patient|die patientin|die person|der verletzte|die verletzte)\b/.test(f) && !/\bsind sie\b|\bist (das|es)\b/.test(f) && sz?.stelle && !k.adresseGeprueft) return satz(sz.stelle);
+  // Stock, Tür, Zufahrt: vor „Nummer“ und „Adresse“ („Welche Türnummer?“)
+  if (/\b(stock|stockwerk|etage|stiege|top|lift|aufzug|zufahrt|eingang|haustür|tür|türnummer|wohnung(snummer)?)\b/.test(f) && !/aufmachen|aufsperren|öffnen/.test(f)) {
+    if (sz?.umgebung.length) return satz(ichSagt(sz.umgebung.join(", ")));
+    return sz && !["wohnung", "haus", "pflegeheim", "arzt"].includes(sz.ortArt) ? `Das gibt es hier nicht, wir sind ${sz.stelle}.` : "Das weiß ich nicht genau.";
+  }
+  if (fragtNachOrt(f)) return antwortOhneKi(k, { id: "ort_adresse", typ: "text", text: t } as Frage);
+  if (/telefonnummer|handynummer|rückruf|nummer|erreichbar|erreichen/.test(f)) return x.nummer;
+  if (/sind sie[^.?!]*\b(bei(m)?|neben|direkt|vor ort)\b|sehen sie (ihn|sie|den|die)\b/.test(f)) {
+    if (x.selbst) return "Es geht um mich selbst.";
+    return sz?.ohneSicht || x.typ === "fern" || String(k.wahrheit.anrufer ?? "") === "3" ? `Nein, ich bin nicht bei ${ihm}.` : `Ja, ich bin bei ${ihm}.`;
+  }
+  if (/brauchen sie[^.?!]*(hilfe|rettung|notarzt)|können wir (ihnen )?helfen|wie (kann|können) (ich|wir) (ihnen )?helfen/.test(f)) {
+    const keiner = ["keine", "nein_sicher"].includes(String(k.wahrheit.verletzte ?? ""));
+    return keiner ? "Nein, es ist keiner verletzt." : `Ja, bitte! ${erzaehl()}`;
+  }
+  if (/sind sie (selbst |selber |auch )*verletzt/.test(f)) {
+    if (!x.selbst) return "Nein, mir fehlt nichts.";
+    return verletzt();
+  }
+  const krank = KRANKHEIT.find(([re, id]) => re.test(f) && wahr(id));
+  if (krank) return antwortOhneKi(k, frageZu(k, krank[1]));
+  // Themen (Atmung, Bewusstsein, Zeit, Vorerkrankungen …) wie beim Gespräch mit KI
+  const themen = themenErkennen(t);
+  const saetze: string[] = [];
+  for (const thema of themen.slice(0, 2)) {
+    const sf = themaFrage(k, thema);
+    if (thema === "zeit") saetze.push(zeitOhneKi(k));
+    else if (sz?.ohneSicht) saetze.push(kernAntwort(k, [thema], antwortKern(k, [thema])));
+    else if (thema === "verletzung") saetze.push(/gebroch|\bbruch|fehlstell|verformt|verrenkt|steht .* ab/.test(f) ? (wahr("fehlstellung") ? freiOhneKi(k, frageZu(k, "fehlstellung")) : "Das weiß ich nicht genau.") : verletzt());
+    else if (thema === "sprechen" && (k.wahrheit.bw === "nein" || (k.wahrheit.bw === "getruebt" && !wahr("sprachschw")))) saetze.push(antwortOhneKi(k, frageZu(k, "bw")));
+    // verwaschene Sprache (Schlaganfall, Alkohol) hat nichts mit der Luft zu tun
+    else if (thema === "sprechen" && k.wahrheit.fast_sprache === "ja") saetze.push(freiOhneKi(k, frageZu(k, "fast_sprache")));
+    else if (thema === "sprechen" && /verwasch|undeutlich|lallt|redet (so |ganz )?komisch/i.test(erzaehl())) saetze.push(erzaehl());
+    else if (sf) saetze.push(freiOhneKi(k, sf));
+    else saetze.push(kernAntwort(k, [thema], antwortKern(k, [thema])));
+  }
+  if (saetze.length) return [...new Set(saetze)].join(" ");
+  if (/passiert|geschehen|was ist\b|was los|was gibt|was fehlt|was hat (er|sie)\b|was haben sie|worum geht|wie geht('s| es)/.test(f)) return erzaehl();
+  // sonst die passendste Frage der Abfrage (gemeinsame Wörter)
+  const beste = schemaFrageZu(k, t);
+  if (beste) return freiOhneKi(k, beste);
+  if (/schmerz|\bweh\b/.test(f)) {
+    // „Wie stark …?“, „Strahlt der Schmerz aus?“: Die Stelle ist darauf keine Antwort
+    if (/\bwie\b|stark|schlimm|strahl|skala|\bzieh/.test(f)) return null;
+    const wo = stelleOhneKi(k, false);
+    if (/^(und )?(was|welche)\b/.test(f)) return wo ?? erzaehl();
+    const tutWeh = /schmerz|\bweh\b|sticht|brennt|krämpf|drückt/i.test([sz?.hergang, ...(sz?.geschehen ?? []), ...(sz?.details ?? [])].join(" "));
+    return !tutWeh && !istVerletzt(k) ? "Das weiß ich nicht genau." : wo ? `Ja, ${klein(wo)}` : tutWeh ? "Ja." : "Das weiß ich nicht genau.";
+  }
+  if (/name/.test(f)) return x.name;
+  return null;
+}
+
 function einfacheAntwort(k: AnrufKontext, frage: string, schemaFrage?: Frage): string {
   if (schemaFrage) return antwortOhneKi(k, schemaFrage);
-  const art = nachrichtArt(frage);
+  const text = hochdeutsch(frage);
+  if (HALLO.test(text)) return "Ja, ich hör Sie.";
+  const art = nachrichtArt(text);
   if (art === "mitteilung") return "Okay, danke.";
   if (art === "anweisung") return k.anrufer.nurBekannt ? "Verstanden, ich gebe das an die Crew weiter." : "Okay, mach ich.";
   if (art === "abschluss") return "Danke, auf Wiederhören.";
-  // freie Frage: passendste Frage der Abfrage suchen (gemeinsame Wörter)
-  const woerter = new Set(normFrage(frage).split(" ").filter((w) => w.length > 3));
-  let beste: Frage | null = null;
-  let punkte = 1;
-  for (const { frage: sf } of fragenImAblauf(k.schema, k.kapitel, k.wahrheit)) {
-    const p = normFrage(sf.text).split(" ").filter((w) => w.length > 3 && woerter.has(w)).length;
-    if (p > punkte) {
-      punkte = p;
-      beste = sf;
+  // mehrere Fragen auf einmal: jede beantworten (höchstens drei)
+  const teile = (text.match(/[^.?!]+[.?!]*/g) ?? [text]).map((t) => t.trim()).filter((t) => /[a-zäöüß]/i.test(t));
+  const antworten: string[] = [];
+  let hallo = false;
+  for (const teil of teile) {
+    if (HALLO.test(teil)) {
+      hallo = true;
+      continue;
     }
+    if (teile.length > 1 && !["frage", "zusammenfassung"].includes(nachrichtArt(teil))) continue;
+    const a = freieAntwort(k, teil.replace(/^hallo[,\s]+/i, ""));
+    if (a && !antworten.includes(a) && antworten.length < 3) antworten.push(a);
   }
-  if (beste) return antwortOhneKi(k, beste);
-  const f = frage.toLowerCase();
-  if (/wer (spricht|ruft|ist da|sind sie)|mit wem (spreche|rede)|wie heißen sie/.test(f)) return werText(k.anrufer);
-  if (/notfallort|adresse|wo\b|wohin/.test(f)) return k.adresse;
-  if (/nummer|erreichbar/.test(f)) return k.anrufer.nummer;
-  if (/passiert|was ist|was los/.test(f)) return antwortOhneKi(k, { id: "schilderung", typ: "text", text: frage } as Frage);
-  if (/alt\b|alter|jahre/.test(f)) return k.patientAlter ? `So um die ${k.patientAlter}.` : "Das weiß ich nicht genau.";
-  if (/name/.test(f)) return k.anrufer.name;
-  return "Das weiß ich nicht genau.";
+  if (antworten.length) return antworten.map((a, i) => (i < antworten.length - 1 && !/[.!?…]$/.test(a) ? `${a}.` : a)).join(" ");
+  return hallo ? "Ja, ich hör Sie." : "Das weiß ich nicht genau.";
 }
 
 const zufallAus = (a: string[]): string => a[Math.floor(Math.random() * a.length)];
@@ -303,7 +416,7 @@ function atemnotSelbst(k: AnrufKontext): boolean {
  */
 const prompts = new Map<string, { schluessel: string; text: string }>();
 function systemFuer(e: Einsatz, k: AnrufKontext): string {
-  const schluessel = `${k.versuche}|${k.rueckrufDurchLeitstelle}|${k.adresse}|${JSON.stringify(k.wahrheit)}|${(k.verlauf ?? []).length}|${(k.massnahmen ?? []).length}`;
+  const schluessel = `${k.versuche}|${k.rueckrufDurchLeitstelle}|${k.schonGesprochen}|${k.adresseGeprueft}|${k.adresse}|${JSON.stringify(k.wahrheit)}|${(k.verlauf ?? []).length}|${(k.massnahmen ?? []).length}`;
   const p = prompts.get(e.id);
   if (p && p.schluessel === schluessel) return p.text;
   const text = systemPrompt(k);
@@ -568,8 +681,8 @@ export async function anruferAntwort(
       } catch {
         zweite = "";
       }
-      const nachOrt = /adresse|notfallort|\bwo\b|einsatzort/i.test(frage) && !!k.adresse;
-      fertig = zweite.trim() && !nurGegenfrage(zweite) ? zweite : nachOrt ? `${k.adresse}.` : kern?.saetze.length ? kernAntwort(k, themen, kern, pruefFrage) : "Das weiß ich nicht genau.";
+      const nachOrt = fragtNachOrt(frage) && !!k.adresse;
+      fertig = zweite.trim() && !nurGegenfrage(zweite) ? zweite : nachOrt ? adresseGesagt(k).replace(/([^.!?])$/, "$1.") : kern?.saetze.length ? kernAntwort(k, themen, kern, pruefFrage) : "Das weiß ich nicht genau.";
       quelle.nachgebessert = "Gegenfrage statt Antwort";
     }
     if (pruefbar) {
