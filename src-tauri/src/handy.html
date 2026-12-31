@@ -153,6 +153,7 @@
   #bp { position:absolute; inset:0; z-index:20; display:flex; flex-direction:column; justify-content:flex-end; background:rgba(8,14,24,.5); animation:bp-grund .2s ease-out both; }
   #bp[hidden] { display:none; }
   .bp { height:calc(100% - 28px - env(safe-area-inset-top)); display:flex; flex-direction:column; background:var(--grund); border-radius:20px 20px 0 0; overflow:hidden; box-shadow:0 -10px 40px rgba(0,0,0,.3); animation:bp-auf .28s cubic-bezier(.22,.9,.24,1) both; }
+  #bp.sendet #bp-inhalt, #bp.sendet #bp-fuss { opacity:.55; pointer-events:none; }
   #bp.zu { animation:bp-grundzu .2s ease-in both; pointer-events:none; }
   #bp.zu .bp { animation:bp-zu .2s ease-in both; }
   @keyframes bp-grund { from { background-color:rgba(8,14,24,0); } }
@@ -196,7 +197,7 @@
   .warn { background:#FFF3CD; color:#7A5A00; border:1px solid #F0D78C; border-radius:10px; padding:8px 10px; font-size:13px; font-weight:600; }
   .kanal { display:flex; align-items:center; justify-content:center; gap:8px; font-size:13px; color:var(--dim); text-align:center; }
   .kanal i { width:8px; height:8px; border-radius:4px; background:var(--ok); flex:none; } .kanal.an i { background:var(--rot); }
-  .st-r .knopf { flex:none; height:52px; font-size:16px; } .st-r .knopf.gut { opacity:1; background:var(--ok-flaeche); color:var(--ok); }
+  .st-r .knopf { flex:none; height:52px; font-size:16px; } .st-r .knopf.gut { opacity:1; background:var(--ok-flaeche); color:var(--ok); } .st-r .knopf.schlecht { background:#C62828; color:#fff; }
   @media (max-height:600px) {
     #seite[data-tab="status"] { padding:8px 12px; } .st, .st-r { gap:8px; } .st-l { gap:5px; }
     .lcd { padding:7px 12px 8px; } .lcd .g { margin:1px 0 0; } .lcd .g button { width:34px; height:34px; } .lcd .g b { font-size:19px; } .lcd .s { font-size:14px; }
@@ -207,6 +208,9 @@
     .k { height:calc(58px + env(safe-area-inset-top)); padding-top:calc(10px + env(safe-area-inset-top)); } .k h1 { display:none; }
     .tab { flex-direction:row; justify-content:center; gap:4px; padding:4px 0 0; } .tabs { padding-bottom:calc(4px + env(safe-area-inset-bottom)); }
     .st { flex-direction:row; } .st-l { flex:1; justify-content:center; } .st-r { flex:1.4; }
+  }
+  @media (max-height:350px) and (orientation:landscape) {
+    #seite[data-tab="status"] { padding:4px 12px; } .st, .st-r { gap:6px; } .tasten { min-height:0; gap:5px; } .taste { gap:0; } .taste b { font-size:18px; } .taste span { font-size:11px; } .st-r .knopf { height:40px; font-size:15px; }
   }
   /* Einstellungen */
   .ez { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 0; border-top:1px solid var(--trenner); }
@@ -231,13 +235,22 @@
   #alarm .azi { background:rgba(255,255,255,.16); border-radius:10px; padding:9px 12px; font-size:14px; }
   #alarm .mel { display:flex; align-items:center; gap:8px; font-size:13px; color:#ffd9db; } #alarm .mel i { width:9px; height:9px; border-radius:5px; background:#fff; animation:blink 1s infinite; }
   @keyframes blink { 50% { opacity:.3; } }
-  #alarm .ak { margin-top:auto; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  #alarm .am { flex:0 1 auto; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:14px; } #alarm .am > * { flex:none; }
+  #alarm .a1, #alarm .mel { flex:none; }
+  #alarm .ak { flex:none; margin-top:auto; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   #alarm .ak button { all:unset; box-sizing:border-box; height:84px; border-radius:16px; text-align:center; font-size:17px; font-weight:800; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; }
   #alarm .ak button b { font-size:30px; line-height:1; }
   #alarm .ak .q { background:#fff; color:#B3121B; } #alarm .ak .h { border:2px solid #fff; }
+  @media (max-height:480px) and (orientation:landscape) {
+    #alarm { gap:8px; padding:calc(10px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left)); }
+    #alarm .am { gap:8px; } #alarm .at { font-size:21px; } #alarm .as { font-size:14px; } #alarm .ak button { height:56px; } #alarm .ak button b { font-size:22px; }
+  }
   #toast { position:absolute; left:0; right:0; bottom:calc(96px + env(safe-area-inset-bottom)); display:flex; justify-content:center; z-index:40; pointer-events:none; }
   #toast span { background:#15181c; color:#fff; border-radius:999px; padding:9px 16px; font-size:13px; font-weight:600; box-shadow:0 6px 20px rgba(0,0,0,.3); animation:auf .2s ease-out both; }
-  #toast[hidden] { display:none; }
+  #toast[hidden] { display:none; } #toast.rot { bottom:auto; top:calc(12px + env(safe-area-inset-top)); } #toast.rot span { background:#C62828; }
+  /* Meldung vom PC, z. B. warum ein Status nicht geht */
+  #meldung { position:absolute; left:12px; right:12px; top:calc(10px + env(safe-area-inset-top)); z-index:45; pointer-events:none; background:#3A3020; border:1px solid #6B5A2A; color:#FFD866; border-radius:12px; padding:12px 14px; font-size:15px; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,.4); }
+  #meldung[hidden] { display:none; }
 </style>
 <script src="/monitor.js"></script>
 </head>
@@ -263,6 +276,7 @@
   <div id="bp-fuss" hidden></div>
 </section></div>
 <div id="alarm" role="alert" hidden></div>
+<div id="meldung" role="alert" hidden></div>
 <div id="toast" hidden><span></span></div>
 <script>
 const t = new URLSearchParams(location.search).get("t") || "";
@@ -279,9 +293,35 @@ const prefSetzen = (k, v) => { PREF[k] = v; try { localStorage.setItem("lw-handy
 // ---------------- Verbindung, Töne, Vibration
 let stand = {};
 let online = false;
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Anfrage an den PC; ohne Antwort nach 4 Sekunden gilt die Verbindung als weg */
+async function netz(pfad, wie) {
+  const ab = new AbortController(), uhr = setTimeout(() => ab.abort(), 4000);
+  try {
+    const r = await fetch(`${pfad}?t=${encodeURIComponent(t)}`, { ...wie, signal: ab.signal });
+    const text = await r.text();
+    if (!r.ok) throw new Error(text);
+    return text;
+  } finally { clearTimeout(uhr); }
+}
+/** Befehl an den PC. false = nicht angekommen (wird gleich angezeigt; nicht später nachschicken, er könnte veraltet sein) */
 async function senden(cmd) {
-  try { await fetch(`/befehl?t=${encodeURIComponent(t)}`, { method: "POST", body: cmd }); setTimeout(holen, 250); }
-  catch (e) { online = false; kopf(); }
+  try { await netz("/befehl", { method: "POST", body: cmd }); setTimeout(holen, 250); return true; }
+  catch (e) { online = false; kopf(); schlecht("Nicht gesendet – keine Verbindung zum PC"); return false; }
+}
+/** Befehl senden und warten, bis er im Stand vom PC zu sehen ist (da) oder der PC ihn mit einer Meldung ablehnt */
+async function sicher(cmd, da) {
+  const vor = N().meldung?.nr || 0;
+  if ($("toast").className === "rot") $("toast").hidden = true; // neuer Versuch: alte Fehlermeldung weg
+  if (!(await senden(cmd))) return "Nicht gesendet";
+  for (const bis = Date.now() + 5000; Date.now() < bis; ) {
+    await pause(250);
+    await holen();
+    if ((N().meldung?.nr || 0) > vor) { vib([200]); return "Nicht angenommen"; }
+    if (online && da()) return "";
+  }
+  schlecht("Keine Bestätigung vom PC – bitte dort nachsehen");
+  return "Nicht bestätigt";
 }
 const vib = (m) => { if (!pref("vib", true) && m !== 0) return; try { navigator.vibrate && navigator.vibrate(m); } catch {} };
 let ac = null;
@@ -302,7 +342,8 @@ function ton(folge) {
 const tonDruck = () => ton([[1200, 0.07]]);
 const tonGesendet = () => ton([[1600, 0.055], [0, 0.045], [1600, 0.055], [0, 0.045], [1600, 0.055], [0, 0.045], [1600, 0.055]]);
 let toastT = 0;
-function toast(text) { const b = $("toast"); b.querySelector("span").textContent = text; b.hidden = false; const s = b.querySelector("span"); s.style.animation = "none"; void s.offsetWidth; s.style.animation = ""; clearTimeout(toastT); toastT = setTimeout(() => (b.hidden = true), 2200); }
+const schlecht = (text) => { ton([[420, 0.25]]); vib([200]); toast(text, true); };
+function toast(text, rot) { const b = $("toast"); b.className = rot ? "rot" : ""; b.querySelector("span").textContent = text; b.hidden = false; const s = b.querySelector("span"); s.style.animation = "none"; void s.offsetWidth; s.style.animation = ""; clearTimeout(toastT); toastT = setTimeout(() => (b.hidden = true), rot ? 5000 : 2200); }
 
 // ---------------- Code-Marke je Versorgungsstufe (Kopie von src/ui/fenster/pilot/marke.js)
 function marke(stufe) {
@@ -324,10 +365,10 @@ function marke(stufe) {
 const mkHtml = (code, stufe, gross) => { const m = marke(stufe); return `<span class="mk" style="${m.a}${gross ? "font-size:15px;" : ""}"><span style="${m.i}">${esc(code)}</span></span>`; };
 
 // ---------------- Ansicht (nur hier): Reiter, offener Einsatz, Buchen-Schritt, gewählter Status
-const A = { tab: "einsaetze", sel: "", buchen: false, bs: "art", khWahl: "", wahl: "", gesendet: "", abf: {}, anim: "", monAuf: "" };
+const A = { tab: "einsaetze", sel: "", buchen: false, bs: "art", khWahl: "", wahl: "", gesendet: "", sendet: "", fehlt: "", seite: "", abf: {}, anim: "", monAuf: "" };
 let letzteAkt = "";
 function geh(neu, anim) { Object.assign(A, neu); A.anim = anim || ""; zeichnen(true); }
-document.querySelectorAll("#tabs .tab").forEach((b) => b.addEventListener("click", () => { vib(10); geh({ tab: b.dataset.tab, buchen: false, wahl: "", gesendet: "", sel: b.dataset.tab === "einsaetze" && A.tab === "einsaetze" ? "" : A.sel }, A.tab === b.dataset.tab ? "zur" : "tab"); }));
+document.querySelectorAll("#tabs .tab").forEach((b) => b.addEventListener("click", () => { vib(10); geh({ tab: b.dataset.tab, buchen: false, wahl: "", gesendet: "", fehlt: "", sel: b.dataset.tab === "einsaetze" && A.tab === "einsaetze" ? "" : A.sel }, A.tab === b.dataset.tab ? "zur" : "tab"); }));
 function zurueck() { vib(10); geh({ sel: "" }, "zur"); }
 function folge() {
   const s = stand.neu?.ent?.seite || "nah";
@@ -387,9 +428,9 @@ const N = () => stand.neu || {};
     var E = N().ent; if (!E) return;
     var r = vorschlagDaten(E);
     if (!r.an) return;
-    if (r.kein) { senden("bu:kein:" + r.V.kein); return fertig("Gebucht – danach frei über Funk (6)"); }
-    if (r.wahl === "rtw") { senden("bu:rtwbucht"); return fertig("Übergabe gebucht – der RTW bucht selbst"); }
-    senden("bu:kh:" + r.wahl); fertig(r.knopf.replace(/ buchen$/, "") + " gebucht – Platz belegt");
+    if (r.kein) return bucht("bu:kein:" + r.V.kein, istKein(r.V.kein), "Gebucht – danach frei über Funk (6)");
+    if (r.wahl === "rtw") return bucht("bu:rtwbucht", istRtw, "Übergabe gebucht – der RTW bucht selbst");
+    bucht("bu:kh:" + r.wahl, istKh(r.wahl), r.knopf.replace(/ buchen$/, "") + " gebucht – Platz belegt");
   }
   function buchenAuf() { var E = N().ent || {}; senden("bu:auf"); schritt({ buchen: true, bs: E.std === "v" && E.vor ? "v" : "art", khWahl: "" }); }
 
@@ -608,15 +649,34 @@ function sucheEinhaengen() {
 // ---- Das Pop-up selbst: Rahmen bleibt, nur Frage und Antworten werden getauscht; die Seite dahinter wird nicht angefasst
 let bpHtml = "", bpFuss = "", bpZuT = 0, wartet = false;
 function schritt(neu) { Object.assign(A, neu); bpZeichnen(true); }
+/** Buchung: „gebucht“ erst sagen, wenn sie am PC steht; sonst bleibt das Fenster offen und man kann es noch einmal versuchen */
+const istKh = (id) => () => N().ent?.gebuchtId === id;
+const istKein = (id) => () => !!(N().ent?.keinWahl || []).find((x) => x.id === id)?.on;
+const istRtw = () => !!N().ent?.rtwWahl?.on;
+async function bucht(cmd, da, text) {
+  if (wartet) return;
+  wartet = true;
+  $("bp").classList.add("sendet");
+  const fehlt = await sicher(cmd, da);
+  $("bp").classList.remove("sendet");
+  wartet = false;
+  if (!fehlt) fertig(text);
+}
 /** Befehl senden und erst weiterblättern, wenn der neue Stand da ist – sonst stünde kurz die alte Liste da (Dringlichkeit, Vorschläge) */
-async function danach(cmd, neu, knopf) {
+async function danach(cmd, neu, knopf, da) {
   if (wartet) return;
   wartet = true;
   if (knopf) knopf.classList.add("an");
-  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-  try { await Promise.race([fetch(`/befehl?t=${encodeURIComponent(t)}`, { method: "POST", body: cmd }).then(() => pause(200)).then(() => holen()), pause(1200)]); } catch {}
+  let ok = await senden(cmd);
+  if (ok) {
+    await Promise.race([pause(200).then(holen), pause(1200)]);
+    for (const bis = Date.now() + 4000; da && !da() && (ok = Date.now() < bis); ) { await pause(250); await holen(); }
+    if (!ok) schlecht("Keine Bestätigung vom PC – bitte dort nachsehen");
+  }
   wartet = false;
-  if (A.buchen) schritt(neu);
+  if (!A.buchen) return;
+  // nicht angekommen: beim selben Schritt bleiben
+  if (ok) schritt(neu); else { bpHtml = ""; bpZeichnen(false); }
 }
 function bpZurueck() {
   vib(10);
@@ -639,6 +699,11 @@ function bpZeichnen(wechsel) {
     return;
   }
   clearTimeout(bpZuT); box.classList.remove("zu"); box.hidden = false;
+  // an einem anderen Gerät inzwischen anders entschieden: die Schritte passen nicht mehr, von vorne
+  if (!wartet && A.seite && A.seite !== E.seite && !["art", "v", "vAlle"].includes(A.bs)) {
+    Object.assign(A, { bs: "art", seite: "", khWahl: "" }); wechsel = true;
+    toast("Auswahl wurde an einem anderen Gerät geändert");
+  }
   const vor = A.bs === "v" || A.bs === "vAlle", f = folge(), nr = schrittNr();
   $("bp-schritt").textContent = A.bs === "v" ? "Vorschlag von LeitWerk" : A.bs === "vAlle" ? "Alle Krankenhäuser" : `Schritt ${nr} von ${f.length}`;
   $("bp-zur").className = A.bs === "v" || (A.bs === "art" && E.std !== "v") ? "weg" : "";
@@ -665,7 +730,8 @@ document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && A.buch
 // ---------------- Status: antippen, dann „Senden“ (7 gibt es nicht: sichtbar, gesperrt)
 function statusHtml() {
   const n = stand.neu || {}, st = n.st || {};
-  const keys = n.alleSt || [];
+  // ohne Hubschrauber gibt es keinen Status zu senden: alle Tasten gesperrt
+  const keys = stand.heli ? n.alleSt || [] : [];
   const tt = n.tetra || {};
   const kanal = stand.funk?.kanal || "Funk frei";
   const warn = /kein Großeinsatz/.test(kanal) ? kanal.replace(/^⚠\s*/, "").split(" · ")[0] : "";
@@ -685,7 +751,8 @@ function statusHtml() {
     h += `<button class="taste${k.aktiv ? " ist" : ""}${A.wahl === nr ? " wahl-an" : ""}" data-st="${nr}" style="background:${esc(k.farbe)}" aria-pressed="${A.wahl === nr}"><b>${nr}</b><span>${esc(k.kurz)}</span></button>`;
   }
   const gut = A.gesendet && !wahl;
-  h += `</div><button class="knopf${wahl ? "" : " aus"}${gut ? " gut" : ""}" id="st-senden">${gut ? `✓ Status ${esc(A.gesendet)} gesendet` : IC.senden + (wahl ? `Status ${esc(wahl.nummer)} senden` : "Status wählen, dann senden")}</button></div></div>`;
+  const text = A.sendet ? `Status ${esc(A.sendet)} wird gesendet …` : gut ? `✓ Status ${esc(A.gesendet)} gesendet` : wahl && A.fehlt ? `${esc(A.fehlt)} – noch einmal` : IC.senden + (wahl ? `Status ${esc(wahl.nummer)} senden` : stand.heli ? "Status wählen, dann senden" : "Kein Hubschrauber gewählt");
+  h += `</div><button class="knopf${wahl && !A.sendet ? "" : " aus"}${gut ? " gut" : ""}${wahl && A.fehlt ? " schlecht" : ""}" id="st-senden">${text}</button></div></div>`;
   return h;
 }
 
@@ -715,12 +782,20 @@ function alarmZeichnen() {
     const k = (n.alleSt || []);
     const q = k.find((x) => x.nummer === "9"), h2 = k.find((x) => x.nummer === "2");
     const html = `<div class="a1"><span>ALARM</span><span>${esc(n.uhr || "")} · ${esc(stand.heli || "")}</span></div>
-      <div>${it.code ? mkHtml(it.code, it.stufe, true) : ""}</div>
+      <div class="am"><div>${it.code ? mkHtml(it.code, it.stufe, true) : ""}</div>
       <div class="at">${esc(it.sw || a.t)}</div><div class="as">${esc(a.s)}</div>
-      ${a.ziB || a.ziT ? `<div class="azi">${a.ziB ? `<b>${esc(a.ziB)}</b>` : ""}${a.ziB && a.ziT ? " // " : ""}${esc(a.ziT)}</div>` : ""}
+      ${a.ziB || a.ziT ? `<div class="azi">${a.ziB ? `<b>${esc(a.ziB)}</b>` : ""}${a.ziB && a.ziT ? " // " : ""}${esc(a.ziT)}</div>` : ""}</div>
       <div class="mel"><i></i>Melder läuft bis 9 oder 2</div>
       <div class="ak"><button class="q" data-al="${esc(q?.aktion || "s9")}"><b>9</b>Quittieren</button><button class="h" data-al="${esc(h2?.aktion || "s2")}"><b>2</b>Abheben</button></div>`;
-    if (box.dataset.k !== html) { box.innerHTML = html; box.dataset.k = html; box.querySelectorAll("[data-al]").forEach((b) => b.addEventListener("click", () => { tonGesendet(); vib(40); senden(b.dataset.al); box.hidden = true; geh({ tab: "einsaetze", sel: (n.liste || []).find((x) => x.laeuft)?.id || "" }, "tab"); })); }
+    if (box.dataset.k !== html) { box.innerHTML = html; box.dataset.k = html; box.querySelectorAll("[data-al]").forEach((b) => b.addEventListener("click", async () => {
+      if (box.dataset.sendet) return;
+      box.dataset.sendet = "1"; tonGesendet(); vib(40);
+      // nicht angekommen: der Alarm bleibt stehen, noch einmal drücken
+      const ok = await senden(b.dataset.al);
+      delete box.dataset.sendet;
+      if (!ok) return;
+      box.hidden = true; geh({ tab: "einsaetze", sel: (N().liste || []).find((x) => x.laeuft)?.id || "" }, "tab");
+    })); }
   }
   const key = a ? a.t + a.s : "";
   if (key && key !== alarmVorher) {
@@ -742,6 +817,9 @@ function zeichnen(ansichtWechsel) {
   if (A.sel && !(n.liste || []).some((e) => e.id === A.sel)) A.sel = "";
   kopf();
   alarmZeichnen();
+  const m = online ? n.meldung : null;
+  $("meldung").hidden = !m;
+  if (m && $("meldung").textContent !== m.text) $("meldung").textContent = m.text;
   const it = aktuellesItem();
   let html = "";
   if (A.tab === "status") html = statusHtml();
@@ -775,11 +853,19 @@ function verdrahten() {
   $("buchen-auf")?.addEventListener("click", () => { vib(15); buchenAuf(); });
   $("mon-auf")?.addEventListener("click", () => { const pid = (stand.neu?.pats || [])[0]?.blatt?.pid || ""; vib(10); A.monAuf = A.monAuf === pid ? "" : pid; zeichnen(false); });
   // Status
-  s.querySelectorAll("[data-st]").forEach((b) => b.addEventListener("click", () => { tonDruck(); vib(15); A.wahl = A.wahl === b.dataset.st ? "" : b.dataset.st; A.gesendet = ""; zeichnen(false); }));
-  $("st-senden")?.addEventListener("click", () => {
-    const k = (stand.neu?.alleSt || []).find((x) => x.nummer === A.wahl);
-    if (!k) return;
-    tonGesendet(); vib([60, 40, 60, 40, 60]); senden(k.aktion);
+  s.querySelectorAll("[data-st]").forEach((b) => b.addEventListener("click", () => { if (A.sendet) return; tonDruck(); vib(15); A.fehlt = ""; A.wahl = A.wahl === b.dataset.st ? "" : b.dataset.st; A.gesendet = ""; zeichnen(false); }));
+  $("st-senden")?.addEventListener("click", async () => {
+    const st = (nr) => (stand.neu?.alleSt || []).find((x) => x.nummer === nr);
+    const k = st(A.wahl);
+    if (!k || !stand.heli || A.sendet) return;
+    tonGesendet(); vib([60, 40, 60, 40, 60]);
+    A.sendet = k.nummer; A.fehlt = ""; zeichnen(false);
+    // „gesendet“ erst, wenn der Status am PC steht; sonst bleibt die Auswahl für den nächsten Versuch
+    // (oder schon weitergesprungen ist, z. B. nach der 6 gleich der nächste Alarm: abgelehnt hätte der PC mit einer Meldung)
+    const jetzt = () => (stand.neu?.alleSt || []).find((x) => x.aktiv)?.nummer || "", vorher = jetzt();
+    const fehlt = await sicher(k.aktion, () => !!stand.heli && (jetzt() === k.nummer || jetzt() !== vorher));
+    A.sendet = "";
+    if (fehlt) { if (A.wahl) A.fehlt = fehlt; return zeichnen(false); }
     A.gesendet = k.nummer; A.wahl = ""; zeichnen(false);
     setTimeout(() => { A.gesendet = ""; zeichnen(false); }, 3000);
   });
@@ -792,11 +878,11 @@ function verdrahten() {
 function bpVerdrahten(s) {
   const je = (attr, f) => s.querySelectorAll(`[data-${attr}]`).forEach((b) => b.addEventListener("click", () => { if (!wartet) f(b.dataset[attr], b); }));
   $("vSelbst")?.addEventListener("click", () => { vib(10); danach("bu:selbst", { bs: "art", khWahl: "" }); });
-  je("seite", (id) => { vib(15); senden("bu:seite:" + id); stand.neu.ent.seite = id; schritt({ bs: id === "kein" ? "kein" : id === "rtw" || id === "naMit" ? "wer" : "alter" }); });
-  je("kein", (id) => { senden("bu:kein:" + id); fertig("Endegrund gebucht – danach frei über Funk (6)"); });
-  je("rtw", () => { senden("bu:rtwbucht"); fertig("Übergabe gebucht – der RTW bucht selbst"); });
+  je("seite", (id, b) => { vib(15); danach("bu:seite:" + id, { seite: id, bs: id === "kein" ? "kein" : id === "rtw" || id === "naMit" ? "wer" : "alter" }, b, () => N().ent?.seite === id); });
+  je("kein", (id) => bucht("bu:kein:" + id, istKein(id), "Endgrund gebucht – danach frei über Funk (6)"));
+  je("rtw", () => bucht("bu:rtwbucht", istRtw, "Übergabe gebucht – der RTW bucht selbst"));
   je("selbst", () => { vib(15); schritt({ bs: "alter" }); });
-  je("alter", (id) => { vib(15); senden("bu:alter:" + id); schritt({ bs: "symptom" }); });
+  je("alter", (id, b) => { vib(15); danach("bu:alter:" + id, { bs: "symptom" }, b); });
   je("sym", (id, b) => { vib(15); suchFeld?.blur(); danach("bu:sym:" + id, { bs: "dring" }, b); });
   je("weiter", () => schritt({ bs: "dring" }));
   je("dring", (id, b) => { vib(15); danach("bu:dring:" + id, { bs: "vorschlag" }, b); });
@@ -810,7 +896,7 @@ function bpFussVerdrahten() {
     const E = N().ent; if (!E) return;
     const gw = [...(E.khs || []), ...(E.khAndere || [])].find((x) => x.id === A.khWahl);
     if (!gw || E.gebuchtId === gw.id) return;
-    senden("bu:kh:" + gw.id); fertig(gw.n + " gebucht – Platz belegt");
+    bucht("bu:kh:" + gw.id, istKh(gw.id), gw.n + " gebucht – Platz belegt");
   });
 }
 
@@ -820,9 +906,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) wach
 
 async function holen() {
   try {
-    const r = await fetch(`/stand?t=${encodeURIComponent(t)}`, { cache: "no-store" });
-    if (!r.ok) throw new Error(await r.text());
-    stand = await r.json();
+    stand = JSON.parse(await netz("/stand", { cache: "no-store" }));
     online = true;
   } catch (e) { online = false; }
   zeichnen(false);

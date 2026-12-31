@@ -213,7 +213,7 @@ export class SpielmenueKomponente {
       p1lb: pilot ? 'Weiterfliegen' : 'Weiterspielen', p1sb: pilot ? 'Zurück ins Cockpit · Esc' : 'Zurück an deinen Platz · Esc',
       smLabel: pilot ? 'Spielmenü · Pilot · ' + K.heliName : 'Spielmenü · Funkgruppe ' + K.fgName,
       heliSub: K.heliName ? 'Du fliegst ' + K.heliName + (K.heliRuf ? ' · ' + K.heliRuf : '') : 'Hubschrauber wählen',
-      heliFrage: !!heliW, heliFrageText: heliW ? (K.heliName ? K.heliName + ' abgeben und ' : '') + heliW.name + ' übernehmen?' : '',
+      heliFrage: !!heliW, heliFrageText: heliW ? (K.heliName ? K.heliName + ' abgeben und ' : '') + heliW.name + ' übernehmen?' + (K.heliImEinsatz ? ' Du bist im Einsatz: Der Computer fliegt ihn für dich zu Ende.' : '') : '',
       heliNein: () => this.setState({ heliWahl: null }),
       heliJa: () => { const id = st.heliWahl; this.setState({ heliWahl: null, heliFehler: null }); A.heliWechseln(id).then(f => f && this.setState({ heliFehler: f })); },
       heliFehlerDa: !!st.heliFehler, heliFehler: st.heliFehler || '',

@@ -883,6 +883,11 @@
       if (bpHtml) { bpHtml = ""; $("bpInh").innerHTML = ""; suchFeld = null; }
       return;
     }
+    // an einem anderen Gerät inzwischen anders entschieden: die Schritte passen nicht mehr, von vorne
+    if (A.seite && A.seite !== E.seite && Date.now() > A.seiteAb && !/^(art|v|vAlle)$/.test(A.bs)) {
+      A.bs = "art"; A.seite = ""; A.khWahl = ""; wechsel = true;
+      toast("Auswahl wurde an einem anderen Gerät geändert");
+    }
     zeige($("bp"), true);
     $("bpSchritt").textContent = A.bs === "v" ? "Vorschlag von LeitWerk" : A.bs === "vAlle" ? "Alle Krankenhäuser" : "Schritt " + (schrittIdx() + 1) + " von " + folge().length;
     $("zurB").className = "zur" + (A.bs === "v" || (A.bs === "art" && E.std !== "v") ? " weg" : "");
@@ -934,7 +939,8 @@
       r += '<button class="taste' + (k.aktiv ? " ist" : "") + (A.wahl === nr[i] ? " wahl" : "") + '" data-st="' + nr[i] + '" style="background:' + esc(k.farbe) + '"><b>' + nr[i] + "</b><span>" + esc(k.kurz) + "</span></button>";
     }
     r += '</div><button class="prim' + (wahl ? "" : " aus") + '" id="stSenden">' + (wahl ? "Status " + esc(wahl.nummer) + " senden" : "Status wählen") + "</button>";
-    if (A.gesendet) r += '<div class="gesendet">Status ' + esc(A.gesendet) + " gesendet</div>";
+    // erst wenn der Status am PC steht – abgelehnt: dann steht der Grund in der Meldung
+    if (A.gesendet && finde(keys, function (x) { return x.nummer === A.gesendet && x.aktiv; })) r += '<div class="gesendet">Status ' + esc(A.gesendet) + " gesendet</div>";
     return '<div class="spalten' + (eng() ? " eng" : "") + '"><div class="stl">' + l + '</div><div class="str">' + r + "</div></div>";
   }
 
@@ -1060,7 +1066,7 @@
   }
   function bpVerdrahten() {
     if ($("vSelbst")) $("vSelbst").onclick = function () { danach("bu:selbst", { bs: "art", khWahl: "" }); };
-    alle("[data-seite]", function (b) { b.onclick = function () { var id = this.getAttribute("data-seite"); senden("bu:seite:" + id); if (N().ent) N().ent.seite = id; schritt({ bs: id === "kein" ? "kein" : id === "rtw" || id === "naMit" ? "wer" : "alter" }); }; }, "bpInh");
+    alle("[data-seite]", function (b) { b.onclick = function () { var id = this.getAttribute("data-seite"); senden("bu:seite:" + id); if (N().ent) N().ent.seite = id; schritt({ seite: id, seiteAb: Date.now() + 2500, bs: id === "kein" ? "kein" : id === "rtw" || id === "naMit" ? "wer" : "alter" }); }; }, "bpInh");
     alle("[data-kein]", function (b) { b.onclick = function () { senden("bu:kein:" + this.getAttribute("data-kein")); fertig("Endegrund gebucht – danach frei über Funk (6)"); }; }, "bpInh");
     alle("[data-rtw]", function (b) { b.onclick = function () { senden("bu:rtwbucht"); fertig("Übergabe gebucht – der RTW bucht selbst"); }; }, "bpInh");
     alle("[data-selbst]", function (b) { b.onclick = function () { schritt({ bs: "alter" }); }; }, "bpInh");

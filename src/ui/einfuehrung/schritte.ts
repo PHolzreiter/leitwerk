@@ -247,7 +247,7 @@ const PILOT: Schritt[] = [
     teil: "spiel",
     titel: "Alarm und Status",
     text: [
-      "Bei einem Alarm ertönt der Melder und du siehst Einsatzort, Stichwort und Route. Quittiere mit Status 9 und melde dann jeden Schritt: 2 zum Einsatz, 3 am Einsatzort, 4 zum Krankenhaus, 5 am Krankenhaus, 1 bzw. 6 wieder frei.",
+      "Bei einem Alarm ertönt der Melder und du siehst Einsatzort, Stichwort und Route. Quittiere mit Status 9 und melde dann jeden Schritt: 2 zum Einsatz, 3 am Einsatzort, 4 zum Krankenhaus, 5 am Krankenhaus, 6 wieder frei und 1 zurück auf der Wache.",
       "Den Status drückst du in der Pilotenansicht, mit den Tasten, am Handy oder am Tablet im Cockpit.",
     ],
     bild: "pilot-alarm.webp",

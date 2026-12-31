@@ -1,6 +1,6 @@
 // Pilotenansicht – Logik aus dem Entwurf „Pilot“ (LeitWerk Arbeitsplatz, 09.11.), Hauptteil neu mit Beta 64
 // (Entwurf Beta 64, Paul 17.11.2026): Leiste Einsätze · Status · Einstellungen, Einsatzliste links, Einsatz bzw. „Zielort buchen“
-// Schritt für Schritt in der Mitte, Karte rechts; Status gedrückt halten wie bisher; der echte Funk im Reiter „Status“.
+// Schritt für Schritt in der Mitte, Karte rechts; Status geht beim Drücken sofort durch; der echte Funk im Reiter „Status“.
 // Aufbau, fließende Größen, Schubladen (Wetter, Update, Fehler melden, Spiel) und Aufklappen wie im Entwurf;
 // die Inhalte (Hubschrauber, Status, Einsatz, Patient, Buchung, Großeinsatz, Cockpit) kommen echt aus dem Spiel:
 // this.props.app.daten() liefert den Stand, this.props.app.a die Aktionen (siehe pilotView.ts › ansichtDaten).
@@ -72,9 +72,15 @@ export class PilotLogik extends DCLogic {
 
   /** Zielort buchen, Schritt für Schritt (Entwurf Beta 64): füllt b mit den Werten für die Vorlage */
   buchen(b, E, A, S) {
-    const bs = S.bs || "art";
+    let bs = S.bs || "art";
     if (bs === "v" || bs === "vAlle") return this.buchVorschlag(b, E, A, S);
     const seite = E.seite;
+    // am Handy oder Tablet inzwischen anders entschieden: die Schritte passen nicht mehr, von vorne
+    if (bs !== "art" && S.bSeite && S.bSeite !== seite) {
+      bs = "art";
+      Object.assign(this.state, { bs, bSeite: "", khWahl: "", khHov: "" });
+      setTimeout(() => this.toast("Auswahl wurde an einem anderen Gerät geändert"), 0);
+    }
     const folge = seite === "kein" ? ["art", "kein"] : seite === "rtw" || seite === "naMit" ? ["art", "wer", "alter", "symptom", "dring", "vorschlag"] : ["art", "alter", "symptom", "dring", "vorschlag"];
     const idx = bs === "manuell" ? folge.indexOf("vorschlag") : Math.max(0, folge.indexOf(bs));
     const geh = (x) => this.setState({ bs: x, khHov: "" });
@@ -95,7 +101,7 @@ export class PilotLogik extends DCLogic {
     b.bAuswahl = aus.length ? aus : null;
     if (bs === "art") {
       b.bFrage = "Transportart oder Endegrund";
-      b.bOpt = E.wahl.map((x) => opt({ t: x.t, d: x.d, on: x.on, klick: () => { x.klick(); geh(x.id === "kein" ? "kein" : x.id === "rtw" || x.id === "naMit" ? "wer" : "alter"); } }));
+      b.bOpt = E.wahl.map((x) => opt({ t: x.t, d: x.d, on: x.on, klick: () => { x.klick(); this.setState({ bSeite: x.id }); geh(x.id === "kein" ? "kein" : x.id === "rtw" || x.id === "naMit" ? "wer" : "alter"); } }));
     } else if (bs === "kein") {
       b.bFrage = "Endegrund";
       b.bHinweis = "Kein Transport – warum? Danach frei über Funk (6).";
@@ -210,7 +216,7 @@ export class PilotLogik extends DCLogic {
     const stl = D.stl.map((s) => ({
       n: s.n, t: kompakt ? s.kurz : s.t, k: s.k, f: s.f,
       cls: "pv-sb" + (s.aktiv ? " aktiv" : "") + (s.halten ? " halten" : "") + (s.leise ? " leise" : "") + (s.aus ? " aus" : ""),
-      tip: "Gedrückt halten (ca. 2 Sekunden), bis der Status durchgeht" + (s.k ? " – oder Taste " + s.k : ""),
+      tip: "Drücken – geht sofort durch" + (s.k ? " – oder Taste " + s.k : ""),
       an: (ev) => { if (ev && ev.button) return; try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch (e) {} A.statusAn(s.key); },
       ab: () => A.statusAb(s.key),
       kein: (ev) => ev.preventDefault(),
@@ -334,7 +340,7 @@ export class PilotLogik extends DCLogic {
     const einst = [
       { t: "Funk", z: [
         { t: "Sprechfunk", h: "Mikrofon, Spracherkennung, Lautstärken, Mithören, echte Mitspieler", k: "Öffnen …", klick: dlg("funk") },
-        { t: "Tasten und Joystick", h: "Statustasten (gedrückt halten), Sprechtaste, Funk zum RTW, Übungsflug", k: "Öffnen …", klick: dlg("tasten") } ] },
+        { t: "Tasten und Joystick", h: "Statustasten, Sprechtaste, Funk zum RTW, Übungsflug", k: "Öffnen …", klick: dlg("tasten") } ] },
       { t: "Melder und Handy", z: [
         { t: "Alarmtöne", h: "Ton für Alarmierung und Abruf aus dem Bereitstellungsraum, eigene Töne, Lautstärke", k: "Öffnen …", klick: dlg("alarm") },
         { t: "Handy als Statusgerät", h: "Status geben, Einsatz ansehen und Zielort buchen – gleiches WLAN", k: "Koppeln …", klick: dlg("handy") } ] },

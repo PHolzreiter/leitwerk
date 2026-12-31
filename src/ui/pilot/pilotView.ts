@@ -138,20 +138,25 @@ function fehler(e: unknown): void {
 }
 
 /** letzte Meldung des Programms (z. B. „Patient wird noch versorgt“) – auch für Handy, Tablet und X-Plane-Plugin (Paul 18.11.2026) */
-let pilotMeldung: { text: string; bis: number } | null = null;
-function meldungJetzt(): { text: string } | null {
-  return pilotMeldung && Date.now() < pilotMeldung.bis ? { text: pilotMeldung.text } : null;
+let pilotMeldung: { text: string; bis: number; nr: number } | null = null;
+/** nr: daran erkennt das Handy eine neue Meldung, auch wenn der Text gleich bleibt */
+function meldungJetzt(): { text: string; nr: number } | null {
+  return pilotMeldung && Date.now() < pilotMeldung.bis ? { text: pilotMeldung.text, nr: pilotMeldung.nr } : null;
+}
+function meldungSetzen(text: string): void {
+  pilotMeldung = { text, bis: Date.now() + 8000, nr: (pilotMeldung?.nr ?? 0) + 1 };
 }
 async function befehl<T>(p: Promise<T>): Promise<T | undefined> {
   try {
     const r = await p;
     if (typeof r === "string" && r) {
       toast(r, "error");
-      pilotMeldung = { text: r, bis: Date.now() + 8000 };
+      meldungSetzen(r);
     }
     return r;
   } catch (e) {
     fehler(e);
+    meldungSetzen(String((e as Error)?.message ?? e));
     return undefined;
   }
 }
@@ -789,7 +794,7 @@ function testMenue(): void {
   wx.appendChild(wo);
   body.appendChild(wx);
   if (!fz) body.insertAdjacentHTML("beforeend", `<p class="plt-warn">Zuerst einen Hubschrauber wählen.</p>`);
-  else if (fz.einsatzId) body.insertAdjacentHTML("beforeend", `<p class="plt-warn">Du bist noch im Einsatz – zuerst frei melden (Status 1 oder 6).</p>`);
+  else if (fz.einsatzId) body.insertAdjacentHTML("beforeend", `<p class="plt-warn">Du bist noch im Einsatz – zuerst mit Status 6 frei melden.</p>`);
   const d = openDialog({ title: "Testmenü", body, actions: [{ label: "Schließen" }] });
 }
 
@@ -1941,8 +1946,9 @@ function entscheidungDaten(fz: SimFahrzeug, e: Einsatz): Record<string, unknown>
         ...(planSeite === "nah" ? [khLandung(k.h) ? { t: "Landeplatz", c: "" } : { t: "kein Landeplatz", c: "gelb" }] : []),
         ...((sim.einsatz((gsVon(e) ?? e).id)?.gs?.voraviso ?? []).includes(k.h.id) ? [{ t: "Voraviso", c: "ok" }] : []),
       ],
-      frei: k.voll ? "voll" : k.frei || "",
-      freiCls: k.voll ? "pill rot" : k.frei ? (/^0\//.test(k.frei) ? "pill gelb" : "pill ok") : "",
+      // das gebuchte Haus: der letzte Platz ist der eigene, nicht „voll“
+      frei: e.kh?.hospitalId === k.h.id ? "dein Platz" : k.voll ? "voll" : k.frei || "",
+      freiCls: e.kh?.hospitalId === k.h.id ? "pill ok" : k.voll ? "pill rot" : k.frei ? (/^0\//.test(k.frei) ? "pill gelb" : "pill ok") : "",
     });
   }
   // „Manuell buchen“: Namenssuche über alle Häuser (eigene Liste unter den Vorschlägen)
@@ -2728,7 +2734,7 @@ function handyBuchungStand(fz: SimFahrzeug, e: Einsatz): Record<string, unknown>
           zeit: planSeite === "nah" ? minuten((k.km * 1000) / (sim.settings.nahGeschwindigkeit / 3.6)) : "",
           tags: [
             k.eignung ? (k.eignung === "passend" ? "passend" : k.eignung === "ausweich" ? "Ausweich" : "Rückfall") : "",
-            k.voll ? "voll" : k.frei,
+            e.kh?.hospitalId === k.h.id ? "dein Platz" : k.voll ? "voll" : k.frei,
             planSeite === "nah" ? (khLandung(k.h) ? "Landeplatz" : "kein Landeplatz") : "",
           ].filter(Boolean),
           an: gewaehlt === k.h.id,
