@@ -432,9 +432,12 @@ export function ktGeschlecht(t: string, g: "m" | "w" | null): string {
       .replace(/\b(kann|muss|braucht|hat|ist|wird|soll|benötigt) er\b/g, "$1 sie")
       .replace(/\bihn\b/g, "sie")
       .replace(/\bihm\b/g, "ihr")
+      .replace(/\bIhn\b/g, "Sie")
+      .replace(/\bIhm\b/g, "Ihr")
       .replace(/\bsein(e[nmrs]?)\b/g, "ihr$1")
+      .replace(/\bSein(e[nmrs]?)\b/g, "Ihr$1")
       // „sein Hausarzt“ – aber nicht das Zeitwort („es muss notarztbegleitet sein“)
-      .replace(/\bsein(?= (?:(?!(?:über|unter|aber|oder|hinter|immer|wieder|leider|sicher)\b)[a-zäöüß]+e[rs] )?[A-ZÄÖÜ])/g, "ihr");
+      .replace(/\b([Ss])ein(?= (?:(?!(?:über|unter|aber|oder|hinter|immer|wieder|leider|sicher)\b)[a-zäöüß]+e[rs] )?[A-ZÄÖÜ])/g, (_m, s: string) => (s === "S" ? "Ihr" : "ihr"));
   }
   if (g === "m") {
     return t

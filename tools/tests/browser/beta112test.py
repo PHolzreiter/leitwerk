@@ -48,6 +48,11 @@ try:
             z = A.evaluate("""() => { const L = window.__lw, h = L.store.list('hospitals').filter((x) => /^(LK|UK)/.test(x.kurzname)); const n = {};
               for (let i = 0; i < 300; i++) { const d = L.krankentransport.zufallsDaten({ heim: { lat: 48.6, lon: 15.7, label: 'Testweg 1' }, khMit: () => h }, new Date(2027, 0, 3, 9, 0).getTime()); for (const o of [d?.von, d?.nach]) if (o?.khId) n[o.bereich] = 1; } return Object.keys(n); }""")
             check(not {"RAD", "CHE", "STR", "WUN", "END", "PHY"} & set(z), f"N2-5: am Sonntag keine Fahrten in geplante Ambulanzen ({z})")
+            # selbst eingestellte Menge gilt auch am Sonntag (Zufall festgehalten: knapp unter der vollen Menge)
+            z = A.evaluate("""() => { const s = window.__lw.sim, st = s.settings, alt = [s.generiereKt, Math.random, s.state.zeit, st.stunden, st.generatorAktiv], n = []; st.generatorAktiv = true; let da = 0; s.generiereKt = async () => { da++; };
+              for (const t of [29, 34]) { s.state.zeit = new Date(2026, 11, t, 10, 0).getTime(); st.stunden = Array.from({ length: 24 }, () => ({ rd: 0, kt: 3600, sek: 0 })); da = 0; for (let i = 0; i < 100; i++) { Math.random = () => i / 100; s.ktTick(s.state.zeit, 500); } n.push(da); }
+              [s.generiereKt, Math.random, s.state.zeit, st.stunden, st.generatorAktiv] = alt; return n; }""")
+            check(z[0] == z[1] > 0, f"N2-5: eingestellte Zahl an Krankentransporten gilt auch am Sonntag ({z})")
         teil("Daueraufträge", dauer)
 
         def morgen():
@@ -56,12 +61,24 @@ try:
             check(re.search(r"spätestens morgen \d\d:\d\d losschicken", t), "N2-3: Übersicht sagt „spätestens morgen … losschicken“")
             A.evaluate("() => window.__lw.panelZeigen('einsatzliste')"); A.wait_for_timeout(800); t = A.evaluate("() => document.body.innerText")
             check(re.search(r"Abholung (ab )?morgen \d\d:\d\d", t), "N2-3: Einsatzliste sagt „Abholung morgen …“")
+            # auch zu sehen, nicht nur im Text: nichts abgeschnitten, bei jeder üblichen Breite (ganz schmal zeigt die Einsatzliste keinen Zustand)
+            eng = """(s) => { const l = [...document.querySelectorAll(s)].filter((e) => e.offsetParent && /\\d:\\d\\d/.test(e.textContent)); const zu = l.filter((e) => { const r = document.createRange(); r.selectNodeContents(e); const t = r.getBoundingClientRect(), z = e.parentElement.parentElement.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || t.right > z.right + 9 || t.left < z.left - 1; }); return [l.length, zu.map((e) => e.textContent).slice(0, 3), l.some((e) => /morgen/.test(e.textContent))]; }"""
+            for br, ho in ((1920, 1080), (1500, 950), (1280, 800)):
+                A.set_viewport_size({"width": br, "height": ho}); A.evaluate(MASKE, k["id"]); A.wait_for_timeout(1500)
+                li, fa = A.evaluate(eng, ".zab"), A.evaluate(eng, ".vzeit .los.um")
+                A.screenshot(path=f"{S}/beta112-morgen-{br}.png")
+                if br > 1300: check(li[0] > 3 and li[2] and not li[1], f"N2-3: Abholzeit in der Einsatzliste ganz zu sehen ({br}: {li})")
+                check(fa[0] > 0 and fa[2] and not fa[1], f"N2-3: „spätestens morgen …“ bei den Fahrzeugen ganz zu sehen ({br}: {fa})")
+            A.set_viewport_size({"width": 1500, "height": 950}); A.wait_for_timeout(500)
             A.evaluate(MASKE, k["id"]); A.wait_for_timeout(600); vor = A.evaluate("(id) => window.__lw.sim.ktAuftrag(id).d.abholung", k["id"])
             A.locator("button:visible", has_text="Ändern").nth(1).click(); f = A.locator("input[aria-label='Abholzeit']:visible"); f.fill("13:18"); f.dispatch_event("change"); A.wait_for_timeout(600)
             d = A.evaluate("([id, v]) => { const x = new Date(window.__lw.sim.ktAuftrag(id).d.abholung); return [x.getDate(), x.getHours(), x.getMinutes(), new Date(v).getDate()]; }", [k["id"], vor])
             check(d == [30, 13, 18, 30], f"N2-4: Uhrzeit geändert, der Tag bleibt morgen ({d})")
             r = A.evaluate("""() => { const K = window.__lw.krankentransport, j = new Date(2026, 11, 31, 22, 0).getTime(), t = (x) => K.ktZeit(x, j); return [t(j), t(j + 3 * 36e5), t(j + 48 * 36e5), t(K.uhrzeitAus('0:30', j)), t(K.uhrzeitAus('2130', j)), K.uhrzeitAus('25:00', j)]; }""")
             check(r == ["22:00", "morgen 01:00", "Sa 02.01. 22:00", "morgen 00:30", "21:30", None], f"Zeiten mit Tag ({r})")
+            r = A.evaluate("""() => { const K = window.__lw.krankentransport, z = (t, h, m) => new Date(2026, 11, t, h, m).getTime(), u = (x, j, b) => K.ktZeit(K.uhrzeitAus(x, j, b), j);
+              return [u('23:50', z(29, 23, 30), z(30, 0, 10)), u('0:10', z(29, 23, 30), z(29, 23, 50)), u('0:10', z(29, 16, 5), z(30, 23, 50)), u('20:00', z(29, 16, 5), z(30, 5, 56)), u('13:18', z(29, 16, 5), z(30, 13, 8)), u('0:30', z(29, 23, 30), z(30, 0, 10))]; }""")
+            check(r == ["23:50", "morgen 00:10", "Do 31.12. 00:10", "morgen 20:00", "morgen 13:18", "morgen 00:30"], f"N2-4: Uhrzeit rund um Mitternacht ändern ({r})")
         teil("Fahrten für morgen", morgen)
 
         def maske():
@@ -101,7 +118,8 @@ try:
                 return Object.fromEntries(['wer', 'von', 'sauerstoff', 'transportmittel', 'zustand', 'inkubator', 'arzt', 'lage'].map((id) => [id, L.ktAntwortOhneKi(k, { id, text: '' })])); };
               const o = { frau: d('w', false, true), selbst: d('w', true, false), mann: d('m', false, true) }; k.wahr.d.patient.geschlecht = 'w'; k.wahr.anrufer.rolle = 'Pflegekraft';
               o.ki = K.ktFeinschliff(k, 'Wann?', 'frage', 'Es kann sein, dass es später wird, sein Hausarzt weiß Bescheid, es muss jemand da sein und seine Tochter auch.');
-              const st = (b, n) => K.stationText({ lat: 0, lon: 0, label: 'UK Krems, ' + n, khId: kr.id, bereich: b }); o.st = [st('ZNA', 'x'), st('INT', 'x'), st('HKL', 'x'), st('fb_schockraum', 'x'), st('its_chirurgisch', 'x'), st('DIA', 'x')];
+              const st = (b, n) => K.stationText({ lat: 0, lon: 0, label: 'UK Krems, ' + n, khId: kr.id, bereich: b }); o.kiAnfang = [K.ktFeinschliff(k, 'Wann?', 'frage', 'Sein Termin ist um zehn, sein Mann fährt mit.'), K.ktFeinschliff(k, 'Wie geht es?', 'frage', 'Ihm geht es gut, er ist müde.'), K.ktFeinschliff(k, 'Wer?', 'frage', 'Seine Tochter fährt mit.')];
+              o.alle = [...new Set(L.store.list('hospitals').flatMap((h) => h.einrichtungen ?? []))].map((b) => [b, K.stationText({ lat: 0, lon: 0, label: 'UK Krems, x', khId: kr.id, bereich: b }).replace(/ im UK Krems$/, '')]); o.st = [st('ZNA', 'x'), st('INT', 'x'), st('HKL', 'x'), st('fb_schockraum', 'x'), st('its_chirurgisch', 'x'), st('DIA', 'x')];
               o.wg = [K.wieGesagt('Sabine Berger, 72 Jahre.'), K.wieGesagt('Er ist wach.'), K.wieGesagt('Das weiß ich nicht genau.'), K.schonGefragt([{ von: 'leitstelle', text: '???' }, { von: 'anrufer', text: 'Wie bitte?' }], 'Was ist passiert?'), K.schonGefragt([{ von: 'leitstelle', text: 'Was ist passiert?' }, { von: 'anrufer', text: 'Sturz' }], 'Was ist passiert?')];
               L.sim.state.kt = L.sim.state.kt.filter((x) => x !== k); return o; }""")
             f, s = r["frau"], r["selbst"]
@@ -111,6 +129,10 @@ try:
             check(s["von"].startswith("Bei mir zu Hause") and s["sauerstoff"].endswith("brauche ich.") and s["zustand"].startswith("Mir geht") and "ich brauche" in s["transportmittel"] and "selbst die Patientin" in s["wer"], f"N3-10: Patient selbst in der Ich-Form ({s['von']} {s['zustand']})")
             check(s["lage"].count("Tragsessel") == 1 and "Tragstuhl" not in s["lage"], f"N3-11: Tragsessel nur einmal ({s['lage']})")
             check(r["st"] == ["in der Zentralen Notaufnahme im UK Krems", "auf der Inneren Medizin im UK Krems", "im Herzkatheterlabor im UK Krems", "im Schockraum im UK Krems", "auf der Chirurgischen Intensiv im UK Krems", "auf der Dialyse im UK Krems"], f"N3-11: Stationen gebeugt ({r['st']})")
+            check(r["kiAnfang"] == ["Ihr Termin ist um zehn, ihr Mann fährt mit.", "Ihr geht es gut, sie ist müde.", "Ihre Tochter fährt mit."], f"N3-1: KI-Antwort – auch am Satzanfang ({r['kiAnfang']})")
+            alle = dict(r["alle"]); soll = {"its_interdisziplinaer": "auf der Anästhesiologischen Intensiv", "its_neuro": "auf der Neurologischen Intensiv", "amb_schrittmacher": "in der Schrittmacher-Ambulanz", "amb_praeoperativ": "in der Präoperativen Ambulanz", "amb_pvz": "in der Primärversorgung", "amb_notaufnahme": "in der Zentralen Notaufnahme"}
+            falsch = {x: alle[x] for x in alle if (x in soll and alle[x] != soll[x]) or re.search(r"[-/–(]\s*$|isch(e|es)\b(?! \S)|der \S+(ische|ale|ive) | – |im \S+isches", alle[x])}
+            check(len(alle) > 40 and set(soll) <= set(alle) and not falsch, f"N3-11: alle {len(alle)} Einrichtungen gebeugt und ohne Zusätze ({falsch})"); print("     ", sorted(alle.values()))
             check(r["wg"] == ["Wie gesagt: Sabine Berger, 72 Jahre.", "Wie gesagt: er ist wach.", "Das weiß ich nicht genau.", False, True], f"N3-9/F1-10: „Wie gesagt“ ({r['wg']})")
         teil("KT-Hotline", hotline)
 

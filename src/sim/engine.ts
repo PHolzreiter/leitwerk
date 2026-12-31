@@ -145,7 +145,7 @@ import {
   type KtOrt,
   type KtPlan,
 } from "./kt";
-import { arbeitsfrei, dauerOffen } from "./kt";
+import { dauerOffen } from "./kt";
 import { jahreWort, khWo, khWohin, minutenWort } from "./woerter";
 import { codeInfo, codeVorschlag, istUeberstellung } from "./ktCodes";
 import { amFlughafen, flugPlanen, HEALTH_CENTER, istFlughafenFz, istFlughafenZiel, kontrolleSek, MEDICAL_CENTER, mitKontrolle, NOTFALL_STAND, WARTEORT, type Flug } from "./flughafen";
@@ -9343,7 +9343,7 @@ export class Simulation extends GsKern {
     // Neue Aufträge nach Aufkommen der Stunde
     if (this.settings.generatorAktiv && !this.pilotTest) {
       const vd = VORLAGEN[vorlageVon(this.settings)];
-      const rate = this.settings.ktAktiv === false ? 0 : (this.settings.stunden?.[d.getHours()]?.kt ?? 0) * vd.kt * (arbeitsfrei(t) ? 0.5 : 1);
+      const rate = this.settings.ktAktiv === false ? 0 : (this.settings.stunden?.[d.getHours()]?.kt ?? 0) * vd.kt;
       if (Math.random() < (rate * dt) / 3_600_000) void this.generiereKt();
       const sekRate = this.settings.sekAktiv === false ? 0 : (this.settings.stunden?.[d.getHours()]?.sek ?? 0) * vd.sek;
       if (Math.random() < (sekRate * dt) / 3_600_000) void this.generiereSek();

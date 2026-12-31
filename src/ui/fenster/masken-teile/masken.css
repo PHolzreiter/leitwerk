@@ -67,6 +67,7 @@
 :where(.ew-maske) .vz .vzeit{grid-column:5;grid-row:1 / span 2;display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:0;text-align:right}
 :where(.ew-maske) .vz .vzeit .eta{font-weight:700;color:var(--zeile-text)}
 :where(.ew-maske) .vz .vzeit .los{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+:where(.ew-maske) .vz .vzeit .los.um{white-space:normal;line-height:1.25}
 :where(.ew-maske) .vz .vcrew{display:none;position:absolute;z-index:6;left:10px;top:calc(100% - 6px);padding:6px;border-radius:8px;background:var(--flaeche);box-shadow:0 0 0 1px var(--linie),0 10px 24px -8px rgba(0,0,0,.55);gap:4px;pointer-events:none}
 :where(.ew-maske) .vz .vcrew .q{background:var(--flaeche-2);color:var(--text-2)}
 :where(.ew-maske) .vz .nm:hover ~ .vcrew{display:flex}

@@ -80,8 +80,15 @@ const STATION_WO: Record<string, string> = {
 /** Wo im Haus: „auf der Inneren Medizin“, „im Schockraum“, „in der Wundambulanz“ */
 export function stationWo(bereich: string | undefined, name: string): string {
   if (bereich && STATION_WO[bereich]) return STATION_WO[bereich];
-  // „Zentrale …“, „Chirurgische …“, „Innere …“: gebeugt; Zusätze in Klammern und nach „/“ sagt am Telefon niemand
-  const n = name.replace(/\s*\(.*\)/, "").replace(/ \/ .*$/, "").replace(/^(\S+(?:isch|al)|Inner|Plastisch)e(?= )/, "$1en");
+  // „Zentrale …“, „Chirurgische …“, „Innere …“: gebeugt; Zusätze in Klammern, nach „/“ und „–“ sagt am Telefon niemand
+  const n = name
+    .replace(/\s*\(.*\)/, "")
+    .replace(/ – .*$/, "")
+    // „Neurologische / Neurochirurgische Intensiv“, „Schrittmacher- / ICD-Ambulanz“: das Hauptwort steht erst hinten
+    .replace(/^(\S+ische|\S+-) \/ .*?([^\s-]+)$/, (_m, a: string, wort: string) => (a.endsWith("-") ? a + wort : `${a} ${wort}`))
+    .replace(/ \/ .*$/, "")
+    .replace(/^(\S+(?:isch|al|iv)|Inner)e(?= )/, "$1en")
+    .replace(/^(\S+isch)es(?= )/, "$1en");
   if (/(labor|raum|saal|zentrum|center|röntgen|ct|mrt|eeg|op)$/i.test(n)) return `im ${n}`;
   return `${/(ambulanz|aufnahme|klinik|kammer|versorgung)$/i.test(n) ? "in" : "auf"} der ${n}`;
 }

@@ -310,7 +310,7 @@ export function bereichName(kurz: string | undefined): string {
 }
 
 export function khOrt(h: Hospital, bereich: string): KtOrt {
-  return { lat: h.lat, lon: h.lon, label: `${h.kurzname || h.name}, ${bereichName(bereich)}`, khId: h.id, bereich };
+  return { lat: h.lat, lon: h.lon, label: `${h.kurzname || h.name}, ${bereichName(bereich).replace(/ – .*$/, "")}`, khId: h.id, bereich };
 }
 
 export interface ZufallsOrte {
@@ -593,7 +593,8 @@ export function ktZeit(t: number | null | undefined, jetzt: number): string {
 
 /**
  * Eingetippte Uhrzeit (14:30, 1430, 14.30, 14) in Simulationszeit. Neuer Auftrag: heute, oder morgen, wenn sie schon lange
- * vorbei ist. bisher = die Zeit, die geändert wird: ihr Tag bleibt (eine Fahrt für morgen bleibt morgen).
+ * vorbei ist. bisher = die Zeit, die geändert wird: ihr Tag bleibt (eine Fahrt für morgen bleibt morgen), außer die neue
+ * Zeit liegt gleich auf der anderen Seite von Mitternacht (morgen 00:10 auf 23:50 = heute 23:50).
  */
 export function uhrzeitAus(txt: string, jetzt: number, bisher?: number | null): number | null {
   const m = txt.trim().match(/^(\d{1,2})(?:[:.h ]?(\d{2}))?/);
@@ -603,6 +604,16 @@ export function uhrzeitAus(txt: string, jetzt: number, bisher?: number | null): 
   if (h > 23 || min > 59) return null;
   const d = new Date(bisher ?? jetzt);
   d.setHours(h, min, 0, 0);
+  if (bisher) {
+    for (const tag of [-1, 1]) {
+      const nebenan = new Date(d);
+      nebenan.setDate(d.getDate() + tag);
+      if (Math.abs(nebenan.getTime() - bisher) <= 3 * 3_600_000) {
+        d.setTime(nebenan.getTime());
+        break;
+      }
+    }
+  }
   if (d.getTime() < jetzt - 6 * 3_600_000) d.setDate(d.getDate() + 1);
   return d.getTime();
 }
