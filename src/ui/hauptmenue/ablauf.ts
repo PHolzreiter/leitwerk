@@ -4,6 +4,7 @@
  * Alles ohne Dialoge – Fehler gehen als Text an das Menü zurück.
  */
 import { einrichtenHoerer } from "../einrichtenStand";
+import { confirmDialog } from "../dialog";
 import { mp, meinName, STANDARD_RECHTE } from "../../net/mehrspieler";
 import { sim, fliegt, type Berechtigung } from "../../sim/engine";
 import { store } from "../../data/store";
@@ -440,6 +441,16 @@ export function ablaufBauen(neuZeichnen: () => void, schliessen: () => void) {
     einrichtungZeigen: () => einrichtungDialog(),
     /** Hubschrauber-Wunsch: Formular mit Modell, Hersteller, Bezugsquelle (Dialog über dem Hauptmenü) */
     hubschrauberWunsch: () => void import("../mithelfen").then((m) => m.mithelfenOeffnen({ reiter: "hubschrauber", oben: true })),
+
+    /** Mithelfen: Eingetipptes wegwerfen? (Dialog über dem Hauptmenü) */
+    async verwerfenFragen(): Promise<boolean> {
+      // erst nach diesem Tastendruck, sonst schließt dasselbe Esc die Frage gleich wieder
+      await new Promise((r) => setTimeout(r, 0));
+      const f = confirmDialog("Änderungen verwerfen?", "Was du eingetippt hast, ist noch nicht gesendet.", "Verwerfen", true);
+      const ov = [...document.querySelectorAll<HTMLElement>(".dlg-overlay")].at(-1);
+      if (ov) ov.style.zIndex = "6100";
+      return f;
+    },
 
     // ------------------------------------------------ Update
     update() {

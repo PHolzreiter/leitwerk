@@ -8,6 +8,10 @@ import { setzePers } from '../ws/persoenlich';
 import { zusatzZeile } from './bausteine.js';
 
 export class SeitenBasis {
+  /** Eine Rückfrage geht unter ihrer Zeile auf: ganz ins Bild rollen */
+  frageZeigen() {
+    setTimeout(() => { const f = [...document.querySelectorAll('.l-strip:not(.ein-sperre)')].filter(x => x.offsetParent).at(-1); if (f) f.scrollIntoView({ block: 'nearest' }); }, 60);
+  }
   reglerAnim(e) {
     // Regler-Animation. Läuft per Skript, weil die Regler beim Umschalten neu gezeichnet werden (CSS-Übergänge greifen dort nicht).
     const t = e.target && e.target.closest ? e.target.closest('.l-seg, .l-tog') : null;
@@ -942,7 +946,7 @@ export class SeitenBasis {
         }
         if (o.ok) this.setState({ ['ok_' + rk]: o.ok, cfm: null });
       };
-      return { label: o.sub ? o.l.replace(/ …$/, '') : o.l, cls: 'l-ghost sm' + (o.sub ? ' l-gsub' : '') + (st.cfm === id ? ' on' : ''), click: () => { if (o.cfm) this.setState({ cfm: st.cfm === id ? null : id }); else tun(); }, cfm: o.cfm, id, tun };
+      return { label: o.sub ? o.l.replace(/ …$/, '') : o.l, cls: 'l-ghost sm' + (o.sub ? ' l-gsub' : '') + (st.cfm === id ? ' on' : ''), click: () => { if (o.cfm) { this.setState({ cfm: st.cfm === id ? null : id }); this.frageZeigen(); } else tun(); }, cfm: o.cfm, id, tun };
     };
     const sichtbar = page.rows.filter(r => !r.when || r.when(vv));
     const rows = sichtbar.map((r, idx) => {
@@ -959,7 +963,7 @@ export class SeitenBasis {
       if (r.t === 'tog') {
         const on = !!V(r.key, r.def);
         const warte = st.warn === rk;
-        const res = { ...base, isTog: true, on: on ? 'true' : 'false', togCls: 'l-tog' + (on ? ' on' : ''), flip: () => { if (!on && r.warn) return this.setState({ warn: warte ? null : rk }); this.setState({ warn: null }); this.wert(r.key, !on); } };
+        const res = { ...base, isTog: true, on: on ? 'true' : 'false', togCls: 'l-tog' + (on ? ' on' : ''), flip: () => { if (!on && r.warn) { this.setState({ warn: warte ? null : rk }); return this.frageZeigen(); } this.setState({ warn: null }); this.wert(r.key, !on); } };
         if (warte) Object.assign(res, { hasStrip: true, stripText: r.warn, stripJa: r.warnJa || 'Einschalten', stripJaGo: () => { this.setState({ warn: null }); this.wert(r.key, true); }, stripNein: () => this.setState({ warn: null }), stripCls: 'l-strip gelb' });
         return res;
       }
@@ -1110,7 +1114,7 @@ export class SeitenBasis {
             keinTreffer: !!q && treffer.length === 0,
             page: { label: page.label, scope: page.scope, note: page.note || '', hasNote: !!page.note, isSub: !!parent, parentLabel: parent ? parent.label : '',
               back: () => this.seiteZurueck(),
-              kannStd: kannStd && !stdOffen && !gesperrt, stdOffen, stdAsk: () => this.setState({ cfm: 'std:' + page.id }), stdGo, stdNein: () => this.setState({ cfm: null }) },
+              kannStd: kannStd && !stdOffen && !gesperrt, stdOffen, stdAsk: () => { this.setState({ cfm: 'std:' + page.id }); this.frageZeigen(); }, stdGo, stdNein: () => this.setState({ cfm: null }) },
             subMerk: (this.subParent = parent ? parent.id : null, ''),
             rows,
             grossDa: !!opt.gross, grossT: st.gross ? 'Kleiner' : 'Groß', grossTip: st.gross ? 'Zurück in das Spielmenü' : 'Einstellungen über den ganzen Bildschirm',

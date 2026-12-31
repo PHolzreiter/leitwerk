@@ -138,7 +138,13 @@ try:
             check("Bei mir zu Hause" in r["ant"][0] and not any(re.search(r"\b(er|sie|ihm|ihr) ?(braucht|zu Hause)|braucht (er|sie)", t) for t in r["ant"]), f"KT-Hotline, Patient ruft selbst an: „{r['ant'][0][:30]} … {r['ant'][2]}“")
             check(any("Ich warte" in n for n in r["nach"]) and not any(f"für {r['name']}" in n for n in r["nach"]), "Nachfrage: „Ich warte auf meinen Transport“")
 
-        teil("gesprochene Fragen", sprechen("eingebautes Codesystem")); teil("freie Fragen", freie); teil("umgekehrte Fragen", umgekehrt); teil("Notizen", notizen); teil("nichts erfunden", erfunden); teil("Antworten", saetze); teil("Anleitungen", anleiten); teil("Kapitelsuche", kapitel); teil("Ortssuche", orte); teil("Rückruf", rueckruf); teil("KT-Hotline", kt)
+        def stelleUndAlter():
+            r = ev("""async () => { const o = { weh: [], ja: [], blut: [], alter: [] }; for (let i = 0; i < 8; i++) { const e = await T.L.sim.generiereFall('bluterbrechen'); if (!e?.anruf) continue; e.anruf.gespraech = [{ von: 'anrufer', text: 'x', zeit: 0 }]; const a = await T.frage(e, ['Wo tut es Ihnen weh?', 'Wo haben Sie Schmerzen?', 'Haben Sie Schmerzen?', 'Wo blutet es?']); o.weh.push(a['Wo tut es Ihnen weh?'], a['Wo haben Sie Schmerzen?']); o.ja.push(a['Haben Sie Schmerzen?']); o.blut.push(a['Wo blutet es?']); T.weg(e); }
+              for (let i = 0; i < 16; i++) { const e = await T.L.sim.generiereFall('psych_eingesperrt'); if (!e?.anruf) continue; e.anruf.gespraech = [{ von: 'anrufer', text: 'x', zeit: 0 }]; o.alter.push((await T.frage(e, ['Wie alt ist sie?']))['Wie alt ist sie?']); T.weg(e); } return o; }""")
+            check(len(r["weh"]) > 8 and not any("Kopf" in t for t in r["weh"] + r["ja"]), f"Bluterbrechen: Es tut nicht „am Kopf“ weh ({sorted(set(r['weh']))[:2]})")
+            check(len(r["alter"]) > 5 and all(re.fullmatch(r"So um die \d+\.|\d+ Jahre\.", t) for t in r["alter"]), f"verschlossene Tür: Das Alter ist ein ganzer Satz ({sorted(set(r['alter']))[:3]})")
+
+        teil("Stelle und Alter", stelleUndAlter); teil("gesprochene Fragen", sprechen("eingebautes Codesystem")); teil("freie Fragen", freie); teil("umgekehrte Fragen", umgekehrt); teil("Notizen", notizen); teil("nichts erfunden", erfunden); teil("Antworten", saetze); teil("Anleitungen", anleiten); teil("Kapitelsuche", kapitel); teil("Ortssuche", orte); teil("Rückruf", rueckruf); teil("KT-Hotline", kt)
         def ampds():
             ev(LADEN, "/abf_test.json"); A.wait_for_timeout(800); sprechen("Testschema")()
             r = ev("(w) => { const S = window.__lw.store.schema; return w.map((x) => window.__lw.kapitelZumText(S, x)[0]?.kapitel ?? null); }", ["blutdruck", "motorsäge", "elektroroller", "kind kommt", "speibt", "redet komisch"])

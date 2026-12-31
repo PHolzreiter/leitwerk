@@ -49,7 +49,7 @@ try:
                 if A.locator(".ez-trotzdem").count(): A.locator(".ez-trotzdem").click()
                 else: A.locator(".ez-weiter").click()
                 A.wait_for_timeout(300)
-            kt = texte.get("Krankentransporte und Überstellungen", ""); check(all(x in kt for x in ("KT", "SEK", "ACN", "Neu")), "Krankentransporte, Überstellungen und ACN sind erklärt")
+            kt = texte.get("Krankentransporte und Überstellungen", ""); check(all(x in kt for x in ("KT", "SEK", "ACN", "„Es kommen“")), "Krankentransporte, Überstellungen und ACN sind erklärt")
             check("LEO bist du" in texte.get("Mit den Fahrzeugen funken", "") and "Berufungsort" in texte.get("Fahrzeuge alarmieren", ""), "LEO, Fahrzeugnummer, BO und ZO sind erklärt")
             check("Anonyme Spielstatistik senden" in list(texte.values())[-1] and not A.evaluate(PERS).get("statistikHinweis"), "Schalter für die anonyme Statistik am Ende, bis dahin gilt nichts als beantwortet")
             A.locator(".ez-weiter").click(); A.wait_for_timeout(300); check(A.evaluate(PERS).get("statistikHinweis") is True, "nach dem Ende ist die Frage beantwortet")
@@ -120,6 +120,51 @@ try:
                 A.locator(".ez-weiter").click(); A.wait_for_timeout(300); check((m[0] <= m[1]) is da and bool(A.evaluate(PERS).get("statistikHinweis")) is da, f"{w}×{h}: Statistik-Schalter {'gleich zu sehen, gilt als beantwortet' if da else 'verdeckt, die Frage bleibt offen'} ({m})"); A.context.close()
             A = seite({"animationen": False}, "?debug&seed=115&einf", (960, 600)); menue(A); punkt(A, 0); bx = A.locator(".ez-weiter").bounding_box(); check(bx["y"] + bx["height"] <= 600, "960×600: „Los geht’s“ der Einführung ist erreichbar"); A.context.close()
 
+        def einstellungen():
+            # jede Seite der Einstellungen: Knöpfe nebeneinander ganz im Bild, Text daneben lesbar, Rückfragen ganz zu sehen
+            MASS = """() => { const sb = document.querySelector('.l-item.open').getBoundingClientRect(), da = (x) => x.offsetParent !== null, u = [];
+              for (const x of document.querySelectorAll('.l-item.open .l-segs .l-seg')) if (da(x)) { let r = x.getBoundingClientRect(), p = x.parentElement; for (; p && p !== document.body; p = p.parentElement) if (['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(p).overflowX)) { const q = p.getBoundingClientRect(); if (r.right > q.right + 1 || r.left < q.left - 1) { u.push(x.textContent + ' abgeschnitten'); break; } } }
+              for (const z of document.querySelectorAll('.l-item.open .l-srow')) { const t = z.querySelector(':scope > span:first-child'); if (da(z) && z.querySelector('.l-segs') && t && t.innerText.trim().length > 8 && t.getBoundingClientRect().width < 110) u.push(t.innerText.slice(0, 30) + ' nur ' + Math.round(t.getBoundingClientRect().width) + ' px'); }
+              return u; }"""
+            STREIFEN = """() => { const f = [...document.querySelectorAll('.l-item.open .l-strip:not(.ein-sperre)')].filter((x) => x.offsetParent).at(-1); if (!f) return null; const r = f.getBoundingClientRect(); let oben = 0, unten = innerHeight;
+              for (let p = f.parentElement; p; p = p.parentElement) if (['auto', 'scroll', 'hidden'].includes(getComputedStyle(p).overflowY)) { const q = p.getBoundingClientRect(); oben = Math.max(oben, q.top); unten = Math.min(unten, q.bottom); } return [Math.round(r.top - oben), Math.round(unten - r.bottom)]; }"""
+            for w, h in ((1280, 720), (1440, 900)):
+                A = seite(groesse=(w, h)); menue(A); punkt(A, 3); u, n, fr = [], 0, []
+                for g in range(A.locator(".l-item.open .l-tab").count()):
+                    A.locator(".l-item.open .l-tab").nth(g).click(); A.wait_for_timeout(200)
+                    for i in range(A.locator(".l-item.open .l-spage").count()):
+                        x = A.locator(".l-item.open .l-spage").nth(i); x.click(); A.wait_for_timeout(200); n += 1; name = x.inner_text().split("\n")[0]; u += [f"{name}: {t}" for t in A.evaluate(MASS)]
+                        if name in ("Fahrzeuge", "Dienststellen", "Orte (POIs)"): A.locator(".l-item.open .l-tedit").first.click(); A.wait_for_timeout(400); u += [f"{name} bearbeiten: {t}" for t in A.evaluate(MASS)]
+                        for k in ("Zurücksetzen", "Auf Standard", "Standard wiederherstellen", "Löschen"):
+                            c = A.locator(".l-item.open button.l-ghost:visible", has_text=k)
+                            if not c.count(): continue
+                            c.last.click(); A.wait_for_timeout(500); m = A.evaluate(STREIFEN)
+                            if m: fr.append((name, k, m)); A.locator(".l-item.open .l-strip:visible button", has_text="Abbrechen").last.click(); A.wait_for_timeout(150)
+                check(n > 15 and not u, f"{w}×{h}: {n} Seiten der Einstellungen, keine Auswahl abgeschnitten ({u[:6]})")
+                check(len(fr) > 3 and all(min(m) >= 0 for _, _, m in fr), f"{w}×{h}: Rückfragen ganz im Bild ({[x for x in fr if min(x[2]) < 0][:4] or len(fr)})"); A.context.close()
+
+        def verwerfen():
+            A = seite(); menue(A); A.locator(".l-newsbtn").nth(2).click(); A.wait_for_timeout(700); A.locator(".l-melden").first.click(); A.wait_for_timeout(400); da = lambda: A.locator(".l-mhtitel").count() == 1; dlg = lambda: A.locator(".dlg-overlay").count()
+            A.keyboard.press("Escape"); A.wait_for_timeout(400); check(not da() and dlg() == 0, "Mithelfen, nichts eingetippt: Esc geht gleich zurück")
+            A.locator(".l-melden").first.click(); A.wait_for_timeout(400); feld = A.locator(".l-mh input.l-input, .l-mh textarea").first; feld.fill("Die Karte bleibt grau"); A.keyboard.press("Escape"); A.wait_for_timeout(400)
+            oben = A.evaluate("() => { const d = document.querySelector('.dlg'); if (!d) return false; const r = d.getBoundingClientRect(); return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.dlg'); }")
+            check(da() and dlg() == 1 and oben, "etwas eingetippt: Esc fragt zuerst, die Frage liegt vorne")
+            A.keyboard.press("Escape"); A.wait_for_timeout(400); check(da() and dlg() == 0 and feld.input_value() == "Die Karte bleibt grau", "Frage abgebrochen: Der Text ist noch da")
+            A.locator(".l-mhknoepfe button", has_text="Abbrechen").click(); A.wait_for_timeout(400); A.locator(".dlg button", has_text="Verwerfen").click(); A.wait_for_timeout(400); check(not da() and dlg() == 0, "„Verwerfen“ schließt das Formular"); A.keyboard.press("Escape"); A.wait_for_timeout(500)
+            # KT-Code-Editor
+            punkt(A, 3); A.locator(".l-item.open .l-tab", has_text="Eigene Dateien").click(); A.wait_for_timeout(300); auf = A.locator("button:visible", has_text="Editor öffnen")
+            for i in range(A.locator(".l-item.open .l-spage").count()):
+                if auf.count(): break
+                A.locator(".l-item.open .l-spage").nth(i).click(); A.wait_for_timeout(300)
+            auf.first.click(); A.wait_for_selector(".kte"); A.wait_for_timeout(300); z = lambda: (int(re.match(r"\d+", A.locator(".kte .mh-reiter p").inner_text())[0]), A.locator(".kte-zeile").count() + A.locator(".kte-form").count())
+            vor = z(); A.locator(".kte-zeile button[title=Löschen]").first.click(); A.wait_for_timeout(200); weg = z(); A.locator(".kte-zeile button[title=Kopieren]").first.click(); A.wait_for_timeout(200); mehr = z()
+            check(vor[0] == vor[1] and weg == (vor[0] - 1,) * 2 and mehr == vor, f"KT-Code-Editor: Die Zahl zählt beim Löschen und Kopieren mit ({vor}, {weg}, {mehr})")
+            A.locator(".kte-suche").focus(); A.keyboard.press("Escape"); A.wait_for_timeout(400)
+            if dlg() < 2: A.keyboard.press("Escape"); A.wait_for_timeout(400)
+            check(A.locator(".kte").count() == 1 and dlg() == 2, "geändert: Esc fragt zuerst"); A.keyboard.press("Escape"); A.wait_for_timeout(400); check(A.locator(".kte").count() == 1 and dlg() == 1, "… und ohne Bestätigung bleibt alles stehen")
+            A.locator(".kte-dlg .dlg-foot .btn", has_text="Abbrechen").click(); A.wait_for_timeout(400); A.locator(".dlg button", has_text="Verwerfen").last.click(); A.wait_for_timeout(400); check(dlg() == 0, "„Verwerfen“ schließt den Editor")
+            auf.first.click(); A.wait_for_selector(".kte"); A.keyboard.press("Escape"); A.wait_for_timeout(400); check(dlg() == 0, "nichts geändert: Esc schließt gleich"); A.context.close()
+
         def liste():
             A = seite(groesse=(1500, 950)); A.evaluate("async () => { const s = window.__lw.sim; s.settings.generatorAktiv = false; for (let i = 0; i < 6; i++) await s.generiereKt('online'); s.meldeAlle?.(); }"); A.evaluate("() => window.__lw.panelZeigen('einsatzliste')"); A.wait_for_timeout(1500)
             r = A.evaluate("() => [[...document.querySelectorAll('.ew-einsatzliste .zst, .ew-einsatzliste .zab, .ew-einsatzliste .cdt')].filter((x) => x.offsetParent).map((x) => [x.textContent, x.scrollWidth - x.clientWidth])]")[0]
@@ -166,7 +211,7 @@ try:
                         wege += 1; falsch += [] if any(z[m.end():].startswith(s) for s in seiten) else [f"{d}:{nr}"]
             check(wege >= 5 and not falsch, f"Meldungen aus src-tauri: {wege} Wege stimmen, „Spracherkennung“ statt „Sprachmodell“ ({falsch})")
 
-        teil("Texte", texte); teil("Texte im Programmteil", rust); teil("Einführung", einfuehrung); teil("Statistik-Hinweis", frage); teil("Hauptmenü", menueteil); teil("Kleine Fenster", klein); teil("Einsatzliste", liste); teil("Leere Leitstellen-Datei", leer)
+        teil("Texte", texte); teil("Texte im Programmteil", rust); teil("Einführung", einfuehrung); teil("Statistik-Hinweis", frage); teil("Hauptmenü", menueteil); teil("Kleine Fenster", klein); teil("Einstellungen", einstellungen); teil("Eingetipptes verwerfen", verwerfen); teil("Einsatzliste", liste); teil("Leere Leitstellen-Datei", leer)
         b.close()
 finally:
     for s in srv: s.terminate()

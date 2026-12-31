@@ -192,7 +192,7 @@ const DISPO: Schritt[] = [
       { t: "KT", d: "Krankentransport: geplante Fahrten, zum Beispiel zur Dialyse oder nach Hause. Im Formular trägst du ein, wer wann von wo wohin muss." },
       { t: "SEK", d: "Überstellung von einem Krankenhaus in ein anderes." },
       { t: "ACN", d: "Akutpflege: Eine Pflegekraft hilft zu Hause, ganz ohne Rettungswagen." },
-      { t: "Erst einmal nur Notrufe?", d: "Schalte KT, SEK und ACN beim Starten unter „Einsatzaufkommen“ aus. Im Spiel geht das jederzeit oben bei „Neu“." },
+      { t: "Erst einmal nur Notrufe?", d: "Schalte KT, SEK und ACN beim Starten unter „Einsatzaufkommen“ aus. Im Spiel geht das jederzeit oben bei „Es kommen“." },
     ],
   },
   {

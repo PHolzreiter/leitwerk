@@ -83,6 +83,10 @@ try:
             H.evaluate("() => { delete window.__lw.sim.state.fahrzeuge[window.__f].probeAngabe; }"); G.wait_for_timeout(1300)
             check(G.evaluate("() => !('probeAngabe' in Object.values(window.__lw.sim.state.fahrzeuge)[1])"), "was der Host löscht, verschwindet auch beim Mitspieler")
             x = "() => { const s = window.__lw.sim.state; return JSON.stringify([s.gsShuttles, s.khGrundZeit, s.partnerZaehler, s.hilfe, s.ktDauerTag]); }"; check(G.evaluate(x) == H.evaluate(x), f"Pendelfahrzeuge, Belegung, Zähler und Spielhilfen kommen an ({G.evaluate(x)[:200]})")
+            # Schichtwechsel: 120 Statusänderungen in derselben Sekunde, danach noch 100
+            for n in (120, 100):
+                H.evaluate("(n) => { const s = window.__lw.sim.state, f = Object.values(s.fahrzeuge), z = s.zeit; for (let i = 0; i < n; i++) (s.statusLog ??= []).push({ zeit: z, fzId: f[i].id, von: 'freiWache', nach: n > 100 ? 'nichtBesetzt' : 'freiWache' }); window.__lw.sim.emit(); }", n); G.wait_for_timeout(1300)
+            r = [x.evaluate("() => { const l = window.__lw.sim.state.statusLog; return [l.length, JSON.stringify(l.map((x) => [x.zeit, x.fzId, x.nach]))]; }") for x in (H, G, B)]; check(r[0][0] >= 220 and r[0] == r[1] == r[2], f"Schichtwechsel: alle Statusänderungen kommen an ({[x[0] for x in r]})")
             # alle Felder vergleichen, damit ein vergessenes auffällt
             V = "() => Object.fromEntries(Object.entries(window.__lw.sim.state).filter(([, v]) => v != null && !(Array.isArray(v) && !v.length)).map(([k, v]) => [k, JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x))]))"
             h, g = H.evaluate(V), G.evaluate(V); anders = sorted(k for k in set(h) | set(g) if h.get(k) != g.get(k)); check(anders == [], f"der ganze Stand ist gleich (anders: {anders})")

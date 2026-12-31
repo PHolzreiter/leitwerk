@@ -1903,7 +1903,8 @@ export function stelleOhneKi(k: AnrufKontext, verletzung: boolean): string | nul
   };
   const wunde = region ? (typeof k.wahrheit.region === "string" && k.wahrheit.region !== "unbekannt" ? antwortOhneKi(k, region) : aus(SATZ_WUNDE)) : null;
   const weh = schmerzStelle(g.zusammenhang.text);
-  return verletzung ? wunde : weh ?? aus(SATZ_SCHMERZ) ?? wunde;
+  // „Kopf“ beim Bluterbrechen sagt, wo es blutet, nicht, wo es weh tut
+  return verletzung ? wunde : weh ?? aus(SATZ_SCHMERZ) ?? (k.wahrheit.ursache === "medizinisch" ? null : wunde);
 }
 
 function alterGesagt(k: AnrufKontext, alter: number): string {

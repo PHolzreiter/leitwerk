@@ -123,6 +123,24 @@ OFFEN = r"""async () => { const s = window.__lw.sim, T = window.__t, r = {}; T.v
     for (const x of [a, b, n]) { x.phase = 'transport'; x.status = 'zumZO'; x.fahrt = null; x.phaseEnde = 1e15; s.fahrtNr.set(x.id, 999); } s.routingBusy.clear(); n.begleitet = true;
     s.entlasse(b.id); r.zwei = [!b.einsatzId, n.einsatzId === e.id, n.status]; s.entlasse(a.id); r.letzter = [!a.einsatzId, !n.einsatzId]; T.weg(e); }
   return r; }"""
+GESAMT = r"""async () => { const L = window.__lw, s = L.sim, T = window.__t, r = {};
+  const pilot = async (rtw) => { T.vormittag(); const h = Object.values(s.state.fahrzeuge).find((f) => f.kategorie === 'NAH' && s.verfuegbar(f) && !s.flugHindernis(f)); await s.call('pilotUebernehmen', h.id); const st = (k) => s.call('pilotStatus', h.id, k);
+    const e = await T.neu('brustschmerz', 'A'); T.ruhig(e, true); const f = rtw ? T.fz(e, 'RTW') : null; s.alarmiere(e.id, [h.id, ...(f ? [f.id] : [])]); await st('alarmiert'); await st('zumBO'); h.lat = e.wahr.lat; h.lon = e.wahr.lon; await st('amBO'); s.pilotVersorgtIn = () => 0; if (f) await T.schritt(120, () => f.phase === 'vorOrt'); return { h, e, f, st }; };
+  // Übergabe an den RTW ohne Notarztbegleitung
+  { const { h, e, f, st } = await pilot(true); const kh = s.khFuer(e.wahr, s.verdacht(e), false)[0].h; r.plan = await s.call('pilotPlan', h.id, { art: 'uebergabe', naMit: false, hospitalId: kh.id }); r.sechs = await st('freiFunk'); await s.call('pilotAbgeben', h.id);
+    r.ab = await T.schritt(60, () => f.phase === 'transport' || !f.einsatzId); const texte = [...e.protokoll.map((p) => p.text), ...(s.state.funkGespraeche || []).filter((g) => g.einsatzId === e.id).flatMap((g) => [JSON.stringify(g)])]; r.na = texte.filter((t) => /benötigen Notarzt|ohne Notarzt/.test(t)).map((t) => t.slice(0, 200)); r.gewartet = !!e.naWarten; r.zu = await T.schritt(300, () => e.zustand === 'abgeschlossen'); T.weg(e); }
+  // Pilot gibt mit Patient an Bord an den Computer ab
+  { const { h, e, st } = await pilot(false); r.flug = await s.call('pilotPlan', h.id, { art: 'transport', hospitalId: s.khFuer(e.wahr, s.verdacht(e), false, false, true)[0].h.id }); await st('zumZO'); await s.call('pilotAbgeben', h.id); await T.rechnet(); r.bord = [!h.pilot, h.status, s.patientAnBord(h)]; r.angekommen = await T.schritt(300, () => e.zustand === 'abgeschlossen'); T.weg(e); }
+  return r; }"""
+GROSSFREI = r"""async () => { const s = window.__lw.sim, T = window.__t, r = {}; s.funkFestNach = 0; T.heim(); for (const x of s.state.einsaetze) if (x.gs && x.zustand !== 'abgeschlossen') { x.gs.phase = 'ende'; T.weg(x); }
+  const id = await s.grossschadenAusloesen('gs_auffahr_s'); const e = s.einsatz(id); s.anrufAnnehmen(id); s.abfrageSetze(id, 'anzahl_patienten', '6-10'); s.aktualisiere(id, { adresse: T.adr(e), code: e.wahr.code });
+  s.alarmiere(id, s.empfehlung(id, await s.vorschlaege(id)).ids); await s.call('gsBr', id, { lat: e.wahr.lat + 0.004, lon: e.wahr.lon, label: 'BR' }); s.partnerAnfordern(id, 'fw'); const kinder = () => Object.values(e.gs.kinder).map((k) => s.einsatz(k)).filter(Boolean);
+  const buchen = () => { for (const k of kinder()) if (!k.kh && k.zustand !== 'abgeschlossen') s.bucheKh(k.id, s.khFuer(k.wahr, s.verdacht(k), false)[0].h.id, ''); const br = s.einsatzFz(e); if (br.length < 4) { const n = Object.values(s.state.fahrzeuge).filter((x) => s.verfuegbar(x) && !x.kt && !x.pilot && x.rmTyp === 'RTW').sort((a, b) => T.km(a, e.wahr) - T.km(b, e.wahr))[0]; if (n && e.gs.phase !== 'ende') s.alarmiere(id, [n.id]); } };
+  const allein = (status) => kinder().find((k) => k.zustand !== 'abgeschlossen' && !k.gsKind.stirbtUm && s.einsatzFz(k).length === 1 && s.transportfaehig(s.einsatzFz(k)[0]) && s.einsatzFz(k)[0].status === status);
+  const raus = async (status) => { let k; await T.schritt(200, () => { buchen(); return e.gs.phase === 'ende' || (k = allein(status)); }); if (!k) return null; const f = s.einsatzFz(k)[0]; (e.gs.fest ??= {})[k.gsKind.nr] = true; k.gsKind.stirbtUm = null; s.entlasse(f.id); const gleich = [k.zustand, k.patientWeg ?? null, e.gs.phase, !f.einsatzId]; return { k, gleich }; };
+  const a = await raus('amBO'), b = await raus('zumZO'); r.a = a?.gleich; r.b = b?.gleich;
+  r.ende = await T.schritt(900, () => { buchen(); return e.gs.phase === 'ende' && kinder().every((k) => k.zustand === 'abgeschlossen'); });
+  const kam = (k) => k && k.protokoll.some((p) => /Status 5/.test(p.text)); r.kam = [kam(a?.k), kam(b?.k)]; return r; }"""
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(); A = b.new_page(viewport={"width": 1500, "height": 900}); A.set_default_timeout(60000); A.on("pageerror", lambda e: logs.append(f"PAGEERROR {e}"))
@@ -199,6 +217,13 @@ try:
         check(r.get("ki") == [True, 1] and r.get("kiNach") == ["offen", None] and r.get("kiEnde") == [True, True, None], "Hubschrauber mit Patient freigegeben, Einsatz offen: Der nächste RTW bringt den Patienten ins Krankenhaus")
         check(r.get("sp") is True and r.get("spNach") == ["offen", None] and r.get("spEnde") == [True, True, None], "dasselbe mit einem Spieler-Hubschrauber")
         check(r.get("zwei") == [True, True, "zumZO"] and r.get("letzter") == [True, True], "zwei Patienten: Der Notarzt bleibt beim anderen RTW, erst mit dem letzten wird er frei")
+        r = lauf("Übergabe und Abgeben", GESAMT)
+        check(r.get("plan") is None and r.get("sechs") is None and r.get("ab") and r.get("na") == [] and r.get("gewartet") is False and r.get("zu"), "Pilot übergibt ohne Notarztbegleitung: Der RTW fährt los und verlangt keinen Notarzt mehr")
+        check(r.get("bord") == [True, "zumZO", True] and r.get("angekommen"), "Pilot gibt mit Patient an Bord ab: Der Patient gilt weiter als an Bord und kommt ins Krankenhaus")
+        r = lauf("Großeinsatz, RTW freigegeben", GROSSFREI)
+        check(r.get("a") == ["laufend", None, "lage", True], f"RTW vor Ort freigegeben: Der Patient wartet auf ein neues Fahrzeug ({r.get('a')})")
+        check(r.get("b") == ["laufend", None, "lage", True], f"dasselbe mit dem Patienten an Bord ({r.get('b')})")
+        check(r.get("ende") and r.get("kam") == [True, True], f"beide kommen danach ins Krankenhaus, erst dann endet der Großeinsatz ({r.get('kam')})")
         b.close()
     for l in logs: print("   ", l)
     check(not logs, f"keine Seitenfehler ({len(logs)})")

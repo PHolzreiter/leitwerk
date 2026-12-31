@@ -408,7 +408,10 @@ export function kernAntwort(k: AnrufKontext, themen: Thema[], kern: Kern, frage?
     const m = t.match(/^(.*?) – da bist du dir aber nicht sicher.*$/);
     return m ? `Ich glaub, ${m[1].charAt(0).toLowerCase()}${m[1].slice(1).replace(/[.\s]+$/, "")} – ganz sicher bin ich nicht.` : t;
   };
-  const s = kern.saetze.filter((x) => !/^Beschreib/.test(x)).slice(0, 2).map(unsicher).map((x) => ichSagt(notizGesagt(k, x))).join(" ");
+  // das Alter steht im Kern als Notiz („so um die 45 – genauer weißt du es nicht“), nicht als Satz
+  const alter = kern.felder.alter !== undefined ? k.anrufer.persona?.alterGesagt : undefined;
+  const istAlter = (x: string) => !!alter && x.replace(/^(Er|Sie) /, "").startsWith(alter);
+  const s = kern.saetze.filter((x) => !/^Beschreib/.test(x)).slice(0, 2).map((x) => (istAlter(x) ? antwortOhneKi(k, frageZu(k, "alter")) : ichSagt(notizGesagt(k, unsicher(x))))).join(" ");
   void themen;
   return s || "Das weiß ich nicht genau.";
 }

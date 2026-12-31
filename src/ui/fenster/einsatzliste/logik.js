@@ -148,7 +148,7 @@ export class EinsatzlisteLogik extends DCLogic {
       rechts, ctxOffen: !!ctx, ctxX: ctx ? ctx.x : 0, ctxY: ctx ? ctx.y : 0, spaltenMenue, ctxZu: (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); this.setState({ ctx: null }); },
       ctxStandard: () => { const nn = { ...(st.sicht || {}) }; delete nn[lay]; const bb = { ...(st.bw || {}) }; delete bb[lay]; this.setState({ sicht: nn, bw: bb, ctx: null }); },
       ctxHinweis: { b: 'gilt für breite Fenster', m: 'gilt für mittlere Fenster', n: 'gilt für normale Fenster', s: 'gilt für schmale Fenster' }[lay],
-      leer: !zeilen.length, leerText: app.keineDaten() && app.keineArten() ? 'Es sind keine Einsatzarten eingeschaltet. Klick oben bei „Neu“ auf RD, KT, SEK oder ACN.' : app.keineDaten() ? 'Noch keine Einsätze. Die Simulation erzeugt Einsätze, sobald die Uhr läuft.' : 'Nichts passt zum Filter.',
+      leer: !zeilen.length, leerText: app.keineDaten() && app.keineArten() ? 'Es sind keine Einsatzarten eingeschaltet. Klick oben bei „Es kommen“ auf RD, KT, SEK oder ACN.' : app.keineDaten() ? 'Noch keine Einsätze. Die Simulation erzeugt Einsätze, sobald die Uhr läuft.' : 'Nichts passt zum Filter.',
       hatToast: false, toast: '',
     };
   }

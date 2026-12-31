@@ -90,12 +90,19 @@ export class Komponente {
     // erst Rückfragen schließen, dann aus einer Unterseite zurück, dann zuklappen
     if (st.cfm || st.warn || st.saveRen || st.saveDel) { this.setState({ cfm: null, warn: null, saveRen: false, saveDel: false }); return; }
     if (st.ez) { if (e.key === 'Escape') { if (st.ezSub) this.setState({ ezSub: null }); else this.einfZu(); } return; }
-    if (st.fp === 'hilfe' && st.mh) { this.setState({ mh: null, mhF: {}, mhFehlt: null }); return; }
+    if (st.fp === 'hilfe' && st.mh) { this.mhZu(); return; }
     if ((st.screen || 'main') === 'settings' && st.q) { this.setState({ q: '' }); return; }
     if ((st.screen || 'main') === 'settings' && this.subParent) { this.seiteZurueck(); return; }
     if (st.fp) { this.setState({ fp: null }); return; }
     if ((st.screen || 'main') !== 'main') { this.setState({ screen: 'main', swapping: false }); return; }
     this.zumStart();
+  }
+  /** Mithelfen-Formular schließen; ist schon etwas eingetippt, erst fragen */
+  async mhZu() {
+    const st = this.state || {};
+    const getippt = st.mh !== 'danke' && Object.values(st.mhF || {}).some(v => String(v ?? '').trim());
+    if (getippt && !(await this.app.ablauf.verwerfenFragen())) return;
+    this.setState({ mh: null, mhF: {}, mhFehlt: null });
   }
   weiter(e) {
     // Esc ist auf dem Startbildschirm für „Spiel verlassen?“ reserviert; bei offenem Dialog startet nichts
@@ -518,7 +525,7 @@ export class Komponente {
       mhUebersicht: !st.mh, mhForm: !!st.mh && st.mh !== 'danke', mhDanke: st.mh === 'danke',
       mhTitel: mhDef ? mhDef.titel : '', mhHatFrage: !!(mhDef && mhDef.frage), mhFrage: mhDef && mhDef.frage ? mhDef.frage : '',
       mhFelder, mhFehlt: !!st.mhFehlt, mhFehltText: st.mhFehlt || '',
-      mhZurueck: () => this.setState({ mh: null, mhF: {}, mhFehlt: null }),
+      mhZurueck: () => this.mhZu(),
       mhSenden: () => {
         const fehlt = mhDef ? mhDef.felder.map((f, i) => f[3] && !String(mhF[i] ?? '').trim() || (f[0] === 'sel' && f[3] && String(mhF[i] ?? f[2][0]).startsWith('–')) ? f[1] : null).filter(Boolean) : [];
         if (fehlt.length) return this.setState({ mhFehlt: 'Bitte ausfüllen: ' + fehlt.join(', ') });

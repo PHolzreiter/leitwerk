@@ -1019,6 +1019,8 @@ export interface Einsatz {
   nahWartenSeit?: number | null;
   /** RTW hat den Notarzt (auch den Spieler-NAH) storniert – danach bucht er wieder selbst */
   naStorniert?: boolean;
+  /** Spieler-NAH hat den Patienten ohne Notarztbegleitung an den RTW übergeben: der fährt ohne Notarzt, niemand fordert einen nach */
+  naFreigegeben?: boolean;
   /** zuletzt ins Protokoll geschriebene Abfrage (Erstaufnahme, Änderungen) */
   abfrageStand?: { antworten: Antworten; kapitel: string | null; code: string | null } | null;
   /** letzte „Änderung“ im Protokoll (Eintrag, Stand davor): weitere Änderungen kurz danach kommen in denselben Eintrag */
@@ -3338,7 +3340,7 @@ export class Simulation extends GsKern {
         return;
       }
       // braucht der Patient einen Notarzt, wartet der RTW auf ihn (höchstens 10 Minuten)
-      if (e.gsKind.naNoetig && !fzs.some((x) => this.mitNotarzt(x)) && t - (e.gsKind.naWartet ??= t) < 10 * MIN) {
+      if (e.gsKind.naNoetig && !e.naFreigegeben && !fzs.some((x) => this.mitNotarzt(x)) && t - (e.gsKind.naWartet ??= t) < 10 * MIN) {
         fz.phaseEnde = t + MIN;
         return;
       }
@@ -4105,8 +4107,9 @@ export class Simulation extends GsKern {
       this.abzugOffen = null;
     }
     if (!e || e.zustand === "abgeschlossen" || this.einsatzFz(e).length) return;
-    e.zustand = "offen";
     e.khAnfrage = null;
+    if (e.gsKind) this.gsWiederOffen(e);
+    else e.zustand = "offen";
   }
 
   /** Fährt bzw. fliegt dieses Fahrzeug gerade mit dem Patienten ins Krankenhaus (oder zum Treffpunkt)? */
@@ -4118,6 +4121,8 @@ export class Simulation extends GsKern {
   /** Vom Disponenten herausgenommen (Storno, Freigeben). offen = der Patient wartet noch, der Einsatz bleibt offen */
   private herausnehmen(fz: SimFahrzeug, offen: boolean): void {
     const e = fz.einsatzId ? this.einsatz(fz.einsatzId) : undefined;
+    // Großeinsatz: solange der Patient nicht im Krankenhaus ist, teilt ihm die Einsatzleitung ein neues Fahrzeug zu
+    if (e?.gsKind && e.wahr.transport && fz.status !== "amZO") offen = true;
     const anBord = !!e && this.patientAnBord(fz);
     const andere = e && anBord ? this.einsatzFz(e).filter((x) => x !== fz) : [];
     // mehrere Patienten: ist noch einer unterwegs, bleiben die Begleiter bei ihm
@@ -6561,7 +6566,7 @@ export class Simulation extends GsKern {
       e.naWarten = null;
       return false;
     }
-    if (this.mitNotarzt(fz) || e.naStorniert) return false;
+    if (this.mitNotarzt(fz) || e.naStorniert || e.naFreigegeben) return false;
     // was braucht der Patient? Fälle aus dem Katalog nach Kompetenz, sonst nach dem Notarzt-Bedarf der Lage
     const braucht: Kompetenz | null = this.brauchtJetzt(e) ?? (this.bedarfVon(e).na > 0 ? "NA" : null);
     const vorOrt = this.kompetenzVorOrt(e);
@@ -10578,6 +10583,8 @@ export class Simulation extends GsKern {
       case "zumZO": {
         const h = e.kh ? store.get("hospitals", e.kh.hospitalId) : undefined;
         if (!h || !fz.begleitet) return this.freigeben(fz);
+        // der Patient bleibt an Bord (Rückfrage beim Freigeben, nächste Fahrzeuge)
+        e.nahEntscheid = fz.id;
         this.fahre(fz, h, "transport", this.kritisch(e));
         return;
       }
@@ -11002,6 +11009,7 @@ export class Simulation extends GsKern {
         return "Unbekannte Auswahl";
     }
     p.plan = plan;
+    e.naFreigegeben = plan.art === "uebergabe" && !plan.naMit;
     this.emit();
     return null;
   }
