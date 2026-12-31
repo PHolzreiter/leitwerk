@@ -116,7 +116,26 @@ fn antwort(s: &mut TcpStream, code: &str, typ: &str, body: &[u8]) {
     let _ = s.write_all(body);
 }
 
-/// token = None: Server nur auf diesem Rechner (EFB-App) – ohne Schlüssel
+/// Kommt die Anfrage von einer fremden Webseite? Der Server ohne Schlüssel ist zwar nur auf diesem Rechner erreichbar,
+/// aber auch für jede Seite im Browser. Erlaubt sind die eigene Seite (Handy-Rahmen, H145-Tablet), die App im MSFS-Tablet
+/// (Herkunft coui://…) und Programme ohne Herkunft (X-Plane-Plugin). `host` darf nur dieser Rechner sein, sonst könnte
+/// eine Seite ihre eigene Adresse auf ihn umleiten.
+fn fremde_seite(herkunft: Option<&str>, host: Option<&str>, sec_fetch_site: Option<&str>) -> bool {
+    let hier = |h: &str| {
+        let name = h.rsplit_once(':').filter(|(_, p)| p.chars().all(|c| c.is_ascii_digit())).map_or(h, |(n, _)| n);
+        name == "127.0.0.1" || name == "localhost"
+    };
+    if host.is_some_and(|h| !hier(h)) {
+        return true;
+    }
+    match herkunft {
+        Some(o) if o.starts_with("http://") || o.starts_with("https://") => !hier(o.split_once("://").map_or("", |x| x.1)),
+        Some("null") | None => sec_fetch_site == Some("cross-site"),
+        Some(_) => false,
+    }
+}
+
+/// token = None: Server nur auf diesem Rechner (EFB-App) – ohne Schlüssel, dafür nicht für fremde Webseiten
 fn bearbeiten(mut s: TcpStream, token: Option<&str>, app: &AppHandle) {
     let _ = s.set_nonblocking(false);
     let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
@@ -132,13 +151,21 @@ fn bearbeiten(mut s: TcpStream, token: Option<&str>, app: &AppHandle) {
     let methode = teile.next().unwrap_or("").to_string();
     let ziel = teile.next().unwrap_or("/").to_string();
     let mut laenge = 0usize;
+    let (mut herkunft, mut host, mut sec_site) = (None, None, None);
     loop {
         let mut h = String::new();
         if r.read_line(&mut h).is_err() || h == "\r\n" || h.is_empty() {
             break;
         }
-        if let Some(v) = h.to_ascii_lowercase().strip_prefix("content-length:") {
-            laenge = v.trim().parse().unwrap_or(0).min(20000);
+        let h = h.to_ascii_lowercase();
+        let Some((name, wert)) = h.split_once(':') else { continue };
+        let wert = wert.trim();
+        match name {
+            "content-length" => laenge = wert.parse().unwrap_or(0).min(20000),
+            "origin" => herkunft = Some(wert.to_string()),
+            "host" => host = Some(wert.to_string()),
+            "sec-fetch-site" => sec_site = Some(wert.to_string()),
+            _ => {}
         }
     }
     let (pfad, abfrage) = ziel.split_once('?').unwrap_or((ziel.as_str(), ""));
@@ -166,6 +193,9 @@ fn bearbeiten(mut s: TcpStream, token: Option<&str>, app: &AppHandle) {
     }
     if !ok {
         return antwort(&mut s, "403 Forbidden", "text/plain; charset=utf-8", "Kein Zugang – bitte den QR-Code im Piloten-Interface neu scannen.".as_bytes());
+    }
+    if token.is_none() && matches!(pfad, "/stand" | "/ekg" | "/befehl") && fremde_seite(herkunft.as_deref(), host.as_deref(), sec_site.as_deref()) {
+        return antwort(&mut s, "403 Forbidden", "text/plain; charset=utf-8", b"Kein Zugang");
     }
     match (methode.as_str(), pfad) {
         ("GET", "/") if token.is_some() => antwort(&mut s, "200 OK", "text/html; charset=utf-8", SEITE.as_bytes()),
@@ -293,5 +323,28 @@ pub fn handy_stoppen() {
         if let Some(s) = g.take() {
             s.stop.store(true, Ordering::SeqCst);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fremde_seite;
+
+    #[test]
+    fn nur_eigene_apps() {
+        let h = Some("127.0.0.1:47900");
+        // eigene Seite, App im MSFS-Tablet, X-Plane-Plugin (keine Herkunft)
+        assert!(!fremde_seite(Some("http://127.0.0.1:47900"), h, Some("same-origin")));
+        assert!(!fremde_seite(Some("http://localhost:47900"), Some("localhost:47900"), None));
+        assert!(!fremde_seite(Some("coui://html_ui"), h, None));
+        assert!(!fremde_seite(Some("null"), h, None));
+        assert!(!fremde_seite(None, h, None));
+        assert!(!fremde_seite(None, None, None));
+        // fremde Webseite, auch versteckt im Rahmen oder mit umgeleiteter Adresse
+        assert!(fremde_seite(Some("https://beispiel.at"), h, Some("cross-site")));
+        assert!(fremde_seite(Some("http://127.0.0.1.beispiel.at"), h, None));
+        assert!(fremde_seite(Some("null"), h, Some("cross-site")));
+        assert!(fremde_seite(None, h, Some("cross-site")));
+        assert!(fremde_seite(None, Some("beispiel.at:47900"), Some("same-origin")));
     }
 }
