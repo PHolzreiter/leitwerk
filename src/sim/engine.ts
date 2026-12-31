@@ -10099,7 +10099,7 @@ export class Simulation extends GsKern {
   async pilotTestEinsatz(fzId: string, art: "normal" | "gross"): Promise<string[]> {
     if (!this.pilotTest) throw new Error("Nur im Testmodus");
     const fz = this.meinHubschrauber(fzId);
-    if (fz.einsatzId) throw new Error("Du bist noch im Einsatz – zuerst frei melden (Status 1 oder 6)");
+    if (fz.einsatzId) throw new Error("Du bist noch im Einsatz – zuerst mit Status 6 frei melden");
     const ziel = (e: Einsatz) => ({ lat: e.wahr.lat, lon: e.wahr.lon, label: e.wahr.adresse });
     const ohneAnruf = (e: Einsatz, a?: Record<string, string>) => {
       if (!e.anruf || e.anruf.status === "beendet") return;
