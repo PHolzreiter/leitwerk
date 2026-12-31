@@ -58,6 +58,8 @@ export class SpielmenueKomponente {
     const st = this.state || {};
     // Liegt ein Fenster darüber (Mein Konto, Rückfrage …), gehört Esc diesem
     if ([...document.querySelectorAll('.dlg-overlay')].some(o => o.style.display !== 'none')) return;
+    // … ebenso dem Fall-Editor, der über dem Menü liegt
+    if (document.querySelector('.gross-overlay:not([hidden])')) return;
     if (this.pop) return;
     if (st.keyCap) return this.tasteFangen(e);
     if (e.key !== 'Escape') return;
@@ -152,7 +154,7 @@ export class SpielmenueKomponente {
     const F = A.faelle();
     const faelle = {
       mehr: !gast,
-      oeffnen: () => this.oeffne('einstellungen', 'faelle'),
+      oeffnen: () => A.fallOeffnen(),
       neu: () => this.oeffne('einstellungen', 'neuerFall'),
       liste: F.liste.map(f => ({ ...f, oeffnen: () => A.fallOeffnen(f.id) })), leer: F.liste.length === 0,
       meldungDa: !!st.fallMeldung, meldung: st.fallMeldung || '', meldungCls: 'sm-chip' + (String(st.fallMeldung || '').startsWith('⚠') ? ' sm-gelb' : ' sm-ok'),

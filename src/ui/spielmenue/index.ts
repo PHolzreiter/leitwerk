@@ -415,7 +415,7 @@ function bauen(): void {
     },
 
     faelle: () => ({ liste: faelleListe() }),
-    fallOeffnen: (id: string) => fallEditorOeffnen(id),
+    fallOeffnen: (id?: string) => fallEditorOeffnen(id),
     async faelleImportieren(): Promise<string | null> {
       const f = await pickTextFile(".json,application/json");
       if (!f) return null;
@@ -555,7 +555,7 @@ let escAn = false;
 export function spielmenueEscEinrichten(): void {
   if (escAn) return;
   escAn = true;
-  spielmenueAnmelden({ oeffnen: spielmenueOeffnen, einstellungen: spielmenueEinstellungen });
+  spielmenueAnmelden({ oeffnen: spielmenueOeffnen, einstellungen: spielmenueEinstellungen, schliessen: () => spielmenueSchliessen(true) });
   window.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.repeat || e.defaultPrevented || offen || hauptmenueOffen()) return;
     const t = e.target as HTMLElement | null;
