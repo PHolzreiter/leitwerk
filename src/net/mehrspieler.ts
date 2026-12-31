@@ -691,6 +691,8 @@ class Mehrspieler {
     if (uebernommen) {
       // Der Stand sagt „läuft“, die Uhr lief aber nur beim alten Host: hier weiterlaufen lassen
       if (sim.state.laeuft) sim.start();
+      // Strecken, die der alte Host gerade berechnet hat, neu berechnen
+      sim.fahrtenFortsetzen();
       lsSet(`leitwerk.host.${this.status.code}`, this.token);
       sim.call("chat", `${this.ich.name} hat das Spiel als Host übernommen`);
     }
