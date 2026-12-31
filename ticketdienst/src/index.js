@@ -59,7 +59,7 @@ const START_HILFE = [
  * Liste Entwicklungsfortschritt: [id, titel, text, stand („arbeit“ | „geplant“ | „fertig“), prozent].
  * Wird einmal je FORTSCHRITT_STAND in den Dienst geschrieben (ersetzt dann die Liste) – danach gilt die Admin-Seite.
  */
-export const FORTSCHRITT_STAND = "2026-12-31";
+export const FORTSCHRITT_STAND = "2026-12-31-2";
 export const START_FORTSCHRITT = [
   ["nah-pilot", "Notarzthubschrauber selbst fliegen", "Als Pilot mitspielen, mit oder ohne Flugsimulator, am PC, Handy und Tablet. Noch offen: weitere Hubschrauber und Verbesserungen am Tablet im Cockpit", "arbeit", 90],
   ["grossschaden", "Großschadensfall", "Sieben große Unglücke mit Bereitstellungsraum, Einsatzleitung und Fahrzeugen je Patient. Noch offen: weitere Gebiete und Einsatzarten wie Betreuung und Suche", "arbeit", 85],
@@ -68,7 +68,7 @@ export const START_FORTSCHRITT = [
   ["sim-einsatzort", "Einsatzort im Flugsimulator", "Rettungswagen und Notarztwagen stehen im MSFS schon am Einsatzort. Noch offen: fahrende Fahrzeuge, Polizei, Feuerwehr und Unfallautos", "arbeit", 40],
   ["fahrzeuge-noe", "Fahrzeuge und Dienstzeiten in ganz Niederösterreich", "Alle sechs Gebiete sind spielbar. Rufnamen, Wachen und Dienstzeiten werden mit eurer Hilfe weiter geprüft", "arbeit", 80],
   ["kh-zeiten", "Krankenhäuser und Aufnahmezeiten", "Welche Abteilung an welchem Tag und in der Nacht aufnimmt, soll noch genauer stimmen", "arbeit", 80],
-  ["feinschliff", "Feinschliff nach dem großen Spielertest", "Die schweren Fehler sind behoben. Jetzt folgen die kleineren: kleine Bildschirme, Texte, Anrufer und Krankentransporte", "arbeit", 40],
+  ["feinschliff", "Feinschliff nach dem großen Spielertest", "Alle gefundenen Fehler sind behoben, zusammen über 200. Jetzt kommt, was euch beim Spielen noch auffällt", "arbeit", 90],
   ["xplane", "X-Plane 12 für Piloten", "Erste Teile sind da, zum Beispiel Verbindung und Tablet im Cockpit. Der große Ausbau kommt später", "geplant", 10],
   ["mayday", "Mayday-Prozedere", "Gerät eine Besatzung selbst in Gefahr, setzt sie über Funk einen Mayday-Ruf ab, mit eigenem Ablauf für die Leitstelle", "geplant", 0],
   ["feuerwehr-nachforderung", "Einsätze, die die Feuerwehr nachfordert", "Feuerwehr, Berg- oder Wasserrettung finden vor Ort jemanden und fordern den Rettungsdienst nach", "geplant", 0],
@@ -84,7 +84,7 @@ export const START_FORTSCHRITT = [
   ["konto", "Mein Konto mit Discord", "Freiwillig: Dienstgrade, Abzeichen, Erfolge und deine Tickets an einem Ort", "fertig", 100],
   ["statistik", "Meine Statistik", "Spielzeit, Einsätze und wie sie ausgingen: heute, diese Woche, je Monat und gesamt", "fertig", 100],
   ["discord-mitspielen", "Mitspielen über Discord", "Freunde treten mit einem Klick bei, wenn der Host es erlaubt", "fertig", 100],
-  ["einfuehrung", "Einführung für neue Spieler", "Schritt für Schritt eingerichtet, eigene Einführungen für Disponenten, Piloten und Mehrspieler", "fertig", 100],
+  ["einfuehrung", "Einführung für neue Spieler", "Schritt für Schritt eingerichtet, eigene Einführungen für Disponenten, Piloten und Multiplayer, dazu eine Seite mit allen Begriffen", "fertig", 100],
   ["oberflaeche", "Neue Oberfläche", "Neues Hauptmenü, Fenster frei anordnen und auf andere Bildschirme ziehen", "fertig", 100],
   ["abfrage", "Notrufabfrage Frage für Frage", "Nur Fragen, die passen, Anleitungen am Telefon und jederzeit änderbare Antworten", "fertig", 100],
   ["notfaelle", "Rund 200 verschiedene Notfälle", "Viel Abwechslung, passend zu Ort, Uhrzeit und Spieltyp: Realistisch, Standard oder Stressig", "fertig", 100],

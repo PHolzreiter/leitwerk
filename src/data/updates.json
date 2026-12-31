@@ -1,5 +1,56 @@
 [
  {
+  "version": "1.0.6-beta",
+  "datum": "2026-12-31",
+  "titel": "Über 200 Fehler aus dem großen Spielertest behoben · Seite „Begriffe“ · Handy meldet ehrlich, ob es gesendet hat",
+  "punkte": [
+   "Großer Spielertest, zweiter Teil: über 200 Fehler behoben",
+   "Neue Seite „Begriffe“ in den Einstellungen: 30 Abkürzungen und Wörter einfach erklärt",
+   "Freigeben und Stornieren: LeitWerk fragt nach, ob der Einsatz offen bleibt; das nächste Fahrzeug übernimmt den Patienten",
+   "Anderes Krankenhaus gebucht: Der RTW fährt wirklich dorthin; Nachforderungen sind schon vorgewählt",
+   "Einsatzliste: Code, Zustand und Abholzeit besser lesbar; „Adresse prüfen“, wenn niemand gefunden wird",
+   "Esc schließt zuerst, was oben liegt, und legt nicht mehr aus Versehen auf",
+   "Anrufer: Sätze passen zur Geschichte; ohne KI verstehen sie mehr freie Fragen",
+   "Rückruf wegen falscher Adresse: Anrufer gibt es zu, du ortest das Handy",
+   "Medizin: Monitor, Codes und Zielkrankenhäuser stimmen in mehreren Fällen besser",
+   "Krankentransport: beim Start nichts mehr überfällig, Fahrten für morgen zeigen den Tag",
+   "Pilot am Handy: „Gesendet“ steht erst da, wenn der Status am PC angekommen ist",
+   "Pilot am PC: Bei offenem Spielmenü ändern Tasten und Joystick keinen Status mehr",
+   "Multiplayer: Gespräche übernehmen, wenn jemand die Verbindung verliert; alle sehen denselben Stand",
+   "Fall-Editor: Hinweise führen zur richtigen Stelle; die Meldung einer Vorlage erzählt der Anrufer",
+   "Leitstelle anpassen: Gelöschtes zurückholen, eigene Änderungen verwerfen",
+   "Beschädigte Dateien stören nicht mehr, die vorige Fassung deiner Leitstelle bleibt als Reserve",
+   "Hauptmenü und Einführung passen auch in kleine Fenster",
+   "Statistik: Jeder Anruf zählt einmal, Krankentransporte erst, wenn sie erledigt sind"
+  ],
+  "discord": {
+   "kurz": "Der zweite Teil des großen Spielertests ist fertig: Über 200 mittlere und kleine Fehler sind behoben, vom Einsatzablauf über Anrufer und Krankentransporte bis zum Handy des Piloten. Neu ist die Seite „Begriffe“, die Abkürzungen einfach erklärt.",
+   "neu": [
+    "Seite „Begriffe“ in den Einstellungen: 30 Abkürzungen und Wörter einfach erklärt",
+    "Beim Freigeben oder Stornieren wählst du, ob der Einsatz offen bleibt",
+    "Leitstelle anpassen: Gelöschtes zurückholen und eigene Änderungen verwerfen",
+    "Multiplayer: Verliert jemand die Verbindung, kann ein anderer das Gespräch übernehmen",
+    "Einführung: kurzer Schritt zu Krankentransporten und „Ohne Mikrofon weiter“"
+   ],
+   "geaendert": [
+    "Esc schließt immer zuerst, was gerade oben liegt",
+    "Fordert die Besatzung etwas nach, ist das passende Fahrzeug schon vorgewählt",
+    "Mit Patient an Bord geht beim Piloten das Freimelden erst nach Status 5",
+    "Tag-Hubschrauber fliegen von 30 Minuten vor Sonnenaufgang bis 30 Minuten nach Sonnenuntergang",
+    "Krankentransporte zählen in der Statistik erst, wenn sie erledigt sind"
+   ],
+   "behoben": [
+    "Buchst du ein anderes Krankenhaus, fährt der RTW wirklich dorthin",
+    "Das Handy zeigt „Gesendet“ erst, wenn der Status am PC angekommen ist",
+    "Anrufer: Körperstelle, Uhrzeit und Person passen zur Geschichte",
+    "Beim Start ist kein Krankentransport mehr überfällig",
+    "Code und Zustand in der Einsatzliste sind besser lesbar, das Hauptmenü passt in kleine Fenster",
+    "Beschädigte Dateien und Spielstände stören LeitWerk nicht mehr"
+   ],
+   "entfernt": []
+  }
+ },
+ {
   "version": "1.0.5-beta",
   "datum": "2026-12-31",
   "titel": "Patientenblatt mit Monitor und EKG · Zielort mit Vorschlag · Mein Konto mit Discord",
@@ -20,7 +71,7 @@
    "Dein bisheriges Spiel bleibt als „Vorheriges Spiel“ in der Liste, wenn du ein anderes startest",
    "Einstellungen bleiben nach einem Neustart; was du in einem Spielstand änderst, gilt nur dort",
    "Leitstelle anpassen: Eingaben landen beim richtigen Eintrag, das Einsatzaufkommen wirkt wirklich",
-   "Mehrspieler: Nach einem Absturz setzt du als Host mit demselben Code fort"
+   "Multiplayer: Nach einem Absturz setzt du als Host mit demselben Code fort"
   ],
   "discord": {
    "kurz": "Als Pilot arbeitest du jetzt mit einem richtigen Patientenblatt samt Monitor und EKG und entscheidest selbst, wohin der Patient kommt. Mit Discord bekommst du dein eigenes Konto mit Dienstgraden, Abzeichen und Tickets. Dazu sind viele Fehler bei Einsätzen, Einstellungen und Spielständen behoben.",
@@ -48,7 +99,7 @@
     "Sagst du dem Anrufer klar, was er lassen soll („Geben Sie ihm nichts zu trinken“), hält er sich daran",
     "Leitstelle anpassen: Eingaben landen beim richtigen Eintrag, und das Einsatzaufkommen wirkt wirklich",
     "Eine fehlerhafte eigene Datei verhindert den Start von LeitWerk nicht mehr",
-    "Mehrspieler: Nach einem Absturz setzt der Host das Spiel mit demselben Code fort"
+    "Multiplayer: Nach einem Absturz setzt der Host das Spiel mit demselben Code fort"
    ],
    "entfernt": [
     "Sprechtaste am Handy: Du sprichst am PC, im Tablet oder mit deiner Funktaste"

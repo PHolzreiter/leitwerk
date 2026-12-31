@@ -1,5 +1,28 @@
 # Änderungen
 
+## 1.0.6-beta – Über 200 Fehler aus dem großen Spielertest behoben · Seite „Begriffe“ · Handy meldet ehrlich, ob es gesendet hat
+- **Großer Spielertest, zweiter Teil:** Nach den schweren Fehlern sind jetzt auch die mittleren und kleinen behoben, zusammen über 200. Die wichtigsten stehen hier.
+- **Neu: Seite „Begriffe“:** Einstellungen › Mein Platz › Begriffe erklärt 30 Abkürzungen und Wörter kurz und einfach, zum Beispiel BO, ZO oder NFS.
+- **Freigeben und Stornieren:** Ist ein Patient an Bord oder war es das letzte Fahrzeug, fragt LeitWerk nach. Du entscheidest, ob der Einsatz offen bleibt oder abgeschlossen wird. Bleibt er offen, übernimmt das nächste Fahrzeug den Patienten. Auch im Großeinsatz geht so niemand mehr verloren.
+- **Einsatzablauf:** Ein anderes Krankenhaus gebucht? Der RTW fährt wirklich dorthin. Fordert die Besatzung etwas nach, ist das passende schnellste Fahrzeug schon vorgewählt. Fällt das einzige Fahrzeug aus, bleibt der Einsatz offen. Nach dem Laden fahren alle Fahrzeuge weiter.
+- **Fahrzeuge ändern im laufenden Spiel:** Ein umstationiertes Fahrzeug steht gleich auf der neuen Wache. Ein gelöschtes macht seinen Einsatz noch fertig und verschwindet dann.
+- **Einsatzliste:** Code, Zustand und Abholzeit sind auch in kleineren Fenstern gut zu lesen. Findet die Besatzung niemanden, steht dort „Adresse prüfen“ mit „Zurückrufen“ und „Ort ändern“. Vor dem Zusammenlegen siehst du beide Einsätze.
+- **Esc-Taste:** Esc schließt immer zuerst das, was gerade oben liegt: Menü, aufgeklappter Teil oder Vollbild. Ein Gespräch legst du damit nicht mehr aus Versehen auf.
+- **Anrufer:** Erster Satz, Körperstelle, Höhe und Uhrzeit passen zur Geschichte. Wer selbst Patient ist, redet von sich. Ohne KI antworten Anrufer in ganzen Sätzen, verstehen mehr freie Fragen und häufige Mundartwörter.
+- **Abfrage:** Beim Rückruf wegen einer falschen Adresse gibt der Anrufer zu, dass er sich nicht sicher ist, und du kannst das Handy orten. Die Kapitelsuche versteht mehr Alltagswörter. Die Ortssuche findet auch Autobahn-Kilometer.
+- **Medizin:** Nach Ersticken, Ertrinken und bei Kindern zeigt der Monitor Asystolie. Verdacht auf Hirnblutung, geplatzte Bauchschlagader und Aortendissektion führen in Häuser mit der passenden Abteilung. Mehrere Fälle haben jetzt den Code, der zum Geschehen passt.
+- **Krankentransport:** Beim Start ist kein Transport mehr überfällig. Fahrten für morgen zeigen den Tag. Am Wochenende und an Feiertagen fährt niemand mehr zu Bestrahlung, Tagesklinik oder geplanter Ambulanz.
+- **Pilot am Handy:** „Gesendet“ steht erst da, wenn der Status am PC wirklich angekommen ist. Ohne Verbindung steht rot „Nicht gesendet“, und nichts wird verspätet nachgeschickt. Am quer gehaltenen Handy ist der Alarm ganz zu sehen.
+- **Pilot am PC:** Bei offenem Spielmenü ändern Tasten und Joystick keinen Status mehr. Mit Patient an Bord gehen Status 2 und 6 nicht, zuerst kommt die 5 am Zielort. Gibst du deinen Hubschrauber mitten in einer Überstellung ab, bringt der Computer sie zu Ende.
+- **Flugzeiten:** Tag-Hubschrauber fliegen von 30 Minuten vor Sonnenaufgang bis 30 Minuten nach Sonnenuntergang. Sonne und Mond im Wetterfenster stimmen.
+- **Multiplayer:** Bricht die Verbindung eines Disponenten ab, kann jemand anderer das Gespräch übernehmen. Alle sehen denselben Stand, und du liest, wer pausiert oder das Tempo geändert hat. Gleiche Namen werden unterschieden („Paul 2“).
+- **Fall-Editor:** Der gewünschte Fall kommt beim Durchspielen auch wirklich. Hinweise führen beim Anklicken zur richtigen Stelle, und Fälle mit Fehlern kommen erst ins Spiel, wenn sie ausgebessert sind. Was du in einer Einsatzvorlage unter „Meldung“ schreibst, erzählt jetzt der Anrufer.
+- **Leitstelle anpassen:** Gelöschte mitgelieferte Einträge kannst du zurückholen und eigene Änderungen verwerfen. Vergebene Funkrufnamen werden abgelehnt. Fahrzeuge lassen sich ohne Verlust exportieren und wieder einlesen.
+- **Dateien und Spielstände:** Beschädigte Dateien stören nicht mehr, LeitWerk sagt auf Deutsch, was los ist. Von deiner Leitstelle bleibt immer die vorige Fassung als Reserve liegen.
+- **Hauptmenü und Einführung:** Alles passt auch in kleine Fenster. Neu in der Einführung: ein kurzer Schritt zu Krankentransporten, „Ohne Mikrofon weiter“ und klare Worte dazu, was bei Gemini an Google geht.
+- **Statistik und Tickets:** Jeder Anruf zählt einmal, Krankentransporte erst, wenn sie erledigt sind. Die anonyme Statistik wird erst nach deiner Antwort gesendet. Beim Schreiben eines Tickets geht kein Text mehr verloren.
+- **Tablet im Flugsimulator:** Nur noch das LeitWerk-Tablet darf Status senden, fremde Webseiten nicht.
+
 ## 1.0.5-beta – Patientenblatt mit Monitor und EKG · Zielort mit Vorschlag · Mein Konto mit Discord
 - **Patientenblatt:** In der Pilotenansicht (Fenster, Handy und Tablet im Flugsimulator) steht der Patient jetzt auf einem Blatt statt unter „Dein Team berichtet“: oben, wie dringend es ist (Rot, Gelb, Grün), dann Monitor, Anamnese, Untersuchung mit GCS und Vorgeschichte. Alles ist da, sobald du am Einsatzort bist (Status 3).
 - **Patientenmonitor:** Ein Monitor mit laufenden Kurven, Werten und Tönen, passend zum Fall. Mit dem Knopf „EKG“ druckst du ein EKG aus und kannst es vergrößern.
