@@ -2,7 +2,7 @@
 import { pers, type KuerzelId } from "./persoenlich";
 import { JOY, joyName } from "../joystick";
 import { menueOffen } from "../tastenSperre";
-import { eigenesEscOffen, escSchliesst } from "../escVorrang";
+import { eigenesEscOffen, escSchliesst, etwasGeschlossen } from "../escVorrang";
 
 /** Taste als Text, z. B. „Ctrl+F“, „F1“, „Escape“, „Space“ */
 export function tasteVon(e: KeyboardEvent): string {
@@ -50,6 +50,8 @@ function tippt(e: KeyboardEvent): boolean {
 
 /** Esc in einem Feld: nur das Feld verlassen – außer es hat Esc selbst gebraucht (Trefferliste zu, Text geleert) */
 function feldVerlassen(e: KeyboardEvent): void {
+  // auch das war ein „Schließen“: das nächste Esc gleich danach legt nicht auf
+  etwasGeschlossen();
   const feld = e.target as HTMLInputElement;
   const wert = feld.value;
   window.setTimeout(() => {

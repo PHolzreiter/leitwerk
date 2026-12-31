@@ -128,8 +128,16 @@ class Reiter implements ITabRenderer {
     };
     this.element.addEventListener("auxclick", mitte);
     this.aus.push(() => this.element.removeEventListener("auxclick", mitte));
-    badgeHoerer.set(this.id, () => this.zeigeBadge());
     this.zeigeBadge();
+    // die Liste hinter dem Pfeil baut eigene Reiter – nur der im Fensterkopf wird nachgeführt
+    if (p.tabLocation !== "header") return;
+    const neu = () => this.zeigeBadge();
+    badgeHoerer.set(this.id, neu);
+    this.aus.push(() => badgeHoerer.get(this.id) === neu && badgeHoerer.delete(this.id));
+    // passt der Reiter nicht mehr in den Kopf, zeigt der Pfeil daneben, dass dort ein Anruf klingelt (arbeitsplatz.css)
+    const blick = new IntersectionObserver((l) => this.element.classList.toggle("verdeckt", l[l.length - 1].intersectionRatio < 0.98), { threshold: [0, 0.98] });
+    blick.observe(this.element);
+    this.aus.push(() => blick.disconnect());
   }
 
   private zeigeBadge(): void {
@@ -143,7 +151,6 @@ class Reiter implements ITabRenderer {
 
   dispose(): void {
     for (const f of this.aus) f();
-    if (badgeHoerer.get(this.id)) badgeHoerer.delete(this.id);
   }
 }
 

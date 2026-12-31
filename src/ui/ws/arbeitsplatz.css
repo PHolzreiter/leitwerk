@@ -282,6 +282,13 @@ body {
   height: 28px;
 }
 
+/* … und dort klingelt gerade ein Anruf */
+.lw-dock .dv-tabs-and-actions-container:has(.lw-tab.klingelt.verdeckt .lw-bdg.rot) .dv-tabs-overflow-dropdown-default {
+  background: var(--lw-rot);
+  color: #fff;
+  animation: lw-puls 1.1s ease-in-out infinite;
+}
+
 /* Schwebende Fenster */
 .lw-dock .dv-resize-container {
   border-radius: 12px;

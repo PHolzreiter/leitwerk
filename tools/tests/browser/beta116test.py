@@ -63,6 +63,26 @@ try:
             check(ohne and zu and ew(smw) and feld.input_value() == "Krems", "Esc im Suchfeld verlässt das Feld, das nächste öffnet das Spielmenü"); esc(); warte(500); feld.fill("")
         teil("Esc", escape)
 
+        # zweimal Esc aus Gewohnheit, der Cursor steht in einem Feld
+        def felder():
+            M = "[data-panel=einsatz] "
+            def maske(i): ew("(id) => { window.__lw.sel.waehle('einsatz', id); window.__lw.panelZeigen('einsatz'); }", i); warte(600)
+            def code(i): maske(i); A.locator(M + "[aria-expanded]:visible").first.click()
+            def suchen(i): maske(i); A.locator(M + "button:visible:has-text('Suchen')").first.click()
+            def liste(i): A.locator(".k-Einsatzliste input").first.click()
+            def strgf(i): weg(); A.keyboard.press("Control+f")
+            def abfrage(i):
+                A.locator("[data-panel=abfrage] section.fe").first.focus()
+                for _ in range(6):
+                    if A.locator("[data-panel=abfrage] .f-eing:visible").count(): break
+                    A.keyboard.press("ArrowDown"); warte(150)
+                A.locator("[data-panel=abfrage] .f-eing:visible").first.click(); A.keyboard.type("0664 12")
+            for name, auf in [("Code ändern", code), ("Fahrzeuge › Suchen", suchen), ("Suchfeld der Einsatzliste", liste), ("Strg+F", strgf), ("Antwortfeld der Abfrage", abfrage)]:
+                ew(LEER); i = ew(RUF); auf(i); warte(400); im = ew("() => document.activeElement.matches('input, textarea')")
+                esc(); eins = ew(AN, i); warte(100); esc(); check(im and eins == "aktiv" and ew(AN, i) == "aktiv" and not ew(smw), f"{name}: zweimal Esc legt nicht auf (im Feld: {im})")
+            warte(1600); weg(); esc(); warte(300); check(ew(AN, i) == "beendet", "nach einer Pause legt Esc wieder auf"); ew(LEER)
+        teil("Esc im Feld", felder)
+
         def tasten():
             ew("() => { window.__neu = []; window.addEventListener('keydown', (e) => window.__neu.push([e.key, e.defaultPrevented])); }")
             ew("() => window.__lw.sim.pause?.()"); A.locator("[data-knopf=fehler]").first.click(); warte(500)
@@ -114,6 +134,17 @@ try:
             check(ew("(id) => window.__lw.sim.ktAuftrag(id).anruf.status", k) == "beendet" and ew(VORNE, "abfrage") and A.locator("[data-panel=abfrage] button:visible:has-text('Abheben')").count() > 0, "nach der Hotline: der klingelnde Notruf steht vorne")
         teil("Klingelt nach der Hotline", telefon)
 
+        def pfeil():
+            C = neu(viewport={"width": 1440, "height": 900}); C.evaluate(LEER); C.evaluate("() => window.__lw.vorlage(0)"); C.wait_for_timeout(1000)
+            farbe = "() => { const t = [...document.querySelectorAll('.lw-dock .lw-tab')].find((x) => x.textContent.includes('Abfrage')); const d = t.closest('.dv-tabs-and-actions-container').querySelector('.dv-tabs-overflow-dropdown-default'); return [t.classList.contains('verdeckt'), !!d && getComputedStyle(d).color === 'rgb(255, 255, 255)']; }"
+            C.evaluate("() => window.__lw.panelZeigen('abfrage')"); C.wait_for_timeout(500); C.evaluate("() => window.__lw.panelZeigen('einsatz')"); C.wait_for_timeout(600); ruhig = C.evaluate(farbe)
+            # Liste hinter dem Pfeil einmal auf und zu: der Reiter wird danach weiter nachgeführt
+            C.locator(".dv-tabs-and-actions-container:has(.lw-tab.verdeckt) .dv-tabs-overflow-dropdown-default").last.click(); C.wait_for_timeout(300); C.mouse.click(700, 700); C.wait_for_timeout(300)
+            C.evaluate("async () => { await window.__notruf(); window.__lw.sim.emit(); }"); C.wait_for_timeout(1000); C.evaluate("() => window.__lw.panelZeigen('einsatz')"); C.wait_for_timeout(700)
+            r = C.evaluate(farbe); check(ruhig == [True, False] and r == [True, True], f"1440 breit: klingelt es im verdeckten Reiter „Abfrage“, wird der Pfeil rot ({ruhig} → {r})"); C.screenshot(path=f"{S}/b116_pfeil.png")
+            C.evaluate("() => window.__lw.panelZeigen('abfrage')"); C.wait_for_timeout(600); r = C.evaluate(farbe); check(r == [False, False], f"steht die Abfrage vorne, ist der Pfeil wieder ruhig ({r})"); C.context.close()
+        teil("Klingelt im verdeckten Reiter", pfeil)
+
         def erfolg():
             ew("() => { window.__em = 0; new MutationObserver(() => { if (document.querySelector('.em')) window.__em++; }).observe(document.body, { childList: true }); window.__lw.konto.melden([{ grad: 2 }]); }"); warte(1500)
             check(ew("() => window.__em") == 0, "solange ein Notruf klingelt, wartet die Erfolgsmeldung")
@@ -143,7 +174,7 @@ try:
             check(ew(VORNE, "grosseinsatz"), "nach dem Auflegen kommt der Großeinsatz nach vorne")
             ew("async (id) => { const L = window.__lw, s = L.sim; const v = await s.vorschlaege(id); await s.call('alarmiere', id, s.empfehlung(id, v).ids); L.sel.waehle('einsatz', id); L.panelZeigen('einsatz'); }", i); warte(1800)
             gew = lambda: ew("() => document.querySelectorAll('[data-panel=einsatz] .lz.gew').length"); vor = gew(); ew("async (id) => { const s = window.__lw.sim; await s.call('gsBr', id, s.gsBrVorschlag(id)); }", i); warte(2500)
-            check(vor == 0 and gew() > 0, f"Bereitstellungsraum festgelegt: die nächsten Fahrzeuge sind vorgewählt ({vor} → {gew()})"); A.screenshot(path=f"{S}/b116_vorschlag.png")
+            check(vor == 0 and gew() > 0, f"Bereitstellungsraum festgelegt: die nächsten Fahrzeuge sind vorgewählt ({vor} → {gew()})"); check(ew("() => { const z = document.querySelector('[data-panel=einsatz] .lz.gew'), s = getComputedStyle(z); return s.opacity === '1' && s.boxShadow.includes('inset') && getComputedStyle(z.firstElementChild).opacity < 1; }"), "gewählte Zeile: Inhalt blass, blauer Balken kräftig"); A.screenshot(path=f"{S}/b116_vorschlag.png")
             ew(HELFER); ph = ew("async (id) => { const s = window.__lw.sim, e = s.einsatz(id); for (let i = 0; i < 160 && !(e.gs.phase === 'lage' && Object.keys(e.gs.kinder).length >= 3); i++) await window.__gs.schritt(15000); s.emit(); window.__lw.panelZeigen('grosseinsatz'); return e.gs.phase; }", i); warte(700)
             # weitere Anrufer zum selben Unfall holen die Abfrage zu Recht nach vorne: hier ausblenden
             ew("() => { const s = window.__lw.sim; for (const e of s.state.einsaetze) if (e.anruf?.status === 'klingelt') e.anruf.status = 'verpasst'; s.emit(); window.__lw.panelZeigen('grosseinsatz'); }"); warte(300)

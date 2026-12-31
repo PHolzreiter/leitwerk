@@ -216,7 +216,7 @@ function kuerzelEinrichten(): void {
   kuerzelAktion("auflegen", () => {
     const m = meinGespraech();
     if (!m) return false;
-    // zweimal Esc zum Schließen eines Menüs: das zweite legt nicht auf, erst das nächste
+    // zweimal Esc zum Schließen eines Menüs oder Verlassen eines Feldes: das zweite legt nicht auf, erst das nächste
     if (pers().kuerzel.auflegen === "Escape" && geradeGeschlossen()) return;
     anrufAuflegen(m.art, m.id);
   });

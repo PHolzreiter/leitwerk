@@ -23,7 +23,7 @@ export function setzeVollbildZu(fn: () => boolean): void {
   vollbildZu = fn;
 }
 
-/** Wann zuletzt etwas geschlossen wurde: gleich danach legt Esc nicht auf (zweimal Esc aus Gewohnheit) */
+/** Wann zuletzt etwas geschlossen oder ein Feld verlassen wurde: gleich danach legt Esc nicht auf (zweimal Esc aus Gewohnheit) */
 let zuletztZu = -Infinity;
 export const etwasGeschlossen = (): void => void (zuletztZu = performance.now());
 export const geradeGeschlossen = (): boolean => performance.now() - zuletztZu < 1500;
