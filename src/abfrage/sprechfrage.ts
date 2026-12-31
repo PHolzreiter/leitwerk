@@ -24,6 +24,7 @@ export function anredeAus(schema: Schema | null, antworten: Antworten): Anrede {
 /**
  * Sprechfassungen je Merkmal. Platzhalter: {er} {Er} {ihn} {ihm} {sein} {seine} {seinen} {seiner}.
  * „sie“: eigene Fassungen für den Anrufer, der selbst der Patient ist (sonst automatisch umgeformt).
+ * Bei Ja/Nein-Fragen muss „Ja“ in jeder Fassung dasselbe heißen wie im Schema: Der Anrufer antwortet auf die Schemafrage.
  */
 const SPRECH: Record<string, { er: string[]; sie?: string[] }> = {
   ort_adresse: { er: ["Notruf 144, Rettungsdienst. Wo genau ist der Notfallort?", "Wo genau sind Sie – Ort, Straße und Hausnummer?", "Wie lautet die genaue Adresse?"] },
@@ -36,15 +37,15 @@ const SPRECH: Record<string, { er: string[]; sie?: string[] }> = {
   geschlecht: { er: ["Ist es ein Mann oder eine Frau?", "Handelt es sich um einen Mann oder eine Frau?"] },
   bw: { er: ["Ist {er} wach? Reagiert {er}, wenn Sie {ihn} ansprechen?", "Ist {er} bei Bewusstsein und ansprechbar?", "Reagiert {er} auf Sie, wenn Sie mit {ihm} reden?"], sie: ["Sind Sie ganz wach, oder ist Ihnen schwindlig oder wird Ihnen schwarz vor Augen?"] },
   at: { er: ["Atmet {er} normal?", "Wie atmet {er}?", "Schauen Sie bitte genau hin: Wie atmet {er}?"], sie: ["Kriegen Sie normal Luft?", "Wie geht's Ihnen mit dem Atmen?"] },
-  sprachschw: { er: ["Kann {er} ganze Sätze sprechen, oder nur einzelne Wörter?", "Muss {er} beim Reden nach jedem Wort Luft holen?"], sie: ["Können Sie ganze Sätze sprechen, oder müssen Sie zwischendurch Luft holen?"] },
-  hautfarbe: { er: ["Welche Hautfarbe hat {er} – ist {er} grau oder bläulich?", "Wie schaut {er} im Gesicht aus – grau oder bläulich?"] },
+  sprachschw: { er: ["Kann {er} vor lauter Atemnot nur einzelne Wörter sagen?", "Muss {er} beim Reden nach jedem Wort Luft holen?"], sie: ["Müssen Sie beim Reden nach jedem Wort Luft holen?"] },
+  hautfarbe: { er: ["Welche Hautfarbe hat {er} – ist {er} grau oder bläulich?", "Wie schaut {er} im Gesicht aus – grau oder bläulich?"], sie: ["Sind Sie grau oder bläulich im Gesicht?", "Sind Ihre Lippen bläulich oder ist Ihr Gesicht grau?"] },
   grau: { er: ["Ist die Haut aschfahl oder grau?", "Ist {er} ganz grau im Gesicht?"] },
   kaltschweiss: { er: ["Ist {seine} Haut kalt und feucht?", "Schwitzt {er} kalt?"], sie: ["Ist Ihre Haut kalt und feucht?", "Schwitzen Sie kalt?"] },
-  blutung_stark: { er: ["Blutet {er} irgendwo? Wenn ja – wie stark?", "Blutet es stark – läuft oder spritzt es?"] },
+  blutung_stark: { er: ["Blutet {er} irgendwo stark?", "Blutet es stark – läuft oder spritzt es?"] },
   fehlstellung: { er: ["Steht irgendwas komisch ab, ist etwas sichtbar verformt?", "Schaut ein Arm oder Bein verdreht oder gebrochen aus?"] },
   ohnmacht: { er: ["War {er} bewusstlos oder kurz weg?", "Ist {er} ohnmächtig geworden, auch nur kurz?"], sie: ["Waren Sie kurz bewusstlos oder ist Ihnen schwarz vor Augen geworden?"] },
   verletzt: { er: ["Hat {er} sich dabei verletzt?", "Sehen Sie irgendwo eine Verletzung?"], sie: ["Haben Sie sich verletzt?"] },
-  aelter6h: { er: ["Wann ist das passiert – länger als sechs Stunden her?", "Wie lang ist das ungefähr her?"] },
+  aelter6h: { er: ["Ist das schon mehr als sechs Stunden her?", "Ist das länger als sechs Stunden her?"] },
   seit: { er: ["Seit wann hat {er} diese Beschwerden?", "Wann hat das angefangen?"], sie: ["Seit wann haben Sie die Beschwerden?", "Wann hat das angefangen?"] },
   herz_vg: { er: ["Hatte {er} schon einmal einen Herzinfarkt oder Probleme mit dem Herz?", "Ist ein Herzinfarkt bekannt?"] },
   herzleiden: { er: ["Hat {er} es mit dem Herzen?", "Ist bei {ihm} etwas mit dem Herz bekannt?"] },
@@ -56,12 +57,12 @@ const SPRECH: Record<string, { er: string[]; sie?: string[] }> = {
   vg_tia: { er: ["Hatte {er} schon einmal so etwas, das von selbst wieder weggegangen ist?"] },
   schwanger: { er: ["Ist sie schwanger, oder hat sie vor kurzem entbunden?", "Könnte sie schwanger sein?"], sie: ["Sind Sie schwanger oder haben Sie vor kurzem entbunden?"] },
   verwirrt: { er: ["Ist {er} verwirrt? Weiß {er}, wo {er} ist?", "Ist {er} durcheinander?"] },
-  schwer_pat: { er: ["Ist {er} sehr schwer – bräuchten wir Hilfe zum Tragen?", "Wie schwer ist {er} ungefähr?"] },
+  schwer_pat: { er: ["Ist {er} sehr schwer – bräuchten wir Hilfe zum Tragen?", "Wiegt {er} deutlich über 120 Kilo?"] },
   sprachstoerung: { er: ["Redet {er} anders als sonst, undeutlich oder verwaschen?"] },
-  laehmung: { er: ["Kann {er} Arme und Beine normal bewegen?", "Ist eine Seite schwächer oder gelähmt?"] },
-  fast_gesicht: { er: ["Bitten Sie {ihn} zu lächeln – hängt ein Mundwinkel?", "Sagen Sie {ihm}, {er} soll lächeln. Ist das Gesicht auf beiden Seiten gleich?"] },
-  fast_arm: { er: ["Bitten Sie {ihn}, beide Arme nach vorne zu heben – sinkt ein Arm ab?", "Kann {er} beide Arme gleich hochheben?"] },
-  fast_sprache: { er: ["Lassen Sie {ihn} einen einfachen Satz nachsprechen – klingt das verwaschen?"] },
+  laehmung: { er: ["Kann {er} einen Arm oder ein Bein nicht richtig bewegen?", "Ist eine Seite schwächer oder gelähmt?"] },
+  fast_gesicht: { er: ["Bitten Sie {ihn} zu lächeln – hängt ein Mundwinkel?", "Sagen Sie {ihm}, {er} soll lächeln. Hängt das Gesicht auf einer Seite?"], sie: ["Lächeln Sie bitte einmal, am besten vor einem Spiegel – hängt ein Mundwinkel?", "Hängt bei Ihnen eine Gesichtshälfte?"] },
+  fast_arm: { er: ["Bitten Sie {ihn}, beide Arme nach vorne zu heben – sinkt ein Arm ab?", "Sagen Sie {ihm}, {er} soll beide Arme hochheben. Kommt ein Arm nicht mit?"], sie: ["Heben Sie bitte beide Arme nach vorne – sinkt ein Arm ab?", "Heben Sie bitte beide Arme hoch. Kommt ein Arm nicht mit?"] },
+  fast_sprache: { er: ["Lassen Sie {ihn} einen einfachen Satz nachsprechen – klingt das verwaschen?"], sie: ["Reden Sie seit heute verwaschen oder undeutlich?"] },
   brustschmerz: { er: ["Hat {er} Schmerzen in der Brust?"], sie: ["Haben Sie Schmerzen in der Brust?"] },
   brust: { er: ["Hat {er} Schmerzen oder Druck in der Brust?"], sie: ["Haben Sie Schmerzen oder Druck in der Brust?"] },
   tracheostoma: { er: ["Hat {er} eine Kanüle im Hals, einen Luftröhrenschnitt?"] },
@@ -126,11 +127,12 @@ const SPRECH: Record<string, { er: string[]; sie?: string[] }> = {
   nur_alarm: { er: ["Ist das nur ein Brandalarm, ohne dass jemand verletzt ist?"] },
   hochrisiko: { er: ["Hat {er} schwere Vorerkrankungen oder ein geschwächtes Immunsystem?"] },
   medikation: { er: ["Hat {er} schon ein Notfallmedikament bekommen, zum Beispiel einen Adrenalin-Pen?"] },
-  vergiftung: { er: ["Könnte {er} etwas eingenommen haben, zu viele Tabletten oder Gift?"] },
+  vergiftung: { er: ["Könnte {er} etwas eingenommen haben, zu viele Tabletten oder Gift?"], sie: ["Haben Sie etwas eingenommen, zu viele Tabletten oder Gift?"] },
   verhalten: { er: ["Verhält {er} sich anders als sonst?", "Benimmt {er} sich irgendwie auffällig?"] },
   tod: { er: ["Ist {er} schon kalt oder steif – oder ist das ganz plötzlich passiert?"] },
   ursache_9: { er: ["Wissen Sie, warum {er} umgefallen ist – ein Unfall, Strom, Wasser, Drogen?"] },
   todeszeichen: { er: ["Ist {er} schon kalt und steif, oder hat {er} so dunkle Flecken auf der Haut?"] },
+  viz: { er: ["Haben Sie schon mit der Vergiftungsinformation gesprochen – und hat man Ihnen dort geraten, die Rettung zu rufen?"] },
   zeuge: { er: ["Haben Sie gesehen, wie {er} umgefallen ist?"] },
 };
 
@@ -191,18 +193,40 @@ const VERB_SIE: Record<string, string> = {
   erwartet: "erwarten",
   muss: "müssen",
   bräuchte: "bräuchten",
+  braucht: "brauchen",
+  soll: "sollen",
+  wurde: "wurden",
+  könnte: "könnten",
+  liegt: "liegen",
+  sieht: "sehen",
+  schaut: "schauen",
+  zuckt: "zucken",
+  hustet: "husten",
+  kriegt: "kriegen",
+  kommt: "kommen",
+  benimmt: "benehmen",
+  schwankt: "schwanken",
+  schwitzt: "schwitzen",
+  wiegt: "wiegen",
+  droht: "drohen",
 };
+/** Wortzeichen mit Umlauten (\w kennt „Weiß“ und „Verhält“ nicht) */
+const W = "A-Za-zÄÖÜäöüß";
+const VERB_VOR = new RegExp(`(?<![${W}])([${W}]+) (sich )?(der Patient|die Patientin|die Person|er|sie)(?![${W}])`, "g");
+/** Nebensatz: „ob Sie jetzt normal atmet“ – das Verb steht am Ende */
+const VERB_ENDE = new RegExp(`(?<![${W}])(ob|wie|dass|warum|weil|wenn|wo|wann) Sie( [^,.?!–]*?)? (${Object.keys(VERB_SIE).join("|")})(?=\\s*(?:[,.?!–]|$))`, "g");
 
 function inSieForm(t: string): string {
   let s = t;
   // Verb vor dem Patienten: „Ist der Patient …“ → „Sind Sie …“
-  s = s.replace(/\b(\w+) (der Patient|die Patientin|die Person|er|sie)\b/g, (m, verb: string, wer: string) => {
+  s = s.replace(VERB_VOR, (m, verb: string, sich: string | undefined) => {
     const v = VERB_SIE[verb.toLowerCase()];
     if (!v) return m;
-    void wer;
-    return `${verb[0] === verb[0].toUpperCase() ? v[0].toUpperCase() + v.slice(1) : v} Sie`;
+    return `${verb[0] === verb[0].toUpperCase() ? v[0].toUpperCase() + v.slice(1) : v} Sie${sich ? " sich" : ""}`;
   });
   s = s.replace(/\b(der Patient|die Patientin|die Person)\b/g, "Sie").replace(/\bden Patienten\b/g, "Sie").replace(/\b(dem Patienten|der Patientin)\b/g, "Ihnen");
+  s = s.replace(/\b(er|ihn)\b/g, "Sie").replace(/\bihm\b/g, "Ihnen");
+  s = s.replace(VERB_ENDE, (_m, w: string, mitte: string | undefined, verb: string) => `${w} Sie${mitte ?? ""} ${VERB_SIE[verb]}`);
   s = s.replace(/\b(sein|ihr)(e|en|er|em)?\b(?= \w)/g, (_m, _a, e: string | undefined) => `Ihr${e ?? ""}`);
   return s;
 }
@@ -227,8 +251,8 @@ function allgemein(text: string, an: Anrede): string {
     .replace(/\bdes Patienten\b/g, w ? "der Patientin" : "des Patienten");
   // „Verhält sich er“ → „Verhält er sich“
   t = t.replace(/\b(\w+) sich (er|sie)\b/gi, (m, v: string, p: string) => (/^(er|sie)$/i.test(v) ? m : `${v} ${p.toLowerCase()} sich`));
-  // „Ist Er wach?“ → „Ist er wach?“ (nur am Satzanfang groß)
-  t = t.replace(/(\S) (Er|Sie)\b/g, (m, vor: string, p: string) => (/[.?!:]$/.test(vor) ? m : `${vor} ${p.toLowerCase()}`));
+  // „Ist Er wach?“ → „Ist er wach?“ (nur am Satzanfang groß; „Sie“ mitten im Satz ist die Anrede des Anrufers)
+  t = t.replace(/(\S) Er\b/g, (m, vor: string) => (/[.?!:]$/.test(vor) ? m : `${vor} er`));
   return t;
 }
 
