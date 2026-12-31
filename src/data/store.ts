@@ -19,6 +19,7 @@ import {
   type Persisted,
   type Records,
   type Station,
+  type Vehicle,
 } from "./model";
 import { standardCodesystem, standardRecords } from "./standard";
 import { mergeSettings, type Settings } from "../sim/settings";
@@ -510,11 +511,38 @@ export class Store {
     return std.vehicles.filter((v) => weg.has(v.id) && da.has(v.dienststelleId)).map((v) => v.id);
   }
 
-  /** Blendet gelöschte Standard-Datensätze einer Art wieder ein; mit einer Dienststelle kommen auch ihre Fahrzeuge zurück. */
+  /**
+   * Was beim Zurückholen (gelöscht) bzw. Zurücksetzen (geändert) wieder wie mitgeliefert gilt; mit einer Dienststelle kommen auch
+   * ihre Fahrzeuge zurück. Fahrzeuge, deren Funkrufname inzwischen ein anderes trägt, bleiben aus (vergeben: diese Funkrufnamen).
+   */
+  zurueckholbar(kind: Kind, was: "geloescht" | "geaendert"): { ids: Set<string>; vergeben: string[] } {
+    const ids = new Set(this[was](kind));
+    const vergeben: string[] = [];
+    if (kind === "stations" && was === "geloescht") {
+      const weg = new Set(this.data.ausgeblendet);
+      for (const v of standardRecords().vehicles) if (weg.has(v.id) && ids.has(v.dienststelleId)) ids.add(v.id);
+    } else if (kind !== "vehicles") return { ids, vergeben };
+    const name = (v: Vehicle) => v.funkrufname.trim().toLowerCase();
+    const jetzt = this.list("vehicles");
+    const jetztName = new Map(jetzt.map((v) => [v.id, name(v)]));
+    // Bleibt ein geändertes Fahrzeug aus, behält es seinen Namen: danach noch einmal prüfen
+    for (let neu = true; neu; ) {
+      neu = false;
+      const belegt = new Set(jetzt.filter((v) => !ids.has(v.id)).map(name));
+      for (const v of standardRecords().vehicles) {
+        if (!ids.has(v.id) || jetztName.get(v.id) === name(v) || !belegt.has(name(v))) continue;
+        ids.delete(v.id);
+        vergeben.push(v.funkrufname);
+        neu = true;
+      }
+    }
+    return { ids, vergeben };
+  }
+
+  /** Blendet gelöschte Standard-Datensätze einer Art wieder ein. */
   restoreHidden(kind: Kind): void {
     if (this.remote) return this.remote("restoreHidden", [kind]);
-    const zurueck = new Set(this.geloescht(kind));
-    if (kind === "stations") for (const v of standardRecords().vehicles) if (zurueck.has(v.dienststelleId)) zurueck.add(v.id);
+    const zurueck = this.zurueckholbar(kind, "geloescht").ids;
     this.data.ausgeblendet = this.data.ausgeblendet.filter((id) => !zurueck.has(id));
     this.changed();
   }
@@ -532,7 +560,7 @@ export class Store {
   /** Geänderte Standard-Datensätze einer Art gelten wieder wie mitgeliefert; selbst angelegte bleiben. */
   aenderungenVerwerfen(kind: Kind): void {
     if (this.remote) return this.remote("aenderungenVerwerfen", [kind]);
-    const weg = new Set(this.geaendert(kind));
+    const weg = this.zurueckholbar(kind, "geaendert").ids;
     (this.data.eigene as Record<Kind, KindMap[Kind][]>)[kind] = (this.data.eigene[kind] as KindMap[Kind][]).filter((r) => !weg.has(r.id));
     this.changed();
   }

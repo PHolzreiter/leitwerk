@@ -101,6 +101,20 @@ try:
             c = v0[5]; auf(A, c["funk"]); feld(A, "Kurzname").fill("GEÄNDERT"); knopf(A, "Fertig"); A.locator(".l-tbltop:visible input").first.fill("")
             knopf(A, "Gelöschte wieder anzeigen (1)"); ja(A); check(any(x["id"] == a["id"] for x in A.evaluate(FZ)), "„Gelöschte wieder anzeigen“ holt es zurück")
             knopf(A, "Eigene Änderungen verwerfen (1)"); ja(A); check(A.evaluate("(id) => window.__lw.store.list('vehicles').find((v) => v.id === id).kurzname", c["id"]) != "GEÄNDERT" and any(x["funk"] == "88/901" for x in A.evaluate(FZ)), "„Änderungen verwerfen“: wie mitgeliefert, das eigene Fahrzeug bleibt")
+            # Funkrufname inzwischen vergeben: Das mitgelieferte bleibt aus, bis der Name wieder frei ist
+            def funk(f): return [x["id"] for x in A.evaluate(FZ) if x["funk"] == f]
+            def loesche(f):
+                id_ = funk(f)[0]; A.evaluate("(id) => window.__lw.store.remove('vehicles', id)", id_); seite(A, "Leitstelle", "Dienststellen"); seite(A, "Leitstelle", "Fahrzeuge")
+            def anlegen(f): knopf(A, "Neues Fahrzeug"); feld(A, "Dienststelle").fill(st); feld(A, "Funkrufname").fill(f); knopf(A, "Anlegen")
+            loesche(a["funk"]); loesche(c["funk"]); anlegen(a["funk"]); knopf(A, "Gelöschte wieder anzeigen (2)"); ja(A)
+            check(len(funk(a["funk"])) == 1 and funk(a["funk"]) != [a["id"]] and funk(c["funk"]) == [c["id"]] and f"Wieder da, außer {a['funk']}. Den Funkrufnamen trägt schon" in text(A), "vergebener Funkrufname wird beim Zurückholen nicht doppelt, der Spieler erfährt es")
+            knopf(A, "Gelöschte wieder anzeigen (1)"); ja(A); check(f"Nicht möglich: {a['funk']}" in text(A) and len(funk(a["funk"])) == 1, "noch einmal: nicht möglich, mit Grund")
+            loesche(a["funk"]); knopf(A, "Gelöschte wieder anzeigen (1)"); ja(A); check(funk(a["funk"]) == [a["id"]], "Name wieder frei: Das mitgelieferte kommt zurück")
+            auf(A, c["funk"]); check(feld(A, "Funkrufname").input_value() == c["funk"], "richtiges Fahrzeug offen"); feld(A, "Funkrufname").fill("88/902"); knopf(A, "Fertig"); A.locator(".l-tbltop:visible input").first.fill(""); anlegen(c["funk"]); knopf(A, "Eigene Änderungen verwerfen (1)"); ja(A)
+            check(len(funk(c["funk"])) == 1 and funk("88/902") == [c["id"]] and f"Nicht möglich: {c['funk']}" in text(A), "Änderungen verwerfen: auch hier kein doppelter Funkrufname"); loesche(c["funk"])
+            # zwei mitgelieferte mit getauschten Namen stehen einander nicht im Weg
+            A.evaluate("([a, c]) => { const s = window.__lw.store; const l = s.list('vehicles'); const x = l.find((v) => v.id === a.id), y = l.find((v) => v.id === c.id); s.upsert('vehicles', [{ ...x, funkrufname: c.funk, herkunft: 'manuell' }, { ...y, funkrufname: a.funk, herkunft: 'manuell' }]); }", [a, c]); A.wait_for_timeout(500); seite(A, "Leitstelle", "Dienststellen"); seite(A, "Leitstelle", "Fahrzeuge")
+            knopf(A, "Eigene Änderungen verwerfen (2)"); ja(A); check(funk(a["funk"]) == [a["id"]] and funk(c["funk"]) == [c["id"]], "getauschte Funkrufnamen: beide wieder wie mitgeliefert")
             knopf(A, "Neues Fahrzeug"); knopf(A, "Hell (Sonnen"); check("beim heutigen Sonnenstand" in text(A), "Wochenbild: Stundenzahl gilt für den heutigen Sonnenstand"); knopf(A, "Abbrechen")
             s = max((x["st"] for x in v0), key=lambda i: sum(y["st"] == i for y in v0)); n = sum(y["st"] == s for y in A.evaluate(FZ)); name = A.evaluate("(id) => window.__lw.store.list('stations').find((s) => s.id === id).name", s)
             seite(A, "Leitstelle", "Dienststellen"); auf(A, name); knopf(A, "Löschen"); check(f"Auch die {n} Fahrzeuge dieser Dienststelle" in A.locator(".l-strip:visible").first.inner_text(), f"Dienststelle löschen: die Frage nennt die {n} Fahrzeuge"); ja(A)
@@ -117,6 +131,12 @@ try:
             seite(A, "Leitstelle", "Fahrzeuge")
             with A.expect_download() as dl: knopf(A, "Exportieren")
             einlesen(open(dl.value.path(), "rb").read()); check(T() == t2, "Export und Import: Typ und Aufbau unverändert")
+            # von KTW-B auf KTW umstellen
+            A.evaluate("() => { const s = window.__lw.store; const v = s.list('vehicles').find((x) => x.funkrufname === '977/001'); s.upsert('vehicles', [{ ...v, id: 'fz-hand', funkrufname: '978/001', kurzname: '', typ: 'KTW-B', herkunft: 'manuell' }]); }")
+            einlesen(f"Funkrufname;Typ;Dienststelle\n978/001;KTW;{d}\n"); check([x["typ"] for x in A.evaluate(FZ) if x["funk"] == "978/001"] == ["KTW"], "selbst angelegtes KTW-B: Die Datei stellt es auf KTW um")
+            seite(A, "Leitstelle", "Fahrzeuge")
+            with A.expect_download() as dl: knopf(A, "Exportieren")
+            einlesen(open(dl.value.path(), encoding="utf-8-sig").read().replace("KTW-B", "KTW")); check("KTW-B" not in {x["typ"] for x in A.evaluate(FZ)}, "Export mit lauter KTW: alle sind danach KTW")
         teil(leitstelle); menue(A)
 
         def dateien():

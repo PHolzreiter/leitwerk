@@ -1513,15 +1513,23 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     const anders = store.geaendert(kind).length;
     if (!weg && !anders) return [];
     const btns: Knopf[] = [];
+    // Fahrzeuge bleiben aus, wenn ein anderes inzwischen ihren Funkrufnamen trägt: sagen, welche
+    const holen = (was: "geloescht" | "geaendert", tu: () => void, fertig: string) => () => {
+      const { ids, vergeben } = store.zurueckholbar(kind, was);
+      tu();
+      if (!vergeben.length) return fertig;
+      const namen = vergeben.slice(0, 3).join(", ") + (vergeben.length > 3 ? ` und ${zahl(vergeben.length - 3)} weitere` : "");
+      return `${ids.size ? `${fertig}, außer` : "⚠ Nicht möglich:"} ${namen}. Den Funkrufnamen trägt schon ein anderes Fahrzeug: zuerst dieses umbenennen oder löschen`;
+    };
     if (weg)
       btns.push(
-        knopf(`Gelöschte wieder anzeigen (${zahl(weg)})`, () => (store.restoreHidden(kind), "Wieder da"), {
+        knopf(`Gelöschte wieder anzeigen (${zahl(weg)})`, holen("geloescht", () => store.restoreHidden(kind), "Wieder da"), {
           cfm: `Gelöschte mitgelieferte ${KIND_LABEL[kind]} zurückholen (${zahl(weg)})?${kind === "stations" ? " Ihre Fahrzeuge kommen mit zurück." : ""}`,
         }),
       );
     if (anders)
       btns.push(
-        knopf(`Eigene Änderungen verwerfen (${zahl(anders)})`, () => (store.aenderungenVerwerfen(kind), "Wieder wie mitgeliefert"), {
+        knopf(`Eigene Änderungen verwerfen (${zahl(anders)})`, holen("geaendert", () => store.aenderungenVerwerfen(kind), "Wieder wie mitgeliefert"), {
           cfm: `Geänderte mitgelieferte ${KIND_LABEL[kind]} auf Standard zurücksetzen (${zahl(anders)})?${kind === "hospitals" ? " Das gilt auch für die KH-Aufnahme dieser Häuser." : ""} Was du selbst angelegt hast, bleibt.`,
         }),
       );
