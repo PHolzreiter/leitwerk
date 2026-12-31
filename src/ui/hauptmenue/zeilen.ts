@@ -13,9 +13,12 @@ import { kontoVerbunden, onKonto } from "../../net/kontoSpeicher";
 import { kontoDialog, kontoName, seiteZeigen } from "../kontoDialog";
 import { dauerText, letzteGesendet, statistik as statistikWerte, vorschau as statistikVorschau } from "../statistik";
 import { openDialog } from "../dialog";
+import { toast } from "../dom";
 import { dateiFehler, decodeText, inTauri, saveTextFile } from "../../platform";
 import { store } from "../../data/store";
 import {
+  ACTIVE_CATEGORIES,
+  FAHRZEUG_TYPEN,
   KIND_FILE,
   KIND_LABEL,
   STATION_TYPES,
@@ -34,8 +37,8 @@ import { akutAbteilung, AKUT, EINRICHTUNGEN, einrichtung } from "../../data/klin
 import { ORT_KATEGORIEN, kategorieLabel, kategorienText, poiKategorien } from "../../data/orte";
 import { planKurz, planLesen } from "../../sim/dienst";
 import { FUNK_FARBEN, FUNKGRUPPEN } from "../../sim/funkgruppen";
-import { KATEGORIE_LABEL, KATEGORIEN, NOTARZT_LABEL, defaultSettings, defaultStufeFuer, stufeRaten, type Kategorie, type NotarztRegel, type Settings, type StufeDef } from "../../sim/settings";
-import { allCodes, codeKategorien } from "../../sim/codes";
+import { KATEGORIE_LABEL, KATEGORIEN, NOTARZT_LABEL, defaultSettings, defaultStufeFuer, raenge, stufeRaten, type Kategorie, type NotarztRegel, type Settings, type StufeDef } from "../../sim/settings";
+import { allCodes, codeKategorien, findCode } from "../../sim/codes";
 import { ktCodes } from "../../sim/ktCodes";
 import { AUSGANG_TEXT, ENDEGRUND_RANG, sim, type EinsatzAusgang } from "../../sim/engine";
 import { geoStatus, regionSetzen, searchAddress, REGIONEN, type GeoStatus } from "../../sim/geo";
@@ -1300,6 +1303,10 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     store.setSettings(s);
     void sim.call("neuPlanen").catch(() => undefined);
   }
+  const ohneLeer = (t: string) => t.toUpperCase().replace(/\s+/g, "");
+  /** alle Fahrzeugtypen, die es im Spiel gibt (auch eigene aus der Fahrzeugliste) */
+  const fahrzeugtypen = () =>
+    new Set([...FAHRZEUG_TYPEN.map((x) => x.typ), ...ACTIVE_CATEGORIES, ...store.list("vehicles").flatMap((v) => [v.typ, v.kategorie]), ...defaultSettings().stufen.flatMap((s) => raenge(s).flat())].map(ohneLeer));
   const stdStufe = (name: string | undefined) => defaultSettings().stufen.find((x) => x.stufe === name);
   function alarmierung(b: Bausteine): Zeile[] {
     const stufen = stufenListe();
@@ -1337,6 +1344,8 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
             if (!name) throw new Error("Bitte einen Namen für die Stufe eingeben");
             if (stufen.some((x) => x.stufe === name && x !== alt)) throw new Error(`Die Stufe „${name}“ gibt es schon`);
             const rm = (w[1] ?? "").trim();
+            const unbekannt = /^–|weitergabe/i.test(rm) ? [] : rm.split(/[>/]/).map((t) => t.trim()).filter((t) => t && !fahrzeugtypen().has(ohneLeer(t)));
+            if (unbekannt.length) throw new Error(`Fahrzeugtyp „${unbekannt.join("“, „")}“ unbekannt – es gibt z. B. RTW, RTW-C, KTW, NEF und NAH`);
             const neu2: StufeDef = {
               stufe: name,
               rettungsmittel: /^–|weitergabe/i.test(rm) || !rm ? "" : rm.toUpperCase().replace(/\s+/g, ""),
@@ -1745,6 +1754,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       bauen: async (alt, w, altW) => {
         const code = w[0].trim();
         if (!code) throw new Error("Bitte einen Code eingeben");
+        const codeFehlt = !!allCodes().length && !findCode(code);
         const lage = await lageLesen(w[3] || (alt && !geaendert(w, altW, 1) ? "" : w[1]), alt, altW?.[3]);
         const alter = w[4].trim();
         if (alter && !Number.isFinite(Number(alter))) throw new Error(`Alter „${alter}“ ist keine Zahl`);
@@ -1759,6 +1769,8 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
           patientAlter: alter === "" ? null : Number(alter),
           transport: w[5] === "ja" ? true : w[5] === "nein" ? false : null,
         };
+        // nur warnen: mit einer eigenen Codeliste kann es den Code geben
+        if (codeFehlt) toast(`Gespeichert, aber den Code „${code}“ gibt es in der geladenen Codeliste nicht – so kommt die Vorlage im Spiel nicht vor`, "error");
         return [t];
       },
     });
