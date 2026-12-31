@@ -208,7 +208,9 @@ try:
         def fortsetzen_liste(pg):
             nav(pg, "Spiel starten"); pg.click("button.l-tab:has-text('Fortsetzen')"); pg.wait_for_timeout(500); return text(pg)
         def voriges():
-            D = seite("Voriges Spiel"); oeffnen(D); neue_simulation(D)
+            D = seite("Voriges Spiel")
+            D.add_init_script("(() => { const E = Date, v = E.parse('2027-01-12T09:00:00+01:00') - E.now(); window.Date = class extends E { constructor(...a) { if (a.length) super(...a); else super(E.now() + v); } static now() { return E.now() + v; } }; })()")   # fester Dienstagvormittag: nachmittags und vor Feiertagen gibt es weniger Daueraufträge
+            oeffnen(D); neue_simulation(D)
             a = D.evaluate(SPIEL, [3, True]); zum_menue(D); check(D.evaluate(SICH)["ids"] == a, "Spiel A mit 3 Einsätzen: beim Verlassen gesichert")
             # Neue Simulation: nur die Daueraufträge vom Start, der erste Notruf ist noch nicht da
             neue_simulation(D); D.evaluate("() => { window.__lw.sim.settings.rdAktiv = false; }")

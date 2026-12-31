@@ -62,7 +62,10 @@ export class EinsatzlisteLogik extends DCLogic {
     const bw = { ...((st.bw || {})[lay] || {}) };
     const wv = (c) => bw[c.k] || (STD_W[lay] || {})[c.k] || c.w;
     // Code und Zustand bleiben lesbar, die Orte geben Platz ab (außer die Breite ist von Hand gezogen)
-    const mind = (c) => bw[c.k] ? 0 : MIND[c.k] || 0;
+    // Codes mit Zusatz („RD-38C7-Polizei“) brauchen mehr: rund 7,4 px je Zeichen, höchstens 164 px
+    const codeLang = sichtbar.reduce((n, e) => Math.max(n, (e.code || '').length), 0);
+    const codeMin = Math.min(164, Math.max(MIND.code, Math.ceil(28 + codeLang * 7.4)));
+    const mind = (c) => bw[c.k] ? 0 : c.k === 'code' ? codeMin : MIND[c.k] || 0;
     const cols = SP.map(c => c.fix ? '26px' : 'minmax(' + (mind(c) ? mind(c) + 'px' : '0') + ',' + wv(c) + 'fr)').join(' ');
     // wie viele Fahrzeug-Kastl passen in die Spalte? Rest als „+n“
     const fzC = SP.find(c => c.k === 'fz');
