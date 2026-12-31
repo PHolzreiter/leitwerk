@@ -101,7 +101,7 @@ try:
             i = ew(ORT, [48.41, 15.6, "Schulgasse 4, 3500 Krems"]); warte(900)
             eng = ew("() => [...document.querySelectorAll('.k-Einsatzliste .cdt, .k-Einsatzliste .zst, .k-Einsatzliste .zab')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent)")
             zab = ew("() => [...document.querySelectorAll('.k-Einsatzliste .zab')].map((x) => x.textContent)"); n = ew("() => document.querySelectorAll('.k-Einsatzliste .cdt').length")
-            check(n >= 3 and not eng and zab and all(t.startswith("Abh. ") for t in zab), f"1500 breit: Code, Zustand und Abholzeit ganz zu lesen ({n}, {zab}, abgeschnitten: {eng})"); A.screenshot(path=f"{S}/b116_liste.png")
+            check(n >= 3 and not eng and zab and all(t.startswith("ab ") for t in zab), f"1500 breit: Code, Zustand und Abholzeit ganz zu lesen ({n}, {zab}, abgeschnitten: {eng})"); A.screenshot(path=f"{S}/b116_liste.png")
             # Besatzung findet niemanden
             ew("async (id) => { const s = window.__lw.sim; const v = (await s.vorschlaege(id)).find((x) => x.fz.rmTyp === 'RTW' && !x.hinweis); await s.call('alarmiere', id, [v.fz.id]); const f = s.state.fahrzeuge[v.fz.id]; f.status = 'amBO'; f.phase = 'suche'; f.phaseEnde = s.state.zeit + 6e5; s.einsatz(id).adressePruefen = true; window.__lw.sel.waehle('einsatz', id); s.emit(); }", i); warte(1200)
             check("Adresse prüfen" in A.locator(f".k-Einsatzliste .ez[data-id='{i}'] .zst").inner_text(), "Einsatzliste: „Adresse prüfen“ statt „am BO“")
