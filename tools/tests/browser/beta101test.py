@@ -62,7 +62,7 @@ try:
 
         # ---- 2) Einsatz schließen im Gespräch (Knopf in der Maske)
         A.locator(".dv-tab:has-text('RD-Übersicht')").first.click(); A.wait_for_timeout(800)
-        A.evaluate("() => { [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === 'Einsatz schließen' && x.offsetParent).click(); }"); A.wait_for_timeout(600)
+        A.evaluate("() => { [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === 'Einsatz schließen' && x.offsetParent).click(); }"); A.click(".dlg .btn:has-text('Ja, schließen')"); A.wait_for_timeout(600)
         r = A.evaluate("() => ({ z: E.zustand, a: E.anruf.status, t: T.s.telefoniert(), letzt: E.anruf.gespraech.at(-1).text })")
         check(r["z"] == "abgeschlossen" and r["a"] == "beendet" and not r["t"], f"Einsatz geschlossen: das Gespräch ist zu Ende ({r})")
         r = A.evaluate("async () => T.funkt()"); check(r[0] != "wartet" and not r[1], f"danach funkt ein Fahrzeug wieder ({r})")

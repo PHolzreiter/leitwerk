@@ -70,24 +70,15 @@ export function openDialog(opts: {
   };
 }
 
-/** Ja/Nein-Abfrage. */
-export function confirmDialog(title: string, text: string, okLabel = "OK", danger = false): Promise<boolean> {
+/** Frage mit mehreren Knöpfen („Abbrechen“ kommt davor dazu); null = abgebrochen. */
+export function wahlDialog<T extends string>(title: string, text: string, knoepfe: { id: T; label: string; kind?: DialogAction["kind"] }[]): Promise<T | null> {
   return new Promise((resolve) => {
-    let result = false;
+    let result: T | null = null;
     const body = el("p", {}, text);
     const d = openDialog({
       title,
       body,
-      actions: [
-        { label: "Abbrechen" },
-        {
-          label: okLabel,
-          kind: danger ? "danger" : "primary",
-          onClick: () => {
-            result = true;
-          },
-        },
-      ],
+      actions: [{ label: "Abbrechen" }, ...knoepfe.map((k) => ({ label: k.label, kind: k.kind, onClick: () => void (result = k.id) }))],
     });
     // Auflösen, sobald der Dialog weg ist
     const obs = new MutationObserver(() => {
@@ -98,6 +89,11 @@ export function confirmDialog(title: string, text: string, okLabel = "OK", dange
     });
     obs.observe(document.body, { childList: true });
   });
+}
+
+/** Ja/Nein-Abfrage. */
+export function confirmDialog(title: string, text: string, okLabel = "OK", danger = false): Promise<boolean> {
+  return wahlDialog(title, text, [{ id: "ja", label: okLabel, kind: danger ? "danger" : "primary" }]).then((x) => x === "ja");
 }
 
 /** Mehrzeiliger Text; null = abgebrochen. */

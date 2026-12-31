@@ -22,6 +22,7 @@ import { store } from "../data/store";
 import { landeplatzLesen, landeplatzText, zufahrtLesen, zufahrtText } from "../data/schema";
 import { akutMoeglich, EINRICHTUNG_TYP_LABEL, EINRICHTUNGEN, einrichtungenAusAlt, type EinrichtungTyp } from "../data/klinik";
 import { codeKategorien } from "../sim/codes";
+import { sim } from "../sim/engine";
 import { confirmDialog, openDialog } from "./dialog";
 import { el, toast } from "./dom";
 import { dienstplanEditor } from "./dienstplanEditor";
@@ -554,7 +555,7 @@ export function openEditor(
           kind === "stations"
             ? ` Auch die ${store.list("vehicles").filter((v) => v.dienststelleId === existing.id).length} Fahrzeuge dieser Dienststelle werden gelöscht.`
             : "";
-        const ok = await confirmDialog("Löschen", `„${displayName(kind, existing)}“ wirklich löschen?${extra}`, "Löschen", true);
+        const ok = await confirmDialog("Löschen", `„${displayName(kind, existing)}“ wirklich löschen?${extra}${sim.loeschHinweis(kind, existing.id)}`, "Löschen", true);
         if (!ok) return false;
         store.remove(kind, existing.id);
         toast(`${KIND_SINGULAR[kind]} gelöscht`);

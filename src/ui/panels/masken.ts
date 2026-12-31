@@ -209,9 +209,11 @@ export function khBuchung(e: Einsatz, opt: { gebucht?: () => void; kompakt?: boo
   btnBook.addEventListener("click", () => {
     const ziel = khSel.value || zwGewaehlt;
     if (!ziel) return toast("Bitte ein Krankenhaus wählen", "error");
-    void fehlerZeigen(sim.call("bucheKh", e.id, ziel, grundWert()).then(() => opt.gebucht?.()));
+    void fehlerZeigen(sim.call("bucheKh", e.id, ziel, grundWert()).then(() => {
+      toast("Krankenhaus gebucht");
+      opt.gebucht?.();
+    }));
     khSel.value = "";
-    toast("Krankenhaus gebucht");
   });
   zwSetzen(e.khAnfrage?.verdacht ?? e.verdacht ?? e.kh?.grund);
   if (!zwSym) zwDring = FARBE_DRING[dringlichkeit()];

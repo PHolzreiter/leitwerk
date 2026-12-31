@@ -433,6 +433,22 @@ export abstract class GsKern {
     else this.eintreffenLage(fz, p);
   }
 
+  /** Trifft erst ein, wenn schon alle Patienten abtransportiert sind: rückt gleich wieder ein (true) */
+  protected gsZuSpaet(fz: SimFahrzeug, e: Einsatz): boolean {
+    if (!e.gs || e.gs.aufgehoben || e.gs.phase !== "ende") return false;
+    this.gsVorbei(fz, e);
+    return true;
+  }
+
+  /** Beim Großschaden wird niemand mehr gebraucht (ein Spieler-NAH bekommt es gesagt und meldet sich selbst frei) */
+  protected gsVorbei(fz: SimFahrzeug, e: Einsatz): void {
+    this.log(e, `${fz.funkrufname}: alle Patienten sind schon abtransportiert${fz.pilot ? "" : ", rückt wieder ein"}`);
+    if (fz.pilot) return this.funk("Einsatzleitung", e.id, `${this.rufname(fz)}: alle Patienten sind schon abtransportiert, ihr werdet nicht mehr gebraucht`, "info");
+    this.funk(this.rufname(fz), e.id, "alle Patienten sind schon abtransportiert, rücken wieder ein", "info");
+    this.endegrund(e, fz, "nichtAngetroffen");
+    this.freigeben(fz);
+  }
+
   /** Fahrzeug trifft am Berufungsort ein: Sichtmeldung, Übernahme der Einsatzleitung durch den BEL, DispoMobil */
   protected gsEintreffen(fz: SimFahrzeug, e: Einsatz): void {
     const gs = e.gs!;
@@ -452,6 +468,7 @@ export abstract class GsKern {
       return;
     }
     fz.phaseEnde = null;
+    if (this.gsZuSpaet(fz, e)) return;
     if (fz.dispoMobil) {
       gs.dm = fz.id;
       this.gsMelden(fz, e, "info", "DispoMobil am Einsatzort, übernehmen ab jetzt die Krankenhausbuchungen", "info");
