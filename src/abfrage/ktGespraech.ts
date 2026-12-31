@@ -29,7 +29,7 @@ export const KT_FRAGEN: KtFrage[] = [
   { id: "termin", text: "Wann ist der Termin?" },
   { id: "abholung", text: "Wann soll der Patient abgeholt werden?" },
   { id: "grund", text: "Was ist der Grund für den Transport?" },
-  { id: "lage", text: "Wollen Sie sitzen oder liegen? – Kann der Patient sitzen, oder muss er liegen?" },
+  { id: "lage", text: "Kann der Patient sitzen, oder muss er liegen?" },
   { id: "begleitung", text: "Fährt eine Begleitperson mit?" },
   { id: "sauerstoff", text: "Braucht der Patient Sauerstoff?" },
   { id: "infektion", text: "Gibt es eine Infektion oder Isolation?" },
@@ -88,10 +88,12 @@ export function ktAntwortOhneKi(k: KtAuftrag, f: KtFrage): string {
 function ktAntwortRoh(k: KtAuftrag, f: KtFrage): string {
   const w = k.wahr.d;
   const zuHause = !w.von?.khId;
+  // ruft der Patient selbst an, redet er in der Ich-Form
+  const ich = ktSelbst(k);
   switch (f.id) {
     case "wer": {
       const a = k.wahr.anrufer;
-      const anliegen = w.sek ? ` Ich bräuchte eine Überstellung${w.sofort ? ", dringend" : ""}${w.sek.bit ? " – der Patient ist sehr schwer, wir brauchen den BIT" : ""}.` : w.sofort && !w.von?.khId ? " Wir bräuchten einen Transport für eine Einweisung." : "";
+      const anliegen = w.sek ? ` Ich bräuchte eine Überstellung${w.sofort ? ", dringend" : ""}${w.sek.bit ? " – der Patient ist sehr schwer, wir brauchen den BIT" : ""}.` : w.sofort && !w.von?.khId ? ` ${ich ? "Ich bräuchte" : "Wir bräuchten"} einen Transport für eine Einweisung.` : "";
       return (
         (a.rolle.startsWith("Pflegekraft") || a.rolle.startsWith("Ärzt") || a.rolle.startsWith("Arzt")
           ? `Grüß Gott, ${a.name}, ${a.rolle}.`
@@ -99,10 +101,10 @@ function ktAntwortRoh(k: KtAuftrag, f: KtFrage): string {
       );
     }
     case "patient":
-      return `${w.patient.name}, ${w.patient.alter} Jahre.`;
+      return `${ich ? "Das bin ich selbst: " : ""}${w.patient.name}, ${w.patient.alter} Jahre.`;
     case "von":
       if (w.von?.einrichtung) return `${einrichtungBei(k, w.von)}: ${ort(w.von)}.`;
-      return zuHause ? `Bei ${w.patient.geschlecht === "w" ? "ihr" : "ihm"} zu Hause: ${ort(w.von)}.` : `${ort(w.von)}.`;
+      return zuHause ? `Bei ${ich ? "mir" : w.patient.geschlecht === "w" ? "ihr" : "ihm"} zu Hause: ${ort(w.von)}.` : `${ort(w.von)}.`;
     case "nach":
       if (w.nach?.einrichtung) return `Zurück ${w.nach.einrichtung === "Ordination" ? "in die Ordination" : `ins ${w.nach.einrichtung}`}: ${ort(w.nach)}.`;
       return w.nach?.khId ? `${zumKh(w.nach.label)}.` : `Nach Hause: ${ort(w.nach)}.`;
@@ -122,7 +124,7 @@ function ktAntwortRoh(k: KtAuftrag, f: KtFrage): string {
     case "begleitung":
       return w.begleitung ? "Ja, eine Begleitperson fährt mit." : "Nein.";
     case "sauerstoff":
-      return w.sauerstoff ? "Ja, Sauerstoff braucht er/sie." : "Nein.";
+      return w.sauerstoff ? (ich ? "Ja, ich brauch Sauerstoff." : "Ja, Sauerstoff braucht er/sie.") : "Nein.";
     case "infektion":
       return w.infektion ? "Ja, Isolation – MRSA." : "Nein, nichts bekannt.";
     case "art":
@@ -136,7 +138,7 @@ function ktAntwortRoh(k: KtAuftrag, f: KtFrage): string {
     case "gehfaehig":
       return w.gehfaehig ? "Ja, bis zum Auto geht's schon." : "Nein, gehen geht nicht.";
     case "transportmittel":
-      return w.transportmittel === "qualifiziert" ? "Ja, er/sie braucht schon Betreuung unterwegs." : "Nein, ein einfacher Transport reicht.";
+      return w.transportmittel === "qualifiziert" ? `Ja, ${ich ? "ich brauch" : "er/sie braucht"} schon Betreuung unterwegs.` : "Nein, ein einfacher Transport reicht.";
     case "auftrag":
       return w.auftrag === "einrichtung" ? "Den Transportschein stellen wir aus, der liegt bei uns bereit." : w.auftrag === "ja" ? "Ja, den Transportauftrag hab ich." : "Nein, einen Transportschein hab ich keinen.";
     case "kasse":
@@ -161,7 +163,7 @@ function ktAntwortRoh(k: KtAuftrag, f: KtFrage): string {
     case "zusage":
       return w.sek?.zusage ? `Ja, ${w.sek.zusage.replace(/^Übernahme zugesagt von /, "zugesagt hat ")}.` : "Das kläre ich gerade noch ab, ich melde mich.";
     case "zusatz": {
-      const ja = [w.begleitung && "eine Begleitperson fährt mit", w.sauerstoff && "Sauerstoff braucht er/sie", w.infektion && "Isolation wegen MRSA"].filter(Boolean) as string[];
+      const ja = [w.begleitung && "eine Begleitperson fährt mit", w.sauerstoff && (ich ? "Sauerstoff brauch ich" : "Sauerstoff braucht er/sie"), w.infektion && "Isolation wegen MRSA"].filter(Boolean) as string[];
       const nein = [!w.begleitung && "keine Begleitung", !w.sauerstoff && "kein Sauerstoff", !w.infektion && "keine Infektion"].filter(Boolean) as string[];
       if (!ja.length) return "Nein, nichts Besonderes – keine Begleitung, kein Sauerstoff, keine Infektion.";
       return `${satz(ja.join(", "))}${nein.length ? ` Sonst nichts, ${nein.join(", ")}.` : ""}`;

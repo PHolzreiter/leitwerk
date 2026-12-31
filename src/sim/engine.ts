@@ -9362,9 +9362,12 @@ export class Simulation extends GsKern {
           k.nachfrage = true;
           const freundlich = Math.random() < 0.6;
           const wer = /^(Pflegekraft|Ärzt|Arzt) auf der/.test(k.wahr.anrufer.rolle) ? `${k.wahr.anrufer.name}, ${k.wahr.anrufer.rolle.replace(/^(Pflegekraft|Ärztin|Arzt) /, "")}` : k.wahr.anrufer.name;
+          // der Patient selbst wartet auf „meinen Transport“
+          const selbst = /^patient selbst/i.test(k.wahr.anrufer.rolle);
+          const warten = selbst ? "Ich warte" : "Wir warten";
           const text = freundlich
-            ? `Grüß Gott, ${wer} hier. Wir warten auf den Transport für ${k.d.patient.name || "unseren Patienten"} – wissen Sie, wann der Wagen kommt?`
-            : `Hallo?! ${wer}. Wir warten jetzt schon ewig auf den Transport für ${k.d.patient.name || "den Patienten"}! Wo bleibt der denn?`;
+            ? `Grüß Gott, ${wer} hier. ${warten} auf ${selbst ? "meinen Transport" : `den Transport für ${k.d.patient.name || "unseren Patienten"}`} – wissen Sie, wann der Wagen kommt?`
+            : `Hallo?! ${wer}. ${warten} jetzt schon ewig auf ${selbst ? "meinen Transport" : `den Transport für ${k.d.patient.name || "den Patienten"}`}! Wo bleibt der denn?`;
           if (!k.anruf || k.anruf.status === "beendet") k.anruf = { ...this.ktNeuerAnruf(text), nurNachfrage: true };
           else k.anruf.folge = text;
           this.ktLog(k, "Nachfrage: Wo bleibt der Transport?");
