@@ -9,11 +9,12 @@ import { abfrageBreite, entwurfEinbinden, type EntwurfFenster } from "../../entw
 import { gespraechExportieren } from "../../gespraechExport";
 import { store } from "../../../data/store";
 import { sim, type KtVorschlag, type SimFahrzeug } from "../../../sim/engine";
-import { bereichName, hhmm, type KtAuftrag, type KtOrt, type KtStatus } from "../../../sim/kt";
+import { bereichName, hhmm, ktZeit, uhrzeitAus, zeitBisher, type KtAuftrag, type KtOrt, type KtStatus } from "../../../sim/kt";
 import { codeInfo, istUeberstellung, ktCode, ktCodeDef, ktCodes } from "../../../sim/ktCodes";
 import { distanceM, travelTimes } from "../../../sim/geo";
 import { mp } from "../../../net/mehrspieler";
 import { toast } from "../../dom";
+import { ktFunkStornoFragen } from "../../ktView";
 import { pers } from "../../ws/persoenlich";
 import { panelZeigen, type PanelKontext } from "../../ws/arbeitsplatz";
 import { funkRufen, karteWaehlen, karteZeigen, waehle } from "../../ws/auswahl";
@@ -21,7 +22,7 @@ import { fzPasst } from "../../panels/teile";
 import { codesVon, crewKaertchen, crewListe, fahrtzielText, fzTyp, kmText, minText, ortSuchen, restMin, standortText, statusNr, statusText, wacheOrt, zeilenKlasse, type OrtGruppe } from "../masken-teile/daten";
 
 const QUELLE: Record<KtAuftrag["quelle"], string> = { hotline: "KT-Hotline", online: "Online-Anmeldung", dauer: "Dauerauftrag", manuell: "von Hand" };
-const LAGE: Record<string, string> = { gehend: "gehfähig", sitzend: "Tragstuhl", liegend: "liegend", rollstuhl: "Rollstuhl" };
+const LAGE: Record<string, string> = { gehend: "gehfähig", sitzend: "Tragsessel", liegend: "liegend", rollstuhl: "Rollstuhl" };
 const TYPEN_KT = ["Alle", "KTW", "SKTW", "RTW"];
 const TYPEN_SEK = ["Alle", "SNAW", "SRTW", "SKTW", "ITH"];
 const SEK_FZ = ["SNAW", "SRTW", "SKTW", "BIT"];
@@ -36,16 +37,8 @@ function gruppeVon(fz: SimFahrzeug, sek: boolean): string {
   return "";
 }
 
-/** Uhrzeit (hh:mm) in Simulationszeit: heute, oder morgen, wenn sie schon lange vorbei ist */
-function zeitAus(hm: string): number | null {
-  const m = hm.match(/^(\d{1,2}):(\d{2})$/);
-  if (!m) return null;
-  const d = new Date(sim.state.zeit);
-  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
-  let t = d.getTime();
-  if (t < sim.state.zeit - 6 * 3_600_000) t += 24 * 3_600_000;
-  return t;
-}
+/** Zeit mit Tag, wenn sie nicht heute ist („morgen 12:09“) */
+const zeit = (t: number | null | undefined) => ktZeit(t, sim.state.zeit);
 const hmWert = (t: number | null | undefined) => (t ? new Date(t).toTimeString().slice(0, 5) : "");
 
 /** Ort zur Anzeige: Krankenhaus fett mit Station darunter, sonst Adresse (Einrichtung gekennzeichnet) */
@@ -119,7 +112,7 @@ export function ktFenster(ctx: PanelKontext, sek: boolean): { el: HTMLElement; d
     const n = p ? p.fahrten.flat().filter((x) => x !== k.id).length : 0;
     const jetzt = sim.state.zeit;
     const flug = FLUG.includes(fz.rmTyp);
-    const los = v.losSpaetestens ? `spätestens ${hhmm(v.losSpaetestens)}` : "";
+    const los = v.losSpaetestens ? `spätestens ${zeit(v.losSpaetestens)}` : "";
     const blau = codeInfo(k.d.code).sondersignal;
     const anBord = !!p?.aktiv && (p.fahrten[0] ?? []).some((x) => sim.ktAuftrag(x)?.status === "anBord");
     // ein NEF fährt nie selbst, nur als Notarzt-Begleitung zu einem Transportfahrzeug
@@ -151,7 +144,7 @@ export function ktFenster(ctx: PanelKontext, sek: boolean): { el: HTMLElement; d
               // „Zusätzlich mitnehmen“ ist Standard – geht es nicht (Platz, Blaulicht, Notarzt …), steht hier warum
               sammelGrund: opt.begleit ? "Notarzt-Begleitung" : blau ? "Fahrt mit Blaulicht: kein Mehrfachtransport" : anBord ? "es ist schon ein Patient an Bord" : sim.ktSammelGrund(k.id, fz.id),
               sammelOk: !blau && !opt.begleit && !anBord && !(k.begleit ?? null) && !sim.ktSammelGrund(k.id, fz.id),
-              titel: `${fz.funkrufname} hat noch ${n === 1 ? "eine Fahrt" : `${n} Fahrten`}${p.aktiv ? "" : p.losUm ? ` (vorgemerkt ab ${hhmm(p.losUm)})` : " (vorgemerkt)"}`,
+              titel: `${fz.funkrufname} hat noch ${n === 1 ? "eine Fahrt" : `${n} Fahrten`}${p.aktiv ? "" : p.losUm ? ` (vorgemerkt ab ${zeit(p.losUm)})` : " (vorgemerkt)"}`,
               textNaechste: "Fährt nach seinen anderen Fahrten zur Abholung. Vormerken genügt – es rückt zur richtigen Zeit selbst aus.",
               textJetzt: "Fährt sofort los – die schon vorgemerkten Fahrten zuerst, dieser Auftrag danach.",
               textSammel: "Nimmt den Patienten zusätzlich mit (Mehrfachtransport) – das Fahrzeug fährt die kürzeste Reihenfolge.",
@@ -186,15 +179,16 @@ export function ktFenster(ctx: PanelKontext, sek: boolean): { el: HTMLElement; d
       const t = { klingelt: "klingelt", aktiv: "Gespräch läuft", gehalten: "Anrufer wird gehalten", verpasst: "verpasster Anruf", beendet: "" }[a.status];
       baender.push({ art: a.status === "verpasst" ? "rot" : "ok", text: `${sek ? "Anforderung" : "KT-Hotline"} · ${t}${wer}`, lang: dauer >= 0 ? `${Math.floor(dauer / 60)}:${String(dauer % 60).padStart(2, "0")}` : "", knopf: "Zum Gespräch", aktion: "abfrage" });
     } else if (k.status === "aufnahme")
-      baender.push({ art: "gelb", text: "Aufnahme – Angaben ergänzen, dann den Auftrag anlegen", knopf: "Zur Aufnahme", aktion: "abfrage" });
-    const sp = spaetestens ? ` · spätestens ${hhmm(spaetestens)} losschicken` : "";
+      // ohne Anruf (von Hand angelegt) gibt es im Abfragefenster nichts auszufüllen
+      baender.push(a ? { art: "gelb", text: "Aufnahme – Angaben ergänzen, dann den Auftrag anlegen", knopf: "Zur Aufnahme", aktion: "abfrage" } : { art: "gelb", text: "Aufnahme – Angaben unten mit „Ändern“ ergänzen, dann den Auftrag anlegen", knopf: "", aktion: "" });
+    const sp = spaetestens ? ` · spätestens ${zeit(spaetestens)} losschicken` : "";
     if (k.status === "offen") {
-      if (sek && d.sofort) baender.push({ art: "rot", text: `Sofort${d.abholung && d.zeitVorgabe === "abholung" ? ` · Patient bereit ${hhmm(d.abholung)}` : d.termin && d.zeitVorgabe === "termin" ? ` · Termin ${hhmm(d.termin)}` : ""}`, knopf: d.von ? "Auf Karte" : "", aktion: "karte" });
-      else if (sek) baender.push({ art: "gelb", text: `Geplant${d.termin && d.zeitVorgabe === "termin" ? ` · Termin ${hhmm(d.termin)}` : d.abholung && d.zeitVorgabe === "abholung" ? ` · Abholung ${hhmm(d.abholung)}` : ""}${sp}`, knopf: d.von ? "Auf Karte" : "", aktion: "karte" });
+      if (sek && d.sofort) baender.push({ art: "rot", text: `Sofort${d.abholung && d.zeitVorgabe === "abholung" ? ` · Patient bereit ${zeit(d.abholung)}` : d.termin && d.zeitVorgabe === "termin" ? ` · Termin ${zeit(d.termin)}` : ""}`, knopf: d.von ? "Auf Karte" : "", aktion: "karte" });
+      else if (sek) baender.push({ art: "gelb", text: `Geplant${d.termin && d.zeitVorgabe === "termin" ? ` · Termin ${zeit(d.termin)}` : d.abholung && d.zeitVorgabe === "abholung" ? ` · Abholung ${zeit(d.abholung)}` : ""}${sp}`, knopf: d.von ? "Auf Karte" : "", aktion: "karte" });
       else baender.push({ art: d.sofort ? "rot" : spaetestens && spaetestens < jetzt + 15 * 60_000 ? "rot" : "gelb", text: `Nicht disponiert${d.sofort ? " · SOFORT" : ""}${sp}`, knopf: d.von ? "Auf Karte" : "", aktion: "karte" });
     }
     if (k.status === "vorgemerkt" && fz)
-      baender.push({ art: "blau", text: `Vorgemerkt · ${fz.funkrufname}${plan && !plan.aktiv && plan.losUm ? ` rückt um ${hhmm(plan.losUm)} aus` : ""}`, knopf: plan && !plan.aktiv ? "Jetzt losschicken" : "", aktion: "schicken", knopf2: "Vormerkung lösen", aktion2: "loesen" });
+      baender.push({ art: "blau", text: `Vorgemerkt · ${fz.funkrufname}${plan && !plan.aktiv && plan.losUm ? ` rückt ${zeit(plan.losUm).includes(" ") ? "" : "um "}${zeit(plan.losUm)} aus` : ""}`, knopf: plan && !plan.aktiv ? "Jetzt losschicken" : "", aktion: "schicken", knopf2: "Vormerkung lösen", aktion2: "loesen" });
     if ((k.status === "unterwegs" || k.status === "anBord") && fz) {
       const r = restMin(fz);
       baender.push({ art: "blau", text: k.status === "anBord" ? `Patient an Bord · ${fz.funkrufname}${r ? ` · Ziel in ${r} min` : ""}` : `Unterwegs · ${fz.funkrufname}${r ? ` · in ${r} min` : ""}`, knopf: "Auf Karte", aktion: "fzKarte" });
@@ -248,10 +242,11 @@ export function ktFenster(ctx: PanelKontext, sek: boolean): { el: HTMLElement; d
           stText: istNef ? `Notarzt-Begleitung · ${statusText(f)}` : vorgemerkt ? (nr > 0 ? `als ${nr + 1}. Fahrt vorgemerkt` : "vorgemerkt") : k.status === "anBord" ? "Patient an Bord" : statusText(f),
           crew: crewListe(f).join(" · "),
           crewQ: crewKaertchen(f),
-          eta: vorgemerkt && !aktiv ? (p?.losUm ? `ab ${hhmm(p.losUm)}` : "vorgemerkt") : r !== null ? `in ${r} min` : k.status === "anBord" ? "an Bord" : "unterwegs",
+          eta: vorgemerkt && !aktiv ? (p?.losUm ? `ab ${zeit(p.losUm)}` : "vorgemerkt") : r !== null ? `in ${r} min` : k.status === "anBord" ? "an Bord" : "unterwegs",
           sort: r ?? 99,
           kannStorno: !istNef && k.status !== "anBord" && (vorgemerkt || aktiv),
-          stornoTitel: vorgemerkt && !p?.aktiv ? "Vormerkung lösen – der Auftrag ist wieder offen" : "Storno über Funk – das Fahrzeug ohne Patient bricht seine Fahrten ab",
+          stornoText: vorgemerkt ? "Vormerkung lösen" : "Storno",
+          stornoTitel: vorgemerkt ? "Vormerkung lösen – nur dieser Auftrag ist wieder offen" : "Storno über Funk – das Fahrzeug ohne Patient bricht seine Fahrten ab",
         };
       })
       .sort((x, y) => x.sort - y.sort);
@@ -357,9 +352,9 @@ export function ktFenster(ctx: PanelKontext, sek: boolean): { el: HTMLElement; d
       vonInfo: von.info,
       nach: nach.adr,
       nachInfo: nach.info,
-      abholung: vorgabe === "abholung" && d.abholung ? hhmm(d.abholung) : "",
+      abholung: vorgabe === "abholung" && d.abholung ? zeit(d.abholung) : "",
       abholLbl: sek && d.sofort ? "Patient bereit" : "Abholzeit",
-      termin: vorgabe === "termin" && d.termin ? hhmm(d.termin) : "",
+      termin: vorgabe === "termin" && d.termin ? zeit(d.termin) : "",
       abholWert: vorgabe === "abholung" ? hmWert(d.abholung) : "",
       terminWert: vorgabe === "termin" ? hmWert(d.termin) : "",
       fahrtText: fahrt?.text ?? "",
@@ -387,6 +382,7 @@ export function ktFenster(ctx: PanelKontext, sek: boolean): { el: HTMLElement; d
       listeHinweis,
       listeHinweisWarn,
       aktion,
+      mitAbfrage: !!a,
       nebenKnopf: k.status === "aufnahme" ? "Verwerfen" : offen.includes(k.status) ? "Auftrag stornieren" : "",
     };
   }
@@ -420,8 +416,9 @@ export function ktFenster(ctx: PanelKontext, sek: boolean): { el: HTMLElement; d
         case "storno": {
           const f = sim.state.fahrzeuge[arg[0] as string];
           if (!f) return false;
-          if (k.status === "vorgemerkt" && !f.kt?.aktiv) await sim.call("ktLoesen", k.id);
-          else await sim.call("ktFunkStorno", f.id);
+          // vorgemerkt: nur dieser Auftrag, die anderen Fahrten bleiben
+          if (k.status === "vorgemerkt") await sim.call("ktLoesen", k.id);
+          else if (!(await ktFunkStornoFragen(f))) return false;
           vs = null;
           return true;
         }
@@ -462,7 +459,7 @@ export function ktFenster(ctx: PanelKontext, sek: boolean): { el: HTMLElement; d
         }
         case "zeit": {
           const [wer, hm] = arg as ["abholung" | "termin", string];
-          await sim.call("ktSetze", k.id, { [wer]: hm ? zeitAus(hm) : null });
+          await sim.call("ktSetze", k.id, { [wer]: hm ? uhrzeitAus(hm, sim.state.zeit, zeitBisher(k, wer)) : null });
           return true;
         }
         case "setze":
@@ -485,18 +482,19 @@ export function ktFenster(ctx: PanelKontext, sek: boolean): { el: HTMLElement; d
     daten,
     tun,
     hinweis: (t: string) => toast(t, "error"),
-    codeSuche: (q: string) => {
+    /** alle = auch Codes, die nur zu einer anderen Organisation passen (sonst: wie viele das sind) */
+    codeSuche: (q: string, alle = false) => {
       const k = auftrag();
-      if (!k) return [];
+      if (!k) return { liste: [], versteckt: 0 };
       const ueb = istUeberstellung(k.d) || sek;
       const org = { KTR: "rk", KTA: "asb", KTx: "egal" }[k.d.art];
       const w = q.toLowerCase().split(/\s+/).filter(Boolean);
-      const liste = ktCodes()
-        .filter((c) => (ueb ? c.gruppe === "SEK" : c.gruppe === "KT" && (!ktCodeDef(c.code)?.bed.org || ktCodeDef(c.code)?.bed.org === org)))
-        .filter((c) => w.every((x) => `${c.code} ${c.name} ${c.kapitel}`.toLowerCase().includes(x)))
+      const treffer = ktCodes().filter((c) => c.gruppe === (ueb ? "SEK" : "KT") && w.every((x) => `${c.code} ${c.name} ${c.kapitel}`.toLowerCase().includes(x)));
+      const passt = treffer.filter((c) => ueb || !ktCodeDef(c.code)?.bed.org || ktCodeDef(c.code)?.bed.org === org);
+      const liste = (alle ? treffer : passt)
         .slice(0, 60)
         .map((c) => ({ code: c.code, text: c.name, wert: c.code }));
-      return k.d.codeManuell ? [{ code: "↺", text: "Vorschlag – Code wieder aus den Angaben bestimmen", wert: "" }, ...liste] : liste;
+      return { liste: k.d.codeManuell ? [{ code: "↺", text: "Vorschlag – Code wieder aus den Angaben bestimmen", wert: "" }, ...liste] : liste, versteckt: alle ? 0 : treffer.length - passt.length };
     },
     ortSuchen: (q: string, wo: string): Promise<OrtGruppe[]> => {
       const k = auftrag();

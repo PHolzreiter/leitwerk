@@ -97,7 +97,8 @@ export class KtMaskeLogik extends MaskeBasis {
 
     // ---- Code ändern
     const codeOffen = !!S.codeOffen;
-    const codeTreffer = codeOffen ? app.codeSuche(S.codeSuche || '').map((c, i) => ({ ...c, cls: 'dd-z ew-wahl' + (c.code === d.code ? ' erster' : ''), klick: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ codeOffen: false, codeSuche: '' }); tun('code', c.wert); } })) : [];
+    const codeFund = codeOffen ? app.codeSuche(S.codeSuche || '', !!S.codeAlle) : { liste: [], versteckt: 0 };
+    const codeTreffer = codeFund.liste.map((c, i) => ({ ...c, cls: 'dd-z ew-wahl' + (c.code === d.code ? ' erster' : ''), klick: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ codeOffen: false, codeSuche: '' }); tun('code', c.wert); } }));
 
     // ---- Abholort / Zielort: freie Ortssuche
     const ed = S.ed || 'nichts';
@@ -125,8 +126,10 @@ export class KtMaskeLogik extends MaskeBasis {
       art: d.art, code: d.code, codeText: d.codeText, codeZusatz: d.codeZusatz, codeHinweis: d.codeHinweis,
       abfrage: d.abfrage, hatAbfrage: d.abfrage.length > 0,
       codeOffen, codeExp: codeOffen ? 'true' : 'false', codeSuche: S.codeSuche || '', codeTreffer, codeRef: this.refs.code,
-      codeLeer: codeOffen && !codeTreffer.length ? 'Kein passender Code.' : '',
-      codeKlick: () => { const auf = !S.codeOffen; this.setState({ codeOffen: auf, codeSuche: '' }); if (auf) this.fokus(this.refs.code); },
+      codeLeer: codeOffen && !codeTreffer.length && !codeFund.versteckt ? 'Kein passender Code.' : '',
+      codeMehr: !codeFund.versteckt ? '' : codeFund.versteckt === 1 ? '1 Code passt nur zu einer anderen Organisation – anzeigen' : `${codeFund.versteckt} Codes passen nur zu einer anderen Organisation – anzeigen`,
+      codeMehrKlick: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ codeAlle: true }); },
+      codeKlick: () => { const auf = !S.codeOffen; this.setState({ codeOffen: auf, codeSuche: '', codeAlle: false }); if (auf) this.fokus(this.refs.code); },
       codeEingabe: (e) => this.setState({ codeSuche: e.target.value }),
       codeTaste: (e) => { if (e.key === 'Escape') this.setState({ codeOffen: false }); else if (e.key === 'Enter' && codeTreffer[0]) { e.preventDefault(); codeTreffer[0].klick(); } },
       suchPlatz: sek ? 'Krankenhaus und Station, z. B. „St. Pölten Intensiv“ …' : 'Adresse oder Einrichtung …',
@@ -158,7 +161,7 @@ export class KtMaskeLogik extends MaskeBasis {
       fzSucheEin: (e) => this.setState({ fzSuche: e.target.value }),
       fzSucheTaste: (e) => { if (e.key === 'Escape') this.setState({ fzSuche: '', sucheOffen: false }); },
       wieZeigen: !!plan, wieTitel: plan ? plan.titel : '', wieWahl, wieIdx: String(wieIdx), wieN: String(Math.max(1, wieWahl.length)), wieText,
-      nebenKnopf: d.nebenKnopf, neben: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ mehrOffen: false }); tun('neben'); },
+      mitAbfrage: d.mitAbfrage, nebenKnopf: d.nebenKnopf, neben: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ mehrOffen: false }); tun('neben'); },
       zurAbfrage: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ mehrOffen: false }); tun('abfrage'); },
       mehrOffen: !!S.mehrOffen, mehrExp: S.mehrOffen ? 'true' : 'false', mehrKlick: () => this.setState({ mehrOffen: !S.mehrOffen }),
       vormerken, vormerkenTitel: 'Vormerken – das Fahrzeug fährt zur richtigen Zeit selbst los',

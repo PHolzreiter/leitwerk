@@ -27,6 +27,9 @@ import {
   KT_KASSEN,
   KT_TRANSPORTART_LABEL,
   EINRICHTUNG_LABEL,
+  ktZeit,
+  uhrzeitAus,
+  zeitBisher,
 } from "../sim/kt";
 import { abfrageAnsicht } from "./abfrageAnsicht";
 import { codeFehlt, codeInfo, istUeberstellung, ktAbfrage, ktCode, ktCodeDef, ktCodes, ktFrageText } from "../sim/ktCodes";
@@ -35,6 +38,7 @@ import { bedText } from "../sim/ktBedingungen";
 import { distanceM } from "../sim/geo";
 import { addressInput, dienstHtml, fzPasst, statusChip, typHtml } from "./panels/teile";
 import { liveSammler } from "./panels/live";
+import { confirmDialog } from "./dialog";
 import { el, esc, toast } from "./dom";
 
 /** Schon gestellte (oder als erledigt markierte) Fragen je Auftrag – für „Nächste Frage“ */
@@ -102,21 +106,21 @@ function fehler(p: Promise<unknown>): void {
 
 const QUELLE: Record<KtAuftrag["quelle"], string> = { hotline: "KT-Hotline", online: "Online-Anmeldung", dauer: "Dauerauftrag", manuell: "von Hand" };
 
+/** Storno über Funk: bricht alle Fahrten des Fahrzeugs ab – sind mehrere Aufträge betroffen, vorher nachfragen */
+export async function ktFunkStornoFragen(fz: SimFahrzeug): Promise<boolean> {
+  const n = new Set(fz.kt?.fahrten.flat() ?? []).size;
+  if (n > 1 && !sim.ktPatientAnBord(fz) && !(await confirmDialog("Alle Fahrten stornieren?", `${fz.funkrufname} hat ${n} Aufträge. Beim Storno bricht das Fahrzeug alle ab, sie sind dann wieder offen.`, "Alle stornieren", true))) return false;
+  await sim.call("ktFunkStorno", fz.id);
+  return true;
+}
+
 function ichFuehre(k: KtAuftrag): boolean {
   const a = k.anruf;
   return !!a?.angenommenVon && (sim.mode === "solo" || a.angenommenVon.pid === (sim.ich?.pid ?? mp.ich.pid));
 }
 
-/** Uhrzeit (hh:mm) in Simulationszeit umrechnen: heute, oder morgen, wenn es schon lange vorbei ist */
-function zeitAus(hm: string): number | null {
-  const m = hm.match(/^(\d{1,2}):(\d{2})$/);
-  if (!m) return null;
-  const d = new Date(sim.state.zeit);
-  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
-  let t = d.getTime();
-  if (t < sim.state.zeit - 6 * 3_600_000) t += 24 * 3_600_000;
-  return t;
-}
+/** Zeit mit Tag, wenn sie nicht heute ist („morgen 12:09“) */
+const zeitTag = (t: number | null | undefined) => ktZeit(t, sim.state.zeit);
 function hmFuer(t: number | null): string {
   return t ? hhmm(t) : "";
 }
@@ -292,9 +296,9 @@ function genannteAdresse(k: KtAuftrag, wo: "von" | "nach"): string | null {
 export function ktZusammenfassung(k: KtAuftrag): string {
   const d = k.d;
   const art = artVon(d);
-  const lage = d.lage ? { gehend: "gehfähig", sitzend: "Tragstuhl", liegend: "liegend", rollstuhl: "eig. Rollstuhl" }[d.lage] : "Lage?";
+  const lage = d.lage ? { gehend: "gehfähig", sitzend: "Tragsessel", liegend: "liegend", rollstuhl: "eig. Rollstuhl" }[d.lage] : "Lage?";
   const extra = [d.begleitung && "Begleitperson", d.sauerstoff && "O₂", d.infektion && "Infektion"].filter(Boolean).join(" · ");
-  const zeit = `${d.abholung ? `Abholung <b>${hhmm(d.abholung)}</b>` : ""}${d.abholung && d.termin ? " · " : ""}${d.termin ? `Termin <b>${hhmm(d.termin)}</b>` : ""}` || `<span class="alert-text">keine Zeit</span>`;
+  const zeit = `${d.abholung ? `Abholung <b>${zeitTag(d.abholung)}</b>` : ""}${d.abholung && d.termin ? " · " : ""}${d.termin ? `Termin <b>${zeitTag(d.termin)}</b>` : ""}` || `<span class="alert-text">keine Zeit</span>`;
   return `<div class="kt-z1"><span class="kt-art-chip ${art}">${art === "sek" ? "Überstellung" : "Krankentransport"}</span> <b>${esc(d.patient.name || "Patient?")}</b>${d.patient.alter !== null ? ` <span class="muted">${d.patient.alter} J.</span>` : ""} · ${esc(lage)}${d.sofort ? ` <span class="el-sofort">SOFORT</span>` : ""}${sekTags(d)}</div>
     <div class="kt-z2">${esc(ortText(d.von, "Abholort?"))} → ${esc(ortText(d.nach, "Ziel?"))}</div>
     <div class="kt-z3">${zeit}${extra ? ` <span class="muted">· ${esc(extra)}</span>` : ""}${d.grund ? ` <span class="muted">· ${esc(d.grund)}</span>` : ""}</div>${
@@ -454,13 +458,13 @@ export function ktFormular(k: KtAuftrag, stelle: (text: string, f?: KtFrage) => 
       const box = el("div", { class: "row-btns kt-zeiten" });
       const i = el("input", { type: "time" });
       i.value = hmFuer(k.d[wer]);
-      i.addEventListener("change", () => setze({ [wer]: i.value ? zeitAus(i.value) : null }));
+      i.addEventListener("change", () => setze({ [wer]: i.value ? uhrzeitAus(i.value, sim.state.zeit, zeitBisher(k, wer)) : null }));
       deaktiv.push(i);
       box.appendChild(i);
       const andere = wer === "abholung" ? "termin" : "abholung";
       if (k.d.zeitVorgabe === wer && k.d[andere])
         box.appendChild(
-          el("span", { class: "kt-berechnet", title: "aus dieser Zeit und der Fahrzeit berechnet" }, `→ ${andere === "termin" ? terminName : "Abholung"} ${hhmm(k.d[andere]!)} (berechnet)`),
+          el("span", { class: "kt-berechnet", title: "aus dieser Zeit und der Fahrzeit berechnet" }, `→ ${andere === "termin" ? terminName : "Abholung"} ${zeitTag(k.d[andere])} (berechnet)`),
         );
       else if (!k.d.zeitVorgabe && !k.d.abholung && !k.d.termin)
         box.appendChild(el("span", { class: "muted small" }, wer === "abholung" ? "Heimtransport" : "Hinfahrt – eine Zeit genügt"));
@@ -491,7 +495,7 @@ export function ktFormular(k: KtAuftrag, stelle: (text: string, f?: KtFrage) => 
     abschnitt("Transport");
     const lagen: [KtLage, string][] = [
       ["gehend", "gehfähig"],
-      ["sitzend", "Tragstuhl"],
+      ["sitzend", "Tragsessel"],
       ["liegend", "liegend"],
     ];
     if (art === "kt") lagen.push(["rollstuhl", "eig. Rollstuhl"]);
@@ -767,14 +771,14 @@ export function ktMaske(k: KtAuftrag, deps: { flyTo(lat: number, lon: number, z?
       info.innerHTML = `<b data-dienstfz="${esc(fz.id)}">${esc(fz.funkrufname)}</b> <span class="muted">${typHtml(fz)} · ${esc(sim.statusDef(fz.status).name)}</span>${dienstHtml(fz)}${
         nef ? ` + <b data-dienstfz="${esc(nef.id)}">${esc(nef.funkrufname)}</b> <span class="muted">NEF · ${esc(sim.statusDef(nef.status).name)}</span>` : ""
       }${plan && plan.fahrten.length > 1 ? `<div class="muted">${plan.fahrten.length} Fahrten: ${fahrten}</div>` : ""}${
-        plan && !plan.aktiv && plan.losUm ? `<div class="kt-losum">rückt automatisch um <b>${hhmm(plan.losUm)}</b> aus</div>` : ""
+        plan && !plan.aktiv && plan.losUm ? `<div class="kt-losum">rückt automatisch aus: <b>${zeitTag(plan.losUm)}</b></div>` : ""
       }`;
       dispoBox.appendChild(info);
       if (k.status === "vorgemerkt") {
         if (plan && !plan.aktiv) zeile.appendChild(knopf("Jetzt losschicken", "primary", () => sim.call("ktSchicken", fz.id)));
         zeile.appendChild(knopf("Vormerkung lösen", "", () => sim.call("ktLoesen", k.id)));
       }
-      if (k.status === "unterwegs" && plan?.aktiv) zeile.appendChild(knopf("Storno über Funk", "danger-text", () => sim.call("ktFunkStorno", fz.id), "Fahrzeug ohne Patient bricht alle seine Fahrten ab"));
+      if (k.status === "unterwegs" && plan?.aktiv) zeile.appendChild(knopf("Storno über Funk", "danger-text", () => ktFunkStornoFragen(fz), "Fahrzeug ohne Patient bricht alle seine Fahrten ab"));
       if (plan?.fruehFrage === k.id) {
         const f = el("div", { class: "kt-frueh" });
         f.innerHTML = `<b>${esc(fz.funkrufname)}</b> ist zu früh am Abholort – warten oder frei melden? <span class="muted">(auch über Funk)</span>`;
@@ -812,7 +816,7 @@ export function ktMaske(k: KtAuftrag, deps: { flyTo(lat: number, lon: number, z?
     let alleVs: KtVorschlag[] | null = null;
     const reihe = (v: KtVorschlag) => {
       const r = el("div", { class: `kt-vs${v.ersatz ? " ersatz" : ""}`, "data-kt-fz": v.fz.id });
-      const los = v.losSpaetestens ? `los spätestens ${hhmm(v.losSpaetestens)}` : "";
+      const los = v.losSpaetestens ? `los spätestens ${zeitTag(v.losSpaetestens)}` : "";
       const zuSpaet = v.losSpaetestens !== null && v.losSpaetestens < sim.state.zeit;
       r.innerHTML = `<span class="kt-vs-info">${statusChip(v.fz)} <b data-dienstfz="${esc(v.fz.id)}">${esc(v.fz.funkrufname)}</b> <span class="muted">${typHtml(v.fz)} · ${esc(v.fz.kurzname || v.fz.stationName)}</span>${dienstHtml(v.fz)}${
         v.begleit ? ` + <b data-dienstfz="${esc(v.begleit.id)}">${esc(v.begleit.funkrufname)}</b> <span class="muted">NEF</span>` : ""

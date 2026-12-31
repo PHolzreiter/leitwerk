@@ -22,7 +22,7 @@ import { addDataLayers, addSimLayers, daheim, FONT, funkgruppenName, pickLaeuft,
 import { anzeigeZeit, flughoehe, positionBei } from "../../../sim/bewegung";
 import { findCode } from "../../../sim/codes";
 import { fliegt, PARTNER_PHASE_TEXT, sim, type SimFahrzeug } from "../../../sim/engine";
-import { hhmm } from "../../../sim/kt";
+import { hhmm, ktZeit } from "../../../sim/kt";
 import { codeText, istUeberstellung } from "../../../sim/ktCodes";
 import { PARTNER_ANZAHL, partnerArtVonTyp } from "../../../sim/partner";
 import { plaetze, belegt, offen, RESSOURCEN, type Ressource } from "../../../sim/khStatus";
@@ -218,7 +218,7 @@ export function karteFenster(ctx: PanelKontext, editorDeps: () => EditorDeps): P
     const rest = f?.fahrt && t < f.fahrt.start + f.fahrt.dauer * 1000 ? Math.max(1, Math.round((f.fahrt.start + f.fahrt.dauer * 1000 - t) / 60_000)) : null;
     const zeilen = [{ l: "Abholort", w: k.d.von.label }];
     if (k.d.nach) zeilen.push({ l: "Zielort", w: k.d.nach.label });
-    if (k.d.abholung) zeilen.push({ l: "Abholung", w: hhmm(k.d.abholung) });
+    if (k.d.abholung) zeilen.push({ l: "Abholung", w: ktZeit(k.d.abholung, sim.state.zeit) });
     zeilen.push({ l: "Fahrzeuge", w: f ? `${f.funkrufname} (${S_KURZ[f.status] ?? sim.statusDef(f.status).name}${rest ? `, ${rest} min` : ""})` : "noch keines" });
     const oeffnen = () => waehle("kt", id, { karte: false });
     return {
