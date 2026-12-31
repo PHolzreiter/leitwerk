@@ -15,7 +15,7 @@ def check(ok, w):
 
 # n Notrufe eines Falls: wer ruft an, wer ist verletzt, was wird gesagt
 ZIEHEN = r"""async ([fall, v, n]) => { const s = window.__lw.sim, out = []; for (let i = 0; i < n; i++) { const e = await s.generiereFall(fall, v); if (!e) continue;
-  const w = e.wahr.abfrage, z = w.szenario, an = window.__lw.kontext(e).anrufer; out.push({ typ: an.typ, selbst: !!an.selbst, w: z.patient.geschlecht === 'w', satz: z.hergang, ich: z.hergangIch || '', text: [...(z.geschehen || []), ...z.details].join(' '), code: e.wahr.code });
+  const w = e.wahr.abfrage, z = w.szenario, an = window.__lw.kontext(e).anrufer; out.push({ typ: an.typ, selbst: !!an.selbst, alter: z.patient.alter, w: z.patient.geschlecht === 'w', satz: z.hergang, ich: z.hergangIch || '', text: [...(z.geschehen || []), ...z.details].join(' '), code: e.wahr.code });
   s.state.einsaetze = s.state.einsaetze.filter((x) => x !== e); } return out; }"""
 # Antwort ohne KI auf eine Frage des Kapitels
 FRAGE = r"""async ([fall, v, id, n]) => { const L = window.__lw, s = L.sim, out = []; for (let i = 0; i < n; i++) { const e = await s.generiereFall(fall, v); if (!e) continue;
@@ -70,14 +70,27 @@ try:
         r = z("az_verschlechterung", None, 12); check(not any(re.search(r"^(Mein Vater|Mein Mann|Ein alter Mann|Meine Mutter) geht es", x["satz"]) for x in r) and any(re.search(r"geht es", x["satz"]) for x in r), f"richtiger Fall: „{next((x['satz'] for x in r if 'geht es' in x['satz']), '')[:50]}“")
         r = z("langlieger", None, 16); check(not any(re.search(r"Ich hab (mein|ein) ", x["satz"]) for x in r), "Langlieger: „Ich hab meinen Vater am Boden gefunden“")
 
+        r = z("tierpark_biss"); check(any(x["typ"] == "tierpfleger" for x in r) and not any("Bewohner" in x["satz"] for x in r), f"Tierpark: Die Tierpflegerin spricht nicht von einem Bewohner „{r[0]['satz'][:45]}“")
+        for f in ("gartenteich_kind", "hundebiss_kind", "trampolin_arm"):
+            A.evaluate("(f) => { const x = window.__lw.faelle.alleFaelle(true).find((y) => y.id === f); window.__anr = x.anrufer; x.anrufer = ['nachbar']; }", f)  # Nachbarn rufen selten an
+            r = z(f, None, 8); A.evaluate("(f) => { window.__lw.faelle.alleFaelle(true).find((y) => y.id === f).anrufer = window.__anr; }", f)
+            check(bool(r) and all(x["typ"] == "nachbar" and "ind von den Nachbarn" in x["satz"] and not re.search("[Mm]eine? Nachbar", x["satz"] + x["text"]) for x in r), f"{f}: Nachbarn sagen „{r[0]['satz'][:55] if r else ''}“")
+        r = [x for x in z("jugend_betrunken", None, 30) if x["typ"] != "begleiter" and x["alter"] < 18 and "Da sitzt" not in x["satz"]]; check(bool(r) and all(re.match(r"Ein (junges Mädchen|Bursch) ", x["satz"]) for x in r), f"Jugendliche: Fremde sagen „{r[0]['satz'][:40] if r else ''}“")
+        r = [x["ich"] or x["satz"] for x in z("rufhilfe_schwach", None, 16)]; check(any("dreht sich alles" in x for x in r) and not any("dreht mich" in x for x in r), "Rufhilfe: „mir dreht sich alles“")
+
         # ---- F1-4 bis F1-6: konkrete Antworten
         q = lambda f, v, i, n=6: A.evaluate(FRAGE, [f, v, i, n])
         for f, v, i, soll in (("stapler_fuss", "A", "koerperteil", r"Fuß"), ("forst_baum", "A", "koerperteil", r"Unterschenkel|Bein"), ("sporthalle_knoechel", "A", "region", r"Knöchel|Fuß"), ("kettensaege", "B", "region", r"Oberschenkel|Bein"),
-                              ("sturz_huefte", "A", "region", r"Hüfte"), ("trampolin_arm", "A", "hoehe", r"Trampolin"), ("wickeltisch_sturz", "A", "hoehe", r"Wickeltisch"), ("reiten_sturz", "A", "hoehe", r"Pferd"),
+                              ("sturz_huefte", "A", "region", r"Hüfte"), ("langlieger", "B", "region", r"Hüfte"), ("heim_bett_gerutscht", "A", "region", r"Hüfte"), ("trampolin_arm", "A", "hoehe", r"Trampolin"), ("wickeltisch_sturz", "A", "hoehe", r"Wickeltisch"), ("reiten_sturz", "A", "hoehe", r"Pferd"),
                               ("radweg_sturz", "A", "hoehe", r"Rad"), ("kind_tee_verbrueht", "B", "flaeche", r"Schulter|Brust")):
             r = q(f, v, i); gut = [x for x in r if re.search(soll, x) or re.search(r"weiß|keine Ahnung|glaub", x)]
             check(len(gut) == len(r) and any(re.search(soll, x) for x in r), f"{f}: {sorted(set(r))[:3]}")
         r = q("kind_platzwunde", "A", "blutung_stark"); check(all(re.search(r"blutet|weiß", x) for x in r), f"Platzwunde: nicht nur „Nein.“ {sorted(set(r))[:2]}")
+        r = q("schwanger_erbrechen", "A", "blutung_stark"); check(not any("blutet" in x for x in r) and "Nein." in r, f"Schwangere ohne Blutung: {sorted(set(r))[:2]}")
+        r = q("schwanger_blutung", "A", "blutung_stark"); check(any("blutet schon" in x for x in r) and not any("Tuch" in x for x in r), f"Blutung in der Schwangerschaft: {sorted(set(r))[:2]}")
+        for v in ("A", "B"):
+            r = q("hohe_wand_sturz", v, "alpin", 3); c = {x["code"] for x in z("hohe_wand_sturz", v, 3)}; namen = A.evaluate("(l) => l.map((c) => window.__lw.store.schema.codes[c].name)", list(c))
+            check(not any(re.search("Lift|Gondel", x) for x in r + namen), f"Absturz am Steig {v}: kein Gondelabsturz {sorted(set(r))} {namen}")
 
         # ---- F1-13: keine festen Tageszeiten bei Fällen, die rund um die Uhr kommen
         texte = " ".join(x["text"] + x["satz"] for f in ("heim_einweisung", "fieber_ehemann", "hypoglykaemie", "bauchschmerzen", "pflegeheim_fieber", "katheter_verstopft", "migraene") for x in z(f, None, 5))

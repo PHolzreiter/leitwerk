@@ -64,13 +64,13 @@ export const FAELLE_PAKET1: FallVorlage[] = [
     stunden: [6, 12],
     fest: { schwer_pat: "nein", hoehe: "boden", verletzt: "nein", region: "extremitaet", blutung_stark: "nein", fehlstellung: "nein", ohnmacht: "unbekannt", aelter6h: "ja", umstand: "boden_3", bw: "ja", at: "normal", anzahl_patienten: "1" },
     wissen: { unbekannt: ["ohnmacht"] },
-    details: ["Höchstens am {Knie|Ellbogen} ist eine kleine Rötung, sonst ist nichts.", "Die Lippen sind ganz trocken.", "Es riecht nach Urin, {er} hat sich nass gemacht.", "Du hast {ihn} schon zugedeckt."],
+    details: ["[variante=A] Höchstens am {Knie|Ellbogen} ist eine kleine Rötung, sonst ist nichts.", "Die Lippen sind ganz trocken.", "Es riecht nach Urin, {er} hat sich nass gemacht.", "Du hast {ihn} schon zugedeckt."],
     vorerkrankungen: ["Herzschwäche", "Diabetes"],
     verlauf: ["Du bist erschrocken und machst dir Vorwürfe, dass du nicht früher nachgeschaut hast."],
     anleitung: { nicht_bewegen: ["will_aufstehen"] },
     varianten: [
       { id: "A", p: 0.8, sichtung: "gelb", lage: "Langlieger, unterkühlt 35,1 Grad, exsikkiert, CK erhöht zu erwarten, keine Fraktur", bild: "{Er} liegt zugedeckt und zitternd am Boden, ist ganz kalt, hat trockene Lippen und bittet um etwas zu trinken.", braucht: "RS", symptom: "exsikkose", dringlichkeit: 20, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
-      { id: "B", p: 0.2, sichtung: "gelb", fest: { verletzt: "ja", region: "extremitaet", fehlstellung: "ja" }, lage: "Langlieger mit Verdacht auf Schenkelhalsbruch links, unterkühlt, exsikkiert", bild: "{Er} liegt kalt und zittrig am Boden, das linke Bein ist verkürzt und nach außen gedreht, jede Bewegung tut weh.", braucht: "NFS", reichtNicht: 0.25, symptom: "schenkelhalsfraktur", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
+      { id: "B", p: 0.2, sichtung: "gelb", fest: { verletzt: "ja", region: "rumpf", fehlstellung: "ja" }, lage: "Langlieger mit Verdacht auf Schenkelhalsbruch links, unterkühlt, exsikkiert", bild: "{Er} liegt kalt und zittrig am Boden, das linke Bein ist verkürzt und nach außen gedreht, jede Bewegung tut weh.", braucht: "NFS", reichtNicht: 0.25, symptom: "schenkelhalsfraktur", dringlichkeit: 20, buchung: "bu_isolierte_extremitaetenverletzung" },
     ],
   },
 

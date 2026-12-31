@@ -1127,7 +1127,7 @@ function bezugVon(x: Anrufer, w: boolean): string {
   if (/ehemann|ehefrau|lebensgef/.test(r)) return w ? "meine Frau" : "mein Mann";
   if (/^mutter|^vater/.test(r)) return w ? "meine Tochter" : "mein Sohn";
   if (/tochter|sohn/.test(r)) return w ? "meine Mutter" : "mein Vater";
-  if (/pflege/.test(r)) return w ? "eine Bewohnerin" : "ein Bewohner";
+  if (/\bpflege/.test(r)) return w ? "eine Bewohnerin" : "ein Bewohner";
   if (/arzt|ärzt/.test(r)) return w ? "eine Patientin" : "ein Patient";
   if (/lehrer/.test(r)) return w ? "eine Schülerin" : "ein Schüler";
   if (/kolleg/.test(r)) return w ? "eine Kollegin" : "ein Kollege";
@@ -1788,6 +1788,9 @@ export function istBekannt(x: Anrufer, id: string): boolean {
   return ["ort_adresse", "rueckrufnummer", "schilderung", "anrufer"].includes(id) || x.nurBekannt.some((b) => id === b || id.startsWith(`${b}_`));
 }
 
+/** „Bluten tut sie nicht“, „es blutet nicht“ – aber nicht „es blutet nicht so stark“ */
+const BLUTET_NICHT = /\bbluten tut \S+ (?:gar )?nicht\b|\bblutet (?:(?:es|er|sie) )?(?:gar )?nicht\b(?! (?:(?:mehr|so) )*stark)/gi;
+
 /** Antwort ohne KI auf eine Schemafrage: die wahre Antwort in einfacher Form */
 export function antwortOhneKi(k: AnrufKontext, frage: Frage): string {
   if (frage.id === "ort_adresse") return k.ortUnbekannt ? `Ich weiß nicht genau … ${k.adresse}.` : k.adresse;
@@ -1814,7 +1817,7 @@ export function antwortOhneKi(k: AnrufKontext, frage: Frage): string {
   const kon = KONKRET_FRAGEN.has(frage.id) ? konkretSagen(frage, String(w), zusammenhang(k)) : null;
   if (kon) return stufe === "ungefaehr" ? `Ich glaub … ${kon.satz.charAt(0).toLowerCase()}${kon.satz.slice(1, -1)}, ganz sicher bin ich nicht.` : kon.satz;
   // „Blutet es stark?“ – nein, aber es blutet: nicht nur „Nein.“, sonst klingt es wie „es blutet gar nicht“
-  if (frage.id === "blutung_stark" && w === "nein" && stufe === "sicher" && /\bblute[tn]\b|platzwunde/i.test(zusammenhang(k).text)) return "Nein, stark nicht. Es blutet schon, aber mit einem Tuch geht es.";
+  if (frage.id === "blutung_stark" && w === "nein" && stufe === "sicher" && /\bblute[tn]\b|platzwunde/i.test(zusammenhang(k).text.replace(BLUTET_NICHT, " "))) return "Nein, stark nicht, aber es blutet schon.";
   const label = antwortLabel(frage, w);
   if (stufe === "ungefaehr" && label !== "Unbekannt" && label !== "unbekannt") return `Ich glaub … ${label.charAt(0).toLowerCase()}${label.slice(1)}, ganz sicher bin ich nicht.`;
   if (label === "Unbekannt" || label === "unbekannt") return "Das weiß ich nicht.";

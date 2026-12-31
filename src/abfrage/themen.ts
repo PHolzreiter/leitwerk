@@ -187,8 +187,9 @@ function werteErsetzen(schema: Schema, a: Antworten): void {
     if (!ersatz) continue;
     const opts = [...Object.values(schema.globale_fragen ?? {}).flat(), ...Object.values(schema.kapitel).flatMap((k) => k.fragen ?? [])].filter((f) => f.id === id).flatMap((f) => f.optionen ?? []);
     if (opts.some((o) => String(o.wert) === wert)) continue;
-    // eine Antwort, deren Beschriftung das Wort selbst nennt, geht vor
-    const neu = opts.find((o) => o.label.toLowerCase().includes(wert))?.wert ?? ersatz.find((x) => opts.some((o) => String(o.wert) === x));
+    // eine Antwort, deren Beschriftung das Wort selbst nennt, geht vor (nur ganze Wörter: „Gondelabsturz“ ist kein Absturz am Berg)
+    const wort = new RegExp(`(^|[^\\p{L}])${wert}(?!\\p{L})`, "iu");
+    const neu = opts.find((o) => wort.test(o.label))?.wert ?? ersatz.find((x) => opts.some((o) => String(o.wert) === x));
     if (neu !== undefined) a[id] = neu;
   }
 }

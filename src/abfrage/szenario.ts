@@ -217,19 +217,19 @@ function zwischen(a: number, b: number, rnd: Rnd): number {
 
 /**
  * „mein Mann“ → „meinen Mann“ (wen) bzw. „meinem Mann“ (wem) – für alles, was als Bezug vorkommt:
- * mein/ein/der …, „ich“, „er“ und „sie“.
+ * mein/ein/der/das …, „ich“, „er“ und „sie“.
  */
 export function bezugFall(b: string, fall: "wen" | "wem"): string {
   const wen = fall === "wen";
   const einzeln: Record<string, [string, string]> = { ich: ["mich", "mir"], er: ["ihn", "ihm"], sie: ["sie", "ihr"] };
   if (einzeln[b]) return einzeln[b][wen ? 0 : 1];
-  const m = /^(mein|ein|der|meine|eine|die)( .*)$/.exec(b);
+  const m = /^(mein|ein|der|das|meine|eine|die)( .*)$/.exec(b);
   if (!m) return b;
   const [, artikel, rest] = m;
   const weiblich = /e$/.test(artikel);
-  const saechlich = / (?:Mädchen|Kind|Baby)$/.test(rest);
+  const saechlich = artikel === "das" || / (?:Mädchen|Kind|Baby)$/.test(rest);
   if (wen && (weiblich || saechlich)) return b;
-  const neu = weiblich ? (artikel === "die" ? "der" : `${artikel}r`) : artikel === "der" ? (wen ? "den" : "dem") : `${artikel}${wen ? "en" : "em"}`;
+  const neu = weiblich ? (artikel === "die" ? "der" : `${artikel}r`) : artikel === "der" || artikel === "das" ? (wen ? "den" : "dem") : `${artikel}${wen ? "en" : "em"}`;
   return (
     neu +
     rest
@@ -556,14 +556,16 @@ export function bezugFuer(anruferRolle: string, selbst: boolean, w: boolean, alt
   if (/tochter|sohn/.test(r)) return w ? "meine Mutter" : "mein Vater";
   if (/hotline|mobilen hauskranken/.test(r)) return w ? "eine Patientin" : "ein Patient";
   if (/insass|beifahr/.test(r)) return w ? "die Lenkerin" : "der Lenker";
-  if (/pflege/.test(r)) return w ? "eine Bewohnerin" : "ein Bewohner";
+  if (/\bpflege/.test(r)) return w ? "eine Bewohnerin" : "ein Bewohner";
   if (/arzt|ärzt|ordination/.test(r)) return w ? "eine Patientin" : "ein Patient";
   if (/lehrer/.test(r)) return w ? "eine Schülerin" : "ein Schüler";
   if (/kolleg/.test(r)) return w ? "meine Kollegin" : "mein Kollege";
   if (/trainer/.test(r)) return w ? "eine Spielerin" : "ein Spieler";
   if (/freund|begleit/.test(r)) return w ? "meine Freundin" : "mein Freund";
-  if (/nachbar/.test(r)) return w ? "meine Nachbarin" : "mein Nachbar";
+  if (/nachbar/.test(r)) return alter < 14 ? "das Kind von den Nachbarn" : w ? "meine Nachbarin" : "mein Nachbar";
   if (alter < 14) return w ? "ein Mädchen" : "ein Bub";
+  if (alter < 18) return w ? "ein junges Mädchen" : "ein Bursch";
+  if (alter < 25) return w ? "eine junge Frau" : "ein junger Mann";
   if (alter >= 70) return w ? "eine ältere Frau" : "ein älterer Herr";
   return w ? "eine Frau" : "ein Mann";
 }
@@ -979,8 +981,9 @@ export function sichtUnbekannt(schema: Schema, kapitel: string, ohneSicht: boole
 /** „Ich hat sich geschnitten“ → „Ich hab mich geschnitten“ (Hergang in 3. Person, aber der Patient ruft selbst an) */
 export function ichFix(t: string): string {
   const fest: Record<string, string> = { hat: "hab", ist: "bin", kann: "kann", muss: "muss", will: "will", weiß: "weiß", war: "war", hatte: "hatte", darf: "darf", soll: "soll", mag: "mag", wird: "werd", nimmt: "nehm", isst: "ess", sieht: "seh", spricht: "sprech", liegt: "lieg", kriegt: "krieg" };
+  // „sich“ nur bis zum Beistrich: „Ich bin so schwach, mir dreht sich alles“ bleibt
   return t
     .replace(/\bIch ([a-zäöüß]+)\b/g, (m, v: string) => (fest[v] ? `Ich ${fest[v]}` : /et$/.test(v) ? `Ich ${v.slice(0, -1)}` : /[^s]t$/.test(v) ? `Ich ${v.slice(0, -1)}e` : m))
-    .replace(/\b(Ich \S+(?: \S+){0,4}?) sich\b/g, "$1 mich")
+    .replace(/\b(Ich [^\s,]+(?: [^\s,]+){0,4}?) sich\b/g, "$1 mich")
     .replace(/\b(Ich [^.!?]*?)\bsein(e[nmrs]?)?\b/g, (_m, a: string, e?: string) => `${a}mein${e ?? ""}`);
 }

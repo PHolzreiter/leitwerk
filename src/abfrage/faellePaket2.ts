@@ -689,7 +689,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     vorerkrankungen: ["!beginnende Demenz"],
     geschehen: [
       "{P} ist in der Nacht aus dem Bett gerutscht und am Boden gefunden worden.",
-      "{Er} hat eine Rötung an der rechten Hüfte, kann das Bein aber bewegen und hat kaum Schmerzen.",
+      "{Er} hat eine Rötung an der rechten Hüfte, kann aber alles bewegen und hat kaum Schmerzen.",
       "Der Nachtdienst-Arzt ist nicht erreichbar, deshalb soll es abgeklärt werden.",
     ],
     hergang: ["Wir haben im Heim {Pwen}, {der} aus dem Bett gerutscht ist, zur Abklärung bitte.", "Bei uns ist {P} gestürzt, scheint unverletzt, aber {er} nimmt Blutverdünner."],
@@ -697,7 +697,7 @@ export const FAELLE_PAKET2: FallVorlage[] = [
     gefunden: true,
     fest: { schwer_pat: "nein", hoehe: "boden", verletzt: "nein", region: "extremitaet", blutung_stark: "nein", fehlstellung: "nein", ohnmacht: "unbekannt", aelter6h: "nein", umstand: "boden_1", blutverduenner: "ja", bw: "ja", at: "normal", anzahl_patienten: "1" },
     wissen: { unbekannt: ["ohnmacht"] },
-    details: ["Höchstens am {Knie|Ellbogen} ist eine kleine Rötung, sonst ist nichts.", "{Er} ist dement, aber so wie immer.", "Wir haben {ihn} ins Bett zurückgelegt.", "Vitalwerte: Blutdruck 140 zu 80, Puls 76."],
+    details: ["Außer der Rötung an der Hüfte sieht man nichts.", "{Er} ist dement, aber so wie immer.", "Wir haben {ihn} ins Bett zurückgelegt.", "Vitalwerte: Blutdruck 140 zu 80, Puls 76."],
     verlauf: ["Du bist ruhig und sachlich, du hast die Pflegedokumentation vor dir."],
     varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "Sturz aus dem Bett, desorientiert wie immer bei Demenz, Hüftprellung, keine Fraktur-Zeichen, Antikoagulation – Abklärung im Krankenhaus", bild: "{Er} liegt wieder im Bett, ist verwirrt wie immer, an der Hüfte eine Rötung, das Bein bewegt {er} aber.", braucht: "RS", symptom: "hueftverletzung", dringlichkeit: 10, buchung: "bu_isolierte_extremitaetenverletzung" }],
   },
