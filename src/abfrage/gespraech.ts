@@ -38,9 +38,19 @@ export function schonGefragt(gespraech: { von: string; text: string }[], frage: 
   const bis = gespraech.length && gespraech[gespraech.length - 1].von === "leitstelle" && normFrage(gespraech[gespraech.length - 1].text) === n ? gespraech.length - 1 : gespraech.length;
   for (let i = 0; i < bis; i++) {
     const m = gespraech[i];
-    if (m.von === "leitstelle" && (normFrage(m.text) === n || normFrage(m.text).startsWith(n) || n.startsWith(normFrage(m.text))) && gespraech.slice(i + 1, bis).some((x) => x.von === "anrufer")) return true;
+    const alt = m.von === "leitstelle" ? normFrage(m.text) : "";
+    // nur Satzzeichen („???“) war keine Frage
+    if (alt && (alt.startsWith(n) || n.startsWith(alt)) && gespraech.slice(i + 1, bis).some((x) => x.von === "anrufer")) return true;
   }
   return false;
+}
+
+/** Feste Antwort auf eine wiederholte Frage („Wie gesagt: …“) – Namen und Hauptwörter bleiben groß */
+export function wieGesagt(a: string): string {
+  // „Das weiß ich nicht genau.“ ist keine Antwort, auf die man verweisen könnte
+  if (/^[^.!?]*\b(weiß ich [^.!?]*nicht|ich weiß [^.!?]*nicht|keine Ahnung|wie bitte)/i.test(a)) return a;
+  const klein = /^(Er|Es|Ich|Wir|Das|Der|Die|Den|Dem|Ja|Nein|Mein|Meine|Ein|Eine|Kein|Keine|Da|Hier|Um|So|Bei|Im|In|Ins|Nach|Zu|Zum|Zur|Auf|Am|An|Seit|Vor|Nur|Nicht|Ganz)(?=[\s,])/.test(a);
+  return `Wie gesagt: ${klein ? a.charAt(0).toLowerCase() + a.slice(1) : a}`;
 }
 
 export const ERÖFFNUNG = "Notruf 144, Rettungsdienst. Wo genau ist der Notfallort?";
@@ -427,7 +437,7 @@ export async function anruferAntwort(
       return t.charAt(0).toUpperCase() + t.slice(1);
     }
     const a = einfacheAntwort(k, frage, schemaFrage);
-    return schonGefragt(e.anruf?.gespraech ?? [], frage) ? `Wie gesagt: ${a.charAt(0).toLowerCase()}${a.slice(1)}` : a;
+    return schonGefragt(e.anruf?.gespraech ?? [], frage) ? wieGesagt(a) : a;
   }
   // Gesprächsablauf „neu“: Frage verstehen, Antwortkern bestimmen (das Programm denkt, die KI redet)
   const neu = kiPrefs().ablauf !== "klassisch";

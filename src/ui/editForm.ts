@@ -24,6 +24,7 @@ import { akutMoeglich, EINRICHTUNG_TYP_LABEL, EINRICHTUNGEN, einrichtungenAusAlt
 import { codeKategorien } from "../sim/codes";
 import { sim } from "../sim/engine";
 import { confirmDialog, openDialog } from "./dialog";
+import { khWo } from "../sim/woerter";
 import { el, toast } from "./dom";
 import { dienstplanEditor } from "./dienstplanEditor";
 import { ORT_GRUPPEN, ORT_KATEGORIEN, POI_KATEGORIEN, kategorienText, poiKategorien } from "../data/orte";
@@ -212,7 +213,7 @@ export function openEditor(
       .list("hospitals")
       .slice()
       .sort((a, b) => (a.kurzname || a.name).localeCompare(b.kurzname || b.name, "de"));
-    const naSel = selectInput([["", "Notarzt ist am Stützpunkt"], ...khs.map((h) => [h.id, `Notarzt im ${h.kurzname || h.name} abholen`] as [string, string])], v?.naAbholung ?? "");
+    const naSel = selectInput([["", "Notarzt ist am Stützpunkt"], ...khs.map((h) => [h.id, `Notarzt ${khWo(h)} abholen`] as [string, string])], v?.naAbholung ?? "");
     const naBox = field("Notarzt", naSel, "Abholen: das NEF fährt bei jeder Alarmierung zuerst zum Punkt P des Krankenhauses (1–2 Min. Einstieg), danach zum Einsatz; auf dem Heimweg bringt es den Notarzt zurück.");
     naBox.classList.add("wide");
     form.appendChild(naBox);

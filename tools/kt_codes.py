@@ -2,12 +2,12 @@
 # Aufbau (eigene Unterteilung, gewohnte Präfixe und Kapitel):
 #   KTR/KTA/KTx-<Kapitel><Art><Lage>[S|A]   Kapitel 90 zum Krankenhaus, 93 Therapie, 95 Heimtransport
 #     Art: T Transport, C Chemotherapie, R Strahlentherapie, D Dialyse
-#     Lage: 1 gehend, 2 eigener Rollstuhl, 3 sitzend (Tragstuhl), 4 liegend
+#     Lage: 1 gehend, 2 eigener Rollstuhl, 3 sitzend (Tragsessel), 4 liegend
 #     S = SOFORT (ohne Blaulicht), A = nach ambulanter Behandlung
 #   SEK-96<Zeit><Art>[-Fahrzeug]   Zeit: G geplant, S sofort (ohne Blaulicht), N mit Blaulicht
 #     Art: 1/3/4 Lage (SKTW), 5 Überwachung, 6 Notarzt, 7 Inkubator/Kind
 ORGS = [("KTR", "rk"), ("KTA", "asb"), ("KTx", "egal")]
-LAGEN = [("1", "gehend", "gehend"), ("2", "rollstuhl", "eigener Rollstuhl"), ("3", "sitzend", "sitzend (Tragstuhl)"), ("4", "liegend", "liegend")]
+LAGEN = [("1", "gehend", "gehend"), ("2", "rollstuhl", "eigener Rollstuhl"), ("3", "sitzend", "sitzend (Tragsessel)"), ("4", "liegend", "liegend")]
 THERAPIEN = [("C", "chemo", "Chemotherapie"), ("R", "strahlen", "Strahlentherapie"), ("D", "dialyse", "Dialyse")]
 KAP = {"90": "90 – Fahrt zum Krankenhaus", "93": "93 – Fahrt zur Therapie", "95": "95 – Heimtransport", "96": "96 – Überstellung"}
 
@@ -32,7 +32,7 @@ def kt_codes():
             for d, lage, lt in LAGEN:
                 c(f"{p}-95{b}{d}", f"Heimfahrt nach {tl} – {lt}", "95", org=org, fahrt="heim", therapie=th, lage=lage)
     ue = dict(fahrt="ueberstellung")
-    for d, lage, lt in [("1", "gehend", "gehend"), ("3", "sitzend", "sitzend (Tragstuhl)"), ("4", "liegend", "liegend")]:
+    for d, lage, lt in [("1", "gehend", "gehend"), ("3", "sitzend", "sitzend (Tragsessel)"), ("4", "liegend", "liegend")]:
         c(f"SEK-96G{d}", f"Überstellung mit SKTW – {lt}", "96", **ue, lage=lage, begleitung="keine", fahrzeug="sktw", zeit="geplant", sondersignal="nein", inkubator="nein")
         c(f"SEK-96S{d}", f"Überstellung SOFORT mit SKTW – {lt}", "96", **ue, lage=lage, begleitung="keine", fahrzeug="sktw", zeit="sofort", sondersignal="nein", inkubator="nein")
     c("SEK-96G5-SRTW", "Überstellung mit Überwachung (SRTW)", "96", **ue, begleitung="monitoring", fahrzeug="srtw", zeit="geplant", sondersignal="nein", inkubator="nein")

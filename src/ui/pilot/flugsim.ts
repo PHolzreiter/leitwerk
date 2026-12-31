@@ -318,7 +318,7 @@ export async function flugplanSpeichern(fz: SimFahrzeug, nach: { lat: number; lo
     const inhalt = fmsText({ lat: fz.lat, lon: fz.lon, fuss }, nach);
     if (inTauri()) void invoke("gtn_gfp", { inhalt: gfpText({ lat: fz.lat, lon: fz.lon }, nach) }).catch(() => undefined);
     const direkt = inTauri() ? await invoke<string | null>("xplane_fms", { inhalt }).catch(() => null) : null;
-    if (direkt) return toast(`Flugplan „Leitwerk“ zum ${nach.name} in X-Plane (Output/FMS plans) – im GPS/FMS laden`);
+    if (direkt) return toast(`Flugplan „Leitwerk“ (Ziel: ${nach.name}) in X-Plane (Output/FMS plans) – im GPS/FMS laden`);
     const p2 = await saveTextFile(`${datei}.fms`, inhalt, { name: "X-Plane-Flugplan", extensions: ["fms"] });
     if (p2) toast("Flugplan gespeichert – nach X-Plane/Output/FMS plans legen und im GPS/FMS laden");
     return;
@@ -453,7 +453,7 @@ export function gtnBereitlegen(fz: SimFahrzeug, ziel: { lat: number; lon: number
   void invoke<string>("gtn_schreiben", { community: vorgabe().community ?? null, pln, wegpunkte: wp })
     .then(() => {
       gtn.fehler = "";
-      toast(`GTN750: Flugplan zum ${ziel.art === "bo" ? "Einsatzort" : ziel.name} bereit – im GTN Flight Plan → Menu → Import`);
+      toast(`GTN750: Flugplan (Ziel: ${ziel.art === "bo" ? "Einsatzort" : ziel.name}) bereit – im GTN Flight Plan → Menu → Import`);
       geaendert();
     })
     .catch((e) => {
@@ -646,8 +646,8 @@ export function xplaneFlugplanBereitlegen(fz: SimFahrzeug, ziel: { lat: number; 
         return;
       }
       xpAbgleich.fmsFehler = "";
-      xpAbgleich.fms = `„Leitwerk“ zum ${ziel.art === "bo" ? "Einsatzort" : ziel.name}`;
-      toast(`X-Plane: Flugplan „Leitwerk“ zum ${ziel.art === "bo" ? "Einsatzort" : ziel.name} bereit – im GPS/FMS laden`);
+      xpAbgleich.fms = `„Leitwerk“ (Ziel: ${ziel.art === "bo" ? "Einsatzort" : ziel.name})`;
+      toast(`X-Plane: Flugplan „Leitwerk“ (Ziel: ${ziel.art === "bo" ? "Einsatzort" : ziel.name}) bereit – im GPS/FMS laden`);
       geaendert();
     })
     .catch((e) => {

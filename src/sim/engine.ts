@@ -101,7 +101,7 @@ function flughafenMeldung(art: FlughafenArt, ortName: string, f: Fall, flug: Flu
   const a = f.antworten;
   const alter = typeof a.alter === "number" ? a.alter : null;
   const w = a.geschlecht === "w";
-  const person = alter !== null && alter < 14 ? `ein Kind, etwa ${Math.max(1, Math.round(alter))} Jahre` : `${w ? "eine Frau" : "ein Mann"}${alter !== null ? `, etwa ${Math.round(alter / 5) * 5} Jahre` : ""}`;
+  const person = alter !== null && alter < 14 ? `ein Kind, etwa ${jahreWort(Math.max(1, Math.round(alter)))}` : `${w ? "eine Frau" : "ein Mann"}${alter !== null ? `, etwa ${Math.round(alter / 5) * 5} Jahre` : ""}`;
   const reanimiert = a.at === "keine" || a.at === "agonal";
   const bw = reanimiert ? "atmet nicht normal, die Crew reanimiert" : a.bw === "nein" ? "reagiert nicht" : a.bw === "getruebt" ? "ist nur eingetrübt ansprechbar" : "ist wach";
   const bild = reanimiert ? "" : (FLUG_BILD[th] ?? "medizinischer Notfall");
@@ -145,6 +145,8 @@ import {
   type KtOrt,
   type KtPlan,
 } from "./kt";
+import { arbeitsfrei, dauerOffen } from "./kt";
+import { jahreWort, khWo, khWohin, minutenWort } from "./woerter";
 import { codeInfo, codeVorschlag, istUeberstellung } from "./ktCodes";
 import { amFlughafen, flugPlanen, HEALTH_CENTER, istFlughafenFz, istFlughafenZiel, kontrolleSek, MEDICAL_CENTER, mitKontrolle, NOTFALL_STAND, WARTEORT, type Flug } from "./flughafen";
 import { PARTNER, PARTNER_ANZAHL, partnerArtVonTyp, partnerNoetig, partnerSchonDa, type PartnerArt, type PartnerGrund } from "./partner";
@@ -1310,14 +1312,20 @@ export function festerSpruch(rufname: string, art: FunkAnliegen, inhalt: string)
   return `${kopf}, ${t}, kommen`;
 }
 
-/** Messwerte (Sättigung, Blutdruck, Puls …) gehören nicht in Meldungen – nur auf Nachfrage */
+const VITAL_NAME = "(?:Sauerstoff-?|Körper-?|Kern-?)?(?:Sättigung|SpO2|SpO₂|SaO2|Blutdruck|RR|Puls|Herzfrequenz|HF|Blutzucker|BZ|Temperatur|Fieber|GCS|Atemfrequenz|AF|etCO2)";
+const VITAL_ZAHL = "(?:ca\\.?\\s*|etwa\\s*|unter\\s*|über\\s*)?\\d+(?:[.,/]\\d+)*";
+const VITAL = new RegExp(`(?:,?\\s*(?<![\\wäöüß])(?:und|mit|bei)(?=\\s))?,?\\s*(?<![\\wäöüßÄÖÜ])${VITAL_NAME}\\s*(?:von|bei|um|auf)?\\s*${VITAL_ZAHL}(?:\\s*(?:zu|auf|bis|–|-)\\s*${VITAL_ZAHL})*(?:\\s*(?:%|Prozent|mmHg|mg/dl|mmol(?:/l)?|°C?|/min|Grad))?(?:,?\\s*mit (?:\\d+ Litern? )?Sauerstoff\\s*\\d+(?:\\s*(?:%|Prozent))?)?`, "gi");
+
+/** Messwerte (Sättigung, Blutdruck „85 zu 50“, Puls …) gehören nicht in Meldungen – nur auf Nachfrage */
 export function ohneVitalwerte(text: string): string {
-  return text
-    .replace(/,?\s*(?:Sauerstoff)?(?:Sättigung|SpO2|SpO₂|SaO2|Blutdruck|RR|Puls|Herzfrequenz|HF|Blutzucker|BZ|Temperatur|Fieber|GCS|Atemfrequenz|AF|etCO2)\s*(?:von|bei|um)?\s*(?:ca\.?\s*|etwa\s*|unter\s*|über\s*)?\d+(?:[.,/]\d+)*(?:\s*(?:%|mmHg|mg\/dl|mmol|°C?|\/min|Grad))?/gi, "")
+  const t = text
+    .replace(VITAL, "")
     .replace(/\(\s*\)/g, "")
     .replace(/,\s*,/g, ",")
     .replace(/^\s*,\s*|\s*,\s*$/g, "")
     .trim();
+  // „Blutdruck 230 zu 125 mit Sehstörung“ → „Sehstörung“
+  return /^mit /.test(text.trim()) ? t : t.replace(/^mit /, "");
 }
 
 /** Wie ähnlich sind zwei Funksprüche? (Anteil gemeinsamer Wörter, 0–1) */
@@ -1329,6 +1337,12 @@ export function aehnlich(a: string, b: string): number {
   let n = 0;
   for (const x of A) if (B.has(x)) n++;
   return n / Math.min(A.size, B.size);
+}
+
+/** Wartenden Funkspruch ergänzen – dieselbe Frage bzw. Meldung („Frage nochmal: …“) steht nur einmal darin */
+function spruchDazu(wartet: string, neu: string): string {
+  const kern = (x: string) => ` ${x.toLowerCase().replace(/\bnochmal\b/g, "").replace(/[^a-zäöüß0-9]+/g, " ").trim()} `;
+  return kern(wartet).includes(kern(neu)) ? wartet : `${wartet}; ${neu}`;
 }
 
 function funkZufall<T>(l: T[]): T {
@@ -3083,7 +3097,7 @@ export class Simulation extends GsKern {
           const warte = Math.round(rnd(10, 25) / 5) * 5;
           fz.phaseEnde += warte * MIN;
           const kh = e.kh ? store.get("hospitals", e.kh.hospitalId) : undefined;
-          this.fzRuft(fz, e, "info", `warten im ${kh?.kurzname || kh?.name || "Krankenhaus"} auf die Übernahme, Aufnahme ist voll, dauert ca. ${warte} Minuten`);
+          this.fzRuft(fz, e, "info", `warten ${khWo(kh)} auf die Übernahme, Aufnahme ist voll, dauert ca. ${warte} Minuten`);
         }
         break;
       }
@@ -3104,7 +3118,7 @@ export class Simulation extends GsKern {
         fz.naAnBord = true;
         fz.naFrist = null;
         if (!e || !n) return this.freigeben(fz);
-        this.log(e, `${fz.funkrufname}: Notarzt im ${this.naKh(fz)?.kurzname || "Krankenhaus"} übernommen`);
+        this.log(e, `${fz.funkrufname}: Notarzt ${khWo(this.naKh(fz))} übernommen`);
         this.setStatus(fz, "zumBO");
         // Einsatzort kann sich inzwischen geändert haben
         const ziel = n.phase === "anfahrt" ? (e.adresse ?? n.ziel) : n.ziel;
@@ -3513,7 +3527,7 @@ export class Simulation extends GsKern {
     if (naHeli && !e.gs && !e.gsKind) {
       const kh = this.khFuerTransport(e);
       this.log(e, `${fz.funkrufname}: Transport mit dem Notarzt von ${naHeli.funkrufname} im RTW`);
-      this.funk(fz.funkrufname, e.id, `fahren mit dem Notarzt vom ${this.rufname(naHeli)} im RTW ${kh ? `ins ${kh.kurzname || kh.name}` : "ins Krankenhaus"}`, "info");
+      this.funk(fz.funkrufname, e.id, `fahren mit dem Notarzt vom ${this.rufname(naHeli)} im RTW ${khWohin(kh)}`, "info");
     }
     if (e.kh) {
       this.startTransport(e);
@@ -3535,11 +3549,11 @@ export class Simulation extends GsKern {
       const kh = this.khFuerTransport(e);
       const min = Math.max(1, Math.round(this.khFahrzeit(fz, e) / MIN));
       const p0v = l?.patienten[0];
-      const wer = p0v ? (p0v.alter < 14 ? `Kind ${p0v.alter} Jahre` : `${p0v.geschlecht === "w" ? "Frau" : "Mann"} ${p0v.alter}`) : "";
+      const wer = p0v ? (p0v.alter < 14 ? `Kind ${jahreWort(p0v.alter)}` : `${p0v.geschlecht === "w" ? "Frau" : "Mann"} ${p0v.alter}`) : "";
       e.verdacht = verdacht;
       e.khAnfrage = { verdacht, seit: t, von: fz.funkrufname, voranmeldung: kh?.id ?? null };
-      this.log(e, `${fz.funkrufname} bittet um Voranmeldung ${vor}${kh ? ` im ${kh.kurzname || kh.name}` : ""}`);
-      this.fzRuft(fz, e, "kh", `bitte Voranmeldung ${vor}${kh ? ` im ${kh.kurzname || kh.name}` : ""}${wer ? `, ${wer}` : ""}, Verdacht ${buchungName(verdacht)}, Eintreffen in ca. ${min} Minuten`);
+      this.log(e, `${fz.funkrufname} bittet um Voranmeldung ${vor}${kh ? ` ${khWo(kh)}` : ""}`);
+      this.fzRuft(fz, e, "kh", `bitte Voranmeldung ${vor}${kh ? ` ${khWo(kh)}` : ""}${wer ? `, ${wer}` : ""}, Verdacht ${buchungName(verdacht)}, Eintreffen in ca. ${minutenWort(min)}`);
       return this.rendezvousLos(e, fz);
     }
     if (e.wahr.rtwBuchtSelbst && !anfragen && !sn) {
@@ -3600,14 +3614,14 @@ export class Simulation extends GsKern {
     const label = this.treffpunktName(punkt, e.adresse ?? e.wahr);
     e.rendezvous = { rtwId: rtw.id, nefId: nef.id, punkt: { ...punkt, label }, status: "anfahrt", bis: null };
     const eta = Math.round((nef.phaseEnde - t) / MIN);
-    this.log(e, `Rendezvous ${rtw.funkrufname} – ${nef.funkrufname}: ${label} (NEF noch ca. ${eta} Minuten entfernt)`);
+    this.log(e, `Rendezvous ${rtw.funkrufname} – ${nef.funkrufname}: ${label} (NEF noch ca. ${minutenWort(eta)} entfernt)`);
     this.fahre(nef, punkt, "rendezvous", true);
     const r = this.rufname(this.sprecher(e, rtw));
     const n = this.rufname(nef);
     this.fzFunk(this.sprecher(e, rtw), nef, e, [
       { von: r, text: `${n} von ${r}, kommen` },
       { von: n, text: `Hier ${n}, kommen` },
-      { von: r, text: `Hier ${r}, Patient braucht Notarzt, ihr seid noch ca. ${eta} Minuten entfernt, wir fahren euch entgegen, Rendezvous ${label}, kommen` },
+      { von: r, text: `Hier ${r}, Patient braucht Notarzt, ihr seid noch ca. ${minutenWort(eta)} entfernt, wir fahren euch entgegen, Rendezvous ${label}, kommen` },
       { von: n, text: `Hier ${n}, Rendezvous ${label} verstanden, Ende` },
     ]);
   }
@@ -3830,7 +3844,7 @@ export class Simulation extends GsKern {
     };
     const k = this.ktNeu(d, "hotline");
     e.mcUeberstellung = k.id;
-    this.log(e, `Medical Center Flughafen: Patient wird ins ${ziel.kurzname || ziel.name} überstellt – Anruf an der KT-Hotline`);
+    this.log(e, `Medical Center Flughafen: Patient wird ${khWohin(ziel)} überstellt – Anruf an der KT-Hotline`);
     this.emit();
   }
 
@@ -3937,7 +3951,7 @@ export class Simulation extends GsKern {
           a.erinnert = true;
           const fz = Object.values(this.state.fahrzeuge).find((x) => x.funkrufname === a.von);
           const kh = a.voranmeldung ? store.get("hospitals", a.voranmeldung) : undefined;
-          if (fz) this.fzRuft(fz, e, "kh", `Frage, ist die Voranmeldung${kh ? ` im ${kh.kurzname || kh.name}` : ""} schon erfolgt`);
+          if (fz) this.fzRuft(fz, e, "kh", `Frage, ist die Voranmeldung${kh ? ` ${khWo(kh)}` : ""} schon erfolgt`);
         }
         if (t - a.seit > 5 * MIN) {
           this.funk(a.von, e.id, "Keine Rückmeldung – melden selbst an", "info");
@@ -4208,7 +4222,7 @@ export class Simulation extends GsKern {
         rtwBuchtSelbst: true,
       },
       meldung: {
-        text: p.meldung || `${p.code.beschreibung}. Patient ca. ${alter} Jahre.`,
+        text: p.meldung || `${p.code.beschreibung}. Patient ca. ${jahreWort(alter)}.`,
         adresse: gemeldet,
         adresseFalsch: gemeldet !== p.adresse,
       },
@@ -5123,7 +5137,7 @@ export class Simulation extends GsKern {
       lon: adr.lon,
       adresse: label,
       code,
-      meldung: `Gesundheitshotline: ${code.beschreibung}. ${w ? "Patientin" : "Patient"} ca. ${alter} Jahre, zu Hause. Keine zeitliche Dringlichkeit.`,
+      meldung: `Gesundheitshotline: ${code.beschreibung}. ${w ? "Patientin" : "Patient"} ca. ${jahreWort(alter)}, zu Hause. Keine zeitliche Dringlichkeit.`,
       patientAlter: alter,
       transport: false,
     });
@@ -6538,7 +6552,7 @@ export class Simulation extends GsKern {
       const erster = kommt.slice().sort((a, b) => eta(a) - eta(b))[0];
       const m = eta(erster);
       this.log(e, `${fz.funkrufname} wartet auf ${kommt.map((x) => x.funkrufname).join(", ")}`);
-      this.fzRuft(fz, e, "info", `Patient versorgt und transportbereit, warten auf ${wen(erster)}${m > 0 && m < 120 * MIN ? `, ${this.mitNotarzt(erster) ? "er ist" : "Eintreffen"} in ca. ${Math.max(1, Math.round(m / MIN))} Minuten${this.mitNotarzt(erster) ? " da" : ""}` : ""}`);
+      this.fzRuft(fz, e, "info", `Patient versorgt und transportbereit, warten auf ${wen(erster)}${m > 0 && m < 120 * MIN ? `, ${this.mitNotarzt(erster) ? "er ist" : "Eintreffen"} in ca. ${minutenWort(Math.max(1, Math.round(m / MIN)))}${this.mitNotarzt(erster) ? " da" : ""}` : ""}`);
     };
     if (kommt.length) {
       // Hubschrauber: immer warten, bis er da ist (oder storniert wird)
@@ -6635,15 +6649,14 @@ export class Simulation extends GsKern {
     e.naAngekuendigt = null;
     for (const n of e.nachforderungen ?? []) if ((n.art === "NA" || n.art === "NFS") && !n.erledigt) n.erledigt = true;
     const kh = this.khFuerTransport(e);
-    const khName = kh ? kh.kurzname || kh.name : "Krankenhaus";
     const einheit = kommt.slice().sort((a, b) => (a.phaseEnde ?? 0) - (b.phaseEnde ?? 0))[0];
     const name = einheit ? (this.mitNotarzt(einheit) && einheit.kategorie === "NEF" ? "das NEF" : this.rufname(einheit)) : "";
     if (grund === "schneller") {
-      this.log(e, `${fz.funkrufname} fährt los – mit dem Patienten schneller im ${khName} als ${einheit?.funkrufname ?? "die Einheit"} am Einsatzort`);
-      this.fzRuft(fz, e, "info", `wir sind mit dem Patienten schneller im ${khName} als ${name} bei uns, fahren los, ${einheit ? this.rufname(einheit) : "die Einheit"} kann storniert werden`);
+      this.log(e, `${fz.funkrufname} fährt los – mit dem Patienten schneller ${khWo(kh)} als ${einheit?.funkrufname ?? "die Einheit"} am Einsatzort`);
+      this.fzRuft(fz, e, "info", `wir sind mit dem Patienten schneller ${khWo(kh)} als ${name} bei uns, fahren los, ${einheit ? this.rufname(einheit) : "die Einheit"} kann storniert werden`);
     } else if (grund === "dreissig") {
       this.log(e, `${fz.funkrufname} fährt nach 30 Minuten Warten ohne ${einheit?.funkrufname ?? "Einheit"} los`);
-      this.fzRuft(fz, e, "info", `warten jetzt seit 30 Minuten, fahren mit dem Patienten ins ${khName} los, ${einheit ? this.rufname(einheit) : "die Einheit"} kann storniert werden`);
+      this.fzRuft(fz, e, "info", `warten jetzt seit 30 Minuten, fahren mit dem Patienten ${khWohin(kh)} los, ${einheit ? this.rufname(einheit) : "die Einheit"} kann storniert werden`);
     } else {
       this.log(e, `${fz.funkrufname} fährt ohne ${grund === "ohneNfs" ? "NEF/RTW-C" : "Notarzt"} los`);
       this.fzRuft(fz, e, "info", grund === "ohneNfs" ? "fahren jetzt mit dem Patienten los" : "fahren ohne Notarzt los");
@@ -6664,7 +6677,7 @@ export class Simulation extends GsKern {
       ? (ziel ? distanceM(fz, ziel) / (this.settings.nahGeschwindigkeit / 3.6) * 1000 + 90_000 : 0)
       : (ziel ? ((distanceM(von, ziel) * 1.35) / ((blau ? 70 : 55) / 3.6)) * 1000 : 0) + (umweg ? umweg.sek * 1000 : 0);
     const min = Math.max(1, Math.round((rest + fahrt) / MIN));
-    const was = umweg ? `rücken gleich aus, holen noch den Notarzt im ${this.naKh(fz)?.kurzname || "Krankenhaus"} ab` : fz.status === "alarmFunk" ? "fahren gleich los" : "sind noch auf der Dienststelle, rücken gleich aus";
+    const was = umweg ? `rücken gleich aus, holen noch den Notarzt ${khWo(this.naKh(fz))} ab` : fz.status === "alarmFunk" ? "fahren gleich los" : "sind noch auf der Dienststelle, rücken gleich aus";
     return `${hier}, ${was}, Eintreffen in ca. ${min} Minute${min === 1 ? "" : "n"}, kommen`;
   }
 
@@ -7594,11 +7607,11 @@ export class Simulation extends GsKern {
         offen.anliegen = { art, text: inhalt };
         offen.anliegenGesagt = true;
         this.ausstehendSetzen(offen, { von: offen.funkname, art, fest: festerSpruch(offen.funkname, art, inhalt) });
-      } else offen.anliegen = { art, text: offen.anliegen && !offen.anliegenGesagt ? `${offen.anliegen.text}; ${inhalt}` : inhalt };
+      } else offen.anliegen = { art, text: offen.anliegen && !offen.anliegenGesagt ? spruchDazu(offen.anliegen.text, inhalt) : inhalt };
       return;
     }
     if (offen && ["wartet", "ruft", "sprechwunsch", "leoWartet", "leoRuft"].includes(offen.status)) {
-      offen.anliegen = offen.anliegen && !offen.anliegenGesagt ? { art: art === "nachforderung" ? art : offen.anliegen.art, text: `${offen.anliegen.text}; ${inhalt}` } : { art, text: inhalt };
+      offen.anliegen = offen.anliegen && !offen.anliegenGesagt ? { art: art === "nachforderung" ? art : offen.anliegen.art, text: spruchDazu(offen.anliegen.text, inhalt) } : { art, text: inhalt };
       offen.anliegenGesagt = false;
       if (dringend) offen.dringend = true;
       if (notfall) {
@@ -7621,12 +7634,30 @@ export class Simulation extends GsKern {
     if (e) this.log(e, `${fz.funkrufname} möchte funken`);
   }
 
+  /** letzter Aufruf von funkKanal (Rechneruhr) */
+  private funkUhrZuletzt = 0;
+  private funkZeitenVerschieben(ms: number): void {
+    for (const g of this.state.funkGespraeche ?? []) {
+      if (g.echtLetzt) g.echtLetzt += ms;
+      if (g.echtSeit) g.echtSeit += ms;
+      if (g.echtNaechster) g.echtNaechster += ms;
+      if (g.sprichtBis) g.sprichtBis += ms;
+      if (g.ausstehend) g.ausstehend.bis += ms;
+    }
+    if (this.state.funkSendet) this.state.funkSendet.seit += ms;
+    if (this.state.funkWartet) this.state.funkWartet.seit += ms;
+  }
+
   /** Der Funkkanal (echte Zeit): Antworten, Ende nach Stille, wiederholte Rufe, und wer als Nächstes funken darf */
   private funkKanal(): void {
     if (this.mode === "client") return;
     const jetzt = Date.now();
     const alle = this.state.funkGespraeche ?? [];
     let geaendert = false;
+    // Rechneruhr zurückgestellt: alle Funkzeiten mitnehmen, sonst schwiege der Funk bis zur alten Uhrzeit
+    const sprung = this.funkUhrZuletzt - jetzt;
+    this.funkUhrZuletzt = jetzt;
+    if (sprung > 2000) this.funkZeitenVerschieben(-sprung);
     // Sprechtaste hängt (Verbindung weg, Fenster zu): nach 10 Minuten bzw. sobald der Spieler weg ist frei geben (Funksprüche dürfen lang sein)
     const sendet = this.state.funkSendet;
     if (sendet && (jetzt - sendet.seit > 600_000 || (this.mode === "host" && this.istOnline && !this.istOnline(sendet.pid)))) {
@@ -7868,7 +7899,7 @@ export class Simulation extends GsKern {
       // Zwischenmeldung bei langer Versorgung
       if (e && fz.phase === "vorOrt" && fz.vorOrtSeit && !fz.zwischenGemeldet && !e.todFestgestellt && t - fz.vorOrtSeit > 20 * MIN && fz.phaseEnde && fz.phaseEnde - t > 5 * MIN && this.transportfaehig(fz)) {
         fz.zwischenGemeldet = true;
-        this.fzRuft(fz, e, "info", `Zwischenmeldung: Versorgung dauert noch an, voraussichtlich ${Math.round((fz.phaseEnde - t) / MIN)} Minuten`);
+        this.fzRuft(fz, e, "info", `Zwischenmeldung: Versorgung dauert noch an, voraussichtlich ${minutenWort(Math.max(1, Math.round((fz.phaseEnde - t) / MIN)))}`);
       }
       // Transport: Ankündigung nur, wenn noch keine Buchung da ist (Paul 12.11.: Status 4 und Buchung sagen es schon)
       if (e && fz.phase === "transport" && !fz.transportGemeldet && fz.phaseEnde && this.transportfaehig(fz) && !e.gsKind) {
@@ -7881,7 +7912,7 @@ export class Simulation extends GsKern {
           const b = buchung(e.verdacht ?? e.wahr.verdacht);
           const schock = b?.kategorie === "Trauma" && b.zeitkritisch;
           const vor = krit ? `, Voranmeldung ${schock ? "Schockraum" : "Notaufnahme"}${p0 ? `: ${patientText(p0).replace(/ \(.*\)$/, "")}` : ""}` : "";
-          this.fzRuft(fz, e, "info", `Patient übernommen, Transport ${h ? `ins ${h.kurzname || h.name}` : "ins Krankenhaus"}, Eintreffen in ca. ${min} Minute${min === 1 ? "" : "n"}${vor}`);
+          this.fzRuft(fz, e, "info", `Patient übernommen, Transport ${khWohin(h)}, Eintreffen in ca. ${min} Minute${min === 1 ? "" : "n"}${vor}`);
         }
       }
       // nach einem Defekt wieder einsatzbereit
@@ -7913,7 +7944,7 @@ export class Simulation extends GsKern {
           n.erinnerungen = (n.erinnerungen ?? 0) + 1;
           const fz = this.einsatzFz(e).find((x) => x.funkrufname === n.von) ?? Object.values(this.state.fahrzeuge).find((x) => x.funkrufname === n.von) ?? this.einsatzFz(e)[0];
           const wer = n.art === "RTW" ? (fehlt.ersterRtw ? (n.anzahl === 1 ? "der RTW" : "die RTW") : n.anzahl === 1 ? "der weitere RTW" : `die ${n.anzahl} weiteren RTW`) : n.art === "NA" ? "der Notarzt" : n.art === "BIT" ? "der BIT" : "";
-          if (fz) this.fzRuft(fz, e, "nachforderung", n.art === "NFS" ? "Frage nochmal: ist ein NEF oder RTW-C verfügbar" : `Frage, ist ${wer} schon unterwegs, Nachforderung noch offen`);
+          if (fz) this.fzRuft(fz, e, "nachforderung", n.art === "NFS" ? "Frage nochmal: ist ein NEF oder RTW-C verfügbar" : `Frage, ${n.art === "RTW" && n.anzahl > 1 ? "sind" : "ist"} ${wer} schon unterwegs, Nachforderung noch offen`);
         }
       }
     }
@@ -8562,7 +8593,7 @@ export class Simulation extends GsKern {
     out.push({ von: r, art: "antwort", fest: `Hier ${r}, Verdacht ${buchungName(verdacht)}, kommen`, frage: "Hier LEO, was habt ihr für einen Verdacht, kommen", bis });
     const h = this.naechstesKh(e.wahr, verdacht, this.patientRot(e), (p0?.alter ?? 50) < 15, false, this.cacVorrang(e));
     const vor = this.kritisch(e) ? `, Voranmeldung Notaufnahme: ${ohneVitalwerte(patientText(p0).replace(/ \(.*\)$/, ""))}` : "";
-    out.push({ von: r, art: "info", fest: festerSpruch(r, "info", `Patient übernommen, Transport ${h ? `ins ${h.kurzname || h.name}` : "ins Krankenhaus"}, Eintreffen in ca. ${12 + Math.floor(Math.random() * 20)} Minuten${vor}`), bis });
+    out.push({ von: r, art: "info", fest: festerSpruch(r, "info", `Patient übernommen, Transport ${khWohin(h)}, Eintreffen in ca. ${12 + Math.floor(Math.random() * 20)} Minuten${vor}`), bis });
     if (nef) {
       const n = this.rufname(nef);
       out.push({ von: r, art: "satz", an: n, fest: `Hier ${r}, Patient braucht Notarzt, ihr seid noch ca. 17 Minuten entfernt, wir fahren euch entgegen, Rendezvous Gföhl, kommen`, bis });
@@ -8748,9 +8779,9 @@ export class Simulation extends GsKern {
           const h = e ? khImText(text) : null;
           if (h && e && this.transportfaehig(fz) && ["transport", "warteKH"].includes(fz.phase) && e.kh?.hospitalId !== h.id) {
             const min = this.khAendern(e, h);
-            return `${hier}, verstanden, fahren ins ${h.kurzname || h.name}${min ? `, Eintreffen in ca. ${min} Minute${min === 1 ? "" : "n"}` : ""}, kommen`;
+            return `${hier}, verstanden, fahren ${khWohin(h)}${min ? `, Eintreffen in ca. ${min} Minute${min === 1 ? "" : "n"}` : ""}, kommen`;
           }
-          if (h && e?.kh?.hospitalId === h.id) return `${hier}, verstanden, fahren ins ${h.kurzname || h.name}, kommen`;
+          if (h && e?.kh?.hospitalId === h.id) return `${hier}, verstanden, fahren ${khWohin(h)}, kommen`;
           return `${hier}, Zielkrankenhaus verstanden, kommen`;
         }
         if (absicht.thema === "zusatz") {
@@ -8766,10 +8797,10 @@ export class Simulation extends GsKern {
           case "eintreffen":
             if (fz.phase === "ausruecken") return this.nochAufWache(fz, e, hier);
             if (fz.phase === "anfahrt") return `${hier}, sind auf Anfahrt, Eintreffen in ca. ${min ?? "?"} Minute${min === 1 ? "" : "n"}, kommen`;
-            if (fz.phase === "naAbholung" || fz.phase === "naEinstieg") return `${hier}, holen gerade den Notarzt im ${this.naKh(fz)?.kurzname || "Krankenhaus"} ab, dann direkt zum Einsatzort, kommen`;
+            if (fz.phase === "naAbholung" || fz.phase === "naEinstieg") return `${hier}, holen gerade den Notarzt ${khWo(this.naKh(fz))} ab, dann direkt zum Einsatzort, kommen`;
             if (vorOrt) return `${hier}, sind vor Ort beim Patienten, kommen`;
-            if (fz.phase === "transport") return `${hier}, sind mit Patient auf dem Weg ins Krankenhaus, ca. ${min ?? "?"} Minuten, kommen`;
-            if (fz.phase === "rendezvous") return `${hier}, sind auf dem Weg zum Rendezvous${e?.rendezvous ? ` ${e.rendezvous.punkt.label}` : ""}, ca. ${min ?? "?"} Minuten, kommen`;
+            if (fz.phase === "transport") return `${hier}, sind mit Patient auf dem Weg ins Krankenhaus, ca. ${minutenWort(min ?? "?")}, kommen`;
+            if (fz.phase === "rendezvous") return `${hier}, sind auf dem Weg zum Rendezvous${e?.rendezvous ? ` ${e.rendezvous.punkt.label}` : ""}, ca. ${minutenWort(min ?? "?")}, kommen`;
             if (fz.phase === "treffpunkt") return `${hier}, sind am Treffpunkt${e?.rendezvous?.status === "treffen" ? ", Notarzt ist beim Patienten" : ", warten auf das Rendezvous"}, kommen`;
             if (fz.phase === "uebergabe") return `${hier}, sind bei der Übergabe im Krankenhaus, kommen`;
             if (fz.phase === "rueckfahrt") return `${hier}, sind frei und auf dem Rückweg zur Dienststelle, kommen`;
@@ -8781,17 +8812,17 @@ export class Simulation extends GsKern {
             if (m === 0) return `${hier}, sind frei, kommen`;
             if (m === null && fz.phase === "ausruecken") return this.nochAufWache(fz, e, hier).replace(/, kommen$/, ", wann wir frei sind, ist noch offen, kommen");
             if (m === null) return `${hier}, sind auf Anfahrt, Eintreffen in ca. ${min ?? "?"} Minute${min === 1 ? "" : "n"}, wann wir frei sind, ist noch offen, kommen`;
-            return `${hier}, voraussichtlich in ca. ${m} Minuten wieder frei, kommen`;
+            return `${hier}, voraussichtlich in ca. ${minutenWort(m)} wieder frei, kommen`;
           }
           case "imKh": {
             const kh = e ? this.khFuerTransport(e) : undefined;
-            const name = kh ? kh.kurzname || kh.name : "Krankenhaus";
-            if (fz.phase === "transport") return `${hier}, Eintreffen im ${name} in ca. ${min ?? "?"} Minute${min === 1 ? "" : "n"}, kommen`;
+            const wo = khWo(kh);
+            if (fz.phase === "transport") return `${hier}, Eintreffen ${wo} in ca. ${min ?? "?"} Minute${min === 1 ? "" : "n"}, kommen`;
             if (e && (vorOrt || fz.phase === "rendezvous" || fz.phase === "treffpunkt") && this.transportfaehig(fz)) {
               const rest = fz.phaseEnde ? Math.max(0, fz.phaseEnde - this.state.zeit) : 5 * MIN;
-              return `${hier}, sind noch beim Patienten, im ${name} in ca. ${Math.max(1, Math.round((rest + this.khFahrzeit(fz, e)) / MIN))} Minuten, kommen`;
+              return `${hier}, sind noch beim Patienten, ${wo} in ca. ${minutenWort(Math.max(1, Math.round((rest + this.khFahrzeit(fz, e)) / MIN)))}, kommen`;
             }
-            if (fz.phase === "uebergabe") return `${hier}, sind bereits im ${name} bei der Übergabe, kommen`;
+            if (fz.phase === "uebergabe") return `${hier}, sind bereits ${wo} bei der Übergabe, kommen`;
             return `${hier}, haben keinen Transport, kommen`;
           }
           case "werte": {
@@ -8830,7 +8861,7 @@ export class Simulation extends GsKern {
             const da = ["vorOrt", "warteKH", "treffpunkt"].includes(na.phase);
             if (!da) {
               const m2 = na.phaseEnde ? Math.max(1, Math.round((na.phaseEnde - this.state.zeit) / MIN)) : null;
-              return `${hier}, Notarzt ist noch nicht bei uns${m2 ? `, Eintreffen in ca. ${m2} Minuten` : ""}, kommen`;
+              return `${hier}, Notarzt ist noch nicht bei uns${m2 ? `, Eintreffen in ca. ${minutenWort(m2)}` : ""}, kommen`;
             }
             return na.begleitet || (this.transportfaehig(fz) && fz.begleitet) ? `${hier}, Notarzt fährt mit, kommen` : `${hier}, Notarzt fährt nicht mit, kommen`;
           }
@@ -8840,7 +8871,7 @@ export class Simulation extends GsKern {
             if (!vorOrt || !e) return `${hier}, sind noch nicht beim Patienten, Ziel noch offen, kommen`;
             const verdacht = this.verdacht(e);
             const h = this.naechstesKh(e.wahr, verdacht, this.patientRot(e), (e.wahr.lage?.patienten[0]?.alter ?? e.wahr.patientAlter) < 15, false, this.cacVorrang(e));
-            return h ? `${hier}, wir würden ins ${h.kurzname || h.name} fahren, kommen` : `${hier}, Ziel noch offen, kommen`;
+            return h ? `${hier}, wir würden ${khWohin(h)} fahren, kommen` : `${hier}, Ziel noch offen, kommen`;
           }
           case "funkcheck":
             return `${hier}, höre euch laut und klar, kommen`;
@@ -8941,7 +8972,7 @@ export class Simulation extends GsKern {
         return ", sind beim Patienten";
       case "transport": {
         const kh = e ? this.khFuerTransport(e) : undefined;
-        return `, mit Patient auf dem Weg ins ${kh ? kh.kurzname || kh.name : "Krankenhaus"}`;
+        return `, mit Patient auf dem Weg ${khWohin(kh)}`;
       }
       case "uebergabe":
         return ", bei der Übergabe im Krankenhaus";
@@ -9262,6 +9293,7 @@ export class Simulation extends GsKern {
         ["STR", this.settings.dauerStrahlJeKh ?? 3],
         ["CHE", this.settings.dauerChemoJeKh ?? 1],
       ] as const) {
+        if (!dauerOffen(bereich, tag0)) continue;
         const moeglich = alle.filter((h) => bereicheVon(h).includes(bereich));
         // KH im Gebiet; gibt es dort keines, das nächstgelegene (bis 70 km)
         let mit = moeglich.filter(imGebiet);
@@ -9275,8 +9307,8 @@ export class Simulation extends GsKern {
           const kh = mit.slice().sort((x, y) => distanceM(x, heim) - distanceM(y, heim))[0];
           const [hin, zurueck] = dauerDaten(heim, kh, bereich, tag0);
           const serie = `${bereich}-${a.lat.toFixed(4)}`;
-          if (hin.termin! > this.state.zeit) this.ktNeu(hin, "dauer", serie);
-          if (zurueck.termin! > this.state.zeit) this.ktNeu(zurueck, "dauer", serie);
+          // nur Fahrten, die man noch schaffen kann (sonst wären sie gleich beim Start überfällig)
+          for (const d of [hin, zurueck]) if (d.abholung! > this.state.zeit + 20 * MIN) this.ktNeu(d, "dauer", serie);
         }
       }
       this.emit();
@@ -9311,7 +9343,7 @@ export class Simulation extends GsKern {
     // Neue Aufträge nach Aufkommen der Stunde
     if (this.settings.generatorAktiv && !this.pilotTest) {
       const vd = VORLAGEN[vorlageVon(this.settings)];
-      const rate = this.settings.ktAktiv === false ? 0 : (this.settings.stunden?.[d.getHours()]?.kt ?? 0) * vd.kt;
+      const rate = this.settings.ktAktiv === false ? 0 : (this.settings.stunden?.[d.getHours()]?.kt ?? 0) * vd.kt * (arbeitsfrei(t) ? 0.5 : 1);
       if (Math.random() < (rate * dt) / 3_600_000) void this.generiereKt();
       const sekRate = this.settings.sekAktiv === false ? 0 : (this.settings.stunden?.[d.getHours()]?.sek ?? 0) * vd.sek;
       if (Math.random() < (sekRate * dt) / 3_600_000) void this.generiereSek();
@@ -9503,7 +9535,7 @@ export class Simulation extends GsKern {
       !k.d.nach && "Ziel",
       // sofort: die Abholzeit ist egal (Paul 12.11.2026)
       !k.d.sofort && !codeInfo(k.d.code).sofort && !k.d.termin && !k.d.abholung && "Termin oder Abholzeit",
-      !k.d.lage && "Transportart (gehfähig/Tragstuhl/liegend)",
+      !k.d.lage && "Transportart (gehfähig/Tragsessel/liegend)",
       !k.d.code && "Code",
     ].filter(Boolean);
     if (fehlt.length) throw new Error(`Bitte noch eintragen: ${fehlt.join(", ")}`);
@@ -10868,7 +10900,7 @@ export class Simulation extends GsKern {
         e.zo = { lat: h.lat, lon: h.lon, label: h.name };
         e.khAnfrage = null;
         this.khPlatzBelegen(e);
-        this.log(e, `${name}: Transport mit dem NAH ins ${h.kurzname || h.name} (${buchungName(grund)})`);
+        this.log(e, `${name}: Transport mit dem NAH ${khWohin(h)} (${buchungName(grund)})`);
         this.funk(name, e.id, `Transport mit NAH: ${h.kurzname || h.name} – ${buchungName(grund)}`, "info");
         // RTW, die schon auf das Krankenhaus warten, werden frei – der Patient fliegt
         for (const x of this.einsatzFz(e)) if (x !== fz && this.transportfaehig(x) && (x.phase === "warteKH" || (e.gsKind && x.phase === "vorOrt"))) {
@@ -10894,7 +10926,7 @@ export class Simulation extends GsKern {
           this.khPlatzBelegen(e);
           this.startTransport(e);
         }
-        const wohin = h ? ` ins ${h.kurzname || h.name}` : "";
+        const wohin = h ? ` ${khWohin(h)}` : "";
         this.log(e, `${name}: Patient wird an den RTW übergeben${wohin}${plan.naMit ? ", Notarzt begleitet im RTW, NAH fliegt leer nach" : ""}`);
         this.funk(name, e.id, `Übergabe an RTW${wohin}${plan.naMit ? " – Notarzt fährt im RTW mit, NAH fliegt leer nach" : ""}`, "info");
         break;

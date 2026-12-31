@@ -13481,7 +13481,7 @@
    },
    {
     "code": "KTR-90T3",
-    "name": "Fahrt zum Krankenhaus – sitzend (Tragstuhl)",
+    "name": "Fahrt zum Krankenhaus – sitzend (Tragsessel)",
     "kapitel": "90 – Fahrt zum Krankenhaus",
     "bed": {
      "org": "rk",
@@ -13492,7 +13492,7 @@
    },
    {
     "code": "KTR-90T3S",
-    "name": "Einweisung SOFORT – sitzend (Tragstuhl)",
+    "name": "Einweisung SOFORT – sitzend (Tragsessel)",
     "kapitel": "90 – Fahrt zum Krankenhaus",
     "bed": {
      "org": "rk",
@@ -13547,7 +13547,7 @@
    },
    {
     "code": "KTR-93C3",
-    "name": "Fahrt zur Chemotherapie – sitzend (Tragstuhl)",
+    "name": "Fahrt zur Chemotherapie – sitzend (Tragsessel)",
     "kapitel": "93 – Fahrt zur Therapie",
     "bed": {
      "org": "rk",
@@ -13591,7 +13591,7 @@
    },
    {
     "code": "KTR-93R3",
-    "name": "Fahrt zur Strahlentherapie – sitzend (Tragstuhl)",
+    "name": "Fahrt zur Strahlentherapie – sitzend (Tragsessel)",
     "kapitel": "93 – Fahrt zur Therapie",
     "bed": {
      "org": "rk",
@@ -13635,7 +13635,7 @@
    },
    {
     "code": "KTR-93D3",
-    "name": "Fahrt zur Dialyse – sitzend (Tragstuhl)",
+    "name": "Fahrt zur Dialyse – sitzend (Tragsessel)",
     "kapitel": "93 – Fahrt zur Therapie",
     "bed": {
      "org": "rk",
@@ -13705,7 +13705,7 @@
    },
    {
     "code": "KTR-95T3",
-    "name": "Entlassung nach Hause – sitzend (Tragstuhl)",
+    "name": "Entlassung nach Hause – sitzend (Tragsessel)",
     "kapitel": "95 – Heimtransport",
     "bed": {
      "org": "rk",
@@ -13717,7 +13717,7 @@
    },
    {
     "code": "KTR-95T3A",
-    "name": "Heimfahrt nach ambulanter Behandlung – sitzend (Tragstuhl)",
+    "name": "Heimfahrt nach ambulanter Behandlung – sitzend (Tragsessel)",
     "kapitel": "95 – Heimtransport",
     "bed": {
      "org": "rk",
@@ -13775,7 +13775,7 @@
    },
    {
     "code": "KTR-95C3",
-    "name": "Heimfahrt nach Chemotherapie – sitzend (Tragstuhl)",
+    "name": "Heimfahrt nach Chemotherapie – sitzend (Tragsessel)",
     "kapitel": "95 – Heimtransport",
     "bed": {
      "org": "rk",
@@ -13819,7 +13819,7 @@
    },
    {
     "code": "KTR-95R3",
-    "name": "Heimfahrt nach Strahlentherapie – sitzend (Tragstuhl)",
+    "name": "Heimfahrt nach Strahlentherapie – sitzend (Tragsessel)",
     "kapitel": "95 – Heimtransport",
     "bed": {
      "org": "rk",
@@ -13863,7 +13863,7 @@
    },
    {
     "code": "KTR-95D3",
-    "name": "Heimfahrt nach Dialyse – sitzend (Tragstuhl)",
+    "name": "Heimfahrt nach Dialyse – sitzend (Tragsessel)",
     "kapitel": "95 – Heimtransport",
     "bed": {
      "org": "rk",
@@ -13929,7 +13929,7 @@
    },
    {
     "code": "KTA-90T3",
-    "name": "Fahrt zum Krankenhaus – sitzend (Tragstuhl)",
+    "name": "Fahrt zum Krankenhaus – sitzend (Tragsessel)",
     "kapitel": "90 – Fahrt zum Krankenhaus",
     "bed": {
      "org": "asb",
@@ -13940,7 +13940,7 @@
    },
    {
     "code": "KTA-90T3S",
-    "name": "Einweisung SOFORT – sitzend (Tragstuhl)",
+    "name": "Einweisung SOFORT – sitzend (Tragsessel)",
     "kapitel": "90 – Fahrt zum Krankenhaus",
     "bed": {
      "org": "asb",
@@ -13995,7 +13995,7 @@
    },
    {
     "code": "KTA-93C3",
-    "name": "Fahrt zur Chemotherapie – sitzend (Tragstuhl)",
+    "name": "Fahrt zur Chemotherapie – sitzend (Tragsessel)",
     "kapitel": "93 – Fahrt zur Therapie",
     "bed": {
      "org": "asb",
@@ -14039,7 +14039,7 @@
    },
    {
     "code": "KTA-93R3",
-    "name": "Fahrt zur Strahlentherapie – sitzend (Tragstuhl)",
+    "name": "Fahrt zur Strahlentherapie – sitzend (Tragsessel)",
     "kapitel": "93 – Fahrt zur Therapie",
     "bed": {
      "org": "asb",
@@ -14083,7 +14083,7 @@
    },
    {
     "code": "KTA-93D3",
-    "name": "Fahrt zur Dialyse – sitzend (Tragstuhl)",
+    "name": "Fahrt zur Dialyse – sitzend (Tragsessel)",
     "kapitel": "93 – Fahrt zur Therapie",
     "bed": {
      "org": "asb",
@@ -14153,7 +14153,7 @@
    },
    {
     "code": "KTA-95T3",
-    "name": "Entlassung nach Hause – sitzend (Tragstuhl)",
+    "name": "Entlassung nach Hause – sitzend (Tragsessel)",
     "kapitel": "95 – Heimtransport",
     "bed": {
      "org": "asb",
@@ -14165,7 +14165,7 @@
    },
    {
     "code": "KTA-95T3A",
-    "name": "Heimfahrt nach ambulanter Behandlung – sitzend (Tragstuhl)",
+    "name": "Heimfahrt nach ambulanter Behandlung – sitzend (Tragsessel)",
     "kapitel": "95 – Heimtransport",
     "bed": {
      "org": "asb",
@@ -14223,7 +14223,7 @@
    },
    {
     "code": "KTA-95C3",
-    "name": "Heimfahrt nach Chemotherapie – sitzend (Tragstuhl)",
+    "name": "Heimfahrt nach Chemotherapie – sitzend (Tragsessel)",
     "kapitel": "95 – Heimtransport",
     "bed": {
      "org": "asb",
@@ -14267,7 +14267,7 @@
    },
    {
     "code": "KTA-95R3",
-    "name": "Heimfahrt nach Strahlentherapie – sitzend (Tragstuhl)",
+    "name": "Heimfahrt nach Strahlentherapie – sitzend (Tragsessel)",
     "kapitel": "95 – Heimtransport",
     "bed": {
      "org": "asb",
@@ -14311,7 +14311,7 @@
    },
    {
     "code": "KTA-95D3",
-    "name": "Heimfahrt nach Dialyse – sitzend (Tragstuhl)",
+    "name": "Heimfahrt nach Dialyse – sitzend (Tragsessel)",
     "kapitel": "95 – Heimtransport",
     "bed": {
      "org": "asb",
@@ -14377,7 +14377,7 @@
    },
    {
     "code": "KTx-90T3",
-    "name": "Fahrt zum Krankenhaus – sitzend (Tragstuhl)",
+    "name": "Fahrt zum Krankenhaus – sitzend (Tragsessel)",
     "kapitel": "90 – Fahrt zum Krankenhaus",
     "bed": {
      "org": "egal",
@@ -14388,7 +14388,7 @@
    },
    {
     "code": "KTx-90T3S",
-    "name": "Einweisung SOFORT – sitzend (Tragstuhl)",
+    "name": "Einweisung SOFORT – sitzend (Tragsessel)",
     "kapitel": "90 – Fahrt zum Krankenhaus",
     "bed": {
      "org": "egal",
@@ -14443,7 +14443,7 @@
    },
    {
     "code": "KTx-93C3",
-    "name": "Fahrt zur Chemotherapie – sitzend (Tragstuhl)",
+    "name": "Fahrt zur Chemotherapie – sitzend (Tragsessel)",
     "kapitel": "93 – Fahrt zur Therapie",
     "bed": {
      "org": "egal",
@@ -14487,7 +14487,7 @@
    },
    {
     "code": "KTx-93R3",
-    "name": "Fahrt zur Strahlentherapie – sitzend (Tragstuhl)",
+    "name": "Fahrt zur Strahlentherapie – sitzend (Tragsessel)",
     "kapitel": "93 – Fahrt zur Therapie",
     "bed": {
      "org": "egal",
@@ -14531,7 +14531,7 @@
    },
    {
     "code": "KTx-93D3",
-    "name": "Fahrt zur Dialyse – sitzend (Tragstuhl)",
+    "name": "Fahrt zur Dialyse – sitzend (Tragsessel)",
     "kapitel": "93 – Fahrt zur Therapie",
     "bed": {
      "org": "egal",
@@ -14601,7 +14601,7 @@
    },
    {
     "code": "KTx-95T3",
-    "name": "Entlassung nach Hause – sitzend (Tragstuhl)",
+    "name": "Entlassung nach Hause – sitzend (Tragsessel)",
     "kapitel": "95 – Heimtransport",
     "bed": {
      "org": "egal",
@@ -14613,7 +14613,7 @@
    },
    {
     "code": "KTx-95T3A",
-    "name": "Heimfahrt nach ambulanter Behandlung – sitzend (Tragstuhl)",
+    "name": "Heimfahrt nach ambulanter Behandlung – sitzend (Tragsessel)",
     "kapitel": "95 – Heimtransport",
     "bed": {
      "org": "egal",
@@ -14671,7 +14671,7 @@
    },
    {
     "code": "KTx-95C3",
-    "name": "Heimfahrt nach Chemotherapie – sitzend (Tragstuhl)",
+    "name": "Heimfahrt nach Chemotherapie – sitzend (Tragsessel)",
     "kapitel": "95 – Heimtransport",
     "bed": {
      "org": "egal",
@@ -14715,7 +14715,7 @@
    },
    {
     "code": "KTx-95R3",
-    "name": "Heimfahrt nach Strahlentherapie – sitzend (Tragstuhl)",
+    "name": "Heimfahrt nach Strahlentherapie – sitzend (Tragsessel)",
     "kapitel": "95 – Heimtransport",
     "bed": {
      "org": "egal",
@@ -14759,7 +14759,7 @@
    },
    {
     "code": "KTx-95D3",
-    "name": "Heimfahrt nach Dialyse – sitzend (Tragstuhl)",
+    "name": "Heimfahrt nach Dialyse – sitzend (Tragsessel)",
     "kapitel": "95 – Heimtransport",
     "bed": {
      "org": "egal",
@@ -14809,7 +14809,7 @@
    },
    {
     "code": "SEK-96G3",
-    "name": "Überstellung mit SKTW – sitzend (Tragstuhl)",
+    "name": "Überstellung mit SKTW – sitzend (Tragsessel)",
     "kapitel": "96 – Überstellung",
     "bed": {
      "fahrt": "ueberstellung",
@@ -14823,7 +14823,7 @@
    },
    {
     "code": "SEK-96S3",
-    "name": "Überstellung SOFORT mit SKTW – sitzend (Tragstuhl)",
+    "name": "Überstellung SOFORT mit SKTW – sitzend (Tragsessel)",
     "kapitel": "96 – Überstellung",
     "bed": {
      "fahrt": "ueberstellung",

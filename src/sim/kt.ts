@@ -7,10 +7,13 @@ import { einrichtung } from "../data/klinik";
 import { distanceM } from "./geo";
 import { zufallsName, zufallsNummer } from "../abfrage/anrufer";
 import type { Anruf, Bearbeiter, Protokoll } from "./engine";
+import { store } from "../data/store";
+import { istFeiertag } from "../data/ortZeiten";
+import { khWo, stationWo } from "./woerter";
 
 export type KtArt = "KTR" | "KTA" | "KTx";
 export type KtLage = "sitzend" | "liegend" | "gehend" | "rollstuhl";
-export const KT_LAGE_LABEL: Record<KtLage, string> = { gehend: "gehfähig", sitzend: "Tragstuhl (sitzend)", liegend: "liegend", rollstuhl: "eigener Rollstuhl" };
+export const KT_LAGE_LABEL: Record<KtLage, string> = { gehend: "gehfähig", sitzend: "Tragsessel (sitzend)", liegend: "liegend", rollstuhl: "eigener Rollstuhl" };
 export const KT_ART_LABEL: Record<KtArt, string> = { KTR: "KTR – Organisation 1 gewünscht", KTA: "KTA – Organisation 2 gewünscht", KTx: "KTx – egal" };
 
 export interface KtOrt {
@@ -319,6 +322,17 @@ export interface ZufallsOrte {
   typ?: "ambulanz" | "heim" | "entlassung" | "einweisung";
 }
 
+/** Samstag, Sonntag oder Feiertag: geplante Ambulanzen und Tageskliniken haben zu */
+export function arbeitsfrei(t: number): boolean {
+  const d = new Date(t);
+  return d.getDay() === 0 || d.getDay() === 6 || istFeiertag(d);
+}
+
+/** Daueraufträge: Dialyse läuft Montag bis Samstag (auch an Feiertagen), Bestrahlung und Chemotherapie nur an Werktagen */
+export function dauerOffen(bereich: "DIA" | "STR" | "CHE", tag0: number): boolean {
+  return bereich === "DIA" ? new Date(tag0).getDay() !== 0 : !arbeitsfrei(tag0);
+}
+
 /** Ambulanzen, zu denen Patienten von zu Hause gebracht werden, mit Gewicht */
 const AMBULANZ_ZIELE: [string, number][] = [
   ["RAD", 3],
@@ -404,6 +418,8 @@ export function zufallsDaten(o: ZufallsOrte, jetzt: number): KtDaten | null {
     nach = o.heim;
   } else {
     bereich = gewichtet(AMBULANZ_ZIELE);
+    // am Wochenende und an Feiertagen ist nur die Unfallambulanz offen: stattdessen eine Entlassung
+    if (arbeitsfrei(termin) && bereich !== "UNF") return zufallsDaten({ ...o, typ: "entlassung" }, jetzt);
     // eines der nächsten drei Häuser – aber kein weiter Umweg, wenn es das Gleiche in der Nähe gibt
     const naechste = o.khMit(bereich);
     const d0 = naechste.length ? distanceM(naechste[0], o.heim) : 0;
@@ -513,14 +529,19 @@ export function dauerDaten(heim: KtOrt, kh: Hospital, bereich: "DIA" | "STR" | "
   ];
 }
 
+/** Krankenhaus eines Abhol- oder Zielorts und die Station bzw. Ambulanz dazu */
+export function khUndBereich(o: KtOrt): { haus: { name?: string; kurzname?: string; ort?: string }; bereich: string } {
+  const i = o.label.lastIndexOf(", ");
+  return {
+    haus: (o.khId ? store.get("hospitals", o.khId) : undefined) ?? { kurzname: i < 0 ? o.label : o.label.slice(0, i) },
+    bereich: o.bereich ? bereichName(o.bereich) : i < 0 ? "" : o.label.slice(i + 2),
+  };
+}
+
 /** „UK Tulln, Dialyse“ → „auf der Dialyse im UK Tulln“ */
-function stationText(label: string): string {
-  const i = label.lastIndexOf(", ");
-  if (i < 0) return `im ${label}`;
-  const haus = label.slice(0, i);
-  const bereich = label.slice(i + 2);
-  const im = /^(LK|UK|KH|LKH|AKH|BBR|Klinik|Krankenhaus|Spital|Landesklinikum|Universitätsklinikum)\b/i.test(haus) ? `im ${haus}` : `in der Klinik ${haus}`;
-  return `auf der ${bereich} ${im}`;
+export function stationText(o: KtOrt): string {
+  const { haus, bereich } = khUndBereich(o);
+  return bereich ? `${stationWo(o.bereich, bereich)} ${khWo(haus)}` : khWo(haus);
 }
 
 /** Wer ruft bei der KT-Hotline an */
@@ -530,11 +551,11 @@ export function hotlineAnrufer(d: KtDaten): { rolle: string; name: string } {
   if (d.sek && vonKh) {
     const arzt = d.sek.arzt || d.sek.beatmet || d.sek.inkubator || d.sofort || Math.random() < 0.4;
     return arzt
-      ? { rolle: `${g === "w" ? "Ärztin" : "Arzt"} ${stationText(d.von!.label)}`, name: `Dr. ${zufallsName(g)}` }
-      : { rolle: `Pflegekraft ${stationText(d.von!.label)}`, name: zufallsName(g) };
+      ? { rolle: `${g === "w" ? "Ärztin" : "Arzt"} ${stationText(d.von!)}`, name: `Dr. ${zufallsName(g)}` }
+      : { rolle: `Pflegekraft ${stationText(d.von!)}`, name: zufallsName(g) };
   }
   if (d.sofort && !vonKh) return { rolle: "Ordinationsassistentin des Hausarztes", name: zufallsName("w") };
-  if (vonKh) return { rolle: `Pflegekraft ${stationText(d.von!.label)}`, name: zufallsName(g) };
+  if (vonKh) return { rolle: `Pflegekraft ${stationText(d.von!)}`, name: zufallsName(g) };
   const pw = d.patient.geschlecht === "w";
   const r = gewichtet<string>([
     ["Patient selbst", 3],
@@ -556,6 +577,39 @@ export function hotlineAnrufer(d: KtDaten): { rolle: string; name: string } {
 export function hhmm(t: number | null | undefined): string {
   if (!t) return "–";
   return new Date(t).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" });
+}
+
+/** KT-Zeit zur Anzeige: heute nur die Uhrzeit, sonst mit dem Tag („morgen 12:09“, „Fr 01.01. 12:09“) */
+export function ktZeit(t: number | null | undefined, jetzt: number): string {
+  if (!t) return "–";
+  const tag = (x: number) => new Date(x).setHours(12, 0, 0, 0);
+  const tage = Math.round((tag(t) - tag(jetzt)) / 86_400_000);
+  if (tage === 0) return hhmm(t);
+  if (tage === 1) return `morgen ${hhmm(t)}`;
+  if (tage === -1) return `gestern ${hhmm(t)}`;
+  const d = new Date(t);
+  return `${["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][d.getDay()]} ${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}. ${hhmm(t)}`;
+}
+
+/**
+ * Eingetippte Uhrzeit (14:30, 1430, 14.30, 14) in Simulationszeit. Neuer Auftrag: heute, oder morgen, wenn sie schon lange
+ * vorbei ist. bisher = die Zeit, die geändert wird: ihr Tag bleibt (eine Fahrt für morgen bleibt morgen).
+ */
+export function uhrzeitAus(txt: string, jetzt: number, bisher?: number | null): number | null {
+  const m = txt.trim().match(/^(\d{1,2})(?:[:.h ]?(\d{2}))?/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2] ?? 0);
+  if (h > 23 || min > 59) return null;
+  const d = new Date(bisher ?? jetzt);
+  d.setHours(h, min, 0, 0);
+  if (d.getTime() < jetzt - 6 * 3_600_000) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+
+/** Bezugszeit zum Ändern einer KT-Zeit (während der Aufnahme gibt es noch keine) */
+export function zeitBisher(k: KtAuftrag, wer: "abholung" | "termin"): number | null {
+  return k.status === "aufnahme" ? null : (k.d[wer] ?? k.d.abholung ?? k.d.termin);
 }
 
 /** Kurztext eines Auftrags für Listen und Funk */
