@@ -593,8 +593,8 @@ function buchenHtml() {
   if (f.indexOf("dring") >= 0 && idx > f.indexOf("dring") && E.schritte?.[2]) aus.push(E.schritte[2].wert);
   let h = aus.length ? `<div class="auswahl">${aus.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : "";
   let frage = "", hinw = "", opts = [], suche = "", unten = "", fuss = "";
-  if (bs === "art") { frage = "Transportart oder Endegrund"; opts = (E.wahl || []).map((x) => ({ t: x.t, d: x.d, on: x.on, attr: `data-seite="${esc(x.id)}"` })); }
-  else if (bs === "kein") { frage = "Endegrund"; hinw = "Kein Transport – warum? Danach frei über Funk (6)."; opts = (E.keinWahl || []).map((x) => ({ t: x.t, d: x.s, on: x.on, attr: `data-kein="${esc(x.id)}"` })); }
+  if (bs === "art") { frage = "Transportart oder Endgrund"; opts = (E.wahl || []).map((x) => ({ t: x.t, d: x.d, on: x.on, attr: `data-seite="${esc(x.id)}"` })); }
+  else if (bs === "kein") { frage = "Endgrund"; hinw = "Kein Transport – warum? Danach frei über Funk (6)."; opts = (E.keinWahl || []).map((x) => ({ t: x.t, d: x.s, on: x.on, attr: `data-kein="${esc(x.id)}"` })); }
   else if (bs === "wer") {
     frage = "Wer bucht das Krankenhaus?";
     if (E.rtwFehlt) hinw = "Noch kein RTW im Einsatz – bitte bei der Leitstelle anfordern (Funk).";

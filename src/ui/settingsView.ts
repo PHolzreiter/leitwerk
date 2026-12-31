@@ -347,7 +347,7 @@ export function createSettingsView(container: HTMLElement, teil: "simulation" | 
     // Flugrettung
     const nSec = section(
       "Flugrettung und Wetter",
-      "Bei Nebel und Gewitter fliegt kein NAH. Nachts nur Hubschrauber mit „Nachtflugtauglich“ (Einstellungen → Leitstelle → Fahrzeuge). Das Wetter beeinflusst auch die Notrufe: Hitze bringt mehr Hitzenotfälle und Badeunfälle, Kälte mehr Unterkühlung und Infekte, Glätte mehr Stürze und Unfälle.",
+      "Bei Nebel und Gewitter fliegt kein NAH. Nachts nur Hubschrauber mit „Nachtflugtauglich“ (Einstellungen › Leitstelle › Fahrzeuge). Das Wetter beeinflusst auch die Notrufe: Hitze bringt mehr Hitzenotfälle und Badeunfälle, Kälte mehr Unterkühlung und Infekte, Glätte mehr Stürze und Unfälle.",
     );
     const nGrid = el("div", { class: "set-grid" });
     const wa = el("input", { type: "checkbox" });
@@ -492,7 +492,7 @@ export function createSettingsView(container: HTMLElement, teil: "simulation" | 
     buildKiSection(
       section(
         "Notrufe im Spiel",
-        "Für alle im Spiel (mit „Speichern“): Mit einem Abfrageschema (Leitstelle → Einsatzcodes & Abfrage) kommen Einsätze als Anruf. Im Mehrspieler legt der Host hier fest, ob alle dieselbe Anrufer-KI verwenden müssen.",
+        "Für alle im Spiel (mit „Speichern“): Mit einem Abfrageschema (Einstellungen › Leitstelle › Einsatzcodes & Abfrage) kommen Einsätze als Anruf. Im Multiplayer legt der Host hier fest, ob alle dieselbe Anrufer-KI verwenden müssen.",
       ),
       draft,
     );
@@ -528,7 +528,7 @@ export function createSettingsView(container: HTMLElement, teil: "simulation" | 
     buildPacksSection(
       section(
         "Kartenpakete",
-        "Grundpaket und Straßen Niederösterreich sind immer installiert. Straßen weiterer Bundesländer, Detailkarten und Gelände für die 3D-Ansicht kannst du bei Bedarf dazuladen, ein- und ausschalten oder wieder löschen. Ohne Straßenpaket eines Bundeslands gibt es keine Transporte dorthin. Im Mehrspieler brauchen alle dieselben Straßenpakete. Das Satellitenbild wird online geladen und braucht kein Paket.",
+        "Grundpaket und Straßen Niederösterreich sind immer installiert. Straßen weiterer Bundesländer, Detailkarten und Gelände für die 3D-Ansicht kannst du bei Bedarf dazuladen, ein- und ausschalten oder wieder löschen. Ohne Straßenpaket eines Bundeslands gibt es keine Transporte dorthin. Im Multiplayer brauchen alle dieselben Straßenpakete. Das Satellitenbild wird online geladen und braucht kein Paket.",
       ),
     );
     buildAppSection(section("Programm"));

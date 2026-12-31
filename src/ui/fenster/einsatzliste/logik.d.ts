@@ -62,6 +62,8 @@ export interface ListenApp {
   merken(p: Record<string, unknown>): void;
   daten(): ListenEintrag[];
   keineDaten(): boolean;
+  /** RD, KT, SEK und ACN sind alle ausgeschaltet */
+  keineArten(): boolean;
   auswahlId(): string | null;
   oeffnen(e: ListenEintrag): void;
   karte(e: ListenEintrag): void;

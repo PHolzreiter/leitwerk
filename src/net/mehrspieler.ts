@@ -622,7 +622,7 @@ class Mehrspieler {
           const zuviel = meine.filter((r) => !hostReg.includes(r));
           if (fehlt.length || zuviel.length) {
             const name = (l: string[]) => l.map((r) => REGIONEN[r] ?? r).join(", ");
-            const text = `Andere Straßenpakete als der Host${fehlt.length ? ` – es fehlt: ${name(fehlt)}` : ""}${zuviel.length ? ` – bitte ausschalten: ${name(zuviel)}` : ""} (Einstellungen → Kartenpakete)`;
+            const text = `Andere Straßenpakete als der Host${fehlt.length ? ` – es fehlt: ${name(fehlt)}` : ""}${zuviel.length ? ` – bitte ausschalten: ${name(zuviel)}` : ""} (Einstellungen › Programm › Kartenpakete)`;
             this.verlassen();
             this.fehler(text);
             return;

@@ -4715,7 +4715,7 @@ export class Simulation extends GsKern {
     if (e.endegrund[fz.id] === g) return;
     e.endegrund[fz.id] = g;
     // 1.0.2: auch automatisch gesetzte Endegründe stehen im Einsatzprotokoll
-    this.log(e, `Storno/Endegrund ${fz.funkrufname}: ${ENDEGRUND_TEXT[g]}`);
+    this.log(e, `Storno/Endgrund ${fz.funkrufname}: ${ENDEGRUND_TEXT[g]}`);
   }
 
   /** Merken bzw. vergessen, dass der Endgrund dieses Fahrzeugs von Hand gewählt ist */
@@ -4735,7 +4735,7 @@ export class Simulation extends GsKern {
     this.endegrundHand(e, fzId, true);
     if ((e.endegrund[fzId] ?? null) === vorher) return this.emit();
     const fz = this.state.fahrzeuge[fzId];
-    this.log(e, `Storno/Endegrund ${fz?.funkrufname ?? fzId}: ${g ? ENDEGRUND_TEXT[g] : "mit Transport"}`);
+    this.log(e, `Storno/Endgrund ${fz?.funkrufname ?? fzId}: ${g ? ENDEGRUND_TEXT[g] : "mit Transport"}`);
     this.emit();
   }
 

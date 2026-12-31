@@ -107,7 +107,7 @@ export class SeitenBasis {
   }
   popTaste(e) {
     if (this.pop) {
-      if (e.key === 'Escape' || (e.key === 'q' && !(e.target.closest && e.target.closest('input')))) { e.preventDefault(); e.stopImmediatePropagation(); const a = this.pop.anker; this.popZu(); if (a.focus) a.focus(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); const a = this.pop.anker; this.popZu(); if (a.focus) a.focus(); return; }
       if (e.key === 'Tab') { this.popZu(); return; }
       if (this.pop.art === 'dd' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
         e.preventDefault();
@@ -441,7 +441,7 @@ export class SeitenBasis {
           C('Warnung', 'fe_warn', '#E5484D', 'Verpasste Anrufe, Nachforderungen'),
           B('', [{ l: 'Eigene Farben zurücksetzen', cfm: 'Alle eigenen Farben verwerfen und wieder die Standardfarben verwenden?', ok: 'Zurückgesetzt' }])
         ]},
-        { id: 'statusfarben', sub: true, parent: 'aussehen', label: 'Eigene Statusfarben', info: 'Nur für deine Anzeige', kw: 'status farbe', note: 'Nummer und Bedeutung der Status legt die Leitstelle fest (Leitstelle → Statusmodell). Hier änderst du nur, wie sie bei dir aussehen.', rows: [
+        { id: 'statusfarben', sub: true, parent: 'aussehen', label: 'Eigene Statusfarben', info: 'Nur für deine Anzeige', kw: 'status farbe', note: 'Nummer und Bedeutung der Status legt die Leitstelle fest (Einstellungen › Leitstelle › Statusmodell). Hier änderst du nur, wie sie bei dir aussehen.', rows: [
           ...STATUS.map(([label, key, nr, nm, c]) => C(nr + ' – ' + nm, 'sf_' + key, c, label)),
           B('', [{ l: 'Farben der Leitstelle verwenden', cfm: 'Eigene Statusfarben verwerfen?', ok: 'Zurückgesetzt' }])
         ]},
@@ -480,18 +480,18 @@ export class SeitenBasis {
           H('KI – wer spricht Anrufer und Fahrzeuge?'),
           S('Anrufer-KI', 'kimodus', ['Gemini (Cloud)', 'Lokal (Ollama)'], 'Lokal (Ollama)'),
           B('Gemini', [{ l: 'Einrichten …', sub: 'gemini' }], 'Kostenloser Schlüssel von Google'),
-          B('Lokale KI: Sprachmodell', [{ l: 'Wählen …', sub: 'modelle' }], 'Läuft auf deinem PC'),
+          B('Lokale KI: Modell', [{ l: 'Wählen …', sub: 'modelle' }], 'Läuft auf deinem PC'),
           H('Stimmen und Spracherkennung'),
           B('Stimmen', [{ l: 'Wählen …', sub: 'piper' }], 'Je mehr Stimmen, desto abwechslungsreicher'),
           R('Sprechtempo', 'tempo', 70, 140, 5, 100, pct),
           B('Spracherkennung', [{ l: 'Wählen …', sub: 'whisper' }], 'Versteht, was du sagst')
         ]},
-        { id: 'gemini', sub: true, parent: 'gespraech', label: 'Gemini einrichten', info: 'Schlüssel', kw: 'gemini schlüssel key api', note: 'Der Schlüssel ist kostenlos und bleibt nur auf diesem Rechner. LeitWerk schickt ihn nur an Google, nie an Mitspieler.', rows: [
+        { id: 'gemini', sub: true, parent: 'gespraech', label: 'Gemini einrichten', info: 'Schlüssel', kw: 'gemini schlüssel key api', note: 'Der Schlüssel ist kostenlos und bleibt nur auf diesem Rechner. LeitWerk schickt ihn nur an Google, nie an Mitspieler. Deine Gespräche mit den Anrufern gehen an Google. Im Gratis-Zugang darf Google sie zum Verbessern verwenden.', rows: [
           B('1. Schlüssel holen', [{ l: 'Seite von Google öffnen', ok: 'Im Browser geöffnet' }], 'Mit deinem Google-Konto anmelden, „Schlüssel erstellen“'),
           F('2. Schlüssel einfügen', 'gkey', 'Schlüssel einfügen …', '', { pw: true, btns: [{ l: 'Prüfen', ok: 'Schlüssel gültig' }] }),
           B('3. Ausprobieren', [{ l: 'Testanruf mit Gemini', ok: 'Testanruf läuft' }])
         ]},
-        { id: 'modelle', sub: true, parent: 'gespraech', label: 'Lokale KI', info: 'Sprachmodell wählen (Ollama)', kw: 'modell ollama gemma qwen arbeitsspeicher ram', rows: [
+        { id: 'modelle', sub: true, parent: 'gespraech', label: 'Lokale KI', info: 'KI-Modell wählen (Ollama)', kw: 'modell sprachmodell ollama gemma qwen arbeitsspeicher ram', rows: [
           I('Dieser Rechner', '32 GB Arbeitsspeicher · empfohlen: Mittel', 'Größere Modelle sprechen natürlicher, brauchen aber mehr Speicher und antworten langsamer', blau),
           IT('Klein · gemma3:4b', '3,3 GB · für 8–16 GB Arbeitsspeicher', 'geladen', grau, { btns: [{ l: 'Verwenden', ok: 'Wird verwendet' }, { l: 'Löschen', cfm: 'gemma3:4b löschen? Du kannst es jederzeit wieder laden.', ok: 'Gelöscht' }] }),
           IT('Mittel · gemma3:12b', '8,1 GB · für 32 GB Arbeitsspeicher', 'aktiv', ok, { btns: [{ l: 'Löschen', cfm: 'gemma3:12b löschen? Es ist gerade aktiv – danach antwortet die KI einfacher.', ok: 'Gelöscht' }] }),
@@ -642,14 +642,14 @@ export class SeitenBasis {
           R('Häufigkeit (Nachbarzonen)', 'fremdRate', 0.2, 6, 0.2, 1, v => 'ca. ' + String(v).replace('.', ',') + ' / h', '', undefined, { when: v => !!v('fremd', false) })
         ]},
         { id: 'anrufer', label: 'Notrufe & Anrufer', info: 'Verlauf, Fälle, Anrufer-KI', kw: 'fallkatalog fälle anrufer gespräch falsche adresse rufhilfe rückruf komplikation revers verweigerung notruf abfrageschema', rows: [
-          T('Einsätze kommen als Notruf', 'alsNotruf', true, 'Mit Anrufer am Telefon · braucht ein Abfrageschema (Leitstelle → Einsatzcodes)'),
+          T('Einsätze kommen als Notruf', 'alsNotruf', true, 'Mit Anrufer am Telefon · braucht ein Abfrageschema (Einstellungen › Leitstelle › Einsatzcodes & Abfrage)'),
           S('Anrufer-KI im Multiplayer', 'kimp', ['Jeder selbst', 'Alle Gemini', 'Alle lokal'], 'Jeder selbst', 'Wer ohne passende KI beitritt, richtet sie beim Beitreten ein'),
           H('Anrufer und Verlauf'),
           R('Anrufer mit falscher Adresse', 'falsch', 0, 30, 1, 5, pct),
           S('Rufhilfe-Alarme', 'rufh', ['Fertiger Einsatz', 'Selbst aufnehmen'], 'Fertiger Einsatz', 'Fertiger Einsatz: eine externe Stelle nimmt den Alarm auf, du disponierst nur noch · Selbst aufnehmen: der Alarm klingelt bei dir als Notruf'),
           S('Komplikationen', 'kompl', ['Ruhig', 'Normal', 'Fordernd'], 'Normal', 'Verschlechterung, Irrtum des Anrufers, mehr Betroffene'),
           S('Transportverweigerung (Revers)', 'revers', ['Normal', 'Selten', 'Aus'], 'Normal'),
-          B('Fallkatalog', [{ l: 'Fälle …', sub: 'faelle' }], 'Ansehen, selbst schreiben, prüfen, importieren', { chip: '214 Fälle', dot: ok })
+          B('Fallkatalog', [{ l: 'Fälle …', sub: 'faelle' }], 'Ansehen, selbst schreiben, prüfen, importieren', { chip: this.app.zusatz.fall.anzahl() + ' Fälle', dot: ok })
         ]},
         { id: 'faelle', sub: true, parent: 'anrufer', label: 'Fallkatalog', info: 'Fälle bearbeiten', kw: 'fall fälle katalog schreiben prüfen', rows: [
           TAB(['Fall', 'Art', 'Notarzt', 'Herkunft'], [
@@ -766,7 +766,7 @@ export class SeitenBasis {
           TAB(['Code', 'Name', 'Kapitel', 'Art'], [
             ['KTR-90T1', 'Fahrt zum Krankenhaus – gehend', '90 – Fahrt zum Krankenhaus', 'KT'], ['KTR-90T2', 'Fahrt zum Krankenhaus – eigener Rollstuhl', '90 – Fahrt zum Krankenhaus', 'KT'], ['KTA-95T1', 'Entlassung nach Hause – gehend', '95 – Heimtransport', 'KT'], ['SEK-96N6-ITH', 'Dringende Notarztüberstellung mit Hubschrauber (ITH)', '96 – Überstellung', 'SEK'], ['SEK-96G7-SNAW', 'Geplante Kinder-/Inkubatorüberstellung mit SNAW', '96 – Überstellung', 'SEK']
           ], { suche: 'Code suchen …', anzahl: '136 Codes · LeitWerk-Transportcodes', when: v => v('codeart', 'Notruf (RD)') === 'KT/SEK' })] },
-        { id: 'vorlagen', label: 'Einsatzvorlagen', info: 'Feste Einsätze statt Zufall', kw: 'vorlage einsatz meldung', note: 'Vorlagen werden nur verwendet, wenn unter Spiel & Simulation → Einsatzaufkommen „Quelle der Einsätze: aus Einsatzvorlagen“ gewählt ist. Was unter „Meldung“ steht, erzählt der Anrufer am Telefon. Ob der Patient ein Mann oder eine Frau ist, erkennt das Spiel an Wörtern wie „Bewohnerin“ oder „Mann“, sonst ist es Zufall.', rows: [
+        { id: 'vorlagen', label: 'Einsatzvorlagen', info: 'Feste Einsätze statt Zufall', kw: 'vorlage einsatz meldung', note: 'Vorlagen werden nur verwendet, wenn unter Einstellungen › Spiel & Simulation › Einsatzaufkommen „Quelle der Einsätze: aus Einsatzvorlagen“ gewählt ist. Was unter „Meldung“ steht, erzählt der Anrufer am Telefon. Ob der Patient ein Mann oder eine Frau ist, erkennt das Spiel an Wörtern wie „Bewohnerin“ oder „Mann“, sonst ist es Zufall.', rows: [
           TAB(['Code', 'Adresse', 'Meldung'], [
             ['A01-2', 'Steinertor 3, Krems', 'Bewohnerin bekommt schlecht Luft'], ['S07-1', 'Hauptplatz 1, Langenlois', 'Sturz auf der Stiege'], ['K01-1', 'Klinikum Tulln', 'Rückfahrt nach Dialyse']
           ], { suche: 'Vorlage suchen …', neu: 'Neue Vorlage', ding: 'Vorlage', anzahl: '3 Vorlagen', edit: true, typen: ['text', 'text', 'text'], extra: [['Lage', 'lage', '48.4100, 15.6000'], ['Patient Alter', 'text', ''], ['Transport', 'tog', 'ja'], ['Hinweis', 'text', '']] }), ...imp] },

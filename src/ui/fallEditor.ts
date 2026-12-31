@@ -943,7 +943,7 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
     const a = abschnitt("Wie geht die Abfrage aus?", "Hier legst du fest, was der Anrufer auf die Fragen der Abfrage antwortet – die Wahrheit. Der Code ergibt sich daraus von selbst (er steht nicht im Fall). Bleibt etwas offen, sagt der Anrufer, dass er es nicht weiß. Nur dass eine Person betroffen ist, dass sie wach ist und normal atmet, ergänzt das Spiel selbst, wenn Texte, Thema und Schwere des Falls nicht dagegen sprechen.");
     formular.appendChild(a);
     if (!schema) {
-      a.appendChild(el("div", { class: "fe-sperre" }, "Es ist kein Abfrageschema geladen (Einstellungen → Einsatzcodes & Abfrage). Ohne Schema lassen sich die Antworten nicht festlegen."));
+      a.appendChild(el("div", { class: "fe-sperre" }, "Es ist kein Abfrageschema geladen (Einstellungen › Leitstelle › Einsatzcodes & Abfrage). Ohne Schema lassen sich die Antworten nicht festlegen."));
       return;
     }
     const kap = kapitelZuThema(f.thema, schema);
@@ -1468,8 +1468,8 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
   function startSperre(probe: boolean): string | null {
     if (sim.mode === "client") return `Im Multiplayer kann nur der Host ${probe ? "Proben" : "Fälle"} starten.`;
     if (!probe && menueOffen()) return "Dafür muss ein Spiel laufen: Starte zuerst im Hauptmenü eine Simulation. Im Spiel kommst du mit Esc → Fälle wieder hierher.";
-    if (!store.schema) return "Es ist kein Abfrageschema geladen (Einstellungen → Einsatzcodes & Abfrage).";
-    if (!sim.settings.anrufe) return "Dafür muss „Einsätze kommen als Notruf“ eingeschaltet sein (Einstellungen → Spiel & Simulation → Notrufe & Anrufer).";
+    if (!store.schema) return "Es ist kein Abfrageschema geladen (Einstellungen › Einsatzcodes & Abfrage).";
+    if (!sim.settings.anrufe) return "Dafür muss „Einsätze kommen als Notruf“ eingeschaltet sein (Einstellungen › Spiel & Simulation › Notrufe & Anrufer).";
     const n = befundeJetzt().filter((b) => b.hart).length;
     return n ? `Der Fall hat noch ${n} Fehler – behebe zuerst, was oben rot steht.` : null;
   }
@@ -1536,7 +1536,7 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
     box.innerHTML = "";
     await kiStatus().catch(() => null);
     const ki = kiBereit();
-    if (!ki) box.appendChild(el("p", { class: "fe-hilfe" }, "Die KI läuft nicht – gezeigt werden nur die gewürfelten Anrufer und Fakten. Mit KI (Einstellungen → Mein Platz → Telefon, Funk & KI) antworten sie auch."));
+    if (!ki) box.appendChild(el("p", { class: "fe-hilfe" }, "Die KI läuft nicht – gezeigt werden nur die gewürfelten Anrufer und Fakten. Mit KI (Einstellungen › Mein Platz › Telefon, Funk & KI) antworten sie auch."));
     const schema = store.schema as Schema | null;
     const alleFragen = schema ? Object.values(schema.globale_fragen ?? {}).flat() : [];
     const fr = (id: string) => alleFragen.find((x) => x.id === id);
@@ -1598,7 +1598,7 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
     body.append(el("p", { class: "muted" }, "Du kannst leer beginnen oder die KI einen Entwurf aus deiner Beschreibung machen lassen. Danach ist alles von Hand änderbar."), zeile("Name", name), zeile("Beschreibung (für die KI)", [beschr, kiInfo]));
     await kiStatus().catch(() => null);
     const ki = kiBereit();
-    kiInfo.textContent = ki ? "Der Entwurf dauert je nach Rechner ein bis zwei Minuten." : "Die KI ist nicht gestartet (Einstellungen → Mein Platz → Telefon, Funk & KI) – leer beginnen geht immer.";
+    kiInfo.textContent = ki ? "Der Entwurf dauert je nach Rechner ein bis zwei Minuten." : "Die KI ist nicht gestartet (Einstellungen › Mein Platz › Telefon, Funk & KI) – leer beginnen geht immer.";
     openDialog({
       title: "Neuer Fall",
       body,

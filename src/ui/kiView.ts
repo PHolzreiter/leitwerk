@@ -29,7 +29,7 @@ export function buildKiSection(sec: HTMLElement, draft: Settings): void {
   regel.value = draft.kiRegel ?? "frei";
   regel.addEventListener("change", () => (draft.kiRegel = regel.value as "frei" | "gemini" | "lokal"));
   grid.append(
-    el("label", { title: "Gilt im Mehrspieler: Wer „alle Gemini“ ohne geprüften Schlüssel beitritt, muss ihn zuerst einrichten. Funksprüche erzeugt immer der Rechner dessen, der das Funkgespräch führt – alle hören denselben Spruch." }, "Anrufer-KI der Mitspieler (mit „Speichern“)"),
+    el("label", { title: "Gilt im Multiplayer: Wer „alle Gemini“ ohne geprüften Schlüssel beitritt, muss ihn zuerst einrichten. Funksprüche erzeugt immer der Rechner dessen, der das Funkgespräch führt – alle hören denselben Spruch." }, "Anrufer-KI der Mitspieler (mit „Speichern“)"),
     regel,
   );
   sec.appendChild(grid);
@@ -86,7 +86,7 @@ export function buildKiLokal(sec: HTMLElement): void {
   const modell = { value: p.modell };
   const wahl = el("div", { class: "ki-modelle" });
   const ramInfo = el("p", { class: "small muted" }, "Größere Modelle führen natürlichere Gespräche, brauchen aber mehr Arbeitsspeicher und antworten langsamer. Mit „Testanruf“ siehst du, wie schnell es auf diesem Rechner geht.");
-  sec.append(el("h4", {}, "Sprachmodell"), ramInfo, wahl);
+  sec.append(el("h4", {}, "KI-Modell"), ramInfo, wahl);
   let ram = 0;
   const waehlen = (name: string) => {
     modell.value = name;

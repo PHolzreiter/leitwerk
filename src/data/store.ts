@@ -60,7 +60,7 @@ export class Store {
   private effectiveCache: Records | null = null;
   lastError: string | null = null;
   /** Die gespeicherte Leitstelle war beim Start unbrauchbar: Ort der Kopie (null = keine Kopie möglich, dann wird nichts gespeichert); vorige: es gilt die vorige Fassung */
-  ladeFehler: { kopie: string | null; vorige: boolean } | null = null;
+  ladeFehler: { kopie: string | null; vorige: boolean; leer?: boolean } | null = null;
   /** Speichern hat nicht geklappt (einmal, bis es wieder geht) */
   beiSpeicherfehler: ((text: string) => void) | null = null;
   /** Im Multiplayer als Mitspieler: Änderungen gehen an den Host */
@@ -107,7 +107,7 @@ export class Store {
 
   /** Gespeicherte Leitstelle übernehmen (null = noch keine da). Wirft, wenn sie unbrauchbar ist. */
   private einlesen(json: string | null): void {
-    if (json) {
+    if (json !== null) {
       const parsed = JSON.parse(json) as Partial<Persisted>;
       if (!datenLesbar(parsed)) throw new Error("Aufbau stimmt nicht");
       const base = emptyPersisted();
@@ -196,7 +196,9 @@ export class Store {
   private async unlesbar(json: string | null, fehler: unknown): Promise<void> {
     this.lastError = `Gespeicherte Leitstelle konnte nicht gelesen werden: ${String(fehler)}`;
     console.error(fehler);
-    const kopie = json
+    // eine leere Datei muss niemand aufheben
+    const leer = json !== null && !json.trim();
+    const kopie = json && !leer
       ? await storeKopie(json).catch((e) => {
           console.error("Kopie der Leitstelle", e);
           return null;
@@ -217,7 +219,7 @@ export class Store {
       this.settingsCache = null;
       this.changed(false);
     }
-    this.ladeFehler = { kopie, vorige };
+    this.ladeFehler = { kopie, vorige, leer };
   }
 
   onChange(fn: Listener): () => void {
@@ -234,7 +236,7 @@ export class Store {
 
   private scheduleSave(): void {
     // unlesbares Original ohne Kopie: nie überschreiben
-    if (this.ladeFehler && !this.ladeFehler.kopie) return;
+    if (this.ladeFehler && !this.ladeFehler.kopie && !this.ladeFehler.leer) return;
     window.clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => {
       // inzwischen kann eine Sitzung (Host/Spielstand) begonnen haben: immer die eigenen Daten speichern

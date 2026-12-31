@@ -168,7 +168,7 @@ export async function pruefen(): Promise<Check[]> {
   await Promise.all([
     mit({ id: "karten", ico: "karte", name: "Kartenmaterial", seite: "karten" }, async () => {
       const l = await packsLocal();
-      return l.installed[GRUNDPAKET] ? { stand: "ok", text: "Bereit" } : { stand: "fehler", text: "Grundpaket fehlt", hilfe: "Ohne Grundpaket gibt es keine Karte. Unter Einstellungen → Kartenpakete laden." };
+      return l.installed[GRUNDPAKET] ? { stand: "ok", text: "Bereit" } : { stand: "fehler", text: "Grundpaket fehlt", hilfe: "Ohne Grundpaket gibt es keine Karte. Unter Einstellungen › Programm › Kartenpakete laden." };
     }),
     mit({ id: "strassen", ico: "strasse", name: "Straßennetz & Adressen", seite: "karten" }, async () => {
       if (!inTauri()) return { stand: "warn", text: "Browser-Ersatz", hilfe: "Im Browser gibt es kein echtes Straßennetz – Fahrten gehen in gerader Linie." };
@@ -184,21 +184,21 @@ export async function pruefen(): Promise<Check[]> {
     }),
     mit({ id: "ki", ico: "ki", name: "KI-Anrufer", seite: "einrichten" }, async () => {
       if (anrufKiModus() === "gemini") {
-        if (!schluesselDa()) return { stand: "warn", text: "Gemini: Schlüssel fehlt", hilfe: "Unter Mein Platz › Einrichten, Schritt 5: den kostenlosen Schlüssel einrichten." };
-        return schluesselGeprueft() ? { stand: "ok", text: "Gemini bereit" } : { stand: "warn", text: "Gemini: nicht geprüft", hilfe: "Unter Mein Platz › Einrichten, Schritt 5: den Schlüssel testen." };
+        if (!schluesselDa()) return { stand: "warn", text: "Gemini: Schlüssel fehlt", hilfe: "Unter Einstellungen › Mein Platz › Einrichten bei „Wer spielt die Anrufer?“ den kostenlosen Schlüssel einrichten." };
+        return schluesselGeprueft() ? { stand: "ok", text: "Gemini bereit" } : { stand: "warn", text: "Gemini: nicht geprüft", hilfe: "Unter Einstellungen › Mein Platz › Einrichten bei „Wer spielt die Anrufer?“ den Schlüssel prüfen." };
       }
       const p = kiPrefs();
       if (!p.aktiv) return { stand: "aus", text: "ausgeschaltet", hilfe: "Ohne KI antworten die Anrufer mit vorbereiteten Sätzen." };
       const s = await kiStatus();
-      if (!s.installiert) return { stand: "warn", text: "nicht installiert", hilfe: "Die lokale KI ist nicht installiert – unter Mein Platz › Einrichten, Schritt 5." };
+      if (!s.installiert) return { stand: "warn", text: "nicht installiert", hilfe: "Die lokale KI ist nicht installiert. Das geht unter Einstellungen › Mein Platz › Einrichten bei „Wer spielt die Anrufer?“." };
       if (!s.laeuft) return { stand: "warn", text: "startet …", hilfe: "Ollama läuft noch nicht – startet meist von selbst in ein paar Sekunden." };
-      if (!s.modelle.some((m) => m === p.modell || m.startsWith(p.modell))) return { stand: "warn", text: "Modell fehlt", hilfe: `Das Sprachmodell „${p.modell}“ ist nicht geladen.` };
+      if (!s.modelle.some((m) => m === p.modell || m.startsWith(p.modell))) return { stand: "warn", text: "Modell fehlt", hilfe: `Das KI-Modell „${p.modell}“ ist nicht geladen.` };
       return { stand: "ok", text: "Bereit" };
     }),
     mit({ id: "audio", ico: "mikro", name: "Kopfhörer & Mikrofon", seite: "einrichten" }, async () => {
       const p = sprachPrefs();
-      if (!hoerenOk()) return { stand: "warn", text: "noch nicht getestet", hilfe: "Mein Platz › Einrichten: einmal den Probeton abspielen – dann weißt du, dass du die Anrufer hörst." };
-      if (p.eingabe && !mikroOk()) return { stand: "warn", text: "Mikrofon nicht getestet", hilfe: "Mein Platz › Einrichten: Mikrofon testen – dann weißt du, dass man dich versteht." };
+      if (!hoerenOk()) return { stand: "warn", text: "noch nicht getestet", hilfe: "Einstellungen › Mein Platz › Einrichten: einmal den Probeton abspielen – dann weißt du, dass du die Anrufer hörst." };
+      if (p.eingabe && !mikroOk()) return { stand: "warn", text: "Mikrofon nicht getestet", hilfe: "Einstellungen › Mein Platz › Einrichten: Mikrofon testen – dann weißt du, dass man dich versteht." };
       return { stand: "ok", text: "Bereit" };
     }),
     mit({ id: "sprache", ico: "mikro", name: "Spracheingabe", seite: "einrichten" }, async () => {
@@ -206,7 +206,7 @@ export async function pruefen(): Promise<Check[]> {
       if (!p.eingabe) return { stand: "aus", text: "ausgeschaltet" };
       if (!inTauri()) return { stand: "aus", text: "nur im Programm" };
       const s = await sprachStatus();
-      return s.modelle.includes(p.modell) ? { stand: "ok", text: "Bereit" } : { stand: "warn", text: "Modell fehlt", hilfe: "Die Spracherkennung ist noch nicht geladen – unter Mein Platz › Einrichten, Schritt 2." };
+      return s.modelle.includes(p.modell) ? { stand: "ok", text: "Bereit" } : { stand: "warn", text: "Modell fehlt", hilfe: "Die Spracherkennung ist noch nicht geladen. Das geht unter Einstellungen › Mein Platz › Einrichten bei „Hören und Sprechen“." };
     }),
     mit({ id: "spielstand", ico: "speicher", name: "Speicherstand" }, async () => {
       const i = await spielstand.autosaveInfo();

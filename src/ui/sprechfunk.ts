@@ -635,7 +635,7 @@ async function aufnahmeBeenden(s: Sendung, mitText: boolean): Promise<{ text: st
       if (mitText) protokoll("erkannt", { wo: "funk", sendung: s.id, text: r.text, sicherheit: r.sicherheit, sekunden: r.sekunden, pegel: r.pegel, ms: r.ms, gpu: r.gpu, modell, hinweis: h });
       if (mitText && !modellDa && !modellHinweis) {
         modellHinweis = true;
-        toast("Für den Text im Funkfenster das Sprachmodell laden (Funk-Einstellungen bzw. Einstellungen → Sprache)");
+        toast("Für den Text im Funkfenster fehlt die Spracherkennung. Laden kannst du sie unter Einstellungen › Mein Platz › Einrichten.");
       }
       return { text: r.text, sicherheit: r.sicherheit };
     } else if (s.browser) {

@@ -61,10 +61,7 @@ export class Komponente {
     setTimeout(() => { const b = this.splashRef && this.splashRef.current; if (b && b.focus) b.focus(); }, 60);
   }
   istEsc(e) {
-    // Im Design-Canvas fängt die Ansicht selbst Esc ab – zum Testen wirkt dort Q genauso (nicht beim Tippen in Feldern)
-    if (e.key === 'Escape') return true;
-    const tippt = e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
-    return !tippt && (e.key === 'q' || e.key === 'Q') && !e.metaKey && !e.ctrlKey && !e.altKey;
+    return e.key === 'Escape';
   }
   escTaste(e) {
     const st = this.state || {};
@@ -76,6 +73,8 @@ export class Komponente {
     if (e.repeat && this.istEsc(e)) { e.preventDefault(); e.stopPropagation(); return; } // Taste gehalten: zählt einmal
     if (st.quit) {
       if (this.istEsc(e)) { e.preventDefault(); e.stopPropagation(); this.quitZu(); }
+      // Enter gilt dem markierten Knopf: gleich nach dem Öffnen ist das „Spiel verlassen“
+      else if (e.key === 'Enter' && this.quitNeinRef.current && this.quitNeinRef.current === document.activeElement) { e.preventDefault(); e.stopPropagation(); this.quitZu(); }
       else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); this.app.ablauf.programmBeenden().then(ok => { if (!ok) this.setState({ quit: false, beendet: true }); }); }
       return;
     }
@@ -238,7 +237,13 @@ export class Komponente {
   }
   einfZu() {
     const st = this.state || {};
-    if (st.ez && this.app.einfuehrung) this.app.einfuehrung.merken(st.ez);
+    const E = this.app.einfuehrung;
+    if (st.ez && E) {
+      E.merken(st.ez);
+      // bis zum Ende gegangen: dort steht in der ersten Zeile der Schalter zur anonymen Statistik. War sie nie ganz zu sehen, fragt später das Fenster
+      const zeile = document.querySelector('.ez-zeilen .l-srow'), feld = document.querySelector('.ez-inhalt');
+      if (st.ez !== 'freunde' && !st.ezSub && (st.ezI || 0) >= E.schritte(st.ez).length - 1 && zeile && zeile.getBoundingClientRect().bottom <= feld.getBoundingClientRect().bottom + 1) E.statistikGefragt();
+    }
     this.setState({ ez: null, ezI: 0, ezSub: null, cfm: null, keyCap: null });
   }
   einfGehe(i) {
@@ -296,7 +301,7 @@ export class Komponente {
       ezOffen: true,
       ezFehlt: !!fehlt && (!!sperre || !!fehlt.nurTipp), ezFehltText: fehlt ? fehlt.t : '', ezFehltCls: 'ez-fehlt' + (sperre ? '' : ' ez-tipp'),
       ezTrotzdemDa: !!(sperre && sperre.trotzdem), ezTrotzdemText: sperre ? sperre.trotzdem || '' : '',
-      ezTrotzdem: () => { this.setState({ ezOhne: { ...((this.state || {}).ezOhne || {}), [s.id]: true } }); this.einfGehe(i + 1); },
+      ezTrotzdem: () => { if (sperre && sperre.aktion) sperre.aktion(); else this.setState({ ezOhne: { ...((this.state || {}).ezOhne || {}), [s.id]: true } }); this.einfGehe(i + 1); },
       ezWeiterCls: 'l-btn ez-weiter' + (sperre ? ' ez-zu' : ''), ezWeiterZu: sperre ? 'true' : 'false',
       ezHatPunkte: !!s.punkte && !st.ezSub, ezKarten: (s.punkte || []).map((x, k) => ({ ...x, n: k + 1 })),
       ezKopf: frei ? 'Mit Freunden spielen' : st.ez === 'pilot' ? 'Einführung · Pilot' : 'Einführung · Disponent',
@@ -499,7 +504,7 @@ export class Komponente {
       logBackCls: 'l-logback' + (fp ? ' on' : ''),
       toggleLog: fpT('log'),
       closeLog: () => this.setState({ fp: null }),
-      fortschritt, melden, bw,
+      fortschritt, melden, bw, arbStand: this.app.ablauf.fortschrittLive() ? 'live aus den Tickets' : 'zuletzt bekannter Stand',
       hilfe: hilfeAlle.slice(0, st.hilfeMehr ? 99 : 3).map((h, i) => ({ ...h, go: () => this.setState({ mh: 'H' + i, mhF: {}, mhFehlt: null }) })),
       hilfeMehr: !st.hilfeMehr && hilfeAlle.length > 3, hilfeMehrText: (hilfeAlle.length - 3) + ' weitere anzeigen', hilfeMehrGo: () => set('hilfeMehr', true),
       tickets, keineTickets: !konto.verbunden && !tickets.length,
@@ -530,6 +535,7 @@ export class Komponente {
       chkList: bereit.map((b, i) => ({ name: b.name, detail: b.detail, ziel: b.ziel, i, dot: b.dot, go: () => this.einstellungOeffnen(b.g, b.p) })),
       chkSumme: bereit.some(b => b.stufe === 'fehler') ? 'Bereitschafts-Check · ' + bereit.filter(b => b.stufe === 'fehler').length + ' Problem' + (bereit.filter(b => b.stufe === 'fehler').length > 1 ? 'e' : '')
         : bereit.some(b => b.stufe === 'warn') ? 'Bereitschafts-Check · ' + bereit.filter(b => b.stufe === 'warn').length + ' Hinweis' + (bereit.filter(b => b.stufe === 'warn').length > 1 ? 'e' : '') : 'Bereitschafts-Check · alles bereit',
+      chkTitel: bereit.some(b => b.stufe === 'fehler') ? 'Noch nicht bereit' : bereit.some(b => b.stufe === 'warn') ? 'Fast bereit für die Schicht' : bereit.some(b => b.stufe === 'aus') ? 'Bereitschafts-Check' : 'Alles bereit für die Schicht',
       chkDot: bereit.some(b => b.stufe === 'fehler') ? '#E5484D' : bereit.some(b => b.stufe === 'warn') ? '#FFC72C' : '#4CC38A',
       arbBtn: 'l-newsbtn' + (fp === 'arbeit' ? ' on' : ''), arbExp: fp === 'arbeit' ? 'true' : 'false', arbCls: 'l-log' + (fp === 'arbeit' ? ' on' : ''), toggleArb: fpT('arbeit'),
       hilfeBtn: 'l-newsbtn' + (fp === 'hilfe' ? ' on' : ''), hilfeExp: fp === 'hilfe' ? 'true' : 'false', hilfeCls: 'l-log' + (fp === 'hilfe' ? ' on' : ''), toggleHilfe: fpT('hilfe'),
@@ -537,7 +543,7 @@ export class Komponente {
       rootCls: 'l-root' + (intro === 'splash' ? ' st-intro' : '') + ((this.props.motion ?? true) ? '' : ' l-still') + ((this.props.bild ?? true) ? ' fluid' : ''),
       bg,
       isBild: !!(this.props.bild ?? true), notBild: !(this.props.bild ?? true),
-      rootW: (this.props.bild ?? true) ? '100%' : '1440px', rootH: (this.props.bild ?? true) ? '100vh' : '900px', rootMinH: (this.props.bild ?? true) ? '760px' : '0',
+      rootW: (this.props.bild ?? true) ? '100%' : '1440px', rootH: (this.props.bild ?? true) ? '100vh' : '900px', rootMinH: '0',
       dimCls: 'l-dim' + (s !== 'main' || (st.fp && st.fp !== 'log') ? ' on' : ''),
       listCls: 'l-list' + (s !== 'main' ? ' has-open' : '') + (st.swapping ? ' swap' : ''),
       liveCls: 'l-live' + (intro === 'splash' || s !== 'main' || st.fp === 'arbeit' || st.fp === 'hilfe' ? ' gone' : (st.fp === 'check' ? ' down' : '')),
@@ -546,6 +552,7 @@ export class Komponente {
       splashCls: 'l-splash' + (intro === 'leaving' ? ' out' : '') + (st.quit ? ' frage' : '') + (st.zurueck ? ' spaet' : ''),
       quit: !!st.quit, beendet: !!st.beendet,
       quitRef: this.quitRef = this.quitRef || { current: null },
+      quitNeinRef: this.quitNeinRef = this.quitNeinRef || { current: null },
       quitNein: () => this.quitZu(),
       quitJa: () => { this.app.ablauf.programmBeenden().then(ok => { if (!ok) this.setState({ quit: false, beendet: true }); }); },
       neustart: () => { this.geht = false; this.setState({ beendet: false, quit: false, intro: 'splash', screen: 'main', fp: null, zurueck: false }); },
@@ -571,6 +578,7 @@ export class Komponente {
       wlageOpts: (this.app.einst && this.app.einst.optionen('wlage')) || ['klar'], wlageVal: V('wlage', 'klar'), wlageSet: setV('wlage'),
       wtempVal: V('wtemp', 18), wtempSet: setV('wtemp'),
       aufkommen: ['Realistisch', 'Standard', 'Stressig'].map(o => ({ label: o, title: aufTitel[o], cls: 'l-seg' + (V('aufk', 'Standard') === o ? ' on' : ''), pick: () => this.wert('aufk', o) })),
+      artenLeer: !arten.some(([k, , , d]) => V('a_' + k, d)),
       arten: arten.map(([k, l, t, d]) => { const on = !!V('a_' + k, d); return { label: l, title: t, on: on ? 'true' : 'false', cls: 'l-mini' + (on ? ' on' : ''), flip: () => this.wert('a_' + k, !on) }; }),
       modus: ['Solo', 'Multiplayer'].map(o => ({ label: o, cls: 'l-seg' + (modus === o ? ' on' : ''), pick: () => { if (o === modus) return; if (o === 'Solo' && A.rolle() === 'host') { if (lobby.spieler.some(x => !x.ich)) return this.setState({ lzu: 'solo', startFehler: null }); A.lobbySchliessen(); } this.setState({ modus: o, startFehler: null, lzu: false }); if (o === 'Multiplayer') this.einfPruefen('dispo', true); } })),
       isSolo: modus === 'Solo', isMulti: modus === 'Multiplayer',

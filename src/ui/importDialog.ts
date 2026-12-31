@@ -36,7 +36,7 @@ export function schemaUebernehmen(schema: Schema, dateiname: string, sichern = t
         transportProzent: Math.max(0, Math.min(100, Number(x.transport_prozent ?? 70))),
       });
     store.setSettings(set);
-    toast(`${neu.length} neue Einsatzstufen aus dem Codesystem angelegt (Einstellungen → Rettungsmittel je Stufe)`);
+    toast(`${neu.length} neue Einsatzstufen aus dem Codesystem angelegt (Einstellungen › Spiel & Simulation › Alarmierung)`);
   }
   toast(`Codesystem geladen${schema.name ? ` („${schema.name}“)` : ""}: ${Object.keys(schema.kapitel).length} Kapitel, ${codes.length} Codes`);
 }

@@ -7,6 +7,7 @@ import maplibregl from "maplibre-gl";
 import type { Hospital, Kind, KindMap } from "../../data/model";
 import { KIND_LABEL } from "../../data/model";
 import { store } from "../../data/store";
+import { alleFaelle } from "../../abfrage/faelle";
 import { detectKind, importCsv } from "../../data/schema";
 import { poiKategorien } from "../../data/orte";
 import { akutJetzt, buchung, EINRICHTUNGEN, EINRICHTUNG_TYP_LABEL, eignungJetzt, type EinrichtungTyp } from "../../data/klinik";
@@ -477,6 +478,7 @@ export function zusatzBauen(r: ZusatzRahmen) {
 
     // ---------------------------------------------------------------- Neuer Fall (Fall-Editor)
     fall: {
+      anzahl: (): number => alleFaelle(true).length,
       neu(name: string, beschreibung: string, mitKi: boolean): string {
         fallNeuOeffnen(name, beschreibung, mitKi);
         return mitKi ? "Fall-Editor: die KI schreibt den Entwurf …" : "Fall-Editor geöffnet";
@@ -548,7 +550,7 @@ export function zusatzBauen(r: ZusatzRahmen) {
       },
       async ki(fortschritt: (t: string) => void): Promise<string> {
         if (!kiBereit() && inTauri()) await kiStatus().catch(() => null);
-        if (!kiBereit()) throw new Error("Die KI läuft nicht (Mein Platz › Telefon, Funk & KI)");
+        if (!kiBereit()) throw new Error("Die KI läuft nicht (Einstellungen › Mein Platz › Telefon, Funk & KI)");
         const u = store.uebersetzung;
         const offen = u.zuordnung.filter((z) => (!z.merkmal && !z.teile && z.quelle !== "explizit") || (z.quelle === "automatisch" && z.sicherheit < 0.7));
         if (!offen.length) return "Keine offenen oder unsicheren Fragen";

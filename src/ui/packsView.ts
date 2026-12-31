@@ -69,7 +69,7 @@ export async function ensureGrundpaket(): Promise<void> {
     box.innerHTML = local.installed[GRUNDPAKET]
       ? `<h2>Neue Kartenpakete</h2>
       <p>Das Straßennetz gibt es jetzt je Bundesland. Einmalig wird das Paket <b>Straßen Niederösterreich</b> geladen
-      (Straßennetz für die Fahrzeiten und Adressen). Weitere Bundesländer gibt es unter Einstellungen → Kartenpakete.</p>`
+      (Straßennetz für die Fahrzeiten und Adressen). Weitere Bundesländer gibt es unter Einstellungen › Programm › Kartenpakete.</p>`
       : `<h2>Willkommen bei LeitWerk</h2>
       <p>Beim ersten Start werden einmalig das <b>Grundpaket</b> (Übersichtskarte, Karte von Niederösterreich und Wien)
       und die <b>Straßen Niederösterreich</b> (Straßennetz für die Fahrzeiten, Adressen) geladen.</p>`;
@@ -262,7 +262,7 @@ export async function checkOnStart(): Promise<void> {
     const [packs, local] = await Promise.all([packsManifest(), packsLocal()]);
     manifestCache = packs;
     const veraltet = packs.filter((p) => local.installed[p.id] && local.installed[p.id].version !== p.version);
-    if (veraltet.length) toast(`Kartenupdate verfügbar: ${veraltet.map((p) => p.name).join(", ")} (Einstellungen → Kartenpakete)`);
+    if (veraltet.length) toast(`Kartenupdate verfügbar: ${veraltet.map((p) => p.name).join(", ")} (Einstellungen › Programm › Kartenpakete)`);
   } catch (e) {
     console.warn("Paketprüfung", e);
   }

@@ -83,7 +83,7 @@ import { gesagteAdresse } from "./abfrage/adresseGesagt";
 import { kapitelZumText } from "./ui/panels/notrufGefuehrt";
 import { anordnungLaden, arbeitsplatzStarten, panelOeffnen, panelZeigen, VORLAGEN, vorlageAnwenden } from "./ui/ws/arbeitsplatz";
 import { IST_HAUPT } from "./ui/ws/bus";
-import { hauptmenueOffen, hauptmenueSchliessen, hauptmenueZeigen } from "./ui/hauptmenue";
+import { hauptmenueFrei, hauptmenueOffen, hauptmenueSchliessen, hauptmenueZeigen } from "./ui/hauptmenue";
 import { mithelfenOeffnen } from "./ui/mithelfen";
 import { dienstAktualisieren, dienstTeilenStarten } from "./net/dienstTeilen";
 import { kontoProfil } from "./net/kontoWerte";
@@ -186,10 +186,10 @@ function ladeFehlerMelden(): void {
         f.vorige
           ? "LeitWerk konnte deine gespeicherten Daten nicht lesen und verwendet deshalb die Fassung davor. Nur deine letzte Änderung kann fehlen. Deine Spielstände sind davon nicht betroffen."
           : "LeitWerk konnte deine gespeicherten Daten nicht lesen und ist deshalb mit den eingebauten Daten gestartet. Deine Spielstände sind davon nicht betroffen.",
-        f.kopie
+        f.leer ? "Die Datei war leer, vermutlich nach einem Absturz oder Stromausfall." : f.kopie
           ? `Eine Kopie der beschädigten Datei ist aufgehoben: ${f.kopie}`
           : "Damit nichts verloren geht, wird die Datei nicht überschrieben. Was du jetzt an Einstellungen und Leitstellendaten änderst, wird deshalb nicht gespeichert. Starte LeitWerk noch einmal. Kommt die Meldung wieder, melde es uns über „Mithelfen“.",
-        ...(f.kopie && !f.vorige ? ["Deine eigenen Dateien kannst du unter Einstellungen › Eigene Dateien wieder auswählen."] : []),
+        ...((f.kopie || f.leer) && !f.vorige ? ["Deine eigenen Dateien kannst du unter Einstellungen › Eigene Dateien wieder auswählen."] : []),
       ],
       [{ label: "Verstanden", kind: "primary" }],
     );
@@ -312,20 +312,27 @@ async function init(): Promise<void> {
         erfolgePruefen();
         dienstAktualisieren();
       },
-      senden: () => pers().statistikSenden !== false,
+      senden: () => pers().statistikSenden !== false && !!pers().statistikHinweis,
+      aus: () => pers().statistikSenden === false,
       version: appVersion,
     });
-    // einmal nach dem Update: Hinweis, dass die anonyme Statistik an ist (abschaltbar)
-    if (!pers().statistikHinweis && !navigator.webdriver)
-      window.setTimeout(() => {
-        setzePers({ statistikHinweis: true });
+    // Hinweis, dass die anonyme Statistik an ist (abschaltbar). Neue Spieler sehen ihn am Ende der Einführung; das Fenster kommt
+    // nur, wenn sie nicht bis dorthin gegangen sind, und erst, wenn im Hauptmenü nichts anderes offen ist. Geschlossen = beantwortet.
+    if (!pers().statistikHinweis && (!navigator.webdriver || /[?&]einf\b/.test(location.search))) {
+      let frage: ReturnType<typeof openDialog> | null = null;
+      const warten = window.setInterval(() => {
+        if (frage && !frage.root.isConnected) setzePers({ statistikHinweis: true });
+        if (pers().statistikHinweis) return window.clearInterval(warten);
+        if (frage || !hauptmenueFrei() || !(pers().einfDispo || pers().einfPilot)) return;
         const p = document.createElement("div");
         p.innerHTML =
-          "<p style='margin:0 0 10px'>LeitWerk zählt jetzt mit, wie lange du spielst und wie viele Einsätze du disponierst – mit verbundenem Discord-Konto zu sehen unter <b>Einstellungen › Mein Platz › Meine Statistik</b>.</p>" +
+          "<p style='margin:0 0 10px'>LeitWerk zählt mit, wie lange du spielst und wie viele Einsätze du disponierst – mit verbundenem Discord-Konto zu sehen unter <b>Einstellungen › Mein Platz › Meine Statistik</b>.</p>" +
           "<p style='margin:0 0 10px'>Damit wir sehen, wie viel LeitWerk gespielt wird, schickt es einmal pro Stunde <b>nur diese Zahlen</b> an LeitWerk – anonym, mit einer zufälligen Kennung, die jeden Monat wechselt. Keine Namen, keine Orte, keine Gespräche.</p>" +
           "<p style='margin:0'>Du kannst das dort jederzeit ausschalten.</p>";
-        openDialog({ title: "Neu: Meine Statistik", body: p, actions: [{ label: "Ausschalten", onClick: () => setzePers({ statistikSenden: false }) }, { label: "Passt", kind: "primary" }] });
-      }, 8000);
+        frage = openDialog({ title: "Meine Statistik", body: p, actions: [{ label: "Ausschalten", onClick: () => setzePers({ statistikSenden: false }) }, { label: "Passt", kind: "primary" }] });
+        frage.root.closest<HTMLElement>(".dlg-overlay")!.style.zIndex = "6000";
+      }, 2000);
+    }
   } else {
     document.getElementById("btn-spiel")?.setAttribute("hidden", "");
   }

@@ -33,6 +33,7 @@ export function ablaufBauen(neuZeichnen: () => void, schliessen: () => void) {
   /** Spiel, dessen Host inzwischen ein anderer ist (dann nicht mehr „Als Host fortsetzen“ vorschlagen) */
   let hostVergeben = "";
   let fortschritt: FortschrittPunkt[] = [];
+  let fortschrittLive = false;
   let hilfe = hilfeLokal();
   let version = "";
   let updLaden: { done: number; total: number } | null = null;
@@ -100,6 +101,7 @@ export function ablaufBauen(neuZeichnen: () => void, schliessen: () => void) {
       void fortschrittLaden()
         .then((r) => {
           fortschritt = r.punkte;
+          fortschrittLive = r.live;
           neuZeichnen();
         })
         .catch(() => undefined);
@@ -473,6 +475,7 @@ export function ablaufBauen(neuZeichnen: () => void, schliessen: () => void) {
     // ------------------------------------------------ Changelog, Fortschritt, Mithelfen
     changelog: () => UPDATES,
     fortschritt: () => fortschritt,
+    fortschrittLive: () => fortschrittLive,
     hilfe: () => hilfe,
     /** ohne Discord-Konto sieht man nur, was man geschickt hat, nicht den Stand */
     tickets: () => (kontoVerbunden() ? eigeneTickets() : meineTickets().map((t) => ({ ...t, status: t.status === "wartet" || t.status === "nicht_angenommen" ? t.status : "gesendet" }))),

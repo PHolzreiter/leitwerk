@@ -391,7 +391,7 @@ impl Modell {
 pub async fn supertonic_erzeugen(app: tauri::AppHandle, stimme: String, text: String, tempo: f32, schritte: Option<usize>) -> Result<Response, String> {
     let dir = ordner(&app)?;
     if !vollstaendig(&dir) {
-        return Err("Supertonic ist nicht geladen (Einstellungen → Persönlich → Sprache)".into());
+        return Err("Supertonic ist nicht geladen (Einstellungen › Mein Platz › Telefon, Funk & KI)".into());
     }
     let (wav, rate) = tauri::async_runtime::spawn_blocking(move || -> Result<(Vec<f32>, u32), String> {
         let mut g = MODELL.lock().map_err(|_| "Supertonic blockiert".to_string())?;

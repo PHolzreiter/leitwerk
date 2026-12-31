@@ -631,7 +631,7 @@ export function ktFormular(k: KtAuftrag, stelle: (text: string, f?: KtFrage) => 
             "div",
             { class: "kt-codefehlt" },
             f.fehler === "keiner"
-              ? `Im Codesatz ist für diese Angaben kein Code hinterlegt (${bedText(f.bed)}). Bitte den Codesatz ergänzen (Einstellungen → Einsatzcodes & Abfrage → KT/SEK-Codes).`
+              ? `Im Codesatz ist für diese Angaben kein Code hinterlegt (${bedText(f.bed)}). Bitte den Codesatz ergänzen (Einstellungen › Eigene Dateien › KT/SEK).`
               : `Mehrere Codes passen gleich gut: ${f.kandidaten.join(", ")} – der Codesatz ist nicht eindeutig.`,
           ),
         );

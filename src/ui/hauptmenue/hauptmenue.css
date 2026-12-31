@@ -300,7 +300,7 @@ a{color:#3B8BFF}a:hover{color:#6AA6FF}
 .l-log.on .l-logbox{transform:none;transition:transform .55s cubic-bezier(.65,0,.35,1) .2s}
 .l-loginner{display:flex;flex-direction:column;min-height:0;flex:1}
 .l-tl{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column-reverse;padding:8px 24px 18px 22px;scrollbar-width:thin;scrollbar-color:#2A2F3A transparent}
-.l-tli{position:relative;display:grid;grid-template-columns:28px 1fr;gap:12px;padding:10px 0}
+.l-tli{position:relative;display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;padding:10px 0}
 .l-tli::before{content:"";position:absolute;left:8px;top:0;bottom:0;width:2px;background:#262A35}
 .l-tli.last::before{bottom:auto;height:22px}
 .l-tlday{position:relative;padding:16px 0 4px 40px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6B7385}
@@ -772,7 +772,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
 /* Leisten oben und unten: an den Außenkanten (fester Rand), unabhängig von der Spalte der Menüpunkte (--gx) */
 .l-root{--rand:72px}
 /* Einführung beim ersten Start (1.0.3) */
-.ez-schirm{position:absolute;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:4vh 4vw;background:rgba(10,11,14,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:ez-ein .3s ease backwards}
+.ez-schirm{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:4vh 4vw;background:rgba(10,11,14,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:ez-ein .3s ease backwards}
 .ez-fenster{width:min(980px,100%);height:min(780px,100%);display:flex;flex-direction:column;background:#171920;border:1px solid #2A2F3A;border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden;animation:ez-hoch .4s cubic-bezier(.2,.8,.2,1) backwards}
 .ez-kopf{display:flex;justify-content:space-between;align-items:baseline;padding:18px 28px 0;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#9AA3B5}
 .ez-art{font-weight:600;color:#3B8BFF}
@@ -839,3 +839,54 @@ select.l-select.dd-auf{border-color:#3B8BFF}
 .ez-klein .ez-teil{display:none}
 .ez-klein .ez-beenden+*{margin-left:auto}
 .ez-klein .ez-fknoepfe{margin-left:auto}
+
+/* .hm-wurzel davor: Die Vorlage bringt ihre eigenen, später geladenen Regeln mit.
+   Fenster der Fußzeile: Text bricht um (die Fußzeile selbst nicht), und keines ragt rechts hinaus */
+.hm-wurzel .l-log .l-logbox{white-space:normal}
+.hm-wurzel .l-logbox .l-ghost,.hm-wurzel .l-logbox .l-btn,.hm-wurzel .l-logbox .l-chip{white-space:nowrap;flex-shrink:0}
+.hm-wurzel .l-fpw{flex-shrink:1;min-width:0}
+.hm-wurzel .l-fpw:has(.l-newsbtn.on){flex-shrink:1000}
+.hm-wurzel .l-newsbtn{max-width:100%}
+.hm-wurzel .l-log{max-width:calc(100vw - 2 * var(--rand, 72px))}
+.hm-wurzel #l-arbeit,.hm-wurzel #l-hilfe{left:auto;right:0}
+
+/* Kleine Fenster (ab 960 × 600) und groß gestellte Oberfläche */
+.hm-wurzel .l-schecks{flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#2A2F3A transparent}
+@media (max-width:1400px){
+  .hm-wurzel .l-gruss{display:none}
+  .hm-wurzel .l-sneu{gap:20px}
+  .hm-wurzel .l-smid .l-seg{padding:7px 5px;font-size:13px}
+}
+@media (max-width:1100px){
+  .hm-wurzel .l-root{--rand:32px;--gx:32px}
+  .hm-wurzel .l-upd{width:190px}
+  .hm-wurzel .l-chkbtn{width:270px}
+  .hm-wurzel .l-chkbtn.on,.hm-wurzel .l-drop{width:380px}
+  .hm-wurzel .l-smid .l-labx{display:none}
+}
+@media (max-width:940px){
+  .hm-wurzel .l-uhr,.hm-wurzel .l-upd:not(.neu):not(.busy):not(.fehl){display:none}
+  .hm-wurzel .l-chkbtn{width:230px}
+  .hm-wurzel .l-logo:not(.big){width:138px;height:36px;top:52px}
+}
+@media (max-width:820px){.hm-wurzel .fluid .l-logo.big{width:480px;left:calc(50% - 240px)}}
+/* Aufgeklappter Bereitschafts-Check: nie höher als das Fenster, die Liste scrollt */
+.hm-wurzel .l-dropinner > :last-child{max-height:calc(100vh - 180px);box-sizing:border-box;overflow:auto;scrollbar-width:thin;scrollbar-color:#2A2F3A transparent}
+/* Die Zeile unter dem Logo rutscht hinein, wenn darunter kein Platz mehr ist */
+@media (max-height:799px){.hm-wurzel .l-ort:has(+ .has-open){display:none}}
+@media (max-height:599px){.hm-wurzel .l-ort{display:none}}
+/* Niedrig: nur der offene Punkt steht da, damit sein Inhalt Platz hat */
+@media (max-height:759px){
+  .hm-wurzel .l-nav{padding:11px 0}
+  .hm-wurzel .l-item.open .l-nav{padding:12px 26px 8px}
+  .hm-wurzel .l-list.has-open .l-item:not(.open){display:none}
+  .hm-wurzel .l-item.open .l-sub{display:none}
+  .hm-wurzel .fluid .l-dbody{height:max(180px, calc(100vh - 315px))}
+}
+@media (max-height:559px){
+  .hm-wurzel .l-nav,.hm-wurzel .l-item.open .l-nav{padding-top:7px;padding-bottom:7px}
+  .hm-wurzel .l-label{font-size:24px}
+  .hm-wurzel .l-no{font-size:24px}
+  .hm-wurzel .l-sub{display:none}
+  .hm-wurzel .fluid .l-dbody{height:max(115px, calc(100vh - 285px))}
+}

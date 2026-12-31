@@ -1075,7 +1075,7 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
       ]
         .filter(Boolean)
         .join(" "),
-      hinw: "Status geben: im Tablet-Plugin, über X-Plane-Tasten „LeitWerk: Status …“, mit den Zifferntasten (globale Tasten, Einstellungen › Tasten) oder auf der Handy-Seite.",
+      hinw: "Status geben: im Tablet-Plugin, über X-Plane-Tasten „LeitWerk: Status …“, mit den Zifferntasten (globale Tasten, Einstellungen › Mein Platz › Pilot & Flugsimulator) oder auf der Handy-Seite.",
       knoepfe: [
         { t: zeitAn ? "Uhrzeit: von LeitWerk" : "Uhrzeit: selbst", an: zeitAn, klick: () => xpZeitUmschalten(!zeitAn) },
         { t: "Wetter …", klick: () => wetterDialog() },
@@ -2917,7 +2917,7 @@ function funkDialog(): void {
     }
     const m = MODELLE.find((x) => x.name === sprachPrefs().modell) ?? MODELLE[MODELLE.length - 1];
     modell.innerHTML = `<p class="plt-klein"><span class="plt-pill warn">Spracherkennung fehlt</span> Ohne sie hört die Leitstelle dich trotzdem – nur der Text im Funkfenster fehlt, und mit dem RTW funken geht nicht.</p>`;
-    const b = el("button", { class: "plt-b klein primaer" }, `Sprachmodell laden (${m.mb} MB)`);
+    const b = el("button", { class: "plt-b klein primaer" }, `Spracherkennung laden (${m.mb} MB)`);
     b.addEventListener("click", async () => {
       b.disabled = true;
       try {

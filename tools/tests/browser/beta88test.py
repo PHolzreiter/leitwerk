@@ -48,7 +48,7 @@ try:
         A.locator("button.l-nav").nth(0).click(); A.wait_for_timeout(1200)
         z = A.evaluate(ZUSTAND)
         print("   ", z and {k: z[k] for k in ("kopf", "titel", "bild", "weiter")})
-        check(z and "disponent" in z["kopf"].lower() and "1 von 11" in z["kopf"], "„Spiel starten“ öffnet die Einführung für Disponenten (11 Schritte)")
+        check(z and "disponent" in z["kopf"].lower() and "1 von 12" in z["kopf"], "„Spiel starten“ öffnet die Einführung für Disponenten (12 Schritte)")
         check(z and z["bildOk"], "Willkommen-Bild wird geladen")
         check(z and z["weiter"].startswith("Los"), "erster Knopf heißt „Los geht’s“")
 
@@ -75,6 +75,7 @@ try:
             A.wait_for_timeout(300); z = A.evaluate(ZUSTAND)
             check(z["bild"] and z["bildOk"], f"Schritt {n} „{z['titel']}“: Bild {z['bild']} geladen")
             A.click(".ez-weiter"); A.wait_for_timeout(700)
+        check(A.evaluate(ZUSTAND)["titel"].startswith("Krankentransporte"), "danach kurz Krankentransporte (ohne Bild)"); A.click(".ez-weiter"); A.wait_for_timeout(700)
         z = A.evaluate(ZUSTAND)
         check("Hören" in z["zeilen"] and "Eigene Dateien" in z["zeilen"], f"Übersicht am Ende ({z['zeilen']})")
         check(z["weiter"].startswith("Fertig"), f"letzter Schritt: „{z['weiter']}“")

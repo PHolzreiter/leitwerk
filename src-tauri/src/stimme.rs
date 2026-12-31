@@ -145,7 +145,7 @@ fn tts_fuer(app: &tauri::AppHandle, name: &str) -> Result<Arc<Mutex<VitsTts>>, S
     }
     let dir = stimm_ordner(app, name)?;
     if !installiert(&dir, name) {
-        return Err(format!("Stimme „{name}“ ist nicht geladen (Einstellungen → Persönlich → Sprache)"));
+        return Err(format!("Stimme „{name}“ ist nicht geladen (Einstellungen › Mein Platz › Telefon, Funk & KI)"));
     }
     let s = |p: PathBuf| p.to_string_lossy().into_owned();
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).clamp(1, 4) as i32;

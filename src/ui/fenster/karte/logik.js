@@ -51,7 +51,7 @@ export class KarteLogik extends DCLogic {
       hatTreffer: zeigTreffer, keineTreffer: zeigTreffer && !treffer.length,
       treffer: treffer.map((t, i) => ({ art: t.art, n: t.titel, k: t.zusatz, cls: 'tr' + (i === 0 ? ' erster' : ''), klick: hin(t) })),
 
-      dims: DIMS.map(([k, t]) => ({ t, titel: k === '3d' && !v.gelaende ? 'Paket „Gelände (3D)“ fehlt – Einstellungen → Kartenpakete' : (k === '3d' ? '3D-Ansicht mit Gelände' : 'Von oben'), cls: 'seg' + (dim === k ? ' on' : ''), an: dim === k ? 'true' : 'false', klick: () => app.setzeDim(k) })), dimIdx: dim === '3d' ? '1' : '0',
+      dims: DIMS.map(([k, t]) => ({ t, titel: k === '3d' && !v.gelaende ? 'Paket „Gelände (3D)“ fehlt – Einstellungen › Programm › Kartenpakete' : (k === '3d' ? '3D-Ansicht mit Gelände' : 'Von oben'), cls: 'seg' + (dim === k ? ' on' : ''), an: dim === k ? 'true' : 'false', klick: () => app.setzeDim(k) })), dimIdx: dim === '3d' ? '1' : '0',
       basen: BASEN.map(([k, t]) => ({ t, cls: 'seg' + (basis === k ? ' on' : ''), an: basis === k ? 'true' : 'false', klick: () => app.setzeBasis(k) })), basisIdx: basis === 'sat' ? '1' : '0',
       ebenenOffen: ebOffen, ebenenCls: 'ebenen-k' + (ebOffen ? ' an' : ''), ebenenAn: ebOffen ? 'true' : 'false',
       ebenenKlick: () => this.setState({ ebOffen: !ebOffen }),
