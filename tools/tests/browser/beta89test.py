@@ -94,7 +94,7 @@ try:
             bild(A, "dispo-ki"); druck(A, "Lokal (Ollama)", 600)
             z = weiter(A); check(z["titel"] == "Eigene Dateien" and "Kennungen" in z["text"] and A.locator(".ez-fenster button:has-text('Beispieldatei herunterladen')").count() == 3, "Eigene Dateien: drei Dateien, je mit Beispieldatei")
             bild(A, "dispo-dateien")
-            for n in range(5):
+            for n in range(6):
                 z = weiter(A); A.wait_for_timeout(300); bild(A, f"dispo-{n + 6}")
                 if z["titel"] in ("Einen Notruf annehmen", "Mit den Fahrzeugen funken"): check("Oder schreiben" in z["text"], f"„{z['titel']}“: sprechen oder schreiben erklärt")
                 if z["titel"] == "Fahrzeuge alarmieren":

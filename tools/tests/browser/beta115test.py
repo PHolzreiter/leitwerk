@@ -101,7 +101,7 @@ try:
 
         def liste():
             A = seite(groesse=(1500, 950)); A.evaluate("async () => { const s = window.__lw.sim; s.settings.generatorAktiv = false; for (let i = 0; i < 6; i++) await s.generiereKt('online'); s.meldeAlle?.(); }"); A.evaluate("() => window.__lw.panelZeigen('einsatzliste')"); A.wait_for_timeout(1500)
-            r = A.evaluate("() => [[...document.querySelectorAll('.ew-einsatzliste .zab, .ew-einsatzliste .cdt')].filter((x) => x.offsetParent).map((x) => [x.textContent, x.scrollWidth - x.clientWidth])]")[0]
+            r = A.evaluate("() => [[...document.querySelectorAll('.ew-einsatzliste .zst, .ew-einsatzliste .zab, .ew-einsatzliste .cdt')].filter((x) => x.offsetParent).map((x) => [x.textContent, x.scrollWidth - x.clientWidth])]")[0]
             check(len(r) > 5 and any(x[0].startswith("ab ") for x in r) and all(x[1] <= 1 for x in r), f"Einsatzliste bei 1500 Pixeln: Abholzeit und Code ganz lesbar ({[x for x in r if x[1] > 1][:4] or r[:4]})"); A.context.close()
 
         def leer():

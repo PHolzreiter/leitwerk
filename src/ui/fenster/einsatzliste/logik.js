@@ -15,8 +15,8 @@ const ALLE = [
 ];
 const STD_SICHT = { b: ['lage', 'nr', 'code', 'sw', 'bo', 'zo', 'fz', 'mk'], m: ['lage', 'code', 'sw', 'bo', 'zo', 'fz', 'info'], n: ['lage', 'code', 'bo', 'zo', 'info'], s: ['code', 'ziel', 'info'] };
 const STD_W = { m: { lage: 120, code: 100, sw: 200, bo: 160, zo: 150, fz: 180 }, n: { lage: 112, code: 100, bo: 150, zo: 130 }, s: { code: 96, ziel: 170 } };
-// so breit, dass ein Code wie „KTx-90T3S“ ganz dasteht (wer die Spalte selbst zieht, darf sie schmäler machen)
-const CODE_MIN = 100;
+// so breit, dass „disponieren“ und ein Code wie „KTx-90T3S“ ganz dastehen (wer die Spalte selbst zieht, darf sie schmäler machen)
+const MIN_W = { lage: 90, code: 100 };
 const TYP_R = ['NAH', 'NEF', 'BEL', 'EL-Fzg', 'RTW-C', 'RTW', 'KTW', 'KIT'];
 const typRang = (f) => { const i = TYP_R.indexOf(f.rm || f.typ); return i < 0 ? 99 : i; };
 const RANGCODE = (c) => { const m = (c || '').match(/-\d+([A-Z])/); return m ? 'EDCBAKOZ'.indexOf(m[1]) : 99; };
@@ -59,7 +59,7 @@ export class EinsatzlisteLogik extends DCLogic {
     const nurCode = !sicht.includes('sw');
     const bw = { ...((st.bw || {})[lay] || {}) };
     const wv = (c) => bw[c.k] || (STD_W[lay] || {})[c.k] || c.w;
-    const cols = SP.map(c => c.fix ? '26px' : 'minmax(' + (c.k === 'code' && !bw.code ? CODE_MIN : 0) + 'px,' + wv(c) + 'fr)').join(' ');
+    const cols = SP.map(c => c.fix ? '26px' : 'minmax(' + (bw[c.k] ? 0 : MIN_W[c.k] || 0) + 'px,' + wv(c) + 'fr)').join(' ');
     // wie viele Fahrzeug-Kastl passen in die Spalte? Rest als „+n“
     const summe = SP.reduce((a, c) => a + (c.fix ? 0 : wv(c)), 0);
     const fzC = SP.find(c => c.k === 'fz');
