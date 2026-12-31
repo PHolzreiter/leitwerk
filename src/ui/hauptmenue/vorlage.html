@@ -936,7 +936,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
   <!-- Linke Spalte -->
   <div style="position: absolute; left: var(--gx, 72px); top: 48px; bottom: 92px; width: 520px; display: flex; flex-direction: column;">
     <div style="height: 46px;"></div>
-    <div class="l-enter e0" style="font-size: 11px; font-weight: 600; letter-spacing: .18em; color: #9AA3B5; margin-top: 10px;">LEITSTELLENSIMULATOR · NIEDERÖSTERREICH</div>
+    <div class="l-enter e0 l-ort" style="font-size: 11px; font-weight: 600; letter-spacing: .18em; color: #9AA3B5; margin-top: 10px;">LEITSTELLENSIMULATOR · NIEDERÖSTERREICH</div>
 
     <nav aria-label="Hauptmenü" ref="{{navRef}}" class="{{listCls}}" style="margin-top: auto; margin-bottom: auto; display: flex; flex-direction: column; border-bottom: 1px solid #23262F;">
 
@@ -991,7 +991,6 @@ select.l-select.dd-auf{border-color:#3B8BFF}
                   <div style="display: flex; gap: 6px; margin-top: 8px; align-items: center;">
                     <sc-for list="{{arten}}" as="b" hint-placeholder-count="4"><button class="{{b.cls}}" aria-pressed="{{b.on}}" title="{{b.title}}" onClick="{{b.flip}}">{{b.label}}</button></sc-for>
                   </div>
-                  <sc-if value="{{artenLeer}}" hint-placeholder-val="{{false}}"><p class="l-hint l-artenleer" role="status" style="margin: 8px 0 0; color: #FFC72C;">So kommen keine Einsätze. Klick mindestens eine Art an.</p></sc-if>
                 </div>
               </div>
               <div class="l-col l-sright">
@@ -1040,6 +1039,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
                     </div>
                   </sc-if>
                 </sc-if>
+                <sc-if value="{{artenLeer}}" hint-placeholder-val="{{false}}"><p class="l-hint l-artenleer" role="status" style="margin: 8px 0; flex-shrink: 0; color: #FFC72C;">So kommen keine Einsätze. Klick bei „Einsatzaufkommen“ mindestens eine Art an.</p></sc-if>
                 <sc-if value="{{startFehlerDa}}" hint-placeholder-val="{{false}}"><p class="l-jerr" style="margin: auto 0 0;">{{startFehler}}</p></sc-if>
                 <sc-if value="{{startZeigen}}" hint-placeholder-val="{{true}}"><button class="{{startCls}}" style="margin-top: auto; flex-shrink: 0;" onClick="{{startGo}}">{{startLabel}} <span class="l-kbd">Enter</span></button></sc-if>
               </div>

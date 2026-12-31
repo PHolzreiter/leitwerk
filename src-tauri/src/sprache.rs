@@ -40,7 +40,7 @@ fn parakeet_laden(dir: &std::path::Path) -> Result<(), String> {
         return Ok(());
     }
     if !parakeet_da(dir) {
-        return Err("Sprachmodell ist noch nicht geladen (Einstellungen → Persönlich → Sprache)".into());
+        return Err("Die Spracherkennung ist noch nicht geladen. Das geht unter Einstellungen › Mein Platz › Einrichten".into());
     }
     let d = dir.join(PARAKEET_PAKET);
     let s = |f: &str| d.join(f).to_string_lossy().into_owned();
@@ -57,7 +57,7 @@ fn parakeet_laden(dir: &std::path::Path) -> Result<(), String> {
         decoding_method: "greedy_search".to_string(),
         ..Default::default()
     };
-    let r = sherpa_rs::transducer::TransducerRecognizer::new(cfg).map_err(|e| format!("Sprachmodell lässt sich nicht laden: {e}"))?;
+    let r = sherpa_rs::transducer::TransducerRecognizer::new(cfg).map_err(|e| format!("Spracherkennung lässt sich nicht laden: {e}"))?;
     *g = Some(r);
     Ok(())
 }
@@ -65,7 +65,7 @@ fn parakeet_laden(dir: &std::path::Path) -> Result<(), String> {
 fn parakeet_erkennen(dir: PathBuf, audio: Vec<f32>) -> Result<String, String> {
     parakeet_laden(&dir)?;
     let mut g = PARAKEET_REC.lock().map_err(|_| "Spracherkennung ist blockiert".to_string())?;
-    let r = g.as_mut().ok_or("Sprachmodell fehlt")?;
+    let r = g.as_mut().ok_or("Spracherkennung fehlt")?;
     // kurze Stille davor und danach hilft dem Modell beim ersten und letzten Wort
     let mut a = vec![0f32; 4800];
     a.extend_from_slice(&audio);
@@ -111,7 +111,7 @@ fn pruefe_name(name: &str) -> Result<(), String> {
     if MODELLE.contains(&name) {
         Ok(())
     } else {
-        Err(format!("Unbekanntes Sprachmodell: {name}"))
+        Err(format!("Unbekannte Spracherkennung: {name}"))
     }
 }
 
@@ -194,7 +194,7 @@ pub async fn sprache_modell_laden(app: tauri::AppHandle, name: String, on_progre
         .map_err(|e| e.to_string())??;
         let _ = std::fs::remove_file(&teil);
         if !parakeet_da(&dir) {
-            return Err("Sprachmodell-Paket ist unvollständig".into());
+            return Err("Paket der Spracherkennung ist unvollständig".into());
         }
         return Ok(());
     }
@@ -271,7 +271,7 @@ fn kontext_laden(pfad: &std::path::Path) -> Result<WhisperContext, String> {
     }
     let mut cp = WhisperContextParameters::default();
     cp.use_gpu(false);
-    let ctx = WhisperContext::new_with_params(p, cp).map_err(|e| format!("Sprachmodell lässt sich nicht laden: {e:?}"))?;
+    let ctx = WhisperContext::new_with_params(p, cp).map_err(|e| format!("Spracherkennung lässt sich nicht laden: {e:?}"))?;
     GPU_AKTIV.store(false, std::sync::atomic::Ordering::Relaxed);
     Ok(ctx)
 }
@@ -309,7 +309,7 @@ fn erkennen_blockierend(pfad: PathBuf, name: String, audio: Vec<f32>, hinweis: S
         let ctx = kontext_laden(&pfad)?;
         *k = Some((name.clone(), ctx));
     }
-    let (_, ctx) = k.as_ref().ok_or("Sprachmodell fehlt")?;
+    let (_, ctx) = k.as_ref().ok_or("Spracherkennung fehlt")?;
     let mut state = ctx.create_state().map_err(|e| format!("Spracherkennung startet nicht: {e:?}"))?;
     let gpu = GPU_AKTIV.load(std::sync::atomic::Ordering::Relaxed);
     // mit Grafikkarte gründlicher (mehrere Fassungen vergleichen), auf dem Prozessor schnell
@@ -371,7 +371,7 @@ pub async fn sprache_erkennen(app: tauri::AppHandle, request: Request<'_>) -> Re
     let hinweis = kopf("x-hinweis").map(|h| url_dekodieren(&h)).unwrap_or_default();
     let pfad = modell_ordner(&app)?.join(&name);
     if !modell_da(&modell_ordner(&app)?, &name) {
-        return Err("Sprachmodell ist noch nicht geladen (Einstellungen → Persönlich → Sprache)".into());
+        return Err("Die Spracherkennung ist noch nicht geladen. Das geht unter Einstellungen › Mein Platz › Einrichten".into());
     }
     let audio: Vec<f32> = daten.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
     if audio.len() < 1600 {
@@ -912,7 +912,7 @@ pub async fn sprache_aufnahme_stopp(app: tauri::AppHandle, modell: String, hinwe
     pruefe_name(&modell)?;
     let pfad = modell_ordner(&app)?.join(&modell);
     if !modell_da(&modell_ordner(&app)?, &modell) {
-        return Err("Sprachmodell ist noch nicht geladen (Einstellungen → Persönlich → Sprache)".into());
+        return Err("Die Spracherkennung ist noch nicht geladen. Das geht unter Einstellungen › Mein Platz › Einrichten".into());
     }
     let start = std::time::Instant::now();
     let e = tauri::async_runtime::spawn_blocking(move || {

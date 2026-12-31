@@ -96,7 +96,28 @@ try:
                 for i, n in enumerate(("Changelog", "In Arbeit", "Mithelfen")):
                     A.locator(".l-newsbtn").nth(i).click(); A.wait_for_timeout(1000); k = A.locator(".l-log.on .l-logbox"); q = k.evaluate("(k) => [...k.querySelectorAll('*')].every((x) => x.scrollWidth <= x.clientWidth + 1 || getComputedStyle(x).display === 'inline' || !['auto', 'scroll', 'hidden'].includes(getComputedStyle(x).overflowX))")
                     check(drin(k.bounding_box()) and q, f"{w}×{h}: „{n}“ ganz im Bild, Text bricht um"); A.keyboard.press("Escape"); A.wait_for_timeout(350)
-                punkt(A, 0); s = A.locator("button", has_text="Neue Simulation starten"); bx = s.bounding_box(); oben = A.evaluate("(m) => !!document.elementFromPoint(m[0], m[1])?.closest('button')?.innerText.includes('Neue Simulation')", [bx["x"] + bx["width"] / 2, bx["y"] + bx["height"] - 6]); check(drin(bx) and oben, f"{w}×{h}: Startknopf ganz sichtbar"); A.context.close()
+                A.locator(".l-chkbtn").click(); A.wait_for_timeout(1000); z = A.locator("#l-check .l-crow").last; z.scroll_into_view_if_needed(); check(drin(z.bounding_box()), f"{w}×{h}: Bereitschafts-Check bis zur letzten Zeile erreichbar"); A.keyboard.press("Escape"); A.wait_for_timeout(500)
+                punkt(A, 0); o = A.locator(".l-ort").bounding_box(); check(not o or o["y"] >= logo["y"] + logo["height"], f"{w}×{h}: Zeile unter dem Logo liegt nicht im Logo ({o})")
+                s = A.locator("button", has_text="Neue Simulation starten"); bx = s.bounding_box(); oben = A.evaluate("(m) => !!document.elementFromPoint(m[0], m[1])?.closest('button')?.innerText.includes('Neue Simulation')", [bx["x"] + bx["width"] / 2, bx["y"] + bx["height"] - 6]); check(drin(bx) and oben, f"{w}×{h}: Startknopf ganz sichtbar")
+                for x in ("RD", "KT", "SEK", "ACN"): A.locator(".l-sneu .l-mini", has_text=re.compile(f"^{x}$")).click(); A.wait_for_timeout(120)
+                A.evaluate("() => document.querySelectorAll('.l-item.open *').forEach((x) => (x.scrollTop = 0))"); hin = A.evaluate("() => { const r = document.querySelector('.l-artenleer').getBoundingClientRect(); return [r.left + 20, r.top + 3, r.left + 20, r.bottom - 3]; }")
+                check(A.evaluate("(r) => [0, 2].every((i) => document.elementFromPoint(r[i], r[i + 1])?.closest('.l-artenleer'))", hin), f"{w}×{h}: Hinweis „keine Einsätze“ ist ohne Scrollen zu sehen ({hin})"); A.context.close()
+            A = seite(groesse=(900, 1400))
+            for w, h in ((821, 600), (872, 560), (900, 1400), (939, 700), (941, 700)):
+                A.set_viewport_size({"width": w, "height": h}); menue(A); logo, leiste, o = (A.locator(x).bounding_box() for x in (".l-logo", ".l-topbar", ".l-ort"))
+                check(logo["x"] + logo["width"] <= leiste["x"] and (not o or o["y"] >= logo["y"] + logo["height"]), f"{w}×{h}: Logo ist frei")
+            A.context.close()
+            # Schalter der Statistik am Ende der Einführung: „Fertig“ gilt nur als Antwort, wenn er zu sehen war
+            for w, h, da in ((960, 600, True), (1092, 614, True), (1280, 720, True), (960, 330, False)):
+                A = seite({"animationen": False}, "?debug&seed=115&einf", (w, max(h, 600))); menue(A); punkt(A, 0)
+                for _ in range(14):
+                    if A.locator(".ez-weiter").inner_text().startswith("Fertig"): break
+                    g = A.locator(".ez-fenster button", has_text="Ich habe beides gehört")
+                    if g.count(): g.click(); A.wait_for_timeout(250)
+                    (A.locator(".ez-trotzdem") if A.locator(".ez-trotzdem").count() else A.locator(".ez-weiter")).click(); A.wait_for_timeout(250)
+                A.set_viewport_size({"width": w, "height": h}); A.wait_for_timeout(200)
+                m = A.evaluate("() => { const z = [...document.querySelectorAll('.ez-zeilen .l-srow')].find((x) => x.innerText.includes('Anonyme Spielstatistik')).getBoundingClientRect(), i = document.querySelector('.ez-inhalt').getBoundingClientRect(); return [Math.round(z.bottom), Math.round(i.bottom)]; }")
+                A.locator(".ez-weiter").click(); A.wait_for_timeout(300); check((m[0] <= m[1]) is da and bool(A.evaluate(PERS).get("statistikHinweis")) is da, f"{w}×{h}: Statistik-Schalter {'gleich zu sehen, gilt als beantwortet' if da else 'verdeckt, die Frage bleibt offen'} ({m})"); A.context.close()
             A = seite({"animationen": False}, "?debug&seed=115&einf", (960, 600)); menue(A); punkt(A, 0); bx = A.locator(".ez-weiter").bounding_box(); check(bx["y"] + bx["height"] <= 600, "960×600: „Los geht’s“ der Einführung ist erreichbar"); A.context.close()
 
         def liste():
@@ -133,7 +154,19 @@ try:
             t = open(os.path.join(SRC, "ui/hauptmenue/zeilen.ts"), encoding="utf-8").read(); check("Im Gratis-Zugang darf Google" in t and "Im Gratis-Zugang darf Google" in roh, "Einführung und Gemini-Seite sagen, was Google mit den Gesprächen darf")
             for f in ("handy.html", "efb.html"): check("Endegrund" not in open(os.path.join(SRC, "..", "src-tauri", "src", f), encoding="utf-8").read(), f"{f}: „Endgrund“")
 
-        teil("Texte", texte); teil("Einführung", einfuehrung); teil("Statistik-Hinweis", frage); teil("Hauptmenü", menueteil); teil("Kleine Fenster", klein); teil("Einsatzliste", liste); teil("Leere Leitstellen-Datei", leer)
+        def rust():
+            # Meldungen aus dem Programmteil kommen unverändert beim Spieler an
+            roh = open(os.path.join(SRC, "ui/einstellungen/seiten.js"), encoding="utf-8").read(); seiten = re.findall(r"id: '\w+',(?: sub: true, parent: '\w+',)? label: '([^']+)'", roh); wege, falsch = 0, []
+            ordner = os.path.join(SRC, "..", "src-tauri", "src")
+            for d in sorted(x for x in os.listdir(ordner) if x.endswith(".rs")):
+                for nr, z in enumerate(open(os.path.join(ordner, d), encoding="utf-8"), 1):
+                    if re.match(r"\s*//", z): continue
+                    if re.search(r"Einstellungen → |\"[^\"]*Sprachmodell|Persönlich", z): falsch.append(f"{d}:{nr}")
+                    for m in re.finditer(r"Einstellungen › (Mein Platz|Spiel & Simulation|Leitstelle|Eigene Dateien|Programm) › ", z):
+                        wege += 1; falsch += [] if any(z[m.end():].startswith(s) for s in seiten) else [f"{d}:{nr}"]
+            check(wege >= 5 and not falsch, f"Meldungen aus src-tauri: {wege} Wege stimmen, „Spracherkennung“ statt „Sprachmodell“ ({falsch})")
+
+        teil("Texte", texte); teil("Texte im Programmteil", rust); teil("Einführung", einfuehrung); teil("Statistik-Hinweis", frage); teil("Hauptmenü", menueteil); teil("Kleine Fenster", klein); teil("Einsatzliste", liste); teil("Leere Leitstellen-Datei", leer)
         b.close()
 finally:
     for s in srv: s.terminate()

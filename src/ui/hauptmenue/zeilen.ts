@@ -936,8 +936,8 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       const h = hangarStand();
       out.push(z("Hangar", "hangar", !tauri || !h.simDa ? null : h.offen === 0, !tauri ? NUR_PROGRAMM : !h.simDa ? "kein Simulator" : `alles eingebaut${h.neustart ? " – Simulator neu starten" : ""}`, `${h.offen} offen`));
     }
-    out.push(statistikZeile(b));
-    return out;
+    // zuerst: Mit „Fertig“ gilt der Schalter als gesehen, er muss auch im kleinen Fenster gleich zu sehen sein
+    return [statistikZeile(b), ...out];
   }
 
   // ---------------- Mein Hangar

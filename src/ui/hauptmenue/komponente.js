@@ -240,8 +240,9 @@ export class Komponente {
     const E = this.app.einfuehrung;
     if (st.ez && E) {
       E.merken(st.ez);
-      // bis zum Ende gegangen: dort steht der Hinweis samt Schalter zur anonymen Statistik
-      if (st.ez !== 'freunde' && (st.ezI || 0) >= E.schritte(st.ez).length - 1) E.statistikGefragt();
+      // bis zum Ende gegangen: dort steht in der ersten Zeile der Schalter zur anonymen Statistik. War sie nie ganz zu sehen, fragt später das Fenster
+      const zeile = document.querySelector('.ez-zeilen .l-srow'), feld = document.querySelector('.ez-inhalt');
+      if (st.ez !== 'freunde' && !st.ezSub && (st.ezI || 0) >= E.schritte(st.ez).length - 1 && zeile && zeile.getBoundingClientRect().bottom <= feld.getBoundingClientRect().bottom + 1) E.statistikGefragt();
     }
     this.setState({ ez: null, ezI: 0, ezSub: null, cfm: null, keyCap: null });
   }
