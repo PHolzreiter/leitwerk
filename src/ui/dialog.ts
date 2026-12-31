@@ -21,6 +21,8 @@ export function openDialog(opts: {
   body: HTMLElement;
   actions: DialogAction[];
   wide?: boolean;
+  /** Esc wirkt wie dieser Knopf (Index in actions), statt das Fenster nur zu schließen, z. B. „Abbrechen“ bei laufender Arbeit */
+  escKnopf?: number;
 }): DialogHandle {
   const overlay = el("div", { class: "dlg-overlay" });
   // liegt ein angehobener Dialog offen (z. B. über dem Hauptmenü), kommt der neue auf dieselbe Ebene und damit darüber
@@ -41,7 +43,9 @@ export function openDialog(opts: {
     const oben = [...document.querySelectorAll<HTMLElement>(".dlg-overlay")].filter((o) => o.style.display !== "none").at(-1);
     if (e.key !== "Escape" || overlay !== oben) return;
     e.preventDefault();
-    close();
+    const knopf = opts.escKnopf === undefined ? undefined : buttons[opts.escKnopf];
+    if (knopf) knopf.click();
+    else close();
   };
 
   for (const a of opts.actions) {

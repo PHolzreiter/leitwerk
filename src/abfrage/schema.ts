@@ -1250,11 +1250,11 @@ export function fallZiehen(
  * Sucht Antworten, die genau zu einem Zielcode führen (z. B. für Einsatzvorlagen mit festem Code).
  * Nicht jeder Code ist erreichbar (z. B. reine Aufwertungscodes) – dann null.
  */
-export function wahrheitFuer(schema: Schema, ziel: string, rnd: () => number = Math.random): Antworten | null {
+export function wahrheitFuer(schema: Schema, ziel: string, rnd: () => number = Math.random, fest?: Antworten): Antworten | null {
   const kap = kapitelVonCode(schema, ziel);
   if (!kap) return null;
   for (let versuch = 0; versuch < 6000; versuch++) {
-    const f = fallZiehen(schema, kap, rnd, versuch > 3000 ? 0.2 : 0.04);
+    const f = fallZiehen(schema, kap, rnd, versuch > 3000 ? 0.2 : 0.04, fest);
     if (f?.ergebnis.code === ziel) return f.antworten;
   }
   return null;

@@ -2353,6 +2353,14 @@ button.weather.offen {
 .wip-badge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-text); margin-left: 6px; vertical-align: middle; }
 
 /* ---------------------------------------------------------------- Fall-Editor */
+/* „.fe“ heißen auch die Fenster des Arbeitsplatzes (entwurf/fenster.css): deren Fläche, Höhe und Rahmen gelten hier nicht */
+.gross.fe {
+  height: min(900px, 90vh);
+  background: var(--panel);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  container: none;
+}
 .fe .gross-kopf {
   gap: 12px;
 }
@@ -2863,6 +2871,21 @@ button.weather.offen {
 }
 .fe-befunde li.hart {
   color: var(--alert-text);
+}
+.fe-befunde button {
+  all: unset;
+  /* sonst steht der Punkt bei mehreren Zeilen neben der letzten */
+  vertical-align: top;
+  cursor: pointer;
+}
+.fe-befunde button:hover,
+.fe-befunde button:focus-visible {
+  text-decoration: underline;
+}
+.fe-ziel {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+  border-radius: 8px;
 }
 .fe-beispiel {
   margin: 6px 0 8px;

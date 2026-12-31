@@ -20,6 +20,7 @@ import {
   fallpaketImport,
   fallSpeichern,
   faelleGeaendert,
+  grundAntworten,
   istFallAktiv,
   istGeaendert,
   type AnleitungTyp,
@@ -29,7 +30,7 @@ import {
   type Kompetenz,
   brauchtVon,
 } from "../abfrage/faelle";
-import { fallHinweise, fallPruefen } from "../abfrage/faellePruefen";
+import { fallHinweise, fallPruefen, type FallBefund } from "../abfrage/faellePruefen";
 import { kiBereit, kiJson, kiStatus } from "../abfrage/ki";
 import { bestimmeCode, fragenImAblauf, type Antworten, type Frage, type Schema, type Wert } from "../abfrage/schema";
 import type { AnruferTyp, OrtArt, OrtModus } from "../abfrage/szenario";
@@ -43,6 +44,8 @@ import { sim } from "../sim/engine";
 import type { Atmung, Bewusstsein, Sichtung } from "../sim/lage";
 import { PARTNER, type PartnerArt, type PartnerGrund } from "../sim/partner";
 import { confirmDialog, openDialog } from "./dialog";
+import { spielmenueZu } from "./spielmenue/oeffnen";
+import { menueOffen } from "./tastenSperre";
 import { testlaufDialog } from "./testlauf";
 import { el, esc, toast } from "./dom";
 
@@ -182,9 +185,17 @@ function zahl(wert: number | undefined, setze: (v: number) => void, opt: { min?:
   i.step = String(opt.step ?? 1);
   if (opt.breit) i.style.width = opt.breit;
   i.value = wert === undefined ? "" : String(wert);
+  let gueltig = i.value;
   i.addEventListener("input", () => {
     const n = Number(i.value.replace(",", "."));
-    if (i.value !== "" && Number.isFinite(n)) setze(n);
+    if (i.value === "" || !Number.isFinite(n)) return;
+    const g = Math.max(opt.min ?? -Infinity, Math.min(opt.max ?? Infinity, n));
+    gueltig = String(g);
+    setze(g);
+  });
+  // beim Verlassen steht da, was wirklich gilt (leer oder außerhalb der Grenzen gibt es nicht)
+  i.addEventListener("change", () => {
+    if (i.value !== gueltig) i.value = gueltig;
   });
   return i;
 }
@@ -472,6 +483,16 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
     return confirmDialog("Änderungen verwerfen?", `„${fallName(entwurf) || "Neuer Fall"}“ hat ungespeicherte Änderungen.`, "Verwerfen", true);
   }
 
+  /** Offenen Fall ohne eigene Änderungen neu laden, wenn er sich anderswo geändert hat (Import, Fallkatalog) */
+  function neuLaden(): void {
+    if (!entwurf || istNeu || geaendert) return;
+    const f = alleFaelle(true).find((x) => x.id === entwurf!.id);
+    if (f && JSON.stringify(f) === JSON.stringify(entwurf)) return;
+    entwurf = f ? structuredClone(f) : null;
+    if (!f) gewaehlt = null;
+    if (!overlay.hidden) zeichnen();
+  }
+
   async function waehlen(id: string): Promise<void> {
     if (id === gewaehlt && !istNeu) return;
     if (!(await weiterOhneSpeichern())) return;
@@ -572,6 +593,12 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
     if (!istNeu) {
       links.appendChild(
         haken(istFallAktiv(f.id), (v) => {
+          const n = v ? fehlerGespeichert(f.id) : 0;
+          if (n) {
+            toast(`Der Fall hat noch ${n} Fehler (siehe Schritt 5) – erst beheben und speichern, dann kommt er ins Spiel`, "error");
+            fussZeichnen();
+            return;
+          }
           fallAktivSetzen(f.id, v);
           listeZeichnen();
         }, "im Spiel aktiv", "Ausgeschaltete Fälle kommen im Spiel nicht vor"),
@@ -628,6 +655,12 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
     fuss.append(links, rechts);
   }
 
+  /** Fehler (keine Hinweise) in der gespeicherten Fassung eines eigenen oder geänderten Falls */
+  function fehlerGespeichert(id: string): number {
+    const f = eingebauterFall(id) && !istGeaendert(id) ? undefined : alleFaelle(true).find((x) => x.id === id);
+    return f ? befundeJetzt(f).filter((b) => b.hart).length : 0;
+  }
+
   function speichern(): boolean {
     if (!entwurf || gesperrt()) return false;
     const f = entwurf;
@@ -657,11 +690,20 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
       }
     }
     if (!f.stelle.length) f.stelle = [""];
+    const fehlerVorher = istNeu ? 0 : fehlerGespeichert(f.id);
     fallSpeichern(structuredClone(f));
     gewaehlt = f.id;
     istNeu = false;
     geaendert = false;
-    toast(`„${fallName(f)}“ gespeichert`);
+    // Fälle mit Fehlern kommen nicht ins Spiel; sind sie behoben, ist der Fall wieder dabei
+    const fehler = fehlerGespeichert(f.id);
+    if (fehler) {
+      if (istFallAktiv(f.id)) fallAktivSetzen(f.id, false);
+      toast(`„${fallName(f)}“ gespeichert – noch ${fehler} Fehler, siehe Schritt 5. Bis dahin kommt der Fall nicht ins Spiel.`, "error");
+    } else if (fehlerVorher && !istFallAktiv(f.id)) {
+      fallAktivSetzen(f.id, true);
+      toast(`„${fallName(f)}“ gespeichert und jetzt im Spiel aktiv`);
+    } else toast(`„${fallName(f)}“ gespeichert`);
     zeichnen();
     return true;
   }
@@ -898,7 +940,7 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
   function schrittAbfrage(): void {
     const f = entwurf!;
     const schema = store.schema as Schema | null;
-    const a = abschnitt("Wie geht die Abfrage aus?", "Hier legst du fest, was der Anrufer auf die Fragen der Abfrage antwortet – die Wahrheit. Der Code ergibt sich daraus von selbst (er steht nicht im Fall). Antworten ohne Festlegung wählt das Spiel passend aus.");
+    const a = abschnitt("Wie geht die Abfrage aus?", "Hier legst du fest, was der Anrufer auf die Fragen der Abfrage antwortet – die Wahrheit. Der Code ergibt sich daraus von selbst (er steht nicht im Fall). Bleibt etwas offen, sagt der Anrufer, dass er es nicht weiß. Nur dass eine Person betroffen ist, dass sie wach ist und normal atmet, ergänzt das Spiel selbst, wenn Texte, Thema und Schwere des Falls nicht dagegen sprechen.");
     formular.appendChild(a);
     if (!schema) {
       a.appendChild(el("div", { class: "fe-sperre" }, "Es ist kein Abfrageschema geladen (Einstellungen → Einsatzcodes & Abfrage). Ohne Schema lassen sich die Antworten nicht festlegen."));
@@ -931,7 +973,9 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
       for (const [k, x] of Object.entries(f.fest ?? {})) m[k] = Array.isArray(x) ? (x[0] ?? null) : x;
       if (m.alter === undefined) m.alter = Math.round((f.alter[0] + f.alter[1]) / 2);
       if (m.geschlecht === undefined) m.geschlecht = f.geschlecht ?? "m";
-      return merkmaleInSchema(schema, { ...m, ...(variante?.fest ?? {}) });
+      const alle: Antworten = { ...m, ...(variante?.fest ?? {}) };
+      grundAntworten(f, variante ?? f.varianten[0], alle);
+      return merkmaleInSchema(schema, alle);
     };
     const zeichneFragen = () => {
       const ant = basisSchema();
@@ -963,7 +1007,7 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
       const ziel = variante ? (variante.fest ??= {}) : (f.fest ??= {});
       const roh = variante ? variante.fest?.[key] : f.fest?.[key];
       const geerbt = variante && roh === undefined ? f.fest?.[key] : undefined;
-      const z = el("div", { class: `fe-frage${roh === undefined && geerbt === undefined ? " offen" : ""}` });
+      const z = el("div", { class: `fe-frage${roh === undefined && geerbt === undefined ? " offen" : ""}`, "data-frage": frage.id });
       z.appendChild(el("div", { class: "fe-frage-text" }, frage.text));
       const feld = el("div", { class: "fe-frage-feld" });
       const setze = (v: Wert | Wert[] | undefined) => {
@@ -1071,7 +1115,7 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
   }
 
   function varianteKarte(f: FallVorlage, v: FallVariante, sumText: () => void): HTMLElement {
-    const k = el("div", { class: `fe-var sicht-${v.sichtung}` });
+    const k = el("div", { class: `fe-var sicht-${v.sichtung}`, "data-ausgang": v.id });
     const kopf = el("div", { class: "fe-var-kopf" });
     kopf.innerHTML = `<b>Ausgang ${esc(v.id)}</b>`;
     const pIn = zahl(Math.round(v.p * 1000) / 10, (n) => {
@@ -1083,7 +1127,9 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
     kopf.appendChild(el("span", { class: "spacer" }));
     const loe = el("button", { class: "btn small danger-text", type: "button" }, "Ausgang entfernen");
     loe.disabled = f.varianten.length <= 1;
-    loe.addEventListener("click", () => {
+    loe.addEventListener("click", async () => {
+      const ausgefuellt = !!v.lage.trim() || !!v.symptom || !!v.fest || !!v.verlauf?.length || !!v.partner?.length;
+      if (ausgefuellt && !(await confirmDialog("Ausgang entfernen?", `Ausgang ${v.id}${v.lage.trim() ? ` („${v.lage.trim().slice(0, 60)}“)` : ""} wird mit allen Angaben entfernt.`, "Entfernen", true))) return;
       f.varianten = f.varianten.filter((x) => x !== v);
       aenderung();
       zeichnen();
@@ -1094,6 +1140,12 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
     const sicht = auswahl(SICHTUNG, v.sichtung, (x) => {
       v.sichtung = x;
       k.className = `fe-var sicht-${x}`;
+      // die Dringlichkeit geht mit: so wie das Symptom es zulässt
+      const std = x === "rot" ? 30 : x === "gelb" ? 20 : 10;
+      const sy = symptom(v.symptom);
+      if (sy) v.dringlichkeit = dringlichkeitFuer(sy, std);
+      else if (v.dringlichkeit !== undefined) v.dringlichkeit = std;
+      drWahl.value = String(v.dringlichkeit ?? std);
       aenderung();
     });
     const drWahl = auswahl(DRINGLICHKEITEN.map((d) => [d.id, d.name]) as Opt<10 | 20 | 30>, v.dringlichkeit ?? (v.sichtung === "rot" ? 30 : v.sichtung === "gelb" ? 20 : 10), (x) => {
@@ -1366,19 +1418,60 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
   }
 
   // ---- Schritt 5: Prüfen & Testen
-  /** Befunde: hart = so nicht spielbar; weich = Hinweis (z. B. offene Frage, die das Spiel selbst beantwortet) */
-  function befundeJetzt(): { text: string; hart: boolean }[] {
-    if (!entwurf) return [];
-    const out = fallPruefen(entwurf, store.schema as Schema | null).map((b) => ({ text: `${b.variante ? `Ausgang ${b.variante}: ` : ""}${b.fehler.replace(/hat keine Antwort$/, "ist offen – das Spiel wählt eine passende Antwort")}`, hart: !/hat keine Antwort$/.test(b.fehler) }));
-    if (!fallName(entwurf).trim()) out.unshift({ text: "Name fehlt (Schritt 1)", hart: true });
-    if (!entwurf.geschehen?.some((h) => h.trim())) out.push({ text: "Was passiert ist (Fakten) fehlt (Schritt 2)", hart: true });
-    if (!entwurf.anrufer.length) out.push({ text: "kein Anrufer gewählt (Schritt 2)", hart: true });
-    if (!entwurf.orte.length && (entwurf.ortModus ?? "nur") === "nur") out.push({ text: "kein Ort gewählt (Schritt 1)", hart: true });
-    for (const v of entwurf.varianten) if (!v.lage.trim()) out.push({ text: `Ausgang ${v.id}: Lagebild fehlt`, hart: true });
-    for (const h of fallHinweise(entwurf)) out.push({ text: `${h.variante ? `Ausgang ${h.variante}: ` : ""}${h.fehler}`, hart: false });
-    if (entwurf.anrufer.includes("selbst") && !entwurf.hergangIch?.some((h) => h.trim())) out.push({ text: "Patient kann selbst anrufen, aber es gibt kein Beispiel in Ich-Form (Schritt 2) – geht auch ohne", hart: false });
-    const ein = out.filter((b, i) => out.findIndex((x) => x.text === b.text) === i);
-    return [...ein.filter((b) => b.hart), ...ein.filter((b) => !b.hart)];
+  type Befund = { text: string; hart: boolean; schritt?: number; frage?: string; ausgang?: string };
+  /** Befunde: hart = so nicht spielbar; weich = Hinweis (z. B. offene Frage). Gleiches in mehreren Ausgängen steht nur einmal da. */
+  function befundeJetzt(f: FallVorlage | null = entwurf): Befund[] {
+    if (!f) return [];
+    const roh: (FallBefund & { hart: boolean })[] = [];
+    if (!fallName(f).trim()) roh.push({ fall: f.id, fehler: "Name fehlt", schritt: 1, hart: true });
+    for (const b of fallPruefen(f, store.schema as Schema | null)) roh.push({ ...b, hart: !b.offen });
+    if (!f.geschehen?.some((h) => h.trim())) roh.push({ fall: f.id, fehler: "Was passiert ist (Fakten) fehlt", schritt: 2, hart: true });
+    if (!f.anrufer.length) roh.push({ fall: f.id, fehler: "Kein Anrufer gewählt", schritt: 2, hart: true });
+    if (!f.orte.length && (f.ortModus ?? "nur") === "nur") roh.push({ fall: f.id, fehler: "Kein Ort gewählt", schritt: 1, hart: true });
+    for (const h of fallHinweise(f)) roh.push({ ...h, hart: false });
+    if (f.anrufer.includes("selbst") && !f.hergangIch?.some((h) => h.trim())) roh.push({ fall: f.id, fehler: "Patient kann selbst anrufen, aber es gibt kein Beispiel in Ich-Form – geht auch ohne", schritt: 2, hart: false });
+    // offene Fragen prüft das Programm nur bei Ausgängen über 0 %
+    const gezogen = f.varianten.filter((v) => v.p > 0).length;
+    const ein = new Map<string, Befund>();
+    for (const b of roh) {
+      if (ein.has(b.fehler)) continue;
+      const in_ = [...new Set(roh.filter((x) => x.fehler === b.fehler).map((x) => x.variante))];
+      const alle = in_.includes(undefined) || in_.length === f.varianten.length || (!!b.frage && in_.length === gezogen);
+      const wo = alle ? "" : `${in_.length > 1 ? "Ausgänge" : "Ausgang"} ${in_.join(", ")}: `;
+      ein.set(b.fehler, {
+        text: `${wo}${b.offen ? b.fehler.replace(/hat keine Antwort$/, "ist offen – der Anrufer sagt dann, dass er es nicht weiß") : b.fehler}${b.schritt ? ` (Schritt ${b.schritt})` : ""}`,
+        hart: b.hart,
+        schritt: b.schritt,
+        frage: b.frage,
+        ausgang: alle && b.schritt !== 4 ? undefined : b.variante,
+      });
+    }
+    return [...[...ein.values()].filter((b) => b.hart), ...[...ein.values()].filter((b) => !b.hart)];
+  }
+
+  /** Von einem Befund zu der Stelle, an der man ihn behebt */
+  function springeZu(b: Befund): void {
+    schritt = (b.schritt ?? 5) - 1;
+    if (b.schritt === 3) abfrageFuer = b.ausgang ?? "";
+    zeichnen();
+    const ziel = b.frage ? formular.querySelector(`[data-frage="${CSS.escape(b.frage)}"]`) : b.ausgang ? formular.querySelector(`[data-ausgang="${CSS.escape(b.ausgang)}"]`) : null;
+    if (!ziel) {
+      formular.scrollTop = 0;
+      return;
+    }
+    ziel.scrollIntoView({ block: "center" });
+    ziel.classList.add("fe-ziel");
+    setTimeout(() => ziel.classList.remove("fe-ziel"), 2500);
+  }
+
+  /** Warum sich der Fall gerade nicht starten lässt (null = geht) */
+  function startSperre(probe: boolean): string | null {
+    if (sim.mode === "client") return `Im Multiplayer kann nur der Host ${probe ? "Proben" : "Fälle"} starten.`;
+    if (!probe && menueOffen()) return "Dafür muss ein Spiel laufen: Starte zuerst im Hauptmenü eine Simulation. Im Spiel kommst du mit Esc → Fälle wieder hierher.";
+    if (!store.schema) return "Es ist kein Abfrageschema geladen (Einstellungen → Einsatzcodes & Abfrage).";
+    if (!sim.settings.anrufe) return "Dafür muss „Einsätze kommen als Notruf“ eingeschaltet sein (Einstellungen → Spiel & Simulation → Notrufe & Anrufer).";
+    const n = befundeJetzt().filter((b) => b.hart).length;
+    return n ? `Der Fall hat noch ${n} Fehler – behebe zuerst, was oben rot steht.` : null;
   }
 
   function schrittPruefen(): void {
@@ -1389,23 +1482,33 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
     else {
       if (!bef.some((b) => b.hart)) a.appendChild(el("div", { class: "fe-ok" }, "✓ Der Fall ist spielbar. Hinweise:"));
       const ul = el("ul", { class: "fe-befunde" });
-      for (const b of bef) ul.appendChild(el("li", { class: b.hart ? "hart" : "" }, b.text));
+      for (const b of bef) {
+        const li = el("li", { class: b.hart ? "hart" : "" });
+        const zum = el("button", { type: "button", title: "Zu dieser Stelle springen" }, b.text);
+        zum.addEventListener("click", () => springeZu(b));
+        li.appendChild(zum);
+        ul.appendChild(li);
+      }
       a.appendChild(ul);
-      a.appendChild(el("p", { class: "fe-info" }, "Fehlende Antworten legst du in Schritt 3 fest – oder lass sie bewusst offen, dann wählt das Spiel eine passende."));
+      a.appendChild(el("p", { class: "fe-info" }, "Ein Klick führt zur Stelle. Fehlende Antworten legst du in Schritt 3 fest – oder lass sie bewusst offen, dann sagt der Anrufer, dass er es nicht weiß."));
     }
     const b = abschnitt(
       "Probe-Anrufe",
       "Drei Notrufe mit diesem Fall, jeweils mit einem anderen Anrufer: wer anruft, wie er redet, was er weiß – und mit KI die ersten Antworten. So siehst du, wie unterschiedlich die Anrufe werden. Nichts davon kommt ins Spiel.",
     );
     const proben = el("div", { class: "fe-proben" });
-    const probeB = el("button", { class: "btn small", type: "button" }, "▶ 3 Probe-Anrufe");
-    probeB.addEventListener("click", () => void probeAnrufe(f, proben, probeB));
+    const probeB = el("button", { class: "btn small fe-probe-knopf", type: "button" }, "▶ 3 Probe-Anrufe");
+    probeB.addEventListener("click", () => void probeAnrufe(f));
+    const probeZu = startSperre(true);
+    probeB.disabled = !!probeZu;
+    if (probeZu) b.appendChild(el("p", { class: "fe-hilfe" }, probeZu));
     b.append(probeB, proben);
     const t = abschnitt("Durchspielen", "Startet gleich einen Notruf mit diesem Fall. Ungespeicherte Änderungen werden vorher gespeichert.");
-    const varWahl = auswahl([["", "Ausgang zufällig"], ...f.varianten.map((v) => [v.id, `Ausgang ${v.id} – ${v.lage.slice(0, 50) || v.sichtung}`] as [string, string])], "", () => undefined);
+    const varWahl = auswahl([["", "Ausgang zufällig"], ...f.varianten.map((v) => [v.id, `Ausgang ${v.id} – ${v.lage.slice(0, 50) || SICHTUNG.find(([s]) => s === v.sichtung)?.[1]}`] as [string, string])], "", () => undefined);
     const los = el("button", { class: "btn primary", type: "button" }, "▶ Diesen Fall durchspielen");
-    los.disabled = sim.mode === "client";
-    if (sim.mode === "client") t.appendChild(el("p", { class: "fe-hilfe" }, "Im Mehrspieler-Spiel kann nur der Gastgeber Fälle starten."));
+    const losZu = startSperre(false);
+    los.disabled = !!losZu;
+    if (losZu) t.appendChild(el("p", { class: "fe-hilfe" }, losZu));
     los.addEventListener("click", async () => {
       if (!gesperrt() && (geaendert || istNeu) && !speichern()) return;
       const e = await sim.generiereFall(f.id, varWahl.value || undefined);
@@ -1415,20 +1518,25 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
       }
       toast(`Notruf mit „${fallName(f)}“ kommt herein`);
       verstecken();
+      spielmenueZu();
     });
     t.append(zeile("Ausgang", varWahl), los);
     formular.append(a, b, t);
   }
 
   /** Probe-Anrufe: Anrufer würfeln, Fakten füllen und (mit KI) die ersten Fragen stellen */
-  async function probeAnrufe(f: FallVorlage, box: HTMLElement, knopf: HTMLButtonElement): Promise<void> {
-    if (sim.mode === "client") return void toast("Im Mehrspieler-Spiel kann nur der Gastgeber Proben starten", "error");
+  async function probeAnrufe(f: FallVorlage): Promise<void> {
+    if (sim.mode === "client") return void toast("Im Multiplayer kann nur der Host Proben starten", "error");
     if (!gesperrt() && (geaendert || istNeu) && !speichern()) return;
+    // erst nach dem Speichern suchen: es zeichnet den Schritt neu
+    const box = formular.querySelector(".fe-proben") as HTMLElement | null;
+    const knopf = formular.querySelector(".fe-probe-knopf") as HTMLButtonElement | null;
+    if (!box || !knopf) return;
     knopf.disabled = true;
     box.innerHTML = "";
     await kiStatus().catch(() => null);
     const ki = kiBereit();
-    if (!ki) box.appendChild(el("p", { class: "fe-hilfe" }, "Die KI läuft nicht – gezeigt werden nur die gewürfelten Anrufer und Fakten. Mit KI (Einstellungen → KI-Anrufer) antworten sie auch."));
+    if (!ki) box.appendChild(el("p", { class: "fe-hilfe" }, "Die KI läuft nicht – gezeigt werden nur die gewürfelten Anrufer und Fakten. Mit KI (Einstellungen → Mein Platz → Telefon, Funk & KI) antworten sie auch."));
     const schema = store.schema as Schema | null;
     const alleFragen = schema ? Object.values(schema.globale_fragen ?? {}).flat() : [];
     const fr = (id: string) => alleFragen.find((x) => x.id === id);
@@ -1490,7 +1598,7 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
     body.append(el("p", { class: "muted" }, "Du kannst leer beginnen oder die KI einen Entwurf aus deiner Beschreibung machen lassen. Danach ist alles von Hand änderbar."), zeile("Name", name), zeile("Beschreibung (für die KI)", [beschr, kiInfo]));
     await kiStatus().catch(() => null);
     const ki = kiBereit();
-    kiInfo.textContent = ki ? "Der Entwurf dauert je nach Rechner ein bis zwei Minuten." : "Die KI ist nicht gestartet (Einstellungen → KI-Anrufer) – leer beginnen geht immer.";
+    kiInfo.textContent = ki ? "Der Entwurf dauert je nach Rechner ein bis zwei Minuten." : "Die KI ist nicht gestartet (Einstellungen → Mein Platz → Telefon, Funk & KI) – leer beginnen geht immer.";
     openDialog({
       title: "Neuer Fall",
       body,
@@ -1537,7 +1645,8 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
   async function kiEntwurf(name: string, beschreibung: string): Promise<void> {
     const warten = el("div", { class: "fe-ki-warten" });
     warten.innerHTML = `<div class="fe-spinner"></div><div>Die KI schreibt einen Entwurf …</div><div class="fe-ki-text muted small"></div>`;
-    const d = openDialog({ title: "Entwurf mit KI", body: warten, actions: [{ label: "Abbrechen" }] });
+    const d = openDialog({ title: "Entwurf mit KI", body: warten, actions: [{ label: "Abbrechen" }], escKnopf: 0 });
+    const vorher = entwurf;
     let abgebrochen = false;
     d.root.closest(".dlg")?.querySelector(".dlg-foot .btn")?.addEventListener("click", () => (abgebrochen = true));
     const out = warten.querySelector(".fe-ki-text")!;
@@ -1554,6 +1663,7 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
         toast("Die KI hat keinen brauchbaren Entwurf geliefert – bitte nochmal versuchen oder leer beginnen", "error");
         return;
       }
+      if (entwurf !== vorher && !(await weiterOhneSpeichern())) return;
       beginne(f);
       toast("Entwurf übernommen – bitte alle Schritte durchsehen");
     } catch (e) {
@@ -1604,7 +1714,11 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
   async function importieren(): Promise<void> {
     const d = await pickTextFile(".json").catch((e) => (toast(String((e as Error)?.message ?? e), "error"), null));
     if (!d) return;
+    // steckt der gerade geänderte Fall in der Datei, würde ihn die neue Fassung ersetzen
+    const betroffen = geaendert && !istNeu && !!entwurf && d.text.includes(JSON.stringify(entwurf.id));
+    if (betroffen && !(await weiterOhneSpeichern())) return;
     const r = fallpaketImport(d.text, adminFrei);
+    if (betroffen && r.ersetzt) geaendert = false;
     if (r.neu || r.ersetzt) ablageSichern("Fälle", ablageName(d.name, "json"), d.text);
     if (r.fehler.length && !r.neu && !r.ersetzt) {
       openDialog({ title: "Import nicht möglich", body: el("pre", { class: "fe-importfehler" }, r.fehler.slice(0, 20).join("\n")), actions: [{ label: "OK", kind: "primary" }] });
@@ -1612,6 +1726,7 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
     }
     toast(`${r.neu} neu, ${r.ersetzt} ersetzt${r.fehler.length ? `, ${r.fehler.length} übersprungen` : ""}${r.gespeichert ? "" : NUR_JETZT}`, r.gespeichert ? "ok" : "error");
     if (r.fehler.length) openDialog({ title: "Einige Fälle wurden übersprungen", body: el("pre", { class: "fe-importfehler" }, r.fehler.slice(0, 20).join("\n")), actions: [{ label: "OK", kind: "primary" }] });
+    neuLaden();
     zeichnen();
   }
 
@@ -1644,6 +1759,7 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
   });
   faelleGeaendert(() => {
     if (!overlay.hidden) listeZeichnen();
+    neuLaden();
   });
 
   return {

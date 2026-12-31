@@ -1849,7 +1849,50 @@ export function varianteWaehlen(f: FallVorlage, komplikationen: "ruhig" | "norma
     r -= w;
     if (r <= 0) return v;
   }
-  return liste[liste.length - 1][0];
+  // alle Ausgänge auf 0 %: der erste
+  return liste.at(-1)?.[0] ?? f.varianten[0];
+}
+
+/** Hinweise in den Texten, dass der Patient nicht einfach wach ist bzw. nicht normal atmet */
+const NICHT_WACH = /bewusstlos|ansprechbar|reagiert(?! allergisch)|reaktion auf|keine reaktion|(?:keine|nicht|nimmer) antwort|antwortet (?:nicht|nimmer)|nicht wach|wach zu|halbwach|weckbar|wacht (?:nicht|nimmer)|nicht (?:mehr )?auf(?:wach|zuwach|gewacht|zuweck|weck)|benommen|schläfrig|verwirrt|desorientiert|somnolen|sopor|koma|getrübt|trübt|apathisch|teilnahmslos|weggetreten|bewusstsein|bewußt|krampf(?!art|ader)|reanim|stillstand|leblos|regungslos|reglos|bewegungslos|(?:rührt|bewegt) sich (?:nicht|nimmer|kaum)|augen (?:sind |hat (?:er|sie) )?(?:zu\b|geschlossen)|gcs\D{0,3}(?:[3-9]|1[0-4])\b|\btot\b|verstorben/i;
+const NICHT_NORMAL = /atmet|atmung|atem|luft|röchel|schnapp|schnauf|keuch|japs|hechel|würg|verschluck|dyspno|apnoe|zyano|blau (?:angelaufen|im gesicht|um den mund)|(?:läuft|wird)(?: ganz)? blau|blaue? lippen|lippen (?:sind |ganz )*blau|erstick|(?:stück|bissen)[^.!?]{0,25} im hals|hals (?:steck|zugeschwollen|schwillt)|hyperventil|stridor|asthma|giemen|untergegangen|ertrunken|ertrink|(?:spo2|sättigung)\D{0,6}[1-8]\d\b|reanim|stillstand|leblos|\btot\b|verstorben/i;
+/** … auch verneint oder nur teilweise: „nicht ganz bei Bewusstsein“, „kaum ansprechbar“ */
+const NICHT_KLAR = /\b(?:nicht|nimmer|nie|kaum|schlecht|schwer|weder|bedingt|eingeschränkt|verzögert|zeitweise|schmerz\w*)(?: mehr| ganz| so| richtig| gut| voll| normal| wirklich| immer)* (?:ansprechbar|wach\b|orientiert|bei (?:vollem )?bewusstsein)|ansprechbar: ?nein/i;
+/** Umgefallen, untergegangen …: Wie es ihm jetzt geht, ist damit nicht gesagt */
+const ZWEIFEL_WACH = /ohnmächtig|ohnmacht|kollab|kollaps|synkop|zusammen(?:ge)?(?:brochen|brech|bricht|sackt|sunken|klappt)|umgekippt|umgefallen|untergegangen|ertrunken|ertrink/i;
+/** Was heißt, dass er wach ist bzw. normal atmet */
+const IST_WACH = /(?:keine?|ohne) (?:bewusstlosigkeit|bewusstseinsverlust|bewusstseinsstörung|bewusstseinstrübung)|nicht (?:bewusstlos|benommen|verwirrt|schläfrig)|\bansprechbar\b(?!: ?nein)|bei (?:vollem )?bewusstsein|bewusstsein(?: ist)? (?:klar|erhalten|unauffällig)|reagiert normal|bewusstseinsklar|\borientiert|gcs\D{0,3}15\b|\bwach\b(?! (?:zu|bekomm|krieg))/gi;
+const ATMET_NORMAL = /(?:keine?|ohne) (?:atemnot|atembeschwerden|atemprobleme|luftnot)|(?:atmet|atmung)(?: ist)?(?: ganz)? (?:normal|ruhig|unauffällig|frei|gut|gleichmäßig|regelmäßig)|(?:be)?kommt (?:gut|normal) luft/gi;
+/** … und was gar nichts heißt */
+const EGAL = /nicht ohnmächtig|atemwege?(?: sind| ist)? frei/gi;
+/** Themen, die selbst schon sagen, dass es am Bewusstsein bzw. an der Atmung fehlen kann */
+const THEMA_WACH = new Set(["bewusstlos", "stillstand", "krampf", "ersticken", "wasser"]);
+const THEMA_ATMUNG = new Set([...THEMA_WACH, "atemnot"]);
+
+/**
+ * Offene Grundfragen aus der Lage des Patienten beantworten: eine Person, wach, atmet normal (so sieht ihn auch die
+ * Besatzung, siehe lageAusFall). Sonst wüsste der Anrufer nicht einmal, ob der Patient neben ihm wach ist. Klingen
+ * die Texte des Falls nach etwas anderem, bleibt die Frage offen – der Editor weist darauf hin. Sagt schon das Thema
+ * oder die Schwere (rot), dass es ernst ist, wird nur ergänzt, was ausdrücklich in den Texten steht.
+ */
+export function grundAntworten(f: FallVorlage, v: FallVariante, a: Antworten): void {
+  if (f.ohnePatient || f.spezial) return;
+  if (a.anzahl_patienten === undefined && a.anzahl === undefined && a.verletzte === undefined && a.mehrere_verletzte === undefined) a.anzahl_patienten = "1";
+  if (v.tot || (a.bw !== undefined && a.at !== undefined)) return;
+  const gilt = (t: string) => {
+    const m = /^\[[^\]]*\bvariante(!?)=([^,\]]*)/.exec(t);
+    return !m || m[2].split("|").includes(v.id) !== (m[1] === "!");
+  };
+  const roh = [v.lage, v.bild ?? "", ...[...(f.geschehen ?? []), ...(f.details ?? []), ...f.hergang, ...(f.hergangIch ?? [])].filter(gilt)].join(" . ").replace(EGAL, " ");
+  const ohneWach = roh.replace(IST_WACH, " ");
+  const ohneAtmung = roh.replace(ATMET_NORMAL, " ");
+  const rot = v.sichtung === "rot";
+  const nichtWach = NICHT_KLAR.test(roh) || NICHT_WACH.test(ohneWach);
+  const wach = !nichtWach && (ohneWach !== roh || !(rot || THEMA_WACH.has(f.thema) || ZWEIFEL_WACH.test(roh)));
+  if (a.bw === undefined && !v.wahr?.bw && wach) a.bw = "ja";
+  // wer vielleicht nicht wach ist, atmet nur dann normal, wenn es dasteht
+  const atmet = !NICHT_NORMAL.test(ohneAtmung) && (ohneAtmung !== roh || !(rot || THEMA_ATMUNG.has(f.thema) || (v.wahr?.bw ?? a.bw) !== "ja"));
+  if (a.at === undefined && !v.wahr?.at && atmet) a.at = "normal";
 }
 
 // ------------------------------------------------------------------ Anleitungen am Telefon erkennen

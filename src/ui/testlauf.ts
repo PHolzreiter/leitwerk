@@ -673,7 +673,7 @@ export function testlaufDateien(liste: Durchlauf[], abgebrochen: boolean): [stri
 export async function testlaufDialog(fallId: string | null, vorwahl: "notruf" | "kt" | "sek" | "ktsek" | "funk" | "alles" = "notruf"): Promise<void> {
   if (!kiBereit() && inTauri()) await kiStatus().catch(() => null);
   if (!kiBereit()) {
-    toast("Testlauf nur mit KI – bitte zuerst die KI einschalten (Einstellungen → KI-Anrufer)", "error");
+    toast("Testlauf nur mit KI – bitte zuerst die KI einschalten (Einstellungen → Mein Platz → Telefon, Funk & KI)", "error");
     return;
   }
   const fall = fallId ? fallVorlage(fallId) : undefined;
@@ -746,6 +746,7 @@ export async function testlaufDialog(fallId: string | null, vorwahl: "notruf" | 
     title: fall ? "Testlauf" : "Testlauf",
     body,
     wide: true,
+    escKnopf: 0,
     actions: [
       {
         label: "Abbrechen",

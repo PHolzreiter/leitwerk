@@ -596,6 +596,38 @@ export class SeitenBasis {
           IT('Zwei Monitore', '7 Fenster · links Karte, rechts Abfrage', '', '', { btns: [{ l: 'Übernehmen', ok: 'Gilt beim nächsten Spielstart' }, 'Als Datei …', { l: 'Löschen', cfm: '„Zwei Monitore“ löschen?', ok: 'Gelöscht' }] }),
           IT('Laptop', '4 Fenster', '', '', { btns: [{ l: 'Übernehmen', ok: 'Gilt beim nächsten Spielstart' }, 'Als Datei …', { l: 'Löschen', cfm: '„Laptop“ löschen?', ok: 'Gelöscht' }] }),
           B('Aus Datei', ['Anordnung laden …'], 'Zum Beispiel von einem Freund')
+        ]},
+        { id: 'begriffe', label: 'Begriffe', info: 'Abkürzungen kurz erklärt', kw: 'begriff wörterbuch abkürzung glossar erklärung bedeutung hilfe einsatzort krankenhaus spital berufungsort bo zielort zo bereitstellungsraum br status frei wache  frei funk rd kt sek überstellung sekundärtransport rtw rtw-c ktw ktw-b nef nah ith srtw sktw snaw bit acn bel el seg rs nfs nkv nki na rendezvous nachforderung revers tragsessel tragstuhl ort poi raumcode einsatzcode', rows: [
+          IT('Berufungsort (BO)', 'Der Einsatzort: dort ist der Patient, dorthin fährt das Fahrzeug zuerst'),
+          IT('Zielort (ZO)', 'Wohin der Patient gebracht wird, meist ein Krankenhaus'),
+          IT('Bereitstellungsraum (BR)', 'Sammelplatz beim Großeinsatz: Fahrzeuge warten dort, bis sie gebraucht werden'),
+          IT('Status', 'Nummer, mit der ein Fahrzeug meldet, was es gerade macht, z. B. unterwegs oder am Berufungsort'),
+          IT('Frei Wache / frei Funk', 'Einsatzbereit: das Fahrzeug steht auf der Wache bzw. ist unterwegs und über Funk erreichbar'),
+          IT('RD', 'Rettungsdienst: alles, was als Notfall gilt'),
+          IT('KT', 'Krankentransport: geplante oder nicht eilige Fahrten, z. B. zur Dialyse oder nach Hause'),
+          IT('SEK, Überstellung, Sekundärtransport', 'Alles dasselbe: ein Patient wird von einem Krankenhaus in ein anderes gebracht'),
+          IT('RTW', 'Rettungswagen'),
+          IT('RTW-C', 'Rettungswagen, auf dem ein Notfallsanitäter mitfährt'),
+          IT('KTW, KTW-B', 'Krankentransportwagen; KTW-B fährt ohne Blaulicht'),
+          IT('NEF', 'Notarzteinsatzfahrzeug: bringt den Notarzt, den Patienten nimmt der RTW mit'),
+          IT('NAH', 'Notarzthubschrauber'),
+          IT('ITH', 'Intensivtransport-Hubschrauber für Überstellungen'),
+          IT('SRTW, SKTW, SNAW, BIT', 'Fahrzeuge für Überstellungen; BIT ist für sehr schwere Patienten'),
+          IT('ACN', 'Akutpflege: eine Pflegekraft kommt nach Hause, ohne Transport'),
+          IT('BEL, EL', 'Einsatzleiter des Rettungsdienstes, BEL ist der des Bezirks'),
+          IT('SEG', 'Die ersten Fahrzeuge beim Großeinsatz: Einsatzleiter, zwei NEF und drei RTW'),
+          IT('RS', 'Rettungssanitäter: Grundversorgung und Transport'),
+          IT('NFS', 'Notfallsanitäter: darf bestimmte Medikamente geben'),
+          IT('NKV', 'Notfallsanitäter, der auch einen Venenzugang legen und mehr Medikamente geben darf'),
+          IT('NKI', 'Notfallsanitäter, der zusätzlich intubieren darf, also einen Beatmungsschlauch einführen'),
+          IT('NA', 'Notarzt'),
+          IT('Rendezvous', 'RTW und NEF treffen sich unterwegs, statt dass einer auf den anderen wartet'),
+          IT('Nachforderung', 'Die Besatzung braucht vor Ort mehr Hilfe, z. B. einen Notarzt oder eine Tragehilfe'),
+          IT('Revers', 'Der Patient will nicht mitfahren und unterschreibt das'),
+          IT('Tragsessel, Tragstuhl', 'Beides dasselbe: ein Stuhl, in dem man Patienten über Stiegen trägt'),
+          IT('Ort (POI)', 'Bekannter Ort auf der Karte, z. B. eine Schule, ein Pflegeheim oder ein Bahnhof'),
+          IT('Raumcode', 'Der Code, mit dem Freunde deinem Multiplayer-Spiel beitreten – kein Einsatzcode'),
+          IT('Einsatzcode', 'Das Ergebnis der Abfrage, z. B. RD-6D1: sagt, worum es geht und wie eilig es ist')
         ]}
       ]},
       { id: 'sim', label: 'Spiel & Simulation', scope: 'Für dein nächstes Spiel · im Multiplayer gilt der Host', sim: true, pages: [
@@ -734,7 +766,7 @@ export class SeitenBasis {
           TAB(['Code', 'Name', 'Kapitel', 'Art'], [
             ['KTR-90T1', 'Fahrt zum Krankenhaus – gehend', '90 – Fahrt zum Krankenhaus', 'KT'], ['KTR-90T2', 'Fahrt zum Krankenhaus – eigener Rollstuhl', '90 – Fahrt zum Krankenhaus', 'KT'], ['KTA-95T1', 'Entlassung nach Hause – gehend', '95 – Heimtransport', 'KT'], ['SEK-96N6-ITH', 'Dringende Notarztüberstellung mit Hubschrauber (ITH)', '96 – Überstellung', 'SEK'], ['SEK-96G7-SNAW', 'Geplante Kinder-/Inkubatorüberstellung mit SNAW', '96 – Überstellung', 'SEK']
           ], { suche: 'Code suchen …', anzahl: '136 Codes · LeitWerk-Transportcodes', when: v => v('codeart', 'Notruf (RD)') === 'KT/SEK' })] },
-        { id: 'vorlagen', label: 'Einsatzvorlagen', info: 'Feste Einsätze statt Zufall', kw: 'vorlage einsatz meldung', note: 'Vorlagen werden nur verwendet, wenn unter Spiel & Simulation → Einsatzaufkommen „Quelle der Einsätze: aus Einsatzvorlagen“ gewählt ist.', rows: [
+        { id: 'vorlagen', label: 'Einsatzvorlagen', info: 'Feste Einsätze statt Zufall', kw: 'vorlage einsatz meldung', note: 'Vorlagen werden nur verwendet, wenn unter Spiel & Simulation → Einsatzaufkommen „Quelle der Einsätze: aus Einsatzvorlagen“ gewählt ist. Was unter „Meldung“ steht, erzählt der Anrufer am Telefon. Ob der Patient ein Mann oder eine Frau ist, erkennt das Spiel an Wörtern wie „Bewohnerin“ oder „Mann“, sonst ist es Zufall.', rows: [
           TAB(['Code', 'Adresse', 'Meldung'], [
             ['A01-2', 'Steinertor 3, Krems', 'Bewohnerin bekommt schlecht Luft'], ['S07-1', 'Hauptplatz 1, Langenlois', 'Sturz auf der Stiege'], ['K01-1', 'Klinikum Tulln', 'Rückfahrt nach Dialyse']
           ], { suche: 'Vorlage suchen …', neu: 'Neue Vorlage', ding: 'Vorlage', anzahl: '3 Vorlagen', edit: true, typen: ['text', 'text', 'text'], extra: [['Lage', 'lage', '48.4100, 15.6000'], ['Patient Alter', 'text', ''], ['Transport', 'tog', 'ja'], ['Hinweis', 'text', '']] }), ...imp] },
