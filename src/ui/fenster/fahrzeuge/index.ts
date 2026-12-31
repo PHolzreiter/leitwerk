@@ -12,6 +12,7 @@ import type { StatusKey } from "../../../sim/settings";
 import { funkgruppe, inFunkgruppe } from "../../../sim/funkgruppen";
 import { store } from "../../../data/store";
 import { toast } from "../../dom";
+import { ktZeit } from "../../../sim/kt";
 import { fahrzeugFreigeben } from "../../freigeben";
 import type { PanelKontext, PanelInstanz } from "../../ws/arbeitsplatz";
 import { fahrzeugZeigen, karteZeigen, waehle } from "../../ws/auswahl";
@@ -198,8 +199,6 @@ function eta(fz: SimFahrzeug): number | null {
   return rest > 0 ? Math.max(1, Math.round(rest)) : null;
 }
 
-const hhmm = (x: number) => new Date(x).toTimeString().slice(0, 5);
-
 /** kleine Marken nach der Funkkennung: Pilot, Dienst (Dienstende/Wechsel, Ersatz-NEF), KT vorgemerkt – außer Dienst zeigt schon der Status „abgemeldet“ */
 function marken(fz: SimFahrzeug): FzZeile["marken"] {
   const l: FzZeile["marken"] = [];
@@ -213,7 +212,7 @@ function marken(fz: SimFahrzeug): FzZeile["marken"] {
     const d = dienstSchicht(fz);
     if (d) l.push({ t: d.t, titel: d.titel, cls: `aussen ${d.cls}`, fz: fz.id });
   }
-  if (fz.kt && !fz.kt.aktiv && fz.kt.fahrten.length) l.push({ t: `KT vorgemerkt${fz.kt.losUm ? ` ab ${hhmm(fz.kt.losUm)}` : ""}`, titel: "Für einen Krankentransport vorgemerkt – wird beim Alarmieren für einen Notfall gelöst", cls: "aussen", fz: "" });
+  if (fz.kt && !fz.kt.aktiv && fz.kt.fahrten.length) l.push({ t: `KT vorgemerkt${fz.kt.losUm ? ` ab ${ktZeit(fz.kt.losUm, sim.state.zeit)}` : ""}`, titel: "Für einen Krankentransport vorgemerkt – wird beim Alarmieren für einen Notfall gelöst", cls: "aussen", fz: "" });
   return l;
 }
 

@@ -18,7 +18,7 @@ import { ableitenIn, antwortLabel, bestimmeCode, codeGesperrt, frageFuer, fragen
 import { mp } from "../../../net/mehrspieler";
 import { sim, infoFreitext, type Anruf, type Einsatz, type SimFahrzeug } from "../../../sim/engine";
 import { distanceM, searchAddress, type AddressHit } from "../../../sim/geo";
-import { bereichName, EINRICHTUNG_LABEL, KT_BEHANDLUNGEN, KT_KASSEN, KT_TRANSPORTART_LABEL, sekLeer, type KtAuftrag, type KtDaten, type KtLage, type KtOrt, type KtTransportArt, type SekDaten } from "../../../sim/kt";
+import { bereichName, EINRICHTUNG_LABEL, KT_BEHANDLUNGEN, KT_KASSEN, KT_TRANSPORTART_LABEL, ktZeit, sekLeer, uhrzeitAus, zeitBisher, type KtAuftrag, type KtDaten, type KtLage, type KtOrt, type KtTransportArt, type SekDaten } from "../../../sim/kt";
 import { istUeberstellung, ktCode, ktFrageText } from "../../../sim/ktCodes";
 import { findCode } from "../../../sim/codes";
 import { toast } from "../../dom";
@@ -716,19 +716,6 @@ function abschlussSchritte(e: Einsatz, schema: Schema): Schritt[] {
 
 // ---------------------------------------------------------------- KT-Hotline und Überstellung
 
-/** Uhrzeit (14:30, 1430, 14.30, 14) in Simulationszeit: heute, oder morgen, wenn sie schon lange vorbei ist */
-function zeitAus(txt: string): number | null {
-  const m = txt.trim().match(/^(\d{1,2})(?:[:.h ]?(\d{2}))?/);
-  if (!m) return null;
-  const h = Number(m[1]);
-  const min = Number(m[2] ?? 0);
-  if (h > 23 || min > 59) return null;
-  const d = new Date(sim.state.zeit);
-  d.setHours(h, min, 0, 0);
-  let t = d.getTime();
-  if (t < sim.state.zeit - 6 * 3_600_000) t += 24 * 3_600_000;
-  return t;
-}
 function hm(t: number | null | undefined): string {
   return t ? new Date(t).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }) : "";
 }
@@ -848,8 +835,8 @@ function ktVorschlaege(k: KtAuftrag, sek: boolean, setzeAussen: (p: Partial<KtDa
       setze({ ...p, ...(Object.keys(sp).length ? { sek: { ...s0, ...sp } } : {}) });
     });
   // Lage
-  const LAGE_RE: Record<KtLage, RegExp> = { liegend: /liegend|liegen|trage|bettlagerig/, sitzend: /sitzend|sitzen|tragstuhl/, rollstuhl: /rollstuhl|rolli/, gehend: /gehen|geht selbst|gehfahig|zu fuss/ };
-  if (w.lage && d.lage !== w.lage && LAGE_RE[w.lage]?.test(gesagt)) vor("lage", { gehend: "gehfähig", rollstuhl: "Rollstuhl", sitzend: sek ? "sitzend" : "Tragstuhl", liegend: "liegend" }[w.lage], () => setze({ lage: w.lage }));
+  const LAGE_RE: Record<KtLage, RegExp> = { liegend: /liegend|liegen|trage|bettlagerig/, sitzend: /sitzend|sitzen|tragstuhl|tragsessel/, rollstuhl: /rollstuhl|rolli/, gehend: /gehen|geht selbst|gehfahig|zu fuss/ };
+  if (w.lage && d.lage !== w.lage && LAGE_RE[w.lage]?.test(gesagt)) vor("lage", { gehend: "gehfähig", rollstuhl: "Rollstuhl", sitzend: sek ? "sitzend" : "Tragsessel", liegend: "liegend" }[w.lage], () => setze({ lage: w.lage }));
   // KT: Transportdaten, Kasse, Nummer
   if (!sek) {
     if (w.behandlung && d.behandlung !== w.behandlung && norm(w.behandlung).split(/[^a-z]+/).some((x) => x.length >= 5 && gesagt.includes(x.slice(0, 6)))) vor("behandlung", w.behandlung, () => setze({ behandlung: w.behandlung }));
@@ -980,11 +967,11 @@ function ktGespraech(k: KtAuftrag, x: AnrufEintrag): GespraechVM | null {
     S.push(
       schritt({
         id: "zeit", teil: "Zeit", text: "Wann ist der Patient bereit?", typ: "eingabe", hinweis: "Eine Zeit genügt – Abholzeit",
-        antwort: d.abholung ? `${hm(d.abholung)} (Abholzeit)` : d.termin ? `${hm(d.termin)} (Termin)` : undefined,
+        antwort: d.abholung ? `${ktZeit(d.abholung, sim.state.zeit)} (Abholzeit)` : d.termin ? `${ktZeit(d.termin, sim.state.zeit)} (Termin)` : undefined,
         wert: hm(d.abholung),
         platz: "Uhrzeit, z. B. „13:20“ – Enter geht weiter",
         eingeben: (txt) => {
-          const z = zeitAus(txt);
+          const z = uhrzeitAus(txt, sim.state.zeit, zeitBisher(k, "abholung"));
           if (!z) return toast("Bitte eine Uhrzeit eintippen, z. B. 13:20", "error"), false;
           setze({ abholung: z });
         },
@@ -999,11 +986,11 @@ function ktGespraech(k: KtAuftrag, x: AnrufEintrag): GespraechVM | null {
     S.push(
       schritt({
         id: "zeit", teil: "Zeit", text: wer === "termin" ? "Wann ist der Termin?" : "Wann soll der Patient abgeholt werden?", typ: "eingabe",
-        antwort: wert ? `${hm(wert)} (${wer === "termin" ? "Termin" : "Abholzeit"})` : undefined,
+        antwort: wert ? `${ktZeit(wert, sim.state.zeit)} (${wer === "termin" ? "Termin" : "Abholzeit"})` : undefined,
         wert: hm(wert),
         platz: "Uhrzeit, z. B. „14:30“ – Enter geht weiter",
         eingeben: (txt) => {
-          const z = zeitAus(txt);
+          const z = uhrzeitAus(txt, sim.state.zeit, zeitBisher(k, wer));
           if (!z) return toast("Bitte eine Uhrzeit eintippen, z. B. 14:30", "error"), false;
           setze({ [wer]: z } as Partial<KtDaten>);
         },
@@ -1060,7 +1047,7 @@ function ktGespraech(k: KtAuftrag, x: AnrufEintrag): GespraechVM | null {
     : [
         ["gehend", "gehfähig"],
         ["rollstuhl", "Rollstuhl"],
-        ["sitzend", "Tragstuhl"],
+        ["sitzend", "Tragsessel"],
         ["liegend", "liegend"],
       ];
   S.push(wahl("lage", "Transport", sek ? "Sitzend oder liegend?" : "Kann der Patient sitzen, oder muss er liegen?", lagen.map(([, l]) => l), lagen.findIndex(([v]) => v === d.lage), (i) => setze({ lage: lagen[i][0] }), "lage"));

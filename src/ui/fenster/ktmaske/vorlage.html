@@ -44,6 +44,7 @@
                     <div class="{{c.cls}}" role="menuitem" onMouseDown="{{c.klick}}"><span class="nr dd-c">{{c.code}}</span><span style="flex: 1; min-width: 0;">{{c.text}}</span></div>
                   </sc-for>
                   <sc-if value="{{codeLeer}}"><div class="dd-z aus">{{codeLeer}}</div></sc-if>
+                  <sc-if value="{{codeMehr}}"><div class="dd-z ew-wahl" role="menuitem" onMouseDown="{{codeMehrKlick}}">{{codeMehr}}</div></sc-if>
                 </div>
               </div>
             </sc-if>
@@ -108,7 +109,7 @@
             <span class="stz">{{z.status}}</span>
             <div style="min-width: 0;"><b class="nr">{{z.ruf}}</b><div class="vcrew"><sc-for list="{{z.crewQ}}" as="q"><span class="{{q.cls}}">{{q.t}}</span></sc-for></div> <span class="fz-ty">{{z.typ}}</span><span class="zeit fz-wa"> · {{z.wache}}</span><div class="zeit">{{z.stText}}<span class="fz-crew"> · {{z.crew}}</span></div></div>
             <span class="pill blau">{{z.eta}}</span>
-            <span class="fz-kn"><button class="kn sm leise ew-funk" onClick="{{z.funk}}" aria-label="{{z.ruf}} über Funk rufen" title="{{z.ruf}} über Funk rufen"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="14" rx="2"></rect><path d="M10 7V3M10 11h4M10 14h4"></path></svg></button><sc-if value="{{z.kannStorno}}"><button class="kn sm leise fz-storno" onClick="{{z.storno}}" aria-label="Storno {{z.ruf}}" title="{{z.stornoTitel}}"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg><span class="t">Storno</span></button></sc-if></span>
+            <span class="fz-kn"><button class="kn sm leise ew-funk" onClick="{{z.funk}}" aria-label="{{z.ruf}} über Funk rufen" title="{{z.ruf}} über Funk rufen"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="14" rx="2"></rect><path d="M10 7V3M10 11h4M10 14h4"></path></svg></button><sc-if value="{{z.kannStorno}}"><button class="kn sm leise fz-storno" onClick="{{z.storno}}" aria-label="{{z.stornoText}} {{z.ruf}}" title="{{z.stornoTitel}}"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg><span class="t" style="white-space: normal; max-width: 80px; line-height: 1.15;">{{z.stornoText}}</span></button></sc-if></span>
           </div>
         </sc-for>
       </div>
@@ -200,7 +201,7 @@
       <sc-if value="{{nebenKnopf}}"><button class="kn gefahr neben" onClick="{{neben}}">{{nebenKnopf}}</button></sc-if>
       <span class="aufw mehr-w">
         <button class="kn mehr" aria-label="Weitere Aktionen" onClick="{{mehrKlick}}" aria-expanded="{{mehrExp}}"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle></svg></button>
-        <sc-if value="{{mehrOffen}}"><div class="dd hoch" role="menu"><sc-if value="{{nebenKnopf}}"><div class="dd-z ew-wahl ew-rot" role="menuitem" onMouseDown="{{neben}}">{{nebenKnopf}}</div></sc-if><div class="dd-z ew-wahl" role="menuitem" onMouseDown="{{zurAbfrage}}">Zur Aufnahme (Abfrage)</div></div></sc-if>
+        <sc-if value="{{mehrOffen}}"><div class="dd hoch" role="menu"><sc-if value="{{nebenKnopf}}"><div class="dd-z ew-wahl ew-rot" role="menuitem" onMouseDown="{{neben}}">{{nebenKnopf}}</div></sc-if><sc-if value="{{mitAbfrage}}"><div class="dd-z ew-wahl" role="menuitem" onMouseDown="{{zurAbfrage}}">Zur Aufnahme (Abfrage)</div></sc-if></div></sc-if>
       </span>
       <span style="flex: 1;" class="neben"></span>
       <button class="kn" onClick="{{vormerken}}" title="{{vormerkenTitel}}">Vormerken</button>

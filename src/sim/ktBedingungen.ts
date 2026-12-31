@@ -16,7 +16,7 @@ export const KT_BEDINGUNGEN = {
   org: { label: "Organisation", werte: { rk: "Organisation 1", asb: "Organisation 2", egal: "egal" } },
   fahrt: { label: "Fahrt", werte: { zum_kh: "zum Krankenhaus / Arzt", therapie: "zur Therapie", heim: "Heimtransport", ueberstellung: "Überstellung (Krankenhaus → Krankenhaus)" } },
   therapie: { label: "Therapie", werte: { keine: "keine", chemo: "Chemotherapie", strahlen: "Strahlentherapie", dialyse: "Dialyse" } },
-  lage: { label: "Lage", werte: { gehend: "gehend", sitzend: "sitzend (Tragstuhl)", liegend: "liegend", rollstuhl: "eigener Rollstuhl" } },
+  lage: { label: "Lage", werte: { gehend: "gehend", sitzend: "sitzend (Tragsessel)", liegend: "liegend", rollstuhl: "eigener Rollstuhl" } },
   zeit: { label: "Zeit", werte: { geplant: "geplant", sofort: "SOFORT (ohne Blaulicht)" } },
   heim: { label: "Heimtransport", werte: { stationaer: "nach stationärem Aufenthalt", ambulant: "nach ambulanter Behandlung" } },
   begleitung: { label: "Begleitung", werte: { keine: "keine", monitoring: "Überwachung (Monitor)", notarzt: "Notarzt" } },
@@ -176,7 +176,7 @@ function ausEingabe(e: Eingabe): KtBed {
   });
   if (e.inkubator) return mitArzt(true);
   if (e.arzt) return mitArzt(false);
-  // eigener Rollstuhl gibt es bei Überstellungen nicht: Tragstuhl
+  // eigener Rollstuhl gibt es bei Überstellungen nicht: Tragsessel
   const lage: KtLage = e.lage === "rollstuhl" ? "sitzend" : e.lage;
   if (e.monitoring) return { ...sek, lage, begleitung: "monitoring", fahrzeug: "srtw", sondersignal: e.sofort ? "ja" : "nein", inkubator: "nein" };
   return { ...sek, lage, begleitung: "keine", fahrzeug: "sktw", sondersignal: "nein", inkubator: "nein" };

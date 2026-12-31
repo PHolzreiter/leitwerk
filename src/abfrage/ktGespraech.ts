@@ -4,8 +4,9 @@
  */
 import { inTauri } from "../platform";
 import { sim } from "../sim/engine";
-import { bereichName, hhmm, type KtAuftrag, type KtDaten } from "../sim/kt";
-import { ohneFrageEcho, schonGefragt } from "./gespraech";
+import { bereichName, hhmm, khUndBereich, type KtAuftrag, type KtDaten, type KtOrt } from "../sim/kt";
+import { jahreWort, khWohin, minutenWort } from "../sim/woerter";
+import { ohneFrageEcho, schonGefragt, wieGesagt } from "./gespraech";
 import { buchstabiert, fragtSchreibweise, namensTeil } from "./buchstabieren";
 import { ohnePatientWort } from "./sprechfrage";
 import { kiBereit, kiPrefs, kiStatus, type KiNachricht } from "./ki";
@@ -58,12 +59,10 @@ export const KT_FRAGEN: KtFrage[] = [
 ];
 
 /** „UK Tulln, Dialyse“ → „Ins UK Tulln, Dialyse“; „Floridsdorf, Herzkatheterlabor“ → „In die Klinik Floridsdorf, …“ */
-function zumKh(label: string): string {
-  const i = label.lastIndexOf(", ");
-  const haus = i < 0 ? label : label.slice(0, i);
-  const bereich = i < 0 ? "" : label.slice(i + 2);
-  const zu = /^(LK|UK|KH|LKH|AKH|BBR|Landesklinikum|Universitätsklinikum|Krankenhaus)\b/i.test(haus) ? `Ins ${haus}` : /^Klinik\b/i.test(haus) ? `In die ${haus}` : `In die Klinik ${haus}`;
-  return bereich ? `${zu}, ${bereich}` : zu;
+function zumKh(o: KtOrt): string {
+  const { haus, bereich } = khUndBereich(o);
+  const zu = khWohin(haus);
+  return `${zu[0].toUpperCase()}${zu.slice(1)}${bereich ? `, ${bereich}` : ""}`;
 }
 
 /** „Bei uns in der Ordination“ (Anrufer ist dort) oder „Aus der Ordination“ */
@@ -82,12 +81,15 @@ function ort(o: KtDaten["von"]): string {
 
 /** Wahre Antwort in einfachen Worten (passend zum Geschlecht des Patienten) */
 export function ktAntwortOhneKi(k: KtAuftrag, f: KtFrage): string {
-  return ktGeschlecht(ktAntwortRoh(k, f), k.wahr.d.patient.geschlecht);
+  // der Patient selbst redet in der Ich-Form von sich: nichts umzuwandeln
+  return ktSelbst(k) ? ktAntwortRoh(k, f) : ktGeschlecht(ktAntwortRoh(k, f), k.wahr.d.patient.geschlecht);
 }
 
 function ktAntwortRoh(k: KtAuftrag, f: KtFrage): string {
   const w = k.wahr.d;
   const zuHause = !w.von?.khId;
+  const ich = ktSelbst(k);
+  const weiblich = w.patient.geschlecht === "w";
   switch (f.id) {
     case "wer": {
       const a = k.wahr.anrufer;
@@ -95,17 +97,17 @@ function ktAntwortRoh(k: KtAuftrag, f: KtFrage): string {
       return (
         (a.rolle.startsWith("Pflegekraft") || a.rolle.startsWith("Ärzt") || a.rolle.startsWith("Arzt")
           ? `Grüß Gott, ${a.name}, ${a.rolle}.`
-          : `Grüß Gott, ${a.name}, ich bin ${a.rolle === "Patient selbst" ? "selbst der Patient" : a.rolle}.`) + anliegen
+          : `Grüß Gott, ${a.name}, ich bin ${a.rolle === "Patient selbst" ? `selbst ${weiblich ? "die Patientin" : "der Patient"}` : a.rolle}.`) + anliegen
       );
     }
     case "patient":
-      return `${w.patient.name}, ${w.patient.alter} Jahre.`;
+      return `${w.patient.name}, ${jahreWort(w.patient.alter)}.`;
     case "von":
       if (w.von?.einrichtung) return `${einrichtungBei(k, w.von)}: ${ort(w.von)}.`;
-      return zuHause ? `Bei ${w.patient.geschlecht === "w" ? "ihr" : "ihm"} zu Hause: ${ort(w.von)}.` : `${ort(w.von)}.`;
+      return zuHause ? `Bei ${ich ? "mir" : weiblich ? "ihr" : "ihm"} zu Hause: ${ort(w.von)}.` : `${ort(w.von)}.`;
     case "nach":
       if (w.nach?.einrichtung) return `Zurück ${w.nach.einrichtung === "Ordination" ? "in die Ordination" : `ins ${w.nach.einrichtung}`}: ${ort(w.nach)}.`;
-      return w.nach?.khId ? `${zumKh(w.nach.label)}.` : `Nach Hause: ${ort(w.nach)}.`;
+      return w.nach?.khId ? `${zumKh(w.nach)}.` : `Nach Hause: ${ort(w.nach)}.`;
     case "termin":
       return w.termin ? `Um ${hhmm(w.termin)}.` : "Das weiß ich nicht genau.";
     case "abholung":
@@ -115,14 +117,16 @@ function ktAntwortRoh(k: KtAuftrag, f: KtFrage): string {
     case "lage":
     {
       const basis =
-        w.lage === "liegend" ? "Liegend bitte – sitzen geht nicht." : w.lage === "rollstuhl" ? "Im eigenen Rollstuhl." : w.lage === "gehend" ? "Gehen geht, sitzend mitfahren reicht." : "Sitzend im Tragstuhl – weit gehen geht nicht.";
-      const info = w.patient.info && !/rollstuhl/i.test(w.patient.info) ? ` ${w.patient.info[0].toUpperCase()}${w.patient.info.slice(1)}.` : "";
-      return basis + info;
+        w.lage === "liegend" ? "Liegend bitte – sitzen geht nicht." : w.lage === "rollstuhl" ? "Im eigenen Rollstuhl." : w.lage === "gehend" ? "Gehen geht, sitzend mitfahren reicht." : "Sitzend im Tragsessel – weit gehen geht nicht.";
+      // „Tragsessel nötig“ ist schon gesagt
+      const roh = (w.patient.info ?? "").split(", ").filter((x) => x && !/rollstuhl/i.test(x) && !(w.lage === "sitzend" && /tragsessel/i.test(x))).join(", ");
+      const info = ich ? roh.replace(/^geht /, "ich gehe ").replace(/^kann /, "ich kann ").replace(/\bbraucht /, "ich brauche ") : roh;
+      return info ? `${basis} ${satz(info)}` : basis;
     }
     case "begleitung":
       return w.begleitung ? "Ja, eine Begleitperson fährt mit." : "Nein.";
     case "sauerstoff":
-      return w.sauerstoff ? "Ja, Sauerstoff braucht er/sie." : "Nein.";
+      return w.sauerstoff ? ich ? "Ja, Sauerstoff brauche ich." : "Ja, Sauerstoff braucht er/sie." : "Nein.";
     case "infektion":
       return w.infektion ? "Ja, Isolation – MRSA." : "Nein, nichts bekannt.";
     case "art":
@@ -136,7 +140,7 @@ function ktAntwortRoh(k: KtAuftrag, f: KtFrage): string {
     case "gehfaehig":
       return w.gehfaehig ? "Ja, bis zum Auto geht's schon." : "Nein, gehen geht nicht.";
     case "transportmittel":
-      return w.transportmittel === "qualifiziert" ? "Ja, er/sie braucht schon Betreuung unterwegs." : "Nein, ein einfacher Transport reicht.";
+      return w.transportmittel === "qualifiziert" ? ich ? "Ja, ich brauche schon Betreuung unterwegs." : "Ja, er/sie braucht schon Betreuung unterwegs." : "Nein, ein einfacher Transport reicht.";
     case "auftrag":
       return w.auftrag === "einrichtung" ? "Den Transportschein stellen wir aus, der liegt bei uns bereit." : w.auftrag === "ja" ? "Ja, den Transportauftrag hab ich." : "Nein, einen Transportschein hab ich keinen.";
     case "kasse":
@@ -155,25 +159,25 @@ function ktAntwortRoh(k: KtAuftrag, f: KtFrage): string {
     case "stabil":
       return w.sek?.instabil ? "Nein, er ist kreislaufinstabil, wir sind laufend am Nachjustieren." : "Ja, derzeit stabil.";
     case "inkubator":
-      return w.sek?.inkubator ? ((w.patient.alter ?? 1) < 1 ? "Ja, ein Neugeborenes, es braucht einen Inkubator." : `Ja, ein Kind, ${w.patient.alter} Jahre.`) : "Nein, ein Erwachsener.";
+      return w.sek?.inkubator ? ((w.patient.alter ?? 1) < 1 ? "Ja, ein Neugeborenes, es braucht einen Inkubator." : `Ja, ein Kind, ${jahreWort(w.patient.alter)}.`) : ich ? "Nein, ich bin erwachsen." : weiblich ? "Nein, eine Erwachsene." : "Nein, ein Erwachsener.";
     case "gewicht":
       return w.sek?.bit ? "Er ist sehr schwer, deutlich über 150 Kilo – da braucht es den BIT." : "Normalgewichtig, das passt auf eine normale Trage.";
     case "zusage":
       return w.sek?.zusage ? `Ja, ${w.sek.zusage.replace(/^Übernahme zugesagt von /, "zugesagt hat ")}.` : "Das kläre ich gerade noch ab, ich melde mich.";
     case "zusatz": {
-      const ja = [w.begleitung && "eine Begleitperson fährt mit", w.sauerstoff && "Sauerstoff braucht er/sie", w.infektion && "Isolation wegen MRSA"].filter(Boolean) as string[];
+      const ja = [w.begleitung && "eine Begleitperson fährt mit", w.sauerstoff && (ich ? "Sauerstoff brauche ich" : "Sauerstoff braucht er/sie"), w.infektion && "Isolation wegen MRSA"].filter(Boolean) as string[];
       const nein = [!w.begleitung && "keine Begleitung", !w.sauerstoff && "kein Sauerstoff", !w.infektion && "keine Infektion"].filter(Boolean) as string[];
       if (!ja.length) return "Nein, nichts Besonderes – keine Begleitung, kein Sauerstoff, keine Infektion.";
       return `${satz(ja.join(", "))}${nein.length ? ` Sonst nichts, ${nein.join(", ")}.` : ""}`;
     }
     case "zustand": {
       const z = w.sek;
-      if (!z) return "Dem geht's den Umständen entsprechend gut.";
+      if (!z) return `${ich ? "Mir" : weiblich ? "Ihr" : "Ihm"} geht's den Umständen entsprechend gut.`;
       const teile: string[] = [];
       teile.push(z.beatmet ? "Er ist intubiert und beatmet, braucht Monitoring" : z.monitoring ? "Monitoring braucht er, beatmet ist er nicht" : "Monitoring ist nicht nötig");
       teile.push(z.arzt || z.beatmet ? "es muss notarztbegleitet sein" : "ein Arzt muss nicht mit");
       teile.push(z.instabil ? "er ist kreislaufinstabil, wir justieren laufend nach" : "derzeit ist er stabil");
-      if (z.inkubator) teile.push((w.patient.alter ?? 1) < 1 ? "es ist ein Neugeborenes, wir brauchen einen Inkubator" : `es ist ein Kind, ${w.patient.alter} Jahre`);
+      if (z.inkubator) teile.push((w.patient.alter ?? 1) < 1 ? "es ist ein Neugeborenes, wir brauchen einen Inkubator" : `es ist ein Kind, ${jahreWort(w.patient.alter)}`);
       if (z.bit) teile.push("und er ist sehr schwer, über 150 Kilo – da braucht es den BIT");
       else if (!z.inkubator) teile.push("vom Gewicht her normal");
       return satz(teile.join(", "));
@@ -204,7 +208,7 @@ function lageSatz(k: KtAuftrag): string {
     case "liegend":
       return `Sitzen geht nicht – ${muss} liegend transportiert werden (auf der Trage).`;
     case "sitzend":
-      return `Sitzen geht, aber gehen nicht weit – ${muss} im Tragstuhl sitzend transportiert werden, nicht liegend.`;
+      return `Sitzen geht, aber gehen nicht weit – ${muss} im Tragsessel sitzend transportiert werden, nicht liegend.`;
     case "gehend":
       return `${kann.charAt(0).toUpperCase()}${kann.slice(1)} selbst gehen und sitzend mitfahren.`;
     case "rollstuhl":
@@ -223,8 +227,8 @@ function fakten(k: KtAuftrag): string {
   const braucht = ich ? "brauchst" : "braucht";
   return [
     ich
-      ? `Du bist selbst der Patient: ${w.patient.name}, ${w.patient.alter} Jahre${w.patient.info ? ` (${w.patient.info})` : ""}.`
-      : `Patient: ${w.patient.name}, ${w.patient.alter} Jahre${w.patient.info ? ` (${w.patient.info})` : ""}`,
+      ? `Du bist selbst der Patient: ${w.patient.name}, ${jahreWort(w.patient.alter)}${w.patient.info ? ` (${w.patient.info})` : ""}.`
+      : `Patient: ${w.patient.name}, ${jahreWort(w.patient.alter)}${w.patient.info ? ` (${w.patient.info})` : ""}`,
     `Abholort: ${ort(w.von)}${w.von?.khId ? "" : w.von?.einrichtung ? ` (${w.von.einrichtung} – nicht die Wohnung des Patienten)` : " (Wohnadresse)"}`,
     `Ziel: ${ort(w.nach)}${w.nach?.bereich ? ` (${bereichName(w.nach.bereich)})` : w.nach?.einrichtung ? ` (${w.nach.einrichtung})` : ""}`,
     `Termin: ${hhmm(w.termin)}`,
@@ -277,7 +281,7 @@ export function ktPrompt(k: KtAuftrag): string {
     `WER DU BIST: ${a.name}, ${a.rolle}.`,
     `Es ist jetzt ${jetztText()} Uhr.`,
     nachfrage
-      ? `WARUM DU ANRUFST: Der Transport ist noch nicht da. Ausgemacht war die Abholung um ${soll ? hhmm(soll) : "?"}, ihr wartet also schon ${wartet} Minuten${w.termin ? `, und um ${hhmm(w.termin)} ist der Termin` : ""}. Du willst wissen, wann der Wagen kommt${w.termin ? " und ob sich der Termin noch ausgeht" : ""}. ${genervt ? "Du bist verärgert, wirst aber freundlicher, wenn man dir eine klare Auskunft gibt." : "Du bist freundlich, aber ein bisschen besorgt."}`
+      ? `WARUM DU ANRUFST: Der Transport ist noch nicht da. Ausgemacht war die Abholung um ${soll ? hhmm(soll) : "?"}, ihr wartet also schon ${minutenWort(wartet)}${w.termin ? `, und um ${hhmm(w.termin)} ist der Termin` : ""}. Du willst wissen, wann der Wagen kommt${w.termin ? " und ob sich der Termin noch ausgeht" : ""}. ${genervt ? "Du bist verärgert, wirst aber freundlicher, wenn man dir eine klare Auskunft gibt." : "Du bist freundlich, aber ein bisschen besorgt."}`
       : `WARUM DU ANRUFST: Du willst einen Krankentransport bestellen${w.sek ? " (eine Überstellung in ein anderes Krankenhaus)" : ""}.`,
     `DIESE ANGABEN STIMMEN (nenne jeweils nur das, wonach gefragt wird):`,
     fakten(k),
@@ -378,7 +382,7 @@ export async function ktAntwort(k: KtAuftrag, text: string, frage?: KtFrage, onT
   }
   if (!antwort) {
     antwort = frage ? ktAntwortOhneKi(k, frage) : einfach(k, text);
-    if (schonGefragt((k.anruf?.gespraech ?? []).slice(0, -1), text)) antwort = `Wie gesagt: ${antwort.charAt(0).toLowerCase()}${antwort.slice(1)}`;
+    if (schonGefragt((k.anruf?.gespraech ?? []).slice(0, -1), text)) antwort = wieGesagt(antwort);
     quelle = "fest";
   }
   return { antwort, quelle, korrigiert };
@@ -408,7 +412,7 @@ export function ktFeinschliff(k: KtAuftrag, text: string, art: string, antwort: 
   const weiblich = w.patient.geschlecht === "w";
   const profi = ktProfi(k);
   let t = ohneFrageEcho(antwort, text) || antwort;
-  t = ktGeschlecht(t, w.patient.geschlecht);
+  if (!ktSelbst(k)) t = ktGeschlecht(t, w.patient.geschlecht);
   // Angehörige und der Patient selbst sagen nicht „der Patient“
   if (!profi) t = ohnePatientWort(t, weiblich);
   return ktSchliffRest(k, text, art, t);
@@ -418,6 +422,8 @@ export function ktFeinschliff(k: KtAuftrag, text: string, art: string, antwort: 
 export function ktGeschlecht(t: string, g: "m" | "w" | null): string {
   if (g === "w") {
     return t
+      .replace(/\bEr\/[Ss]ie\b/g, "Sie")
+      .replace(/\ber\/sie\b/g, "sie")
       .replace(/\bDer Patientin (?=(soll|wird|muss|kann|ist|hat|heißt|braucht|benötigt|fährt|bekommt)\b)/g, "Die Patientin ")
       .replace(/\bDer Patient\b/g, "Die Patientin")
       .replace(/\bder Patient\b/g, "die Patientin")
@@ -426,8 +432,12 @@ export function ktGeschlecht(t: string, g: "m" | "w" | null): string {
       .replace(/\b(kann|muss|braucht|hat|ist|wird|soll|benötigt) er\b/g, "$1 sie")
       .replace(/\bihn\b/g, "sie")
       .replace(/\bihm\b/g, "ihr")
-      .replace(/\bsein(e[nmrs]?)?\b/g, (_m, e?: string) => `ihr${e ?? ""}`)
-      .replace(/\ber\/sie\b/g, "sie");
+      .replace(/\bIhn\b/g, "Sie")
+      .replace(/\bIhm\b/g, "Ihr")
+      .replace(/\bsein(e[nmrs]?)\b/g, "ihr$1")
+      .replace(/\bSein(e[nmrs]?)\b/g, "Ihr$1")
+      // „sein Hausarzt“ – aber nicht das Zeitwort („es muss notarztbegleitet sein“)
+      .replace(/\b([Ss])ein(?= (?:(?!(?:über|unter|aber|oder|hinter|immer|wieder|leider|sicher)\b)[a-zäöüß]+e[rs] )?[A-ZÄÖÜ])/g, (_m, s: string) => (s === "S" ? "Ihr" : "ihr"));
   }
   if (g === "m") {
     return t

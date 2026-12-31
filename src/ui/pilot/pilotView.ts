@@ -26,6 +26,7 @@ import { distanceM } from "../../sim/geo";
 import type { StatusKey } from "../../sim/settings";
 import { availableMaps, createMap, type MapHandle } from "../../map";
 import { openDialog } from "../dialog";
+import { jahreWort, khWohin, khZum } from "../../sim/woerter";
 import { el, esc, toast } from "../dom";
 import { logoMarke } from "../logo";
 import { einstellungenSeite, spielmenue } from "../spielmenue/oeffnen";
@@ -1576,7 +1577,7 @@ function ansichtDaten(): Record<string, unknown> {
     if (G && gi >= 2 && gs?.br && basis.adresse) {
       const weg = distanceM(gs.br, basis.adresse);
       fl = { km: km1(weg), t: "BR → Einsatzort mit dem Fahrzeug" };
-    } else if (fz.status === "zumZO" && landung) fl = { km: km1(distanceM(fz, landung)), t: `ca. ${minuten(flugSek(distanceM(fz, landung)))} zum ${khName}` };
+    } else if (fz.status === "zumZO" && landung) fl = { km: km1(distanceM(fz, landung)), t: `ca. ${minuten(flugSek(distanceM(fz, landung)))} ${khZum(kh)}` };
     else if (zielPos && mZiel > 150) fl = { km: km1(mZiel), t: G ? `ca. ${minuten(flugSek(mZiel))} zum BR` : `ca. ${minuten(flugSek(mZiel))} Flug` };
     // beteiligte Fahrzeuge (im Großeinsatz: du, Einsatzleitung, Leitung im BR und einige weitere)
     const alle = (gsE ?? e).fahrzeuge.map((id) => sim.state.fahrzeuge[id]).filter((x): x is SimFahrzeug => !!x && (x.einsatzId === (gsE ?? e).id || x.id === fz.id || (!!e.gsKind && x.einsatzId === e.id)));
@@ -1683,7 +1684,7 @@ function ansichtDaten(): Record<string, unknown> {
           l: kind ? `${e.meldung.text}` : l?.fall?.kern && !selbst ? `Lagebild: ${l.fall.kern}` : "",
           // für das Tablet einzeln (Patienten-Reiter)
           nr: kind ? `P-${String(kind.nr).padStart(2, "0")}` : "",
-          wer: `${x.alter < 14 ? "Kind" : x.geschlecht === "w" ? "Frau" : "Mann"}, ${kind ? "ca. " : ""}${x.alter} Jahre`,
+          wer: `${x.alter < 14 ? "Kind" : x.geschlecht === "w" ? "Frau" : "Mann"}, ${kind ? "ca. " : ""}${jahreWort(x.alter)}`,
           vd: verdacht || kind?.muster || "",
           lage: kind ? "" : selbst ? (patientBlatt(e)?.unt ?? "") : (l?.fall?.kern ?? ""),
           vit: [
@@ -2197,7 +2198,7 @@ function planText(p: PilotPlan | null | undefined): string {
   if (!p) return "";
   const kh = (id?: string) => {
     const h = id ? store.get("hospitals", id) : undefined;
-    return h ? ` ins ${h.kurzname || h.name}` : "";
+    return h ? ` ${khWohin(h)}` : "";
   };
   const grund = (g?: string) => (g ? ` (${buchungName(g)})` : "");
   if (p.art === "transport") return `NAH transportiert${kh(p.hospitalId)}${grund(p.grund)}`;
@@ -2538,7 +2539,7 @@ function tabletDaten(fz: SimFahrzeug | undefined, e: Einsatz | undefined, D: Rec
     const alarmOffen = ["alarmWache", "alarmFunk", "alarmiert"].includes(fz.status);
     const ja = (b?: boolean) => (b ? "ja" : "");
     const abf = [
-      { f: "Patient", a: [d.patient.name, d.patient.alter !== null && d.patient.alter !== undefined ? `${d.patient.alter} Jahre` : ""].filter(Boolean).join(", ") },
+      { f: "Patient", a: [d.patient.name, d.patient.alter !== null && d.patient.alter !== undefined ? jahreWort(d.patient.alter) : ""].filter(Boolean).join(", ") },
       { f: "Grund", a: d.grund },
       { f: "Abholort", a: d.von?.label ?? "" },
       { f: "Ziel", a: d.nach?.label ?? "" },

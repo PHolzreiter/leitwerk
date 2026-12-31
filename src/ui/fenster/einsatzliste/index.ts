@@ -7,7 +7,7 @@ import { store } from "../../../data/store";
 import { findCode } from "../../../sim/codes";
 import { AUSGANG_TEXT, ENDEGRUND_TEXT, einsatzAusgang, sim, type Einsatz, type SimFahrzeug } from "../../../sim/engine";
 import { ortKurz } from "../../../sim/funkErkennung";
-import { hhmm, sekLeer, KT_TRANSPORTART_LABEL, type KtAuftrag, type KtOrt } from "../../../sim/kt";
+import { hhmm, ktZeit, sekLeer, KT_TRANSPORTART_LABEL, type KtAuftrag, type KtOrt } from "../../../sim/kt";
 import { codeInfo, istUeberstellung, ktCode } from "../../../sim/ktCodes";
 import { mp } from "../../../net/mehrspieler";
 import { ensureCodes } from "../../codesPrompt";
@@ -249,8 +249,8 @@ function rdEintrag(e: Einsatz): Roh {
 /** Abholzeit für die Liste: eingegebene Abholung, sonst aus dem Termin (45 min vorher) – solange nicht abgeholt */
 function abholText(k: KtAuftrag, lage: ListenLage): string | undefined {
   if (lage === "erledigt" || k.status === "anBord") return undefined;
-  if (k.d.abholung) return `Abholung ${hhmm(k.d.abholung)}`;
-  if (k.d.termin) return `Abholung ~${hhmm(k.d.termin - 45 * 60_000)}`;
+  if (k.d.abholung) return `Abholung ${ktZeit(k.d.abholung, sim.state.zeit)}`;
+  if (k.d.termin) return `Abholung ~${ktZeit(k.d.termin - 45 * 60_000, sim.state.zeit)}`;
   return undefined;
 }
 
@@ -273,11 +273,11 @@ function ktEintrag(k: KtAuftrag): Roh {
   const vorgabe = k.d.zeitVorgabe ?? (k.d.abholung ? "abholung" : k.d.termin ? "termin" : null);
   if (lage !== "erledigt") {
     if (vorgabe === "abholung" && k.d.abholung)
-      mk.push(spaet ? MK(`Abholung ${hhmm(k.d.abholung)} · überfällig`, "rot", "hätte schon abgeholt werden sollen", { dringend: true }) : MK(`Abholung ab ${hhmm(k.d.abholung)}`, "", "frühestens abholbar"));
+      mk.push(spaet ? MK(`Abholung ${ktZeit(k.d.abholung, sim.state.zeit)} · überfällig`, "rot", "hätte schon abgeholt werden sollen", { dringend: true }) : MK(`Abholung ab ${ktZeit(k.d.abholung, sim.state.zeit)}`, "", "frühestens abholbar"));
     else if (vorgabe === "termin" && k.d.termin)
-      mk.push(spaet ? MK(`Termin ${hhmm(k.d.termin)} · knapp`, "rot", "müsste schon unterwegs sein, um den Termin zu schaffen", { dringend: true }) : MK(`Termin ${hhmm(k.d.termin)}`, "", "Termin im Zielkrankenhaus"));
+      mk.push(spaet ? MK(`Termin ${ktZeit(k.d.termin, sim.state.zeit)} · knapp`, "rot", "müsste schon unterwegs sein, um den Termin zu schaffen", { dringend: true }) : MK(`Termin ${ktZeit(k.d.termin, sim.state.zeit)}`, "", "Termin im Zielkrankenhaus"));
     if (k.d.sofort || info.sondersignal) mk.push(MK(info.sondersignal ? "Sondersignal" : "SOFORT", "rot", info.sondersignal ? "mit Blaulicht" : "sofort fahren", { dringend: k.status === "offen" }));
-    if (k.status === "vorgemerkt" && f?.kt?.losUm) mk.push(MK(`los ${hhmm(f.kt.losUm)}`, "", `${f.funkrufname} fährt um ${hhmm(f.kt.losUm)} selbst los`));
+    if (k.status === "vorgemerkt" && f?.kt?.losUm) mk.push(MK(`los ${ktZeit(f.kt.losUm, sim.state.zeit)}`, "", `${f.funkrufname} fährt selbst los: ${ktZeit(f.kt.losUm, sim.state.zeit)}`));
     if (k.status === "aufnahme" && !(k.anruf && ANRUF_LAEUFT.includes(k.anruf.status))) mk.push(MK("Aufnahme", "gelb", "Auftrag wird aufgenommen"));
     mk.push(...anrufMarken(k.anruf, true));
     if (k.nachfrage) mk.push(MK("Nachfrage", "gelb", "Der Auftraggeber hat nachgefragt, wo der Transport bleibt"));
