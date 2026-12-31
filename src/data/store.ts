@@ -9,7 +9,7 @@
 import { partnerArtVonTyp } from "../sim/partner";
 import { einrichtungenAusAlt } from "./klinik";
 import { categoryFromType, streuung } from "./schema";
-import { loadStore, saveStore, storeKopie } from "../platform";
+import { loadStore, loadStoreBak, saveStore, storeKopie } from "../platform";
 import { namenErsetzer, type NamensRegel } from "./namen";
 import {
   emptyPersisted,
@@ -39,9 +39,18 @@ export type StoreBefehl =
   | "removeMany"
   | "clearOwn"
   | "restoreHidden"
+  | "aenderungenVerwerfen"
   | "setSchema"
   | "setKtSatz"
   | "setNamen";
+
+/** Haben die Daten einer Leitstelle (Datei, Spielstand) den richtigen Aufbau? Fehlende Arten sind erlaubt (ältere Versionen). */
+export function datenLesbar(d: Partial<Persisted> | null | undefined): boolean {
+  if (!d || typeof d !== "object" || Array.isArray(d)) return false;
+  if (d.ausgeblendet !== undefined && !Array.isArray(d.ausgeblendet)) return false;
+  const e = d.eigene as Record<string, unknown> | undefined;
+  return e === undefined || (!!e && typeof e === "object" && KINDS.every((k) => e[k] === undefined || (Array.isArray(e[k]) && (e[k] as unknown[]).every((r) => !!r && typeof r === "object"))));
+}
 
 export class Store {
   private data: Persisted = emptyPersisted();
@@ -49,8 +58,10 @@ export class Store {
   private saveTimer: number | undefined;
   private effectiveCache: Records | null = null;
   lastError: string | null = null;
-  /** Die gespeicherte Leitstelle war beim Start unbrauchbar: Ort der Kopie (null = keine Kopie möglich, dann wird nichts gespeichert) */
-  ladeFehler: { kopie: string | null } | null = null;
+  /** Die gespeicherte Leitstelle war beim Start unbrauchbar: Ort der Kopie (null = keine Kopie möglich, dann wird nichts gespeichert); vorige: es gilt die vorige Fassung */
+  ladeFehler: { kopie: string | null; vorige: boolean } | null = null;
+  /** Speichern hat nicht geklappt (einmal, bis es wieder geht) */
+  beiSpeicherfehler: ((text: string) => void) | null = null;
   /** Im Multiplayer als Mitspieler: Änderungen gehen an den Host */
   remote: ((name: StoreBefehl, args: unknown[]) => void) | null = null;
   /** Eigene Daten, solange Daten einer Sitzung (Host/Spielstand) verwendet werden */
@@ -87,105 +98,125 @@ export class Store {
     let json: string | null = null;
     try {
       json = await loadStore();
-      if (json) {
-        const parsed = JSON.parse(json) as Partial<Persisted>;
-        const base = emptyPersisted();
-        this.data = {
-          version: parsed.version ?? 1,
-          standardAktiv: parsed.standardAktiv ?? base.standardAktiv,
-          ausgeblendet: parsed.ausgeblendet ?? [],
-          eigene: { ...base.eigene, ...(parsed.eigene ?? {}) },
-          einstellungen: parsed.einstellungen,
-          abfrageschema: parsed.abfrageschema,
-          codesAufgeraeumt: parsed.codesAufgeraeumt,
-          ktsatz: parsed.ktsatz,
-          codesGetrennt: parsed.codesGetrennt,
-          namen: Array.isArray(parsed.namen) ? parsed.namen : undefined,
-          namenDatei: typeof parsed.namenDatei === "string" ? parsed.namenDatei : undefined,
-        };
-        // ältere Speicherstände: neue Felder ergänzen
-        for (const v of this.data.eigene.vehicles) v.nachtflug ??= false;
-        if (this.data.version < 2) {
-          // ab v0.3.1: KTW fahren Einsätze, AMB Type I/II und Sekundärfahrzeuge (SKTW, SRTW, SNAW) nicht
-          for (const v of this.data.eigene.vehicles) {
-            const t = v.typ.trim().toUpperCase();
-            if (t.startsWith("AMB TYPE") || ["SKTW", "SRTW", "SNAW"].includes(t)) {
-              v.kategorie = "Sonstige";
-              v.aktiv = false;
-            } else if (t.startsWith("KTW") && v.kategorie === "KTW") {
-              v.aktiv = true;
-            }
-          }
-          this.data.version = 2;
-        }
-        if (this.data.version < 3) {
-          // ab v0.9: Sekundärfahrzeuge (SKTW, SRTW, SNAW, BIT, ITH), BEL und EL ÖBB fahren mit
-          for (const v of this.data.eigene.vehicles) {
-            const neu = categoryFromType(v.typ, v.funkrufname);
-            if (v.kategorie === "Sonstige" && ["SKTW", "SRTW", "SNAW", "BIT", "ITH", "BEL", "EL ÖBB"].includes(neu)) {
-              v.kategorie = neu;
-              v.aktiv = true;
-            }
-          }
-          this.data.version = 3;
-        }
-        if (this.data.version < 4) {
-          // ab v0.24: importierte KTW zu 30 % KTW, 70 % KTW-B (fest je Funkrufname)
-          for (const v of this.data.eigene.vehicles) {
-            if (v.herkunft === "import" && v.kategorie === "KTW" && (v.typ === "KTW" || v.typ === "KTW-B")) v.typ = streuung(v.funkrufname) < 0.3 ? "KTW" : "KTW-B";
-          }
-          this.data.version = 4;
-        }
-        if (this.data.version < 5) {
-          // ab v0.26: Krankenhäuser mit Einrichtungen statt Abteilungs-Häkchen
-          const std = new Map(standardRecords().hospitals.map((h) => [h.id, h]));
-          for (const h of this.data.eigene.hospitals) {
-            if (h.einrichtungen?.length) continue;
-            const s = std.get(h.id);
-            h.einrichtungen = s?.einrichtungen?.length ? [...s.einrichtungen] : einrichtungenAusAlt(h.abteilungen, h.bereiche);
-            delete h.abteilungen;
-            delete h.bereiche;
-          }
-          this.data.version = 5;
-        }
-        if (this.data.version < 6) {
-          // ab v0.53: ACN (Acute Community Nurse) fährt mit
-          for (const v of this.data.eigene.vehicles) {
-            if (v.kategorie === "Sonstige" && /ACN/i.test(v.funkrufname)) {
-              v.kategorie = "ACN";
-              v.typ = "ACN";
-              v.aktiv = true;
-            }
-          }
-          this.data.version = 6;
-        }
-      }
+      this.einlesen(json);
     } catch (e) {
       await this.unlesbar(json, e);
-    }
-    // Einstellungen können schon vor dem Laden gelesen worden sein (dann stehen dort die Standardwerte)
-    this.settingsCache = null;
-    try {
-      this.changed(false);
-    } catch (e) {
-      await this.unlesbar(json, e);
-      this.changed(false);
     }
   }
 
-  /** Gespeicherte Leitstelle ist unbrauchbar: mit den eingebauten Daten starten, das Original vorher als Kopie aufheben */
+  /** Gespeicherte Leitstelle übernehmen (null = noch keine da). Wirft, wenn sie unbrauchbar ist. */
+  private einlesen(json: string | null): void {
+    if (json) {
+      const parsed = JSON.parse(json) as Partial<Persisted>;
+      if (!datenLesbar(parsed)) throw new Error("Aufbau stimmt nicht");
+      const base = emptyPersisted();
+      this.data = {
+        version: parsed.version ?? 1,
+        standardAktiv: parsed.standardAktiv ?? base.standardAktiv,
+        ausgeblendet: parsed.ausgeblendet ?? [],
+        eigene: { ...base.eigene, ...(parsed.eigene ?? {}) },
+        einstellungen: parsed.einstellungen,
+        abfrageschema: parsed.abfrageschema,
+        codesAufgeraeumt: parsed.codesAufgeraeumt,
+        ktsatz: parsed.ktsatz,
+        codesGetrennt: parsed.codesGetrennt,
+        namen: Array.isArray(parsed.namen) ? parsed.namen : undefined,
+        namenDatei: typeof parsed.namenDatei === "string" ? parsed.namenDatei : undefined,
+      };
+      // ältere Speicherstände: neue Felder ergänzen
+      for (const v of this.data.eigene.vehicles) v.nachtflug ??= false;
+      if (this.data.version < 2) {
+        // ab v0.3.1: KTW fahren Einsätze, AMB Type I/II und Sekundärfahrzeuge (SKTW, SRTW, SNAW) nicht
+        for (const v of this.data.eigene.vehicles) {
+          const t = v.typ.trim().toUpperCase();
+          if (t.startsWith("AMB TYPE") || ["SKTW", "SRTW", "SNAW"].includes(t)) {
+            v.kategorie = "Sonstige";
+            v.aktiv = false;
+          } else if (t.startsWith("KTW") && v.kategorie === "KTW") {
+            v.aktiv = true;
+          }
+        }
+        this.data.version = 2;
+      }
+      if (this.data.version < 3) {
+        // ab v0.9: Sekundärfahrzeuge (SKTW, SRTW, SNAW, BIT, ITH), BEL und EL ÖBB fahren mit
+        for (const v of this.data.eigene.vehicles) {
+          const neu = categoryFromType(v.typ, v.funkrufname);
+          if (v.kategorie === "Sonstige" && ["SKTW", "SRTW", "SNAW", "BIT", "ITH", "BEL", "EL ÖBB"].includes(neu)) {
+            v.kategorie = neu;
+            v.aktiv = true;
+          }
+        }
+        this.data.version = 3;
+      }
+      if (this.data.version < 4) {
+        // ab v0.24: importierte KTW zu 30 % KTW, 70 % KTW-B (fest je Funkrufname)
+        for (const v of this.data.eigene.vehicles) {
+          if (v.herkunft === "import" && v.kategorie === "KTW" && (v.typ === "KTW" || v.typ === "KTW-B")) v.typ = streuung(v.funkrufname) < 0.3 ? "KTW" : "KTW-B";
+        }
+        this.data.version = 4;
+      }
+      if (this.data.version < 5) {
+        // ab v0.26: Krankenhäuser mit Einrichtungen statt Abteilungs-Häkchen
+        const std = new Map(standardRecords().hospitals.map((h) => [h.id, h]));
+        for (const h of this.data.eigene.hospitals) {
+          if (h.einrichtungen?.length) continue;
+          const s = std.get(h.id);
+          h.einrichtungen = s?.einrichtungen?.length ? [...s.einrichtungen] : einrichtungenAusAlt(h.abteilungen, h.bereiche);
+          delete h.abteilungen;
+          delete h.bereiche;
+        }
+        this.data.version = 5;
+      }
+      if (this.data.version < 6) {
+        // ab v0.53: ACN (Acute Community Nurse) fährt mit
+        for (const v of this.data.eigene.vehicles) {
+          if (v.kategorie === "Sonstige" && /ACN/i.test(v.funkrufname)) {
+            v.kategorie = "ACN";
+            v.typ = "ACN";
+            v.aktiv = true;
+          }
+        }
+        this.data.version = 6;
+      }
+    }
+    // Einstellungen können schon vor dem Laden gelesen worden sein (dann stehen dort die Standardwerte)
+    this.settingsCache = null;
+    this.changed(false);
+    // Fehler im Inhalt jetzt bemerken, nicht erst mitten im Aufbau der Fenster
+    void this.settings;
+    this.effective();
+  }
+
+  /**
+   * Gespeicherte Leitstelle ist unbrauchbar: das Original als Kopie aufheben und mit der vorigen Fassung starten, sonst mit den
+   * eingebauten Daten. Dann nicht wie bei einem alten Stand aufräumen: Die eigenen Dateien in den Ordnern sollen bleiben.
+   */
   private async unlesbar(json: string | null, fehler: unknown): Promise<void> {
     this.lastError = `Gespeicherte Leitstelle konnte nicht gelesen werden: ${String(fehler)}`;
     console.error(fehler);
-    this.data = emptyPersisted();
-    this.settingsCache = null;
     const kopie = json
       ? await storeKopie(json).catch((e) => {
           console.error("Kopie der Leitstelle", e);
           return null;
         })
       : null;
-    this.ladeFehler = { kopie };
+    let vorige = false;
+    try {
+      const bak = await loadStoreBak();
+      if (bak) {
+        this.einlesen(bak);
+        vorige = true;
+      }
+    } catch (e) {
+      console.error("Vorige Fassung der Leitstelle", e);
+    }
+    if (!vorige) {
+      this.data = { ...emptyPersisted(), codesAufgeraeumt: true, codesGetrennt: true };
+      this.settingsCache = null;
+      this.changed(false);
+    }
+    this.ladeFehler = { kopie, vorige };
   }
 
   onChange(fn: Listener): () => void {
@@ -206,13 +237,19 @@ export class Store {
     window.clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => {
       // inzwischen kann eine Sitzung (Host/Spielstand) begonnen haben: immer die eigenen Daten speichern
-      saveStore(JSON.stringify(this.eigeneSicherung ?? this.data)).catch((e) => {
-        this.lastError = `Speichern fehlgeschlagen: ${String(e)}`;
-        console.error(e);
-      });
+      saveStore(JSON.stringify(this.eigeneSicherung ?? this.data)).then(
+        () => (this.speicherFehler = false),
+        (e) => {
+          this.lastError = `Speichern fehlgeschlagen: ${String(e)}`;
+          console.error(e);
+          if (!this.speicherFehler) this.beiSpeicherfehler?.("Deine Änderung an Einstellungen oder Leitstelle lässt sich nicht speichern und gilt nur, bis du LeitWerk beendest. Prüfe, ob auf der Festplatte noch Platz ist.");
+          this.speicherFehler = true;
+        },
+      );
     }, 300);
   }
 
+  private speicherFehler = false;
   private settingsCache: Settings | null = null;
 
   /** Simulations-Einstellungen (mit Standardwerten ergänzt). */
@@ -463,15 +500,55 @@ export class Store {
     this.changed();
   }
 
-  /** Blendet gelöschte Standard-Datensätze wieder ein. */
-  restoreHidden(): void {
-    if (this.remote) return this.remote("restoreHidden", []);
-    this.data.ausgeblendet = [];
+  /** Gelöschte Standard-Datensätze einer Art, die sich zurückholen lassen (Fahrzeuge nur, wenn es ihre Dienststelle gibt) */
+  geloescht(kind: Kind): string[] {
+    if (kind === "codes" || !this.data.standardAktiv) return [];
+    const weg = new Set(this.data.ausgeblendet);
+    const std = standardRecords();
+    if (kind !== "vehicles") return (std[kind] as KindMap[Kind][]).filter((r) => weg.has(r.id)).map((r) => r.id);
+    const da = new Set(this.list("stations").map((s) => s.id));
+    return std.vehicles.filter((v) => weg.has(v.id) && da.has(v.dienststelleId)).map((v) => v.id);
+  }
+
+  /** Blendet gelöschte Standard-Datensätze einer Art wieder ein; mit einer Dienststelle kommen auch ihre Fahrzeuge zurück. */
+  restoreHidden(kind: Kind): void {
+    if (this.remote) return this.remote("restoreHidden", [kind]);
+    const zurueck = new Set(this.geloescht(kind));
+    if (kind === "stations") for (const v of standardRecords().vehicles) if (zurueck.has(v.dienststelleId)) zurueck.add(v.id);
+    this.data.ausgeblendet = this.data.ausgeblendet.filter((id) => !zurueck.has(id));
     this.changed();
   }
 
-  get hiddenCount(): number {
-    return this.data.ausgeblendet.length;
+  /** Standard-Datensätze einer Art, die der Spieler geändert hat */
+  geaendert(kind: Kind): string[] {
+    if (kind === "codes" || !this.data.standardAktiv) return [];
+    const eigen = new Set((this.data.eigene[kind] as KindMap[Kind][]).map((r) => r.id));
+    const std = (standardRecords()[kind] as KindMap[Kind][]).filter((r) => eigen.has(r.id));
+    // Fahrzeug einer gelöschten Dienststelle: bleibt, wo es der Spieler hingestellt hat
+    const da = kind === "vehicles" ? new Set(this.list("stations").map((s) => s.id)) : null;
+    return std.filter((r) => !da || da.has((r as KindMap["vehicles"]).dienststelleId)).map((r) => r.id);
+  }
+
+  /** Geänderte Standard-Datensätze einer Art gelten wieder wie mitgeliefert; selbst angelegte bleiben. */
+  aenderungenVerwerfen(kind: Kind): void {
+    if (this.remote) return this.remote("aenderungenVerwerfen", [kind]);
+    const weg = new Set(this.geaendert(kind));
+    (this.data.eigene as Record<Kind, KindMap[Kind][]>)[kind] = (this.data.eigene[kind] as KindMap[Kind][]).filter((r) => !weg.has(r.id));
+    this.changed();
+  }
+
+  /** Wie viele der Namens-Ersetzungen treffen einen Namen, den es in den Daten gibt? */
+  namenTreffer(regeln: NamensRegel[]): number {
+    const std = standardRecords();
+    const eig = this.data.eigene;
+    const namen = new Set<string>();
+    for (const r of [std, eig]) {
+      for (const s of r.stations) namen.add(s.name).add(s.organisation);
+      for (const v of r.vehicles) namen.add(v.kurzname);
+      for (const p of r.pois) namen.add(p.name);
+    }
+    const alle = [...namen].join("\n");
+    return regeln.filter((x) => alle.includes(x.neutral) && namenErsetzer([x])!(alle) !== alle).length;
   }
 
   /** Erzeugt eine neue, noch unbenutzte ID. */

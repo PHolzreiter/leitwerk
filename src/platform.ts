@@ -29,6 +29,12 @@ export async function saveStore(json: string): Promise<void> {
   await invoke("store_save", { json });
 }
 
+/** Die vorige Fassung der Leitstelle (legt das Programm beim Speichern an), falls die aktuelle beschädigt ist */
+export async function loadStoreBak(): Promise<string | null> {
+  if (!inTauri()) return localStorage.getItem(`${LS_KEY}.bak`);
+  return invoke<string | null>("store_load_bak");
+}
+
 /**
  * Eine unlesbare Leitstellen-Datei neben dem Original aufheben (gleicher Inhalt = gleiche Kopie).
  * Gibt den Ort der Kopie zurück; Fehler gehen an den Aufrufer (dann darf das Original nicht überschrieben werden).
@@ -157,7 +163,7 @@ export async function saveZipFile(defaultName: string, dateien: [string, string]
 
 /** Lässt den Benutzer eine Textdatei auswählen und liefert Name und Inhalt. */
 export function pickTextFile(accept = ".csv,.txt"): Promise<{ name: string; text: string } | null> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = accept;
@@ -167,8 +173,11 @@ export function pickTextFile(accept = ".csv,.txt"): Promise<{ name: string; text
       const file = input.files?.[0];
       input.remove();
       if (!file) return resolve(null);
-      const buf = await file.arrayBuffer();
-      resolve({ name: file.name, text: decodeText(buf) });
+      try {
+        resolve({ name: file.name, text: decodeText(await file.arrayBuffer()) });
+      } catch (e) {
+        reject(e);
+      }
     });
     input.addEventListener("cancel", () => {
       input.remove();
@@ -178,13 +187,33 @@ export function pickTextFile(accept = ".csv,.txt"): Promise<{ name: string; text
   });
 }
 
-/** Erkennt UTF-8 bzw. Windows-1252 (ältere Excel-Exporte). */
+/** Erkennt UTF-8, UTF-16 („Unicode-Text“ aus Excel) bzw. Windows-1252 (ältere Excel-Exporte). Was kein Text ist, wird abgelehnt. */
 export function decodeText(buf: ArrayBuffer): string {
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(buf);
-  } catch {
-    return new TextDecoder("windows-1252").decode(buf);
+  const [a, b] = new Uint8Array(buf);
+  let text: string;
+  if (a === 0xff && b === 0xfe) text = new TextDecoder("utf-16le").decode(buf);
+  else if (a === 0xfe && b === 0xff) text = new TextDecoder("utf-16be").decode(buf);
+  else
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+    } catch {
+      text = new TextDecoder("windows-1252").decode(buf);
+    }
+  // Steuerzeichen gibt es in Textdateien nicht
+  if (/[\u0000-\u0008\u000e-\u0019]/.test(text)) throw new Error("Diese Datei ist keine lesbare Textdatei. Speichere sie noch einmal als Text (UTF-8) und lade sie neu hoch.");
+  return text;
+}
+
+/**
+ * Fehler beim Einlesen einer Datei für den Spieler: Programmfehler sind englisch und sagen ihm nichts. Dann kommt ein fester
+ * Satz, der technische Text steht im Protokoll.
+ */
+export function dateiFehler(e: unknown): Error {
+  if (e instanceof TypeError || e instanceof RangeError || e instanceof SyntaxError) {
+    console.error("Datei einlesen", e);
+    return new Error("Die Datei ist beschädigt oder anders aufgebaut, als LeitWerk es erwartet. Vergleiche sie mit der Beispieldatei oder hol sie dir noch einmal neu.");
   }
+  return e instanceof Error ? e : new Error(String(e));
 }
 
 const AUTOSAVE_KEY = "leitwerk.autosave";

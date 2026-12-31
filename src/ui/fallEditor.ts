@@ -7,6 +7,7 @@
  * zurücksetzen). Eigene Fälle kann jeder anlegen; Fallpakete lassen sich exportieren und importieren.
  * Optional entwirft die KI einen Fall aus einer kurzen Beschreibung – alles bleibt danach von Hand änderbar.
  */
+import { NUR_JETZT } from "../speicherVoll";
 import { STIMMUNG_LABEL } from "../abfrage/anrufer";
 import { abweichungenVon } from "../abfrage/anleitungen";
 import { ablageName, ablageSichern } from "../net/ablage";
@@ -1600,7 +1601,7 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
   }
 
   async function importieren(): Promise<void> {
-    const d = await pickTextFile(".json");
+    const d = await pickTextFile(".json").catch((e) => (toast(String((e as Error)?.message ?? e), "error"), null));
     if (!d) return;
     const r = fallpaketImport(d.text, adminFrei);
     if (r.neu || r.ersetzt) ablageSichern("Fälle", ablageName(d.name, "json"), d.text);
@@ -1608,7 +1609,7 @@ function fensterBauen(): { zeigen(id?: string): void; neu(name: string, beschrei
       openDialog({ title: "Import nicht möglich", body: el("pre", { class: "fe-importfehler" }, r.fehler.slice(0, 20).join("\n")), actions: [{ label: "OK", kind: "primary" }] });
       return;
     }
-    toast(`${r.neu} neu, ${r.ersetzt} ersetzt${r.fehler.length ? `, ${r.fehler.length} übersprungen` : ""}`);
+    toast(`${r.neu} neu, ${r.ersetzt} ersetzt${r.fehler.length ? `, ${r.fehler.length} übersprungen` : ""}${r.gespeichert ? "" : NUR_JETZT}`, r.gespeichert ? "ok" : "error");
     if (r.fehler.length) openDialog({ title: "Einige Fälle wurden übersprungen", body: el("pre", { class: "fe-importfehler" }, r.fehler.slice(0, 20).join("\n")), actions: [{ label: "OK", kind: "primary" }] });
     zeichnen();
   }

@@ -172,7 +172,7 @@ export function ablaufBauen(neuZeichnen: () => void, schliessen: () => void) {
       for (const s of saves) {
         const i = s.info ?? {};
         const teile = [i.funkgruppe, i.simZeit ? `Spielzeit ${zeit(i.simZeit)} · ${tageszeit(i.simZeit)}` : "", i.spieler?.length ? `mit ${i.spieler.join(", ")}` : ""].filter(Boolean);
-        liste.push({ datei: s.datei, name: i.name || s.datei.replace(/\.leitwerk$/, ""), info: teile.join(" · "), offen: i.offen != null ? `${i.offen} offen` : "", wann: wann(i.gespeichert ?? s.geaendert), auto: false });
+        liste.push({ datei: s.datei, name: ordner.anzeigeName(s.datei), info: teile.join(" · "), offen: i.offen != null ? `${i.offen} offen` : "", wann: wann(i.gespeichert ?? s.geaendert), auto: false });
       }
       return liste;
     },
@@ -241,9 +241,10 @@ export function ablaufBauen(neuZeichnen: () => void, schliessen: () => void) {
       }
     },
     async importieren(): Promise<string | null> {
-      const f = await pickTextFile(".leitwerk,.json");
-      if (!f) return null;
       try {
+        const f = await pickTextFile(".leitwerk,.json");
+        if (!f) return null;
+        spielstand.pruefen(f.text);
         await ordner.aufnehmen(f.name, f.text);
         await savesLaden();
         return null;

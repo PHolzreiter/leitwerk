@@ -3,6 +3,7 @@
  * (Aussehen, Größe, Karte, Kurzbefehle, Töne, Anrufannahme …).
  * Was für alle im Spiel gilt (Aufkommen, Statusmodell …), kommt weiterhin vom Host.
  */
+import { merken } from "../../speicherVoll";
 import { inTauri } from "../../platform";
 
 export type Thema = "hell" | "dunkel" | "system";
@@ -153,11 +154,7 @@ export function pers(): Persoenlich {
 
 export function setzePers(patch: Partial<Persoenlich>): void {
   aktuell = { ...aktuell, ...patch };
-  try {
-    localStorage.setItem(LS, JSON.stringify(aktuell));
-  } catch {
-    /* ohne Speicher: gilt bis zum Neustart */
-  }
+  merken(LS, JSON.stringify(aktuell));
   anwenden();
   for (const fn of hoerer) fn(aktuell);
 }

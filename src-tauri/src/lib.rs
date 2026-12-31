@@ -189,12 +189,27 @@ fn store_load(app: tauri::AppHandle) -> Result<Option<String>, String> {
 
 /// Speichert die Leitstelle. Erst in eine Hilfsdatei, dann umbenennen,
 /// damit bei einem Absturz keine halbe Datei zurückbleibt.
+/// Die vorige Fassung bleibt als leitstelle.json.bak liegen (nur, wenn sie lesbar ist).
 #[tauri::command]
 fn store_save(app: tauri::AppHandle, json: String) -> Result<(), String> {
     let path = store_path(&app)?;
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, json).map_err(|e| format!("Speichern fehlgeschlagen: {e}"))?;
+    if ist_json(&path) {
+        let _ = fs::copy(&path, path.with_extension("json.bak"));
+    }
     fs::rename(&tmp, &path).map_err(|e| format!("Speichern fehlgeschlagen: {e}"))
+}
+
+/// Ist die Datei vollständiges JSON?
+fn ist_json(path: &std::path::Path) -> bool {
+    fs::read(path).is_ok_and(|b| serde_json::from_slice::<serde::de::IgnoredAny>(&b).is_ok())
+}
+
+/// Die vorige Fassung der Leitstelle, falls die aktuelle beschädigt ist.
+#[tauri::command]
+fn store_load_bak(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    Ok(fs::read_to_string(store_path(&app)?.with_extension("json.bak")).ok())
 }
 
 /// Automatische Sicherung des laufenden Spiels (Spielstand).
@@ -611,6 +626,7 @@ pub fn run() {
             map_files,
             store_load,
             store_save,
+            store_load_bak,
             store_location,
             autosave_write,
             autosave_read,

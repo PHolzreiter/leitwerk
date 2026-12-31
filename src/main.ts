@@ -73,6 +73,7 @@ import "./ui/panels/grosseinsatz";
 import { AKV_SPALTEN_AK, akvZustand } from "./ui/khInfo";
 import { akutVon } from "./data/klinik";
 import { stellenLaden } from "./data/einsatzstellen";
+import { speicherVollMelder } from "./speicherVoll";
 import { istFeiertag, katKtOffen, katOffen, offenUm } from "./data/ortZeiten";
 import { searchAddress } from "./sim/geo";
 import { kategorienFuerOrtArt, ortGewicht, poiKategorien } from "./data/orte";
@@ -176,11 +177,13 @@ function ladeFehlerMelden(): void {
     dialog(
       "Deine gespeicherte Leitstelle ist beschädigt",
       [
-        "LeitWerk konnte deine gespeicherten Daten nicht lesen und ist deshalb mit den eingebauten Daten gestartet. Deine Spielstände sind davon nicht betroffen.",
+        f.vorige
+          ? "LeitWerk konnte deine gespeicherten Daten nicht lesen und verwendet deshalb die Fassung davor. Nur deine letzte Änderung kann fehlen. Deine Spielstände sind davon nicht betroffen."
+          : "LeitWerk konnte deine gespeicherten Daten nicht lesen und ist deshalb mit den eingebauten Daten gestartet. Deine Spielstände sind davon nicht betroffen.",
         f.kopie
           ? `Eine Kopie der beschädigten Datei ist aufgehoben: ${f.kopie}`
           : "Damit nichts verloren geht, wird die Datei nicht überschrieben. Was du jetzt an Einstellungen und Leitstellendaten änderst, wird deshalb nicht gespeichert. Starte LeitWerk noch einmal. Kommt die Meldung wieder, melde es uns über „Mithelfen“.",
-        ...(f.kopie ? ["Deine eigenen Dateien kannst du unter Einstellungen › Eigene Dateien wieder auswählen."] : []),
+        ...(f.kopie && !f.vorige ? ["Deine eigenen Dateien kannst du unter Einstellungen › Eigene Dateien wieder auswählen."] : []),
       ],
       [{ label: "Verstanden", kind: "primary" }],
     );
@@ -243,6 +246,8 @@ async function init(): Promise<void> {
 
   if (IST_HAUPT) {
     await store.load();
+    store.beiSpeicherfehler = (t) => toast(t, "error");
+    speicherVollMelder((t) => toast(t, "error"));
     hauptfensterStarten();
     void appVersion().then((v) => {
       const el = document.getElementById("app-version");
