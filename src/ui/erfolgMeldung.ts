@@ -6,7 +6,7 @@
  */
 import "./erfolgMeldung.css";
 import { ERFOLGE, FARBEN, STUFEN, abzeichenBild, leistung, neueKarte, type Grad } from "../konto/dienstgrade.js";
-import { neueStufen, type NeueStufe } from "../net/kontoWerte";
+import { ausstehende, gezeigt, neueStufen, type NeueStufe } from "../net/kontoWerte";
 import { sofortAbgleichen } from "../net/konto";
 import { mp } from "../net/mehrspieler";
 import { sim } from "../sim/engine";
@@ -27,6 +27,7 @@ type Neu = NeueStufe | { grad: Grad };
 const GRAD_DAUER = 7500;
 const warten: Neu[] = [];
 let zeigt = false;
+let nachgeholt = false;
 let uhr = 0;
 
 /** Telefon und Funk gehen vor */
@@ -41,6 +42,7 @@ function weiter(): void {
   }
   zeigt = true;
   const n = warten.shift()!;
+  gezeigt(n);
   if ("grad" in n) gradZeigen(n.grad);
   else zeigen(n);
   window.setTimeout(
@@ -59,6 +61,11 @@ export function erfolgMelden(l: Neu[]): void {
 
 /** Nach jedem Zählen und nach jedem Abgleich: ist etwas dazugekommen? */
 export function erfolgePruefen(vonWebsite = false): void {
+  // Beim ersten Mal nach dem Start: was vor dem Beenden nicht mehr gezeigt wurde
+  if (!nachgeholt) {
+    nachgeholt = true;
+    erfolgMelden(ausstehende());
+  }
   const { neu, grad, erste } = neueStufen(vonWebsite);
   if (erste) toast(erste === 1 ? "Du hast schon ein Abzeichen. Du findest es unter „Mein Konto“." : `Du hast schon ${erste} Abzeichen und Erfolge. Du findest sie unter „Mein Konto“.`);
   if (!neu.length && grad === null) return;
