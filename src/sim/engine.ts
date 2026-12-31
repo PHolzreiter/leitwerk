@@ -4016,6 +4016,11 @@ export class Simulation extends GsKern {
     if (e && fz.pilot) this.mitPilotFrei(fz, e, fz.pilot.plan);
     // unterwegs aus dem Einsatz genommen (Storno): der Patient ist nicht im Krankenhaus, ein anderes Fahrzeug muss ihn übernehmen
     if (e?.patientWeg === fz.id && !fz.pilot && fz.phase !== "uebergabe") e.patientWeg = null;
+    // sollte der Hubschrauber fliegen und hat nicht übergeben: für die nächsten Fahrzeuge wird neu entschieden
+    if (e?.nahEntscheid === fz.id && fz.phase !== "uebergabe") {
+      e.nahEntscheid = undefined;
+      e.nahWartenSeit = null;
+    }
     // mehrere Patienten: dieser ist nicht angekommen und zählt wieder als „noch zu holen“
     if (e?.abfahrten && this.transportfaehig(fz) && (fz.phase === "routing" ? fz.fahrtZiel?.phase : fz.phase) === "transport") e.abfahrten--;
     // im Krankenhaus übergeben: ein vorher gewählter Grund ohne Transport stimmt nicht mehr
@@ -4077,7 +4082,13 @@ export class Simulation extends GsKern {
   /** Vom Disponenten herausgenommen (Storno, Freigeben). offen = der Patient wartet noch, der Einsatz bleibt offen */
   private herausnehmen(fz: SimFahrzeug, offen: boolean): void {
     const e = fz.einsatzId ? this.einsatz(fz.einsatzId) : undefined;
-    const mit = e && this.patientAnBord(fz) ? this.einsatzFz(e).filter((x) => x !== fz && !x.pilot && x.begleitet && x.status === "zumZO" && !this.bringtPatient(e, x)) : [];
+    const anBord = !!e && this.patientAnBord(fz);
+    const andere = e && anBord ? this.einsatzFz(e).filter((x) => x !== fz) : [];
+    // mehrere Patienten: ist noch einer unterwegs, bleiben die Begleiter bei ihm
+    const nochEiner = andere.some((x) => (x.status === "zumZO" || x.status === "amZO") && this.bringtPatient(e!, x));
+    const mit = nochEiner ? [] : andere.filter((x) => !x.pilot && x.begleitet && x.status === "zumZO");
+    // auch beim Spieler-Hubschrauber: der Patient ist nicht im Krankenhaus angekommen
+    if (e && anBord && e.patientWeg === fz.id) e.patientWeg = null;
     if (offen) this.freigebenOffen(fz);
     // wer diesen Transport nur begleitet hat, ist damit auch frei
     for (const x of mit) {

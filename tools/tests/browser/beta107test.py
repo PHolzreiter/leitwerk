@@ -109,6 +109,20 @@ PILOT = r"""async () => { const L = window.__lw, s = L.sim, T = window.__t, r = 
   const h = Object.values(s.state.fahrzeuge).find((f) => f.kategorie === 'NAH' && s.verfuegbar(f) && !s.flugHindernis(f)); await s.call('pilotUebernehmen', h.id); const st = (k) => s.call('pilotStatus', h.id, k);
   const e = await T.neu('brustschmerz', 'A'); T.ruhig(e, true); s.alarmiere(e.id, [h.id]); await st('alarmiert'); await st('zumBO'); h.lat = e.wahr.lat; h.lon = e.wahr.lon; await st('amBO'); s.pilotVersorgtIn = () => 0;
   const kh = s.khFuer(e.wahr, s.verdacht(e), false, false, true)[0].h; r.plan = await s.call('pilotPlan', h.id, { art: 'transport', hospitalId: kh.id }); r.vier = await st('zumZO'); r.sechs = await st('freiFunk'); r.zwei = await st('zumBO'); r.status = h.status; r.dran = h.einsatzId === e.id; r.fuenf = await st('amZO'); r.zwei5 = await st('zumBO'); r.ende = await st('freiFunk'); r.frei = !h.einsatzId; await s.call('pilotAbgeben', h.id); return r; }"""
+OFFEN = r"""async () => { const s = window.__lw.sim, T = window.__t, r = {}; T.vormittag();
+  const holen = async (e) => { await T.rechnet(); r.nach.push(e.zustand, e.patientWeg ?? null); const g = T.fz(e, 'RTW'); s.alarmiere(e.id, [g.id]); const z = await T.schritt(400, () => { if (e.khAnfrage) s.bucheKh(e.id, s.khFuer(e.wahr, s.verdacht(e), false)[0].h.id, ''); return e.zustand === 'abgeschlossen'; }); return [z, e.patientWeg === g.id, e.endegrund?.[g.id] ?? null]; };
+  // Computer-Hubschrauber mit Patient an Bord freigegeben, Einsatz offen gelassen
+  { const e = await T.neu('brustschmerz', 'A'); T.ruhig(e, true); const h = T.fz(e, 'NAH'); s.alarmiere(e.id, [h.id]); await T.schritt(60, () => h.phase === 'vorOrt'); const f = T.fz(e, 'RTW'); s.alarmiere(e.id, [f.id]); await T.schritt(300, () => h.phase === 'transport' && !f.einsatzId);
+    r.ki = [s.patientAnBord(h), s.einsatzFz(e).length]; r.nach = []; s.entlasse(h.id, true); r.kiEnde = await holen(e); r.kiNach = r.nach; T.weg(e); }
+  // dasselbe mit einem Spieler-Hubschrauber
+  { T.vormittag(); const h = Object.values(s.state.fahrzeuge).find((f) => f.kategorie === 'NAH' && s.verfuegbar(f) && !s.flugHindernis(f)); await s.call('pilotUebernehmen', h.id); const st = (k) => s.call('pilotStatus', h.id, k);
+    const e = await T.neu('brustschmerz', 'A'); T.ruhig(e, true); s.alarmiere(e.id, [h.id]); await st('alarmiert'); await st('zumBO'); h.lat = e.wahr.lat; h.lon = e.wahr.lon; await st('amBO'); s.pilotVersorgtIn = () => 0;
+    await s.call('pilotPlan', h.id, { art: 'transport', hospitalId: s.khFuer(e.wahr, s.verdacht(e), false, false, true)[0].h.id }); await st('zumZO'); r.sp = s.patientAnBord(h); r.nach = []; await s.call('entlasse', h.id, true); await s.call('pilotAbgeben', h.id); r.spEnde = await holen(e); r.spNach = r.nach; T.weg(e); }
+  // zwei Patienten: das NEF begleitet den ersten RTW, der zweite wird freigegeben
+  { T.vormittag(); const e = await T.neu('brustschmerz', 'A'); T.ruhig(e, true); const l = e.wahr.lage; l.patienten.push(JSON.parse(JSON.stringify(l.patienten[0]))); const a = T.fz(e, 'RTW'); s.alarmiere(e.id, [a.id]); const b = T.fz(e, 'RTW'), n = T.fz(e, 'NEF'); s.alarmiere(e.id, [b.id, n.id]);
+    for (const x of [a, b, n]) { x.phase = 'transport'; x.status = 'zumZO'; x.fahrt = null; x.phaseEnde = 1e15; s.fahrtNr.set(x.id, 999); } s.routingBusy.clear(); n.begleitet = true;
+    s.entlasse(b.id); r.zwei = [!b.einsatzId, n.einsatzId === e.id, n.status]; s.entlasse(a.id); r.letzter = [!a.einsatzId, !n.einsatzId]; T.weg(e); }
+  return r; }"""
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(); A = b.new_page(viewport={"width": 1500, "height": 900}); A.set_default_timeout(60000); A.on("pageerror", lambda e: logs.append(f"PAGEERROR {e}"))
@@ -181,6 +195,10 @@ try:
         r = lauf("Pilot", PILOT)
         check(r.get("vier") is None and "Status 5" in (r.get("sechs") or "") and "an Bord" in (r.get("zwei") or "") and r.get("status") == "zumZO" and r.get("dran"), "Pilot mit Patient an Bord: 6 und 2 werden mit Hinweis abgelehnt")
         check(r.get("fuenf") is None and "an Bord" in (r.get("zwei5") or "") and r.get("ende") is None and r.get("frei"), "nach Status 5 geht 6")
+        r = lauf("Einsatz offen lassen", OFFEN)
+        check(r.get("ki") == [True, 1] and r.get("kiNach") == ["offen", None] and r.get("kiEnde") == [True, True, None], "Hubschrauber mit Patient freigegeben, Einsatz offen: Der nächste RTW bringt den Patienten ins Krankenhaus")
+        check(r.get("sp") is True and r.get("spNach") == ["offen", None] and r.get("spEnde") == [True, True, None], "dasselbe mit einem Spieler-Hubschrauber")
+        check(r.get("zwei") == [True, True, "zumZO"] and r.get("letzter") == [True, True], "zwei Patienten: Der Notarzt bleibt beim anderen RTW, erst mit dem letzten wird er frei")
         b.close()
     for l in logs: print("   ", l)
     check(not logs, f"keine Seitenfehler ({len(logs)})")
