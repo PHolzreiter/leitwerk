@@ -1621,6 +1621,7 @@ input[type="color"] {
   font-weight: 600;
   font-size: 13px;
 }
+.verbindung-banner:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; width: max-content; max-width: calc(100vw - 24px); }
 
 .bearbeiter {
   font-size: 11.5px;
@@ -3630,7 +3631,8 @@ input.ausr-zahl { width: 64px !important; min-width: 0; }
 .mh-stand { margin-left: auto; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: rgba(127, 127, 127, 0.18); white-space: nowrap; }
 .mh-stand.s-in_arbeit, .mh-stand.s-rueckfrage { background: rgba(245, 165, 36, 0.25); }
 .mh-stand.s-eingebaut, .mh-stand.s-erledigt { background: rgba(34, 197, 94, 0.25); }
-.mh-stand.s-abgelehnt { background: rgba(239, 68, 68, 0.2); }
+.mh-stand.s-abgelehnt, .mh-stand.s-nicht_angenommen { background: rgba(239, 68, 68, 0.2); }
+.mh-text { max-height: 9em; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .mh-antwort { font-size: 13px; padding: 6px 8px; border-left: 3px solid #2f7cf6; background: rgba(47, 124, 246, 0.07); }
 .kapitel-opt.erster { outline: 2px solid var(--accent, #2f7cf6); outline-offset: -2px; }
 

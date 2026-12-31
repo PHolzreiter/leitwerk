@@ -463,7 +463,7 @@ export class Komponente {
         opts: typ === 'seg' ? x.map(o => ({ label: o, cls: 'l-seg' + (val === o ? ' on' : ''), pick: () => setz(o) })) : [], options: typ === 'sel' ? x : [],
         ph: typeof x === 'string' ? x : '', val, set: e => setz(e.target.value), hint: hint || '', hasHint: !!hint };
     }) : [];
-    const TST = { gesendet: ['gesendet', '#9AA3B5'], eingegangen: ['offen', '#9AA3B5'], wartet: ['wird gesendet', '#9AA3B5'], in_arbeit: ['in Arbeit', '#3B8BFF'], rueckfrage: ['Rückfrage', '#FFC72C'], eingebaut: ['eingebaut', '#4CC38A'], erledigt: ['erledigt', '#4CC38A'], abgelehnt: ['abgelehnt', '#E5484D'] };
+    const TST = { gesendet: ['gesendet', '#9AA3B5'], eingegangen: ['offen', '#9AA3B5'], wartet: ['wird gesendet', '#9AA3B5'], nicht_angenommen: ['nicht angenommen', '#E5484D'], in_arbeit: ['in Arbeit', '#3B8BFF'], rueckfrage: ['Rückfrage', '#FFC72C'], eingebaut: ['eingebaut', '#4CC38A'], erledigt: ['erledigt', '#4CC38A'], abgelehnt: ['abgelehnt', '#E5484D'] };
     const konto = this.app.ablauf.konto(), alleTickets = this.app.ablauf.tickets(), offeneTickets = alleTickets.filter(t => !["eingebaut", "erledigt", "abgelehnt"].includes(t.status)).length;
     // Mit Konto stehen sie im Profil (Mein Konto › Meine Tickets)
     const tickets = (konto.verbunden ? [] : alleTickets).slice(0, 8).map(t => { const z = TST[t.status] || ['offen', '#9AA3B5']; const tage = Math.floor((Date.now() - t.erstellt) / 86400000); return { titel: t.titel, wann: tage <= 0 ? 'heute' : tage === 1 ? 'gestern' : 'vor ' + tage + ' Tagen', st: z[0], c: z[1] }; });

@@ -1,6 +1,6 @@
 /** Ticket schreiben im Profil („Meine Tickets“): Thema wählen, Formular ausfüllen, absenden. Dieselben Formulare wie auf leitwerk.org (konto/formulare.js) */
 import { ANTWORT, BILDER, FORMULARE, auswerten, type Feld, type Formular } from "../konto/formulare.js";
-import { beantwortetMerken, ticketSchicken, type MeinTicket, type TicketArt } from "../net/tickets";
+import { beantwortetMerken, ticketSchicken, ticketVerwerfen, type MeinTicket, type TicketArt } from "../net/tickets";
 import { store } from "../data/store";
 import { el, esc, toast } from "./dom";
 
@@ -40,13 +40,25 @@ export interface TicketFormular {
   zu?: MeinTicket;
 }
 
+/** Nicht angenommenes Ticket noch einmal öffnen: das passende Formular und was darin stand */
+function vonVorher(t: MeinTicket): { form: Formular; thema: string; werte: Record<string, string> } {
+  const daten = (t.eingabe?.daten ?? {}) as { quelle?: string; zu?: number; angaben?: Record<string, string> };
+  const werte: Record<string, string> = { titel: t.titel, text: t.eingabe?.text ?? t.text ?? "" };
+  if (daten.zu) return { form: ANTWORT, thema: "", werte };
+  const thema = daten.quelle !== "Spiel" ? "vorschlag" : ["dienststelle", "krankenhaus", "poi"].includes(t.art) ? "ort" : t.art in FORMULARE ? t.art : "vorschlag";
+  // Angaben stehen unter ihrer Beschriftung im Ticket
+  for (const f of FORMULARE[thema].felder) werte[f.id] ??= daten.angaben?.[f.wort.replace(/\?$/, "")] ?? "";
+  return { form: FORMULARE[thema], thema, werte };
+}
+
 /** fertig: das Ticket ist angelegt (gesendet oder in der Warteschlange) */
-export function ticketFormular(o: { zu?: MeinTicket; erstes?: boolean; fertig: () => void; abbrechen: () => void }): TicketFormular {
+export function ticketFormular(o: { zu?: MeinTicket; vorher?: MeinTicket; erstes?: boolean; fertig: () => void; abbrechen: () => void }): TicketFormular {
   const root = el("div", { class: "tf" });
   let bilder: { name: string; inhalt: string }[] = [];
+  /** Was schon geschrieben ist: bleibt beim Wechsel des Themas erhalten */
+  const werte: Record<string, string> = {};
 
   const themen = (): void => {
-    bilder = [];
     root.innerHTML = `<h2>${o.erstes ? "Schreib uns" : "Neues Ticket"}</h2><p>${o.erstes ? "Fehlt etwas, stimmt etwas nicht oder hast du eine Idee? Den Stand und unsere Antwort siehst du danach hier." : "Worum geht es?"}</p>
 <div class="tf-themen">${Object.entries(FORMULARE)
       .map(([k, f]) => `<button type="button" data-thema="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${f.zeichen}</svg><span><b>${esc(f.wort)}</b><small>${esc(f.kurz ?? "")}</small></span></button>`)
@@ -62,7 +74,7 @@ ${zu?.antwort ? `<div class="ska-antwort"><h3>Antwort vom Team</h3><p>${esc(zu.a
 ${thema === "fehler" ? '<label class="tf-haken"><input type="checkbox" name="bericht" checked><span>Fehlerbericht und Protokoll mitschicken<small>Damit finden wir den Fehler viel schneller.</small></span></label>' : ""}
 <div class="tf-bilder"><label class="ska-knopf" tabindex="0">Bild anhängen<input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden></label><small>Höchstens ${BILDER.anzahl}. Achte darauf, dass keine privaten Daten zu sehen sind.</small><div></div></div>
 <p class="tf-fehler" data-gesamt role="alert" hidden></p>
-<div class="ska-tun"><button type="submit" class="ska-knopf voll">${zu ? "Antwort senden" : "Ticket senden"}</button><button type="button" class="ska-knopf" data-weg>${zu ? "Abbrechen" : "Anderes Thema"}</button></div></form>`;
+<div class="ska-tun"><button type="submit" class="ska-knopf voll">${zu ? "Antwort senden" : "Ticket senden"}</button><button type="button" class="ska-knopf" data-weg>${zu || o.vorher ? "Abbrechen" : "Anderes Thema"}</button></div></form>`;
     const f = root.querySelector("form")!;
     const gesamt = root.querySelector<HTMLElement>("[data-gesamt]")!;
     const ort = root.querySelector<HTMLElement>(".tf-bilder > div")!;
@@ -75,7 +87,20 @@ ${thema === "fehler" ? '<label class="tf-haken"><input type="checkbox" name="ber
       ort.innerHTML = bilder.map((b, i) => `<button type="button" data-bild="${i}" aria-label="Bild ${i + 1} entfernen"><img src="data:image/jpeg;base64,${b.inhalt}" alt=""></button>`).join("");
     };
     bilderZeigen();
-    root.querySelector<HTMLElement>("[data-weg]")!.addEventListener("click", () => (zu ? o.abbrechen() : themen()));
+    for (const x of f.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[name]")) {
+      const wert = werte[x.name];
+      if (wert === undefined) continue;
+      if (x.type === "radio") (x as HTMLInputElement).checked = x.value === wert;
+      else if (x.type === "checkbox") (x as HTMLInputElement).checked = !!wert;
+      else x.value = wert;
+    }
+    const weg = root.querySelector<HTMLButtonElement>("[data-weg]")!;
+    weg.addEventListener("click", () => {
+      if (zu || o.vorher) return o.abbrechen();
+      if (thema === "fehler") werte.bericht = "";
+      for (const [k, v] of new FormData(f)) if (typeof v === "string") werte[k] = v;
+      themen();
+    });
     datei.parentElement!.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
       e.preventDefault();
@@ -126,7 +151,7 @@ ${thema === "fehler" ? '<label class="tf-haken"><input type="checkbox" name="ber
       }
       const knopf = f.querySelector<HTMLButtonElement>('[type="submit"]')!;
       const wort = knopf.textContent!;
-      knopf.disabled = true;
+      knopf.disabled = weg.disabled = true;
       knopf.textContent = "Wird gesendet …";
       const anhaenge = bilder.map((b, i) => ({ ...b, name: `bild-${i + 1}.jpg` }));
       const senden = async (): Promise<{ nr?: number; wartet?: boolean; fehler?: string }> => {
@@ -134,23 +159,38 @@ ${thema === "fehler" ? '<label class="tf-haken"><input type="checkbox" name="ber
           const { fehlerTicketSenden } = await import("./fehlerMelden");
           return fehlerTicketSenden([ticket.titel, ticket.text, ...Object.entries(ticket.angaben).map(([k, v]) => `${k}: ${v}`)].join("\n"), { bilder: anhaenge });
         }
-        const r = await ticketSchicken({
-          art: (zu ? ((zu.art as string) === "frage" ? "vorschlag" : zu.art) : ticket.art) as TicketArt,
-          titel: (zu ? `Antwort zu #${zu.nr}: ${zu.titel}` : ticket.titel).slice(0, 200),
-          text: ticket.text || undefined,
-          version: version(),
-          funkgruppe: store.settings.funkgruppe,
-          daten: { quelle: "Spiel", ...(zu ? { zu: zu.nr } : {}), ...(Object.keys(ticket.angaben).length ? { angaben: ticket.angaben } : {}) },
-          anhaenge: anhaenge.length ? anhaenge : undefined,
-        });
+        const alt = o.vorher?.eingabe;
+        // aus einem anderen Formular (z. B. Mithelfen) oder eine Antwort: Die Angaben von damals bleiben dabei
+        const wieDamals = alt && (alt.daten?.quelle !== "Spiel" || alt.daten.zu);
+        const r = await ticketSchicken(
+          wieDamals
+            ? { ...alt, titel: ticket.titel || alt.titel, text: ticket.text || undefined, anhaenge: [...(alt.anhaenge ?? []), ...anhaenge] }
+            : {
+                art: (zu ? ((zu.art as string) === "frage" ? "vorschlag" : zu.art) : ticket.art) as TicketArt,
+                titel: (zu ? `Antwort zu #${zu.nr}: ${zu.titel}` : ticket.titel).slice(0, 200),
+                text: ticket.text || undefined,
+                version: version(),
+                funkgruppe: store.settings.funkgruppe,
+                daten: { quelle: "Spiel", ...(zu ? { zu: zu.nr } : {}), ...(Object.keys(ticket.angaben).length ? { angaben: ticket.angaben } : {}) },
+                anhaenge: anhaenge.length ? anhaenge : undefined,
+              },
+        );
         return r.ergebnis === "gesendet" ? { nr: r.nr } : r.ergebnis === "wartet" ? { wartet: true } : { fehler: r.fehler };
       };
       const r = await senden().catch(() => ({ fehler: "Das Ticket konnte nicht gesendet werden" }) as { nr?: number; wartet?: boolean; fehler?: string });
-      knopf.disabled = false;
+      knopf.disabled = weg.disabled = false;
       knopf.textContent = wort;
-      if (r.fehler) return melden(`${r.fehler.replace(/\.$/, "")}. Dein Text bleibt hier stehen.`);
-      if (zu?.nr && r.nr) beantwortetMerken(zu.nr, r.nr);
-      toast(r.nr ? `Danke! Ticket #${r.nr} ist angekommen.` : "Danke! Dein Ticket wird gesendet, sobald du wieder Internet hast.");
+      if (r.fehler) {
+        const grund = r.fehler.replace(/\.$/, "");
+        melden(`${grund}. Dein Text bleibt hier stehen.`);
+        // Profil zu oder etwas anderes offen: Sonst merkt niemand, dass es nicht angekommen ist
+        if (!root.isConnected || root.closest("[inert]")) toast(`Dein Ticket wurde nicht gesendet: ${grund}. Dein Text steht noch unter „Meine Tickets“.`, "error");
+        return;
+      }
+      const antwortZu = zu?.nr ?? (o.vorher?.eingabe?.daten?.zu as number | undefined);
+      if (antwortZu && r.nr) beantwortetMerken(antwortZu, r.nr);
+      if (o.vorher) ticketVerwerfen(o.vorher.id);
+      toast(r.nr ? `Danke! Ticket #${r.nr} ist angekommen.` : "Danke! Unser Server ist gerade nicht erreichbar. Dein Ticket wird automatisch nachgeschickt.");
       o.fertig();
     });
   };
@@ -161,7 +201,11 @@ ${thema === "fehler" ? '<label class="tf-haken"><input type="checkbox" name="ber
     formular(FORMULARE[k], k);
     root.querySelector<HTMLElement>("input, textarea")?.focus({ preventScroll: true });
   });
-  if (o.zu) formular(ANTWORT);
+  if (o.vorher) {
+    const v = vonVorher(o.vorher);
+    Object.assign(werte, v.werte);
+    formular(v.form, v.thema);
+  } else if (o.zu) formular(ANTWORT);
   else themen();
   return { root, zu: o.zu };
 }

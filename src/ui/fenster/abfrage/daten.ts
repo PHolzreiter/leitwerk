@@ -49,6 +49,8 @@ export interface AnrufVM {
   titel: string;
   zeit: string;
   wer: string;
+  /** im Gespräch, aber der Gesprächsführer ist nicht mehr verbunden: Jeder darf übernehmen */
+  weg?: boolean;
 }
 
 export interface Treffer {
@@ -311,8 +313,9 @@ function anrufVM(x: AnrufEintrag, t: number): AnrufVM {
   const knapp = s === "gehalten" && a.haltenBis && a.haltenBis - t < 30_000;
   const zeit = s === "klingelt" ? `klingelt ${mmss(t - a.seit)}` : s === "gehalten" ? `gehalten ${mmss(t - a.seit)}${knapp ? " · legt gleich auf" : ""}` : mmss(t - beginn(a));
   const name = a.angenommenVon?.name ?? "";
-  const wer = s === "klingelt" ? "" : `${mein ? name || ichName() : name || "jemand"} · ${s === "gehalten" ? "gehalten" : "im Gespräch"}`;
-  return { id: x.id, art: x.typ, s, mein, artName: ART_NAME[x.typ], nummer: x.telefon, info: info.join(" · "), titel: `${ART_NAME[x.typ]} · ${x.nummer}`, zeit, wer };
+  const weg = s === "aktiv" && !mein && !mp.spieler.some((p) => p.pid === a.angenommenVon?.pid && p.online);
+  const wer = s === "klingelt" ? "" : weg ? `${name || "Der Disponent"} ist nicht mehr verbunden` : `${mein ? name || ichName() : name || "jemand"} · ${s === "gehalten" ? "gehalten" : "im Gespräch"}`;
+  return { id: x.id, art: x.typ, s, mein, artName: ART_NAME[x.typ], nummer: x.telefon, info: info.join(" · "), titel: `${ART_NAME[x.typ]} · ${x.nummer}`, zeit, wer, weg };
 }
 
 // ---------------------------------------------------------------- Stand der Einsatzmittel (Farbe des Code-Kästchens)

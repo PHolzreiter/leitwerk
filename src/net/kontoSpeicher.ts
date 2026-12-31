@@ -5,6 +5,7 @@
  * - Jede Verbindung bekommt eine eigene Geräte-Kennung. „vergeben“ hält fest, was bis zum Trennen gezählt wurde: Das bleibt beim alten
  *   Konto, eine neue Verbindung schickt nur, was danach dazukam. So zählt nichts doppelt und nichts wandert zu einem anderen Konto.
  */
+import type { Grad } from "../konto/dienstgrade.js";
 import type { MeinTicket } from "./tickets";
 
 export const SPALTEN = ["ges", "dispo", "pilot", "flug", "nf", "kt", "sek", "anrufe", "pEins", "pUeb"] as const;
@@ -23,6 +24,9 @@ export interface ServerProfil {
   werte: Record<string, number>;
 }
 
+/** Meldung, die noch gezeigt werden muss: Stufe eines Abzeichens oder neuer Dienstgrad */
+export type Ausstehend = { id: string; stufe: number; wert: number } | { grad: Grad };
+
 export interface Konto {
   schluessel: string;
   name: string;
@@ -40,6 +44,8 @@ export interface Konto {
   gemeldet?: Record<string, number>;
   /** höchster schon gemeldeter Dienstgrad */
   gradGemeldet?: { rang: number; verliehen: number };
+  /** erreicht, aber noch nicht gezeigt (z. B. weil man gerade telefoniert hat): kommt nach einem Neustart nach */
+  ausstehend?: Ausstehend[];
 }
 interface Ablage {
   konto: Konto | null;

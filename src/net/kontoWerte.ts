@@ -4,7 +4,7 @@
  */
 import { ALLE, gradNeu, gradStand, stufe, type Abzeichen, type Grad, type Profil } from "../konto/dienstgrade.js";
 import { tageGespeichert } from "../ui/statistik";
-import { ablage, kontoErgaenzen } from "./kontoSpeicher";
+import { ablage, konto, kontoErgaenzen, type Ausstehend } from "./kontoSpeicher";
 import { meineTickets } from "./tickets";
 
 /** hier in Sekunden, auf der Website in Minuten */
@@ -49,6 +49,7 @@ export interface NeueStufe {
 
 /**
  * Welche Stufen sind seit dem letzten Mal dazugekommen? Merkt sie sich gleich, jede wird nur einmal gemeldet. Ebenso ein neuer Dienstgrad.
+ * Bis sie wirklich gezeigt wurden (gezeigt), stehen sie als „ausstehend“ beim Konto.
  * vonWebsite: nach einem Abgleich. Dann melden sich von den Abzeichen nur Nachrichten und Tickets, denn der Rest kam von einem anderen
  * Rechner und wurde dort schon gefeiert. Beim ersten Abgleich nach dem Verbinden wird nur gezählt (erste = Zahl der Abzeichen).
  */
@@ -64,8 +65,32 @@ export function neueStufen(vonWebsite: boolean): { neu: NeueStufe[]; grad: Grad 
   const gradGemeldet = { rang: Math.max(alt.rang, g.rang), verliehen: Math.max(alt.verliehen, g.verliehen) };
   const gradGleich = !!k.gradGemeldet && gradGemeldet.rang === alt.rang && gradGemeldet.verliehen === alt.verliehen;
   if (vorher && gradGleich && ALLE.every((a) => (jetzt[a.id] ?? 0) === (vorher[a.id] ?? 0))) return nichts;
-  if (!kontoErgaenzen(k.schluessel, (x) => ({ ...x, gemeldet: jetzt, gradGemeldet }))) return nichts;
+  const neu = !vorher
+    ? []
+    : ALLE.filter((a) => (jetzt[a.id] ?? 0) > (vorher[a.id] ?? 0) && (!vonWebsite || ["funk", "mithelfer"].includes(a.id)));
+  const stufen = neu.map((a) => ({ a, stufe: jetzt[a.id], wert: a.wert(p.werte) }));
+  const grad = vorher ? gradNeu(alt, g) : null;
+  const dazu = [...(grad === null ? [] : [{ grad }]), ...stufen].map(merkbar);
+  if (!kontoErgaenzen(k.schluessel, (x) => ({ ...x, gemeldet: jetzt, gradGemeldet, ...(dazu.length ? { ausstehend: [...(x.ausstehend ?? []), ...dazu] } : {}) }))) return nichts;
   if (!vorher) return { ...nichts, erste: Object.keys(jetzt).length };
-  const neu = ALLE.filter((a) => (jetzt[a.id] ?? 0) > (vorher[a.id] ?? 0) && (!vonWebsite || ["funk", "mithelfer"].includes(a.id)));
-  return { neu: neu.map((a) => ({ a, stufe: jetzt[a.id], wert: a.wert(p.werte) })), grad: gradNeu(alt, g), erste: null };
+  return { neu: stufen, grad, erste: null };
+}
+
+const merkbar = (n: NeueStufe | { grad: Grad }): Ausstehend => ("grad" in n ? n : { id: n.a.id, stufe: n.stufe, wert: n.wert });
+
+/** Vor dem letzten Beenden erreicht, aber nicht mehr gezeigt */
+export function ausstehende(): (NeueStufe | { grad: Grad })[] {
+  return (konto()?.ausstehend ?? []).flatMap((n): (NeueStufe | { grad: Grad })[] => {
+    if ("grad" in n) return [n];
+    const a = ALLE.find((x) => x.id === n.id);
+    return a ? [{ a, stufe: n.stufe, wert: n.wert }] : [];
+  });
+}
+
+/** Diese Meldung ist jetzt zu sehen */
+export function gezeigt(n: NeueStufe | { grad: Grad }): void {
+  const k = konto();
+  const weg = JSON.stringify(merkbar(n));
+  if (!k?.ausstehend?.some((x) => JSON.stringify(x) === weg)) return;
+  kontoErgaenzen(k.schluessel, (x) => ({ ...x, ausstehend: x.ausstehend?.filter((y) => JSON.stringify(y) !== weg) }));
 }

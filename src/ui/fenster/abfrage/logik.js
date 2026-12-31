@@ -313,12 +313,12 @@ export class AbfrageLogik extends DCLogic {
       const klingelt = c.s === "klingelt";
       const erster = klingelt && !offenModus && !ersterGesetzt; if (erster) ersterGesetzt = true;
       const fremd = !c.mein && (c.s === "aktiv" || c.s === "gehalten");
-      const knopf = klingelt ? "Abheben" : c.s === "gehalten" && c.mein && !(curCall && c.id === curCall.id) ? "Zurück" : c.s === "gehalten" && !c.mein ? "Übernehmen" : "";
+      const knopf = klingelt ? "Abheben" : c.s === "gehalten" && c.mein && !(curCall && c.id === curCall.id) ? "Zurück" : (c.s === "gehalten" && !c.mein) || c.weg ? "Übernehmen" : "";
       return {
         cls: "kl " + c.art + " " + (fremd && c.s === "aktiv" ? "fremd" : c.s + (fremd ? " fremd" : "")) + (erster ? " erster" : "") + (curCall && c.id === curCall.id ? " aktuell" : ""),
         artCls: "artb " + c.art, artName: c.artName, kurz: KEY[c.art], nummer: c.nummer, info: c.info, titel: c.titel || "",
         zeit: c.zeit, wer: c.wer, hatWer: !!c.wer,
-        hatKnopf: !!knopf, knopf, knopfTitel: klingelt ? (offenModus ? "Abheben – das laufende Gespräch wird gehalten" : "Abheben") : knopf === "Zurück" ? "Zurück zu diesem Gespräch" : knopf === "Übernehmen" ? "Gehaltenen Anruf übernehmen und weiterführen" : "",
+        hatKnopf: !!knopf, knopf, knopfTitel: klingelt ? (offenModus ? "Abheben – das laufende Gespräch wird gehalten" : "Abheben") : knopf === "Zurück" ? "Zurück zu diesem Gespräch" : c.weg ? "Gespräch übernehmen und weiterführen" : knopf === "Übernehmen" ? "Gehaltenen Anruf übernehmen und weiterführen" : "",
         klick: () => abheben(c.id),
       };
     });

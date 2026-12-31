@@ -15,6 +15,7 @@ import { appVersion, onPacksChanged, packsLocal, packsManifest } from "../update
 import type { Persisted } from "../data/model";
 import {
   berechtigungFuer,
+  letzteChatNr,
   sim,
   type Bearbeiter,
   type Befehl,
@@ -72,6 +73,8 @@ export interface Status {
   /** nur Mitspieler: hat den Spielstand der Runde (erst dann darf er Host werden, sonst ginge sein leerer Stand an alle) */
   standDa: boolean;
   fehler: string | null;
+  /** nach einem Abbruch abgelehnt (z. B. „Spiel ist voll“): der Grund. Dann heißt es nicht mehr „verbinde neu“ */
+  aufgegeben?: string | null;
 }
 
 type Nachricht = { t: string; [k: string]: unknown };
@@ -150,11 +153,9 @@ class Mehrspieler {
       }
     });
     sim.onChange(() => {
-      const n = sim.state.chat?.length ?? 0;
-      if (n > this.letzterChat) {
-        if (this.letzterChat >= 0) this.ungeleseneChats += n - this.letzterChat;
-        this.letzterChat = n;
-      }
+      const n = letzteChatNr(sim.state.chat);
+      if (n > this.letzterChat && this.letzterChat >= 0) this.ungeleseneChats += n - this.letzterChat;
+      this.letzterChat = n;
     });
   }
   private letzterChat = -1;
@@ -194,6 +195,13 @@ class Mehrspieler {
   /** Stand für Nebenfenster */
   spiegelDaten(): { status: Status; spieler: Spieler[]; ich: Bearbeiter; ungelesen: number } {
     return { status: this.status, spieler: this.spieler, ich: this.ich, ungelesen: this.ungeleseneChats };
+  }
+
+  /** Was bei unterbrochener Verbindung überall steht (Balken, Spielmenü, Pilotenansicht) */
+  get abbruchText(): string {
+    const grund = this.status.aufgegeben;
+    if (!grund) return "Verbindung unterbrochen – verbinde neu …";
+    return `Nicht verbunden: ${grund}${/voll/.test(grund) ? ". LeitWerk versucht es alle 10 Sekunden noch einmal." : ""}`;
   }
 
   get aktiv(): boolean {
@@ -277,6 +285,9 @@ class Mehrspieler {
     }
     this.status = { rolle: "aus", code: "", verbunden: false, hostDa: false, hostVerlassen: false, standDa: false, fehler: null };
     this.spieler = [];
+    // Der Zusatz „ 2“ bei gleichen Namen galt nur für diese Runde
+    this.ich = { ...this.ich, name: meinName() || this.ich.name };
+    sim.ich = this.ich;
     lsSet("leitwerk.letztesSpiel", null);
     this.emit();
   }
@@ -425,13 +436,15 @@ class Mehrspieler {
     } else {
       this.clientModus();
     }
+    // gilt nur für diesen Abbruch: Wer später pausiert, soll nach dem nächsten Abbruch in Pause bleiben
+    this.warLaufend = false;
     this.emit();
   }
 
   private verbindungWeg(): void {
     window.clearInterval(this.deltaTimer);
     if (this.absichtlichZu || this.status.rolle === "aus") return;
-    this.status = { ...this.status, verbunden: false };
+    this.status = { ...this.status, verbunden: false, aufgegeben: null };
     if (this.status.rolle === "host") {
       // Ohne Verbindung pausiert das Spiel – bei Rückkehr geht es weiter
       this.warLaufend = sim.state.laeuft || this.warLaufend;
@@ -440,6 +453,19 @@ class Mehrspieler {
     this.emit();
     const warte = Math.min(10_000, 1000 * 2 ** this.retry);
     this.retry++;
+    this.neuVerbinden(warte);
+  }
+
+  /** Nach einer Absage („Spiel ist voll“ …) von Hand noch einmal versuchen */
+  nochmalVerbinden(): void {
+    if (this.status.rolle === "aus" || this.status.verbunden || !this.status.aufgegeben) return;
+    this.status = { ...this.status, aufgegeben: null };
+    this.emit();
+    this.neuVerbinden(0);
+  }
+
+  private neuVerbinden(warte: number): void {
+    window.clearTimeout(this.retryTimer);
     this.retryTimer = window.setTimeout(() => {
       const r = this.status.rolle;
       if (r === "aus") return;
@@ -456,8 +482,10 @@ class Mehrspieler {
           return;
         }
         if (/nicht gefunden|voll|Kein Zugriff/.test(msg)) {
-          this.status = { ...this.status, fehler: msg };
+          this.status = { ...this.status, aufgegeben: msg };
           this.emit();
+          // Voll: Sobald jemand geht, ist wieder Platz
+          if (/voll/.test(msg)) this.neuVerbinden(10_000);
           return;
         }
         this.verbindungWeg();
@@ -549,11 +577,16 @@ class Mehrspieler {
       case "host-changed":
       case "host-gone":
         return this.relayEreignis(m);
-      case "you-are-host":
+      case "you-are-host": {
+        const bisher = this.spieler.find((s) => s.host)?.name ?? String(m.von);
         if (m.token) this.token = String(m.token);
         this.alsHost(m.players as { pid: string; name: string; role: string }[], true);
-        if (m.von) this.melden(`${String(m.von)} hat dir die Host-Rolle übergeben`);
+        if (m.von) this.melden(`${bisher} hat dir die Host-Rolle übergeben`);
         this.emit();
+        return;
+      }
+      case "meldung":
+        this.melden(String(m.text));
         return;
       case "pong":
         this.rtt = Date.now() - Number(m.ts);
@@ -561,7 +594,7 @@ class Mehrspieler {
       case "funk":
         for (const fn of this.funkHoerer) {
           try {
-            fn(String(m.pid), String(m.name), (m.d ?? {}) as Record<string, unknown>);
+            fn(String(m.pid), this.nameVon(m), (m.d ?? {}) as Record<string, unknown>);
           } catch (e) {
             console.warn("Sprechfunk", e);
           }
@@ -600,8 +633,9 @@ class Mehrspieler {
         sim.mode = "client";
         zustandUebernehmen(m.state as SimState);
         this.spieler = spielerPruefen(m.spieler);
+        this.namenUebernehmen();
         this.status = { ...this.status, hostDa: true, hostVerlassen: false, standDa: true };
-        this.letzterChat = sim.state.chat?.length ?? 0;
+        this.letzterChat = letzteChatNr(sim.state.chat);
         this.dienstMelden();
         sim.notify();
         this.emit();
@@ -626,6 +660,7 @@ class Mehrspieler {
           if (!alt && s.online) this.melden(`${s.name} ist beigetreten`);
         }
         this.spieler = neu;
+        this.namenUebernehmen();
         this.emit();
         return;
       }
@@ -657,9 +692,9 @@ class Mehrspieler {
       if (m.t === "join") {
         this.voll(String(m.pid));
         for (const [pid, b] of this.bilder) this.anAlle({ t: "bild", pid, b }, String(m.pid));
-        this.melden(vorher.has(String(m.pid)) ? `${String(m.name)} ist wieder verbunden` : `${String(m.name)} ist beigetreten`);
+        this.melden(vorher.has(String(m.pid)) ? `${this.nameVon(m)} ist wieder verbunden` : `${this.nameVon(m)} ist beigetreten`);
       }
-      if (m.t === "leave" && vorher.get(String(m.pid))) this.melden(`${String(m.name)} hat die Verbindung verloren`);
+      if (m.t === "leave" && vorher.get(String(m.pid))) this.melden(`${this.nameVon(m)} hat die Verbindung verloren`);
       this.anAlle({ t: "session", spieler: this.spieler });
     } else {
       if (m.t === "host-gone") this.status = { ...this.status, hostDa: false };
@@ -671,6 +706,19 @@ class Mehrspieler {
     this.emit();
   }
 
+  /** Name aus der Spielerliste (dort ist er eindeutig), sonst wie vom Relay gemeldet */
+  private nameVon(m: Nachricht): string {
+    return this.spieler.find((s) => s.pid === m.pid)?.name ?? String(m.name);
+  }
+
+  /** Mitspieler: Heißt schon jemand so, hat der Host einen Zusatz vergeben („Paul 2“). Dann heiße ich in dieser Runde so */
+  private namenUebernehmen(): void {
+    const name = this.spieler.find((s) => s.pid === this.ich.pid)?.name;
+    if (!name || name === this.ich.name) return;
+    this.ich = { ...this.ich, name };
+    sim.ich = this.ich;
+  }
+
   // ------------------------------------------------------------------ Host
 
   private alsHost(players: { pid: string; name: string; role: string }[], uebernommen = false): void {
@@ -680,6 +728,12 @@ class Mehrspieler {
     sim.istOnline = (pid) => this.spieler.some((x) => x.pid === pid && x.online);
     sim.onlineSpieler = () => this.spieler.filter((x) => x.online).map((x) => ({ pid: x.pid, name: x.name }));
     sim.ich = this.ich;
+    sim.nachZeitBefehl = (von, was) => {
+      if (this.status.rolle !== "host") return;
+      const text = was === "pause" ? `${von.name} hat das Spiel pausiert` : was === "weiter" ? `${von.name} lässt das Spiel weiterlaufen` : `${von.name} hat das Tempo auf ${was}× gestellt`;
+      for (const s of this.spieler) if (s.online && !s.host && s.pid !== von.pid) this.anAlle({ t: "meldung", text }, s.pid);
+      if (von.pid !== this.ich.pid) this.melden(text);
+    };
     store.remote = null;
     // Nach einer Übernahme bleiben die Daten der Sitzung im Speicher (die eigenen Daten bleiben unberührt)
     this.spielerAbgleichen(players);
@@ -722,6 +776,16 @@ class Mehrspieler {
     for (const p of players) {
       if (p.pid === this.ich.pid || neu.some((s) => s.pid === p.pid)) continue;
       neu.push({ pid: p.pid, name: p.name, online: true, host: false, rechte: { ...(alt.get(p.pid)?.rechte ?? STANDARD_RECHTE) } });
+    }
+    // Zwei gleiche Namen: Der Spätere bekommt „ 2“, „ 3“ … und behält das bei jedem Abgleich
+    const vergeben = new Set<string>();
+    const frei = (n: string) => !vergeben.has(n.toLowerCase());
+    for (const s of neu) {
+      const bisher = alt.get(s.pid)?.name ?? "";
+      if (bisher.startsWith(s.name) && /^ \d+$/.test(bisher.slice(s.name.length)) && frei(bisher)) s.name = bisher;
+      const roh = s.name;
+      for (let n = 2; !frei(s.name); n++) s.name = `${roh} ${n}`;
+      vergeben.add(s.name.toLowerCase());
     }
     this.spieler = neu;
   }

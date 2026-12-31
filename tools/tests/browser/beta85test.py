@@ -46,11 +46,13 @@ try:
             s.state.kt.push({ id: 'test-kt-1', eingang: s.state.zeit, d: {}, wahr: { d: {} } }, { id: 'test-sek-1', eingang: s.state.zeit, d: { sek: true }, wahr: { d: { sek: true } } });
             s.nachBefehl('ktVormerken', ['test-kt-1'], null); s.nachBefehl('ktVormerken', ['test-kt-1'], null); s.nachBefehl('ktVormerken', ['test-sek-1'], null);
             s.nachBefehl('anrufAnnehmen', ['x'], null);
+            const ktVor = L.statistik.werte().heute.kt; for (const k of s.state.kt) if (k.id.startsWith('test-')) k.status = 'erledigt'; T.fertigZaehlen(s); T.fertigZaehlen(s);
             s.state.kt = s.state.kt.filter(k => !k.id.startsWith('test-'));
-            const w = L.statistik.werte(); return { nachAlarm, heute: w.heute, gesamt: w.gesamt, r1: String(r1 ?? '') }; }""")
+            const w = L.statistik.werte(); return { nachAlarm, ktVor, heute: w.heute, gesamt: w.gesamt, r1: String(r1 ?? '') }; }""")
         h = r["heute"]
         check(r["nachAlarm"] == 0, f"Notfall zählt noch nicht beim Alarm, erst beim Abschluss ({r['nachAlarm']})")
         check(h["nf"] == 1, f"Notfall einmal gezählt, auch mit zweitem Fahrzeug ({h['nf']})")
+        check(r["ktVor"] == 0, f"KT zählt noch nicht beim Vormerken, erst beim Abschluss ({r['ktVor']})")
         check(h["kt"] == 1 and h["sek"] == 1, f"KT und SEK getrennt, jeder Auftrag einmal (KT {h['kt']}, SEK {h['sek']})")
         check(h["anrufe"] == 1, f"angenommener Anruf gezählt ({h['anrufe']})")
         check(r["gesamt"]["nf"] >= h["nf"], "Gesamt enthält heute")

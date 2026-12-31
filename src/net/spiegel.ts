@@ -2,7 +2,7 @@
  * Spiegel des Simulationszustands: Änderungen („Delta“) bauen und anwenden.
  * Genutzt vom Multiplayer (Host → Mitspieler) und von weiteren Programmfenstern (Hauptfenster → Nebenfenster).
  */
-import { sim, type Einsatz, type SimFahrzeug, type SimState } from "../sim/engine";
+import { letzteChatNr, sim, type Einsatz, type SimFahrzeug, type SimState } from "../sim/engine";
 
 export type Nachricht = { t: string; [k: string]: unknown };
 
@@ -28,6 +28,7 @@ function leer() {
     fzIds: "",
     funk: "",
     chat: 0,
+    shuttles: "[]",
     funkG: "",
     kt: new Map<string, string>(),
     ktIds: "",
@@ -156,6 +157,16 @@ export class DeltaBauer {
     d.ktZaehler = st.ktZaehler;
     // wer die Host-Rolle übernimmt, darf die Daueraufträge nicht noch einmal anlegen
     d.ktDauerTag = st.ktDauerTag ?? null;
+    // ebenso Belegung, Partner-Nummern und Spielhilfen genau dort fortsetzen, wo der alte Host war
+    d.khGrundZeit = st.khGrundZeit ?? null;
+    d.partnerZaehler = st.partnerZaehler ?? null;
+    d.hilfe = st.hilfe ?? null;
+    // Großeinsatz: Pendelfahrzeuge für Hubschrauber-Teams (mit Route, die Karte zeichnet daraus)
+    const sKeyGs = JSON.stringify(st.gsShuttles ?? []);
+    if (sKeyGs !== c.shuttles) {
+      d.gsShuttles = st.gsShuttles ?? [];
+      c.shuttles = sKeyGs;
+    }
     // Partner-Fahrzeuge (wenige): ohne Route, nur Position und Phase
     const pf = (st.partnerFz ?? []).map((u) => ({ ...u, fahrt: null }));
     const pKey = JSON.stringify(pf);
@@ -175,13 +186,20 @@ export class DeltaBauer {
       d.statusLog = sl.slice(-STATUS_MAX);
       c.statusLog = sKey;
     }
-    const chatN = st.chat?.length ?? 0;
+    const chatN = letzteChatNr(st.chat);
     if (chatN !== c.chat) {
       d.chat = st.chat;
       c.chat = chatN;
     }
     return d;
   }
+}
+
+/** Objekt behalten (die Oberfläche hält Verweise darauf), aber genau den neuen Inhalt geben: Was es nicht mehr gibt, fällt weg */
+function ersetzen<T extends object>(alt: T, neu: T): T {
+  if (alt === neu) return alt;
+  for (const k of Object.keys(alt) as (keyof T)[]) if (!(k in neu)) delete alt[k];
+  return Object.assign(alt, neu);
 }
 
 /** Änderung auf den eigenen (gespiegelten) Zustand anwenden */
@@ -204,8 +222,7 @@ export function deltaAnwenden(d: Nachricht): void {
   });
   if (d.wetterEcht !== undefined) st.wetterEcht = (d.wetterEcht as SimState["wetterEcht"]) ?? undefined;
   for (const f of (d.fz as SimFahrzeug[] | undefined) ?? []) {
-    // Objekte behalten (die Oberfläche hält Verweise darauf), nur Inhalt ersetzen
-    if (st.fahrzeuge[f.id]) Object.assign(st.fahrzeuge[f.id], f);
+    if (st.fahrzeuge[f.id]) ersetzen(st.fahrzeuge[f.id], f);
     else st.fahrzeuge[f.id] = f;
   }
   for (const [id, lat, lon] of (d.pos as [string, number, number][] | undefined) ?? []) {
@@ -223,7 +240,7 @@ export function deltaAnwenden(d: Nachricht): void {
     const map = new Map(st.einsaetze.map((e) => [e.id, e]));
     for (const e of (d.ein as Einsatz[] | undefined) ?? []) {
       const alt = map.get(e.id);
-      if (alt) Object.assign(alt, e);
+      if (alt) ersetzen(alt, e);
       else map.set(e.id, e);
     }
     const order = (d.einIds as string[] | undefined) ?? st.einsaetze.map((e) => e.id).concat(((d.ein as Einsatz[]) ?? []).map((e) => e.id).filter((id) => !st.einsaetze.some((x) => x.id === id)));
@@ -241,7 +258,7 @@ export function deltaAnwenden(d: Nachricht): void {
     const alt = new Map((st.funkGespraeche ?? []).map((g) => [g.id, g]));
     const min = neu[neu.length - 1]?.id ?? 0;
     st.funkGespraeche = [
-      ...neu.map((g) => (alt.has(g.id) ? Object.assign(alt.get(g.id)!, g) : g)),
+      ...neu.map((g) => (alt.has(g.id) ? ersetzen(alt.get(g.id)!, g) : g)),
       ...(neu.length < GESPRAECHE_MAX ? [] : (st.funkGespraeche ?? [])).filter((g) => g.id < min),
     ].slice(0, 150);
     st.funkGZaehler = d.funkGZaehler as number;
@@ -251,7 +268,7 @@ export function deltaAnwenden(d: Nachricht): void {
     const nachId = new Map(liste.map((k) => [k.id, k]));
     for (const k of (d.kt as NonNullable<SimState["kt"]> | undefined) ?? []) {
       const alt = nachId.get(k.id);
-      if (alt) Object.assign(alt, k);
+      if (alt) ersetzen(alt, k);
       else nachId.set(k.id, k);
     }
     const ids = (d.ktIds as string[] | undefined) ?? liste.map((k) => k.id);
@@ -259,6 +276,10 @@ export function deltaAnwenden(d: Nachricht): void {
   }
   if (typeof d.ktZaehler === "number") st.ktZaehler = d.ktZaehler;
   if (d.ktDauerTag !== undefined) st.ktDauerTag = (d.ktDauerTag as number | null) ?? undefined;
+  if (d.khGrundZeit !== undefined) st.khGrundZeit = (d.khGrundZeit as number | null) ?? undefined;
+  if (d.partnerZaehler !== undefined) st.partnerZaehler = (d.partnerZaehler as number | null) ?? undefined;
+  if (d.hilfe !== undefined) st.hilfe = (d.hilfe as SimState["hilfe"] | null) ?? undefined;
+  if (d.gsShuttles) st.gsShuttles = d.gsShuttles as SimState["gsShuttles"];
   if (d.partnerFz) st.partnerFz = d.partnerFz as SimState["partnerFz"];
   if (d.khBelegung) st.khBelegung = d.khBelegung as SimState["khBelegung"];
   if (d.chat) st.chat = d.chat as SimState["chat"];
@@ -274,9 +295,9 @@ export function deltaAnwenden(d: Nachricht): void {
 export function zustandUebernehmen(neu: SimState): void {
   const alt = sim.state;
   const fz: SimState["fahrzeuge"] = {};
-  for (const [id, f] of Object.entries(neu.fahrzeuge)) fz[id] = alt.fahrzeuge[id] ? Object.assign(alt.fahrzeuge[id], f) : f;
+  for (const [id, f] of Object.entries(neu.fahrzeuge)) fz[id] = alt.fahrzeuge[id] ? ersetzen(alt.fahrzeuge[id], f) : f;
   const altEin = new Map(alt.einsaetze.map((e) => [e.id, e]));
-  const ein = neu.einsaetze.map((e) => (altEin.has(e.id) ? Object.assign(altEin.get(e.id)!, e) : e));
+  const ein = neu.einsaetze.map((e) => (altEin.has(e.id) ? ersetzen(altEin.get(e.id)!, e) : e));
   sim.state = { ...neu, fahrzeuge: fz, einsaetze: ein, chat: neu.chat ?? [] };
   sim.neuerZweig();
 }
