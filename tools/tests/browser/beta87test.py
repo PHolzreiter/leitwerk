@@ -54,11 +54,11 @@ try:
             s.entscheideTransport(ktw, e, s.state.zeit);
             return { frei: ktw.einsatzId == null, g: e.endegrund && e.endegrund[ktw.id], nf: (e.nachforderungen || []).length - vorher,
                      rufe: __t.rufe.filter((x) => x.fz === ktw.id).map((x) => x.text), naWarten: e.naWarten,
-                     prot: e.protokoll.map((p) => p.text).filter((x) => /transportiert|Endegrund/.test(x)) }; }""")
+                     prot: e.protokoll.map((p) => p.text).filter((x) => /transportiert|Endgrund/.test(x)) }; }""")
         print("    ", r)
         check(r["frei"] and r["g"] == "uebergabe", "Ticket 32: KTW wird frei, Endegrund „Übergabe an anderes Einsatzmittel“")
         check(r["nf"] == 0 and not any("Notarzt" in x for x in r["rufe"]), "Ticket 32: keine neue Notarzt-Nachforderung")
-        check(any("transportiert" in x for x in r["prot"]) and any("Storno/Endegrund" in x for x in r["prot"]), "Ticket 32: steht im Einsatzprotokoll")
+        check(any("transportiert" in x for x in r["prot"]) and any("Storno/Endgrund" in x for x in r["prot"]), "Ticket 32: steht im Einsatzprotokoll")
 
         # Rang: steht nur ein KTW abfahrbereit, übernimmt der RTW – der KTW wird frei; mehrere Patienten: nichts davon
         r = A.evaluate("""async () => { const s = __t.s(); const e = await __t.einsatz();
@@ -77,7 +77,7 @@ try:
         r = A.evaluate("""async () => { const s = __t.s(); const e = await __t.einsatz();
             const rtw = __t.fz(['RTW'], [], e.wahr), nef = __t.fz('NEF', [], e.wahr); s.alarmiere(e.id, [rtw.id, nef.id]); nef.phase = 'anfahrt';
             s.funkAktion(e, nef, 'nefStorno');
-            return { g: e.endegrund && e.endegrund[nef.id], prot: e.protokoll.map((p) => p.text).filter((x) => /Endegrund/.test(x)) }; }""")
+            return { g: e.endegrund && e.endegrund[nef.id], prot: e.protokoll.map((p) => p.text).filter((x) => /Endgrund/.test(x)) }; }""")
         check(r["g"] == "abbestelltVorOrt", f"Notarzt von der Besatzung abbestellt: „Abbestellt durch Einsatzmittel vor Ort“ ({r['g']})")
         check(any("Abbestellt durch Einsatzmittel vor Ort" in x for x in r["prot"]), "automatischer Endegrund steht im Protokoll")
 
