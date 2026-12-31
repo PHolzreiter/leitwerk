@@ -19,6 +19,7 @@ import { AUSGANG_TEXT, ENDEGRUND_HILFE, ENDEGRUND_TEXT, einsatzAusgang, PARTNER_
 import { mp } from "../../../net/mehrspieler";
 import { distanceM, searchAddress } from "../../../sim/geo";
 import { KATEGORIE_LABEL } from "../../../sim/settings";
+import { confirmDialog } from "../../dialog";
 import { toast } from "../../dom";
 import { fahrzeugFreigeben, schliessenFragen } from "../../freigeben";
 import { verstummen } from "../../sprache";
@@ -70,11 +71,17 @@ function khStart(e: Einsatz): Wahl {
   return { alter, sym: s?.id ?? null, dring: s ? dringlichkeitFuer(s, wunsch) : wunsch };
 }
 
-/** Zweiter Notruf zum selben Ort: offener Einsatz der letzten Stunden in der Nähe */
-function gleicherOrt(e: Einsatz): Einsatz | undefined {
+/** Zweiter Notruf zum selben Ort: nächster offener Einsatz der letzten Stunden im Umkreis (ungenaue Adressen) */
+function gleicherOrt(e: Einsatz): { x: Einsatz; m: number; genau: boolean } | undefined {
   if (e.zusammengelegt || e.gsKind || e.zustand === "abgeschlossen" || !e.adresse || e.fahrzeuge.length) return undefined;
-  return sim.state.einsaetze.find((x) => x !== e && !x.gsKind && !x.zusammengelegt && x.zustand !== "abgeschlossen" && x.adresse && x.erstellt < e.erstellt && sim.state.zeit - x.erstellt < 3 * 3_600_000 && distanceM(x.adresse, e.adresse!) < 300);
+  const nah = sim.state.einsaetze
+    .filter((x) => x !== e && !x.gsKind && !x.zusammengelegt && x.zustand !== "abgeschlossen" && x.adresse && x.erstellt < e.erstellt && sim.state.zeit - x.erstellt < 3 * 3_600_000)
+    .map((x) => ({ x, m: distanceM(x.adresse!, e.adresse!), genau: norm(x.adresse!.label) === norm(e.adresse!.label) }))
+    .filter((n) => n.m < 300);
+  return nah.sort((a, b) => a.m - b.m)[0];
 }
+/** Abstand auf 10 m, z. B. „90 m“ */
+const meter = (m: number): string => `${Math.max(10, Math.round(m / 10) * 10)} m`;
 
 /** Höhere Buchstaben desselben Kapitels („Aufwerten“): RD-6C1 → RD-6D1, RD-6E1 … */
 function aufwertungenVon(code: string | null): { code: string; text: string; stufe: string; farbe: string }[] {
@@ -145,7 +152,7 @@ export function einsatzFenster(ctx: PanelKontext): { el: HTMLElement; dispose():
   const fehler = (x: unknown) => toast(String((x as Error)?.message ?? x), "error");
 
   /** Schlüssel, bei dem die Vorauswahl neu bestimmt wird */
-  const vsKey = (e: Einsatz) => `${e.id}|${e.adresse?.lat},${e.adresse?.lon}|${e.code}|${e.fahrzeuge.join("+")}|${(e.nachforderungen ?? []).filter((n) => !n.erledigt).map((n) => `${n.anzahl}${n.art}`).join("+")}`;
+  const vsKey = (e: Einsatz) => `${e.id}|${e.adresse?.lat},${e.adresse?.lon}|${e.code}|${e.fahrzeuge.join("+")}|${(e.nachforderungen ?? []).filter((n) => !n.erledigt).map((n) => `${n.anzahl}${n.art}`).join("+")}|${e.gs ? `${e.gs.stufe},${e.gs.br?.lat},${e.gs.br?.lon}` : ""}`;
   const freiKey = () =>
     Object.values(sim.state.fahrzeuge)
       .filter((f) => sim.verfuegbar(f))
@@ -319,9 +326,11 @@ export function einsatzFenster(ctx: PanelKontext): { el: HTMLElement; dispose():
       baender.push({ art: a.status === "verpasst" ? "rot" : "ok", text: RUF_TEXT[a.status] + wer, lang: dauer >= 0 ? `${Math.floor(dauer / 60)}:${String(dauer % 60).padStart(2, "0")}` : "", knopf: "Zur Abfrage", aktion: "abfrage" });
     } else if (!a && e.meldung.text && e.zustand !== "abgeschlossen")
       baender.push({ art: e.adressePruefen ? "rot" : "grau", text: `Meldung: ${e.meldung.text}`, knopf: "", aktion: "" });
+    if (e.adressePruefen && e.zustand !== "abgeschlossen")
+      baender.push({ art: "rot", text: "Kein Patient an dieser Adresse – Anrufer zurückrufen, Ort ändern", knopf: "Ort ändern", aktion: "ortAendern", ...(a?.status === "aktiv" ? {} : { knopf2: "Zurückrufen", aktion2: "rueckruf" }) });
     if (gleich) {
-      const gc = findCode(gleich.code ?? undefined);
-      baender.push({ art: "gelb", text: `Gleicher Einsatzort wie ${gleich.nummer}${gc ? ` (${gc.code})` : ""} – zweiter Notruf?`, knopf: "Zusammenlegen", aktion: "zusammenlegen", titel: "Kein neuer Einsatz – die Abfrage wird beim bestehenden Einsatz dazugespeichert" });
+      const gc = findCode(gleich.x.code ?? undefined);
+      baender.push({ art: "gelb", text: `${gleich.genau ? "Gleicher Einsatzort wie" : `In der Nähe (${meter(gleich.m)}):`} ${gleich.x.nummer}${gc ? ` (${gc.code})` : ""} – zweiter Notruf?`, knopf: "Zusammenlegen", aktion: "zusammenlegen", titel: "Kein neuer Einsatz – die Abfrage wird beim bestehenden Einsatz dazugespeichert" });
     }
     const gs = e.gs && !e.gs.aufgehoben ? e.gs : null;
     if (gs)
@@ -412,7 +421,7 @@ export function einsatzFenster(ctx: PanelKontext): { el: HTMLElement; dispose():
           endeZeigen: !gs && !e.gsKind,
           ende: e.endegrund?.[fz.id] ?? "",
           endeCls: drin && !e.endegrund?.[fz.id] ? "offen" : "",
-          endeTitel: `Storno/Endegrund ${fz.funkrufname}: wie der Einsatz für dieses Fahrzeug ausging. Wird meist von selbst gesetzt – deine Wahl bleibt.`,
+          endeTitel: `Storno/Endgrund ${fz.funkrufname}: wie der Einsatz für dieses Fahrzeug ausging. Wird meist von selbst gesetzt – deine Wahl bleibt.`,
           endeOpts: [{ v: "", t: drin ? "Endgrund: offen" : "mit Transport", h: drin ? "Noch offen – wird beim Ende automatisch gesetzt" : "Das Fahrzeug hat den Patienten transportiert" }, ...(Object.keys(ENDEGRUND_TEXT) as Endegrund[]).map((k) => ({ v: k, t: ENDEGRUND_TEXT[k], h: ENDEGRUND_HILFE[k] }))].map((o) => ({ ...o, sel: o.v === (e.endegrund?.[fz.id] ?? "") })),
           stornoText: unterwegs ? "Storno" : "Freigeben",
           stornoTitel: unterwegs ? "Storno über Funk – Fahrzeug rückt ein" : "Fahrzeug aus dem Einsatz freigeben",
@@ -516,7 +525,7 @@ export function einsatzFenster(ctx: PanelKontext): { el: HTMLElement; dispose():
       ausrueck,
       ueberText: (rufe: string[], ende: boolean) => `${ende ? "Über Dienstende" : "Wechsel ausständig"} (${rufe.join(", ")}) – zuerst anfunken und fragen, ob sie den Einsatz noch übernehmen. Erst nach der Bestätigung gilt das Fahrzeug als alarmiert.`,
       kh: khDaten(e, st),
-      zlTitel: gleich ? `Mit ${gleich.nummer} zusammenlegen – kein neuer Einsatz, die Abfrage wird dort dazugespeichert` : "Zusammenlegen – nur bei einem zweiten Notruf zum selben Einsatzort",
+      zlTitel: gleich ? `Mit ${gleich.x.nummer} zusammenlegen – kein neuer Einsatz, die Abfrage wird dort dazugespeichert` : "Zusammenlegen – nur bei einem zweiten Notruf zum selben Einsatzort",
       schliessenTitel: e.fahrzeuge.length ? "Einsatz durch die Leitstelle schließen" : "Einsatz ohne Fahrzeug schließen (z. B. Telemedizin, Beratung)",
     };
   }
@@ -554,11 +563,24 @@ export function einsatzFenster(ctx: PanelKontext): { el: HTMLElement; dispose():
           return true;
         }
         case "zusammenlegen": {
-          const g = gleicherOrt(e);
-          if (!g) {
+          if (e.fahrzeuge.length && e.zustand !== "abgeschlossen") {
+            toast("Für diesen Einsatz sind schon Fahrzeuge alarmiert – Zusammenlegen geht nur vorher. Ist es derselbe Notfall, storniere die Fahrzeuge hier.", "error");
+            return false;
+          }
+          const n = gleicherOrt(e);
+          if (!n) {
             toast("Kein offener Einsatz am selben Einsatzort – Zusammenlegen geht nur bei einem zweiten Notruf zum selben Ereignis", "error");
             return false;
           }
+          const g = n.x;
+          // beide Einsätze zeigen: zwei verschiedene Notfälle in der Nähe sind schnell verwechselt, zurück geht es nicht
+          const zeile = (x: Einsatz) => `${x.nummer} · ${x.adresse?.label ?? ""} · ${[x.code, findCode(x.code ?? undefined)?.beschreibung].filter(Boolean).join(" ") || "noch kein Code"}`;
+          const ja = await confirmDialog(
+            "Derselbe Notfall?",
+            `Dieser Einsatz: ${zeile(e)}\nBleibt bestehen: ${zeile(g)}\n\n${n.genau ? "Beide haben dieselbe Adresse." : `Die Adressen liegen ${meter(n.m)} auseinander.`} Beim Zusammenlegen wird dieser Einsatz geschlossen, die Abfrage kommt zum anderen dazu. Das lässt sich nicht zurücknehmen. Sind es zwei Patienten, lass beide Einsätze offen.`,
+            "Zusammenlegen",
+          );
+          if (!ja) return false;
           await sim.call("zusammenlegen", e.id, g.id);
           waehle("einsatz", g.id);
           return true;

@@ -24,6 +24,8 @@ export class EinsatzmaskeLogik extends MaskeBasis {
     this.state = { vlBr: s.vlBr, vlK: s.vlK, vlAuf: s.vlAuf, filter: s.filter, ent: {}, sw: (s.sw || 0) + 1 };
   }
 
+  menues() { return ['codeOffen', 'aufw', 'mehrOffen']; }
+  klappen() { return ['ao']; }
   renderVals() {
     const st = this.state || {};
     const app = this.props.app;
@@ -77,6 +79,7 @@ export class EinsatzmaskeLogik extends MaskeBasis {
     // ---- Ort
     const ortOffen = S.ortSuche !== undefined ? S.ortSuche : !d.adresse;
     const ortWaehlen = (it) => { this.setState({ ortSuche: false, os: { q: '', gruppen: [] } }); tun('ort', it.ort); };
+    const ortAuf = () => { this.setState({ ortSuche: true, os: { q: '', gruppen: [] } }); this.fokus(this.refs.os); };
     const ortZu = () => this.setState({ ortSuche: false, os: { q: '', gruppen: [] } });
     // ohne Eingabe: genannte Adresse und Handy-Ortung als Vorschlag
     const vorab = [];
@@ -113,7 +116,7 @@ export class EinsatzmaskeLogik extends MaskeBasis {
     const zs = this.suchWerte('zs', zoWaehlen, () => this.setState({ zoOffen: false }), this.refs.zs);
 
     // ---- Kopf
-    const baender = d.baender.map(b => ({ ...b, cls: 'band ' + b.art, farbe: BAND_FARBE[b.art] || 'var(--dim)', klick: () => tun(b.aktion), klick2: () => tun(b.aktion2), titel: b.titel || '' }));
+    const baender = d.baender.map(b => ({ ...b, cls: 'band ' + b.art, farbe: BAND_FARBE[b.art] || 'var(--dim)', klick: () => b.aktion === 'ortAendern' ? ortAuf() : tun(b.aktion), klick2: () => tun(b.aktion2), titel: b.titel || '' }));
 
     // ---- Protokoll
     const protAlle = !!S.protAlle;
@@ -137,7 +140,7 @@ export class EinsatzmaskeLogik extends MaskeBasis {
       kannAufwerten: aufwertungen.length > 0, aufwertungen,
       aufwOffen: !!S.aufw, aufwExp: S.aufw ? 'true' : 'false', aufwKlick: () => this.setState({ aufw: !S.aufw, codeOffen: false }),
       ortZu: !ortOffen, ortOffen, ort: d.adresse || '', ortMerk: d.ortMerk,
-      ortKlick: () => { this.setState({ ortSuche: true, os: { q: '', gruppen: [] } }); this.fokus(this.refs.os); },
+      ortKlick: ortAuf,
       os,
       zusatz: this.feld('zusatz', d.zusatz, v => tun('aktualisiere', { zusatz: v })),
       rueck: this.feld('rueck', d.telefon, v => tun('aktualisiere', { telefon: v.trim() })),

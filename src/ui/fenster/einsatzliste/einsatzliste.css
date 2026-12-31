@@ -84,6 +84,7 @@
 :where(.k-Einsatzliste) .zst{display:inline-flex;align-items:center;gap:6px;max-width:100%;overflow:hidden;font-size:12px;font-weight:600;white-space:nowrap}
 :where(.k-Einsatzliste) .zst i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--lf)}
 :where(.k-Einsatzliste) .zst.dispo{color:var(--rot-text)}
+:where(.k-Einsatzliste) .zst.pruefen{color:var(--rot-text);white-space:normal;line-height:1.2}:where(.k-Einsatzliste) .zst.pruefen i{background:var(--lw-rot,#E5484D)}
 :where(.k-Einsatzliste) .zst.zumbo i{background:var(--s2)}:where(.k-Einsatzliste) .zst.ambo i{background:var(--s3)}:where(.k-Einsatzliste) .zst.zumzo i{background:var(--s4)}:where(.k-Einsatzliste) .zst.amzo i{background:#C3E6E1}
 :where(.k-Einsatzliste) .zst.neu i{animation:einsatzliste-neupuls 1.4s ease-in-out infinite}
 @keyframes einsatzliste-neupuls{50%{box-shadow:0 0 0 4px var(--rot-flaeche)}}

@@ -59,10 +59,21 @@ function lageAusFahrzeugen(fz: SimFahrzeug[]): ListenLage {
 }
 
 /** Fahrzeuge, die gerade für diesen Einsatz fahren (beim Großeinsatz auch die der Patienten) */
-function rdFahrzeuge(e: Einsatz): SimFahrzeug[] {
-  const ids = new Set([e.id]);
-  if (e.gs) for (const k of Object.values(e.gs.kinder)) ids.add(k);
-  return Object.values(sim.state.fahrzeuge).filter((f) => f.einsatzId && ids.has(f.einsatzId));
+function rdFahrzeuge(e: Einsatz, je: Map<string, SimFahrzeug[]>): SimFahrzeug[] {
+  const ids = new Set([e.id, ...(e.gs ? Object.values(e.gs.kinder) : [])]);
+  return [...ids].flatMap((id) => je.get(id) ?? []);
+}
+
+/** Alle Fahrzeuge nach ihrem Einsatz – einmal je Zeichnen, sonst kostet jeder (auch erledigte) Einsatz einen Durchgang durch alle */
+function fahrzeugeJeEinsatz(): Map<string, SimFahrzeug[]> {
+  const je = new Map<string, SimFahrzeug[]>();
+  for (const f of Object.values(sim.state.fahrzeuge)) {
+    if (!f.einsatzId) continue;
+    const l = je.get(f.einsatzId);
+    if (l) l.push(f);
+    else je.set(f.einsatzId, [f]);
+  }
+  return je;
 }
 
 function rdLage(e: Einsatz, fz: SimFahrzeug[]): ListenLage {
@@ -176,8 +187,8 @@ interface Roh {
   zeit: number;
 }
 
-function rdEintrag(e: Einsatz): Roh {
-  const fz = rdFahrzeuge(e);
+function rdEintrag(e: Einsatz, je: Map<string, SimFahrzeug[]>): Roh {
+  const fz = rdFahrzeuge(e, je);
   const lage = rdLage(e, fz);
   const c = findCode(e.code ?? undefined);
   const st = c ? sim.stufeVon(e) : undefined;
@@ -200,7 +211,7 @@ function rdEintrag(e: Einsatz): Roh {
     const a = einsatzAusgang(e);
     if (a && a !== "transport") {
       const je = Object.entries(e.endegrund ?? {}).map(([id, g]) => `${sim.state.fahrzeuge[id]?.funkrufname ?? id}: ${ENDEGRUND_TEXT[g]}`);
-      mk.push(MK(AUSGANG_TEXT[a], "", `Storno/Endegrund${je.length ? ` – ${je.join(" · ")}` : ""} (je Fahrzeug in der Einsatzmaske änderbar)`));
+      mk.push(MK(AUSGANG_TEXT[a], "", `Storno/Endgrund${je.length ? ` – ${je.join(" · ")}` : ""} (je Fahrzeug in der Einsatzmaske änderbar)`));
     }
   }
   if (e.fremd) mk.push(MK(`Zone ${e.fremd.zone}`, "", "Einsatz einer anderen Zone – dort disponiert, deine Fahrzeuge fahren mit"));
@@ -225,6 +236,7 @@ function rdEintrag(e: Einsatz): Roh {
     nrVoll: e.nummer,
     ein: uhr(e.erstellt),
     lage,
+    pruefen: e.adressePruefen && lage !== "erledigt",
     neu: lage === "dispo" && !e.fahrzeuge.length,
     code: c?.code ?? e.code ?? "",
     farbe: c ? rdFarbe(c.stufe) : "",
@@ -345,12 +357,13 @@ function gruppe(e: ListenEintrag): number {
 /** alle Einträge in Dringlichkeits-Reihenfolge (rang) */
 export function eintraege(): ListenEintrag[] {
   const roh: Roh[] = [];
+  const je = fahrzeugeJeEinsatz();
   for (const e of sim.state.einsaetze) {
     // Anrufe, die noch niemand angenommen hat, stehen nur im Telefon
     if (e.anruf && !e.anruf.angenommenVon && !e.fahrzeuge.length) continue;
     // Großschaden: die Patienten stehen im Reiter Großeinsatz
     if (e.gsKind) continue;
-    roh.push(rdEintrag(e));
+    roh.push(rdEintrag(e, je));
   }
   for (const k of sim.state.kt ?? []) {
     if (k.anruf && !k.anruf.angenommenVon && k.status === "aufnahme") continue;

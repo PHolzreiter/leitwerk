@@ -81,7 +81,7 @@ export class GrosseinsatzLogik extends DCLogic {
     const STD = { b: [34, 110, 260, 200, 120], n: [30, 220, 150, 84], s: [28, 200, 80] }[tl];
     const br = st.br2 || {};
     const fr = br[tl] || STD;
-    const cols = fr.map((w, i) => i === 0 ? w + 'px' : 'minmax(0,' + w + 'fr)').join(' ');
+    const cols = fr.map((w, i) => i === 0 ? w + 'px' : 'minmax(' + (i === fr.length - 1 ? '92px,' : '0,') + w + 'fr)').join(' ');
     const sortK = st.sortK || 'nr', auf = st.sortAuf !== undefined ? st.sortAuf : true;
     const STAND = { wartet: 0, versorgt: 1, bereit: 1.5, fw: 2, fahrt: 3, kh: 4, tot: 5 };
     const wert = { nr: p => p.nr, pat: p => p.a, muster: p => RANG[p.s] * 1000 + p.nr, stand: p => STAND[p.st], kh: p => p.kh || (p.anfrage ? ' ' : '~') };
