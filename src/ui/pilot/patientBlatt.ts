@@ -156,6 +156,8 @@ function passendesHaus(e: Einsatz): string {
   if (erste.includes("ak_psychiatrie")) return "ein Krankenhaus mit Psychiatrie";
   if (erste.includes("ak_urologie")) return "ein Krankenhaus mit Urologie";
   if (erste.includes("ak_neurochirurgie")) return "ein Krankenhaus mit Neurochirurgie";
+  if (erste.includes("ak_gefaesschirurgie")) return "ein Krankenhaus mit Gefäßchirurgie";
+  if (erste.includes("ak_herzchirurgie")) return "ein Krankenhaus mit Herzchirurgie";
   if (erste.includes("ak_neurologie")) return "ein Krankenhaus mit Neurologie";
   if (b?.schock === "trauma") return "ein Unfallzentrum mit Schockraum";
   if (b?.schock === "intern") return "einen Schockraum";
