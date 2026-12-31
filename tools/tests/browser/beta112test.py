@@ -1,6 +1,6 @@
 # Paket 2 aus dem Spielertest (31.12.2026), Gruppe B: Krankentransport, Funktexte und neue Simulation
 #  Daueraufträge: beim Start keiner überfällig, Sonntag und Feiertag, „morgen“ in Liste und Übersicht, Uhrzeit ändern bleibt am selben Tag
-#  KT-Übersicht: Vormerkung einzeln lösen, Nachfrage beim Storno, Auftrag von Hand, versteckte Codes, Anzahl im Spielmenü
+#  KT-Übersicht: Vormerkung einzeln lösen, Nachfrage beim Storno, Auftrag von Hand, versteckte Codes · neues Spiel ohne Reste
 #  KT-Hotline: Frau, Patient selbst, Stationen, „Wie gesagt“ · Funk: Messwerte, Krankenhausnamen, doppelte Fragen, Rechneruhr
 # Aufruf: python3 beta112test.py <arbeitsordner> <web-build>
 import json, re, subprocess, sys, time
@@ -77,6 +77,8 @@ try:
             check(frage == 1 and st()[0] == "unterwegs", f"L5-5: Storno der laufenden Fahrt fragt nach ({frage}, {st()})")
             if frage: A.locator("button", has_text="Alle stornieren").click(); A.wait_for_timeout(500)
             check(st() == ["offen"] * 3, f"nach dem Ja sind alle offen ({st()})")
+            A.keyboard.press("Escape"); A.wait_for_timeout(900); t = A.evaluate("() => document.body.innerText.replace(/\\s+/g, ' ')"); check("3 Einsätze" in t and "0 Einsätze" not in t, f"F3-16: Spielmenü zählt offene Krankentransporte mit ({re.findall(r'[0-9]+ Einsätze?', t)})")
+            A.keyboard.press("Escape"); A.wait_for_timeout(700)
             neu = A.evaluate("() => window.__lw.sim.ktNeuManuell()"); A.evaluate(MASKE, neu); A.wait_for_timeout(900); t = band()
             check("Zur Aufnahme" not in t and "unten mit „Ändern“" in t, "K2-11: von Hand angelegt – kein Knopf auf die leere Seite, sondern was zu tun ist (" + t[:200] + ")")
             A.locator("button:visible", has_text="Ändern").first.click(); A.locator("input[aria-label='Code suchen']").fill("KTR"); A.wait_for_timeout(400); m = A.locator(".dd-code [role=menuitem]", has_text="nur zu einer anderen Organisation")
@@ -85,6 +87,13 @@ try:
             n = A.locator(".dd-code [role=menuitem] .dd-c").all_inner_texts(); check(n and all("KTR" in x for x in n), f"L4-16: und zeigt sie auf Klick ({n[:3]})")
             A.keyboard.press("Escape")
         teil("KT-Übersicht", maske)
+
+        def neuesSpiel():
+            v = A.evaluate("""() => { const s = window.__lw.sim.state, h = window.__lw.store.list('hospitals')[0]; s.zeit += 5 * 36e5; s.funkGespraeche.push({ id: 'alt', sprueche: [], status: 'ende', zeit: s.zeit }); s.statusLog.push({ zeit: s.zeit }); s.khBelegung[h.id] = { alt: 1 }; return [s.funkGespraeche.length, s.statusLog.length, s.kt.length]; }""")
+            A.evaluate(NEU, [2026, 12, 29, 7, 0])
+            n = A.evaluate("""() => { const s = window.__lw.sim.state; return { funk: s.funkGespraeche.filter((g) => g.id === 'alt').length, log: s.statusLog.filter((x) => x.zeit > s.zeit).length, kh: Object.values(s.khBelegung).filter((x) => x.alt).length, einsaetze: s.einsaetze.length, kt: s.kt.filter((k) => k.quelle !== 'dauer').length }; }""")
+            check(min(v) > 0 and not any(n.values()), f"E2-14/F2-5/N2-2: neues Spiel mit früherer Uhrzeit ohne Reste ({v} → {n})")
+        teil("Neues Spiel", neuesSpiel)
 
         def hotline():
             r = A.evaluate("""() => { const L = window.__lw, K = L.krankentransport; const k = L.sim.ktAuftrag(L.sim.ktNeuManuell()); const kr = L.store.list('hospitals').find((x) => x.kurzname === 'UK Krems');
