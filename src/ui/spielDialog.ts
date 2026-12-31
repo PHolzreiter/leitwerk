@@ -8,6 +8,8 @@ import { store } from "../data/store";
 import { sim, type Berechtigung } from "../sim/engine";
 import { confirmDialog, openDialog, type DialogHandle } from "./dialog";
 import { el, esc, toast } from "./dom";
+import { istPilot } from "./pilot/modus";
+import { sichernOderFragen } from "./sichern";
 
 const RECHTE: Berechtigung[] = ["disponieren", "kt", "steuern", "einstellungen"];
 
@@ -128,7 +130,7 @@ export function oeffneSpielDialog(): void {
         void navigator.clipboard?.writeText(mp.status.code).then(() => toast("Code kopiert"));
       });
       const zustand = !mp.status.verbunden
-        ? `<span class="alert-text">Verbindung unterbrochen – verbinde neu …</span>`
+        ? `<span class="alert-text">${esc(mp.abbruchText)}</span>`
         : r === "client" && !mp.status.hostDa
           ? `<span class="alert-text">Host nicht verbunden</span>`
           : `<span class="ok-text">verbunden</span>`;
@@ -251,6 +253,16 @@ export function oeffneSpielDialog(): void {
 
 // ------------------------------------------------------------------ Statusknopf und Hinweise
 
+/** Spiel verlassen und ins Hauptmenü (Ticket 24: nur ein Fenster; die Nebenfenster gehen beim nächsten Spielstart wieder auf) */
+async function insHauptmenue(): Promise<void> {
+  if (istPilot()) return (await import("./pilot/pilotView")).pilotVerlassen();
+  mp.verlassen();
+  sim.pause();
+  const [hm, nf] = await Promise.all([import("./hauptmenue"), import("./ws/nebenfenster")]);
+  nf.nebenfensterZumMenue();
+  hm.hauptmenueZeigen(() => void nf.nebenfensterWiederherstellen(), { splash: false });
+}
+
 /** Knopf oben in der Leiste und Hinweise bei Verbindungsproblemen */
 export function setupSpielStatus(): void {
   // früherer Knopf „Spiel“ in der Leiste; die neue Kopfleiste zeigt den Status selbst (Knopf kann fehlen)
@@ -278,7 +290,17 @@ export function setupSpielStatus(): void {
     }
 
     banner.hidden = !(s.rolle !== "aus" && !s.verbunden);
-    banner.textContent = s.rolle === "host" ? "Verbindung zum Server unterbrochen – Spiel pausiert, verbinde neu …" : "Verbindung unterbrochen – verbinde neu …";
+    const text = s.rolle === "host" && !s.aufgegeben ? "Verbindung zum Server unterbrochen – Spiel pausiert, verbinde neu …" : mp.abbruchText;
+    if (banner.firstChild?.textContent !== text) {
+      banner.replaceChildren(el("span", {}, text));
+      if (s.aufgegeben) {
+        const neu = el("button", { class: "btn small" }, "Nochmal versuchen");
+        neu.addEventListener("click", () => mp.nochmalVerbinden());
+        const weg = el("button", { class: "btn small" }, "Ins Hauptmenü");
+        weg.addEventListener("click", () => void sichernOderFragen("Gehst du jetzt ins Hauptmenü", "Trotzdem zum Hauptmenü").then((ok) => (ok ? insHauptmenue() : undefined)));
+        banner.append(neu, weg);
+      }
+    }
 
     const hostWeg = s.rolle === "client" && s.verbunden && !s.hostDa;
     overlay.hidden = !hostWeg;
@@ -297,15 +319,7 @@ export function setupSpielStatus(): void {
       const ueb = el("button", { class: "btn primary" }, "Als Host übernehmen");
       ueb.addEventListener("click", () => mp.hostUebernehmen());
       const weg = el("button", { class: "btn danger-text" }, "Spiel verlassen");
-      // Ticket 24: verlassen → ins Hauptmenü (nur ein Fenster; die Nebenfenster gehen beim nächsten Spielstart wieder auf)
-      weg.addEventListener("click", () => {
-        mp.verlassen();
-        sim.pause();
-        void Promise.all([import("./hauptmenue"), import("./ws/nebenfenster")]).then(([hm, nf]) => {
-          nf.nebenfensterZumMenue();
-          hm.hauptmenueZeigen(() => void nf.nebenfensterWiederherstellen(), { splash: false });
-        });
-      });
+      weg.addEventListener("click", () => void insHauptmenue());
       if (s.standDa) r.append(sp, ueb);
       r.append(weg);
       box.appendChild(r);

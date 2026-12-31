@@ -253,7 +253,7 @@
 :where(.k-Abfrage) .abf-alarm{background:var(--rot-flaeche);color:var(--rot-text)}
 :where(.k-Abfrage) .kn.aus{opacity:.45;cursor:not-allowed}
 :where(.k-Abfrage) .kn.stumm-an{background:var(--rot-flaeche);border-color:transparent;color:var(--rot-text)}
-:where(.k-Abfrage) .kl.gehalten.fremd .kl-ab{background:transparent;border-color:var(--linie);color:var(--text)}
+:where(.k-Abfrage) .kl.fremd .kl-ab{background:transparent;border-color:var(--linie);color:var(--text)}
 :where(.k-Abfrage) .opts .opt{min-width:0}
 :where(.k-Abfrage) .opt > :not(.tn){min-width:0}
 :where(.k-Abfrage) .opts.lang{max-height:300px;overflow:auto;scrollbar-width:thin}
@@ -262,7 +262,7 @@
 /* „.kn“ (all:unset) ist gleich stark wie „.kl-ab“ – ohne diese Regel fehlt je nach Reihenfolge das Grün */
 :where(.k-Abfrage) .kl.klingelt .kn.kl-ab,:where(.k-Abfrage) .kl.klingelt .kn.kl-ab:hover{background:var(--ok);border-color:var(--ok)}
 :root:not([data-theme="dunkel"]) :where(.k-Abfrage) .kn.kl-ab{color:#fff}
-:where(.k-Abfrage) .kl.gehalten .kn.kl-ab,:where(.k-Abfrage) .kl.gehalten.fremd .kn.kl-ab{color:var(--text)}
+:where(.k-Abfrage) .kl.gehalten .kn.kl-ab,:where(.k-Abfrage) .kl.fremd .kn.kl-ab{color:var(--text)}
 :where(.k-Abfrage) .vcode.sa,:where(.k-Abfrage) .vcode.s9,:where(.k-Abfrage) .vcode.s2,:where(.k-Abfrage) .vcode.s3,:where(.k-Abfrage) .vcode.s4,:where(.k-Abfrage) .vcode.s5{color:#111216}
 
 /* KT-Hotline und Überstellung: Formular */

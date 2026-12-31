@@ -5,6 +5,7 @@
 import { istPilot } from "./pilot/modus";
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../platform";
+import { letzteChatNr } from "../sim/engine";
 import { pers } from "./ws/persoenlich";
 
 export type SoundEreignis = "notruf" | "kt" | "anklopfen" | "funk" | "funkDringend" | "chat" | "warnung";
@@ -308,19 +309,20 @@ export function dauerton(e: SoundEreignis, an: boolean, verzoegerung = 0): void 
 
 /** Chat- und Warnungstöne: auf neue Nachrichten im Zustand achten */
 export function soundBeobachterStarten(sim: {
-  state: { chat?: { von: string }[]; funk: { id: number; art: string; von: string }[] };
+  state: { chat?: { nr?: number; von: string }[]; funk: { id: number; art: string; von: string }[] };
   onChange(fn: () => void): () => void;
 }, ichName: () => string): void {
-  let chatN = sim.state.chat?.length ?? 0;
+  let chatN = letzteChatNr(sim.state.chat);
   let letzteWarnung = Math.max(0, ...sim.state.funk.map((f) => f.id));
   let zuletzt = 0;
   sim.onChange(() => {
     const chat = sim.state.chat ?? [];
-    if (chat.length > chatN) {
-      const neu = chat.slice(chatN);
+    const n = letzteChatNr(chat);
+    if (n > chatN) {
+      const neu = chat.slice(-(n - chatN));
       if (neu.some((m) => m.von !== ichName())) spielen("chat");
     }
-    chatN = chat.length;
+    chatN = n;
     const w = sim.state.funk.filter((f) => f.art === "warnung" && f.id > letzteWarnung);
     // Piloten-Interface: keine Warnungen der Leitstelle
     if (w.length && istPilot()) letzteWarnung = Math.max(...w.map((f) => f.id));

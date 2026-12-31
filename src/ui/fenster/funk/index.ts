@@ -15,7 +15,7 @@ import handUrl from "../../../assets/funkgeraet-hand.webp?url";
 import { entwurfEinbinden } from "../../entwurf/einbinden";
 import { FunkLogik } from "./logik.js";
 import { mp } from "../../../net/mehrspieler";
-import { sim, type FunkGespraech, type FunkSpruch, type Sprechgruppe } from "../../../sim/engine";
+import { letzteChatNr, sim, type FunkGespraech, type FunkSpruch, type Sprechgruppe } from "../../../sim/engine";
 import { toast } from "../../dom";
 import { funkGlaetten } from "../../funkNamen";
 import { eigenerName, geraetId, gruppenName, pilotStatus, wenHoereIch } from "../../funkGeraet";
@@ -210,8 +210,10 @@ export function funkEinbinden(ziel: HTMLElement, props: FunkProps = {}): FunkFen
   let chatGesehen = -1;
   function chat() {
     const msgs = sim.state.chat ?? [];
-    const ab = chatGesehen < 0 ? msgs.length : chatGesehen;
-    chatGesehen = msgs.length;
+    const nr = letzteChatNr(msgs);
+    // Nachrichten ab diesem Platz in der Liste sind neu
+    const ab = msgs.length - (chatGesehen < 0 ? 0 : Math.max(0, nr - chatGesehen));
+    chatGesehen = nr;
     const ichName = sim.ich?.name ?? mp.ich.name;
     const personen = mp.aktiv
       ? mp.spieler.map((s) => ({ name: s.pid === mp.ich.pid ? `${s.name} (du)` : s.name, weg: !s.online, titel: s.host ? "Host" : s.online ? "Mitspieler" : "nicht verbunden" }))
@@ -375,7 +377,7 @@ export function funkEinbinden(ziel: HTMLElement, props: FunkProps = {}): FunkFen
     vEl = v && v.isConnected ? v : null;
     vKey = verlaufKey;
     const c = k.chatRef.current;
-    const n = sim.state.chat?.length ?? 0;
+    const n = letzteChatNr(sim.state.chat);
     if (c && c.isConnected && (c !== cEl || (n !== cAnz && cUnten))) c.scrollTop = c.scrollHeight;
     cEl = c && c.isConnected ? c : null;
     cAnz = n;

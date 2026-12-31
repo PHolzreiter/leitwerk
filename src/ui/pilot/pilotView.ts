@@ -952,7 +952,7 @@ function phaseVon(fz: SimFahrzeug | undefined, e: Einsatz | undefined): number {
 
 function verbindung(): { t: string; l: string; gelb: boolean } {
   if (sim.pilotTest) return { t: "Testmodus", l: "\u00a0· ohne Leitstelle", gelb: true };
-  if (!mp.status.verbunden) return { t: "verbinde …", l: "", gelb: true };
+  if (!mp.status.verbunden) return { t: mp.status.aufgegeben ? "getrennt" : "verbinde …", l: "", gelb: true };
   if (!mp.status.hostDa) return { t: "Host nicht da", l: "", gelb: true };
   const host = mp.spieler.find((s) => s.host);
   const ich = mp.spieler.find((s) => s.pid === mp.ich.pid);
@@ -965,7 +965,9 @@ function warteText(fz: SimFahrzeug | undefined): string {
       ? "Testmodus – noch kein Hubschrauber gewählt: Logo › Hubschrauber wechseln."
       : ""
     : !mp.status.verbunden
-      ? "Verbinde mit dem Spiel …"
+      ? mp.status.aufgegeben
+        ? mp.abbruchText
+        : "Verbinde mit dem Spiel …"
       : !mp.status.hostDa
         ? mp.status.hostVerlassen
           ? "Der Host hat das Spiel beendet."

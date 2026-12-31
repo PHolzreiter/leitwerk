@@ -833,9 +833,16 @@ export interface Nachforderung {
 }
 
 export interface ChatNachricht {
+  /** laufende Nummer (fehlt in älteren Spielständen) */
+  nr?: number;
   zeit: number;
   von: string;
   text: string;
+}
+
+/** Nummer der letzten Nachricht: wächst auch dann weiter, wenn die ältesten schon wegfallen (0 = noch keine) */
+export function letzteChatNr(chat: { nr?: number }[] | undefined): number {
+  return chat?.at(-1)?.nr ?? chat?.length ?? 0;
 }
 
 export interface AnrufNachricht {
@@ -1839,11 +1846,18 @@ export class Simulation extends GsKern {
       if (eid && name !== "schliesse" && name !== "oeffne" && (BEFEHLE.disponieren as readonly string[]).includes(name)) {
         eid.bearbeiter = { ...von };
       }
-      return await fn.apply(this, args);
+      const { laeuft, tempo } = this.state;
+      const r = fn.apply(this, args);
+      if ((name === "start" || name === "pause") && this.state.laeuft !== laeuft) this.nachZeitBefehl?.(von, this.state.laeuft ? "weiter" : "pause");
+      if (name === "setTempo" && this.state.tempo !== tempo) this.nachZeitBefehl?.(von, this.state.tempo);
+      return await r;
     } finally {
       this.actor = vorher;
     }
   }
+
+  /** Host: Jemand hat pausiert, weiterlaufen lassen oder das Tempo geändert (Zahl = neues Tempo) */
+  nachZeitBefehl: ((von: Bearbeiter, was: "pause" | "weiter" | number) => void) | null = null;
 
   /** Ersetzt den ganzen Zustand (Spielstand laden, Daten vom Host). */
   ladeZustand(st: SimState): void {
@@ -1903,7 +1917,7 @@ export class Simulation extends GsKern {
     const t = text.trim().slice(0, 500);
     if (!t) return;
     this.state.chat ??= [];
-    this.state.chat.push({ zeit: Date.now(), von: this.actor?.name ?? "Leitstelle", text: t });
+    this.state.chat.push({ nr: letzteChatNr(this.state.chat) + 1, zeit: Date.now(), von: this.actor?.name ?? "Leitstelle", text: t });
     if (this.state.chat.length > 200) this.state.chat.splice(0, this.state.chat.length - 200);
     this.emit();
   }
@@ -5555,6 +5569,7 @@ export class Simulation extends GsKern {
       if (fuehrer && fuehrer.pid !== ich.pid && (this.istOnline?.(fuehrer.pid) ?? true)) {
         throw new Error(`Das Gespräch führt bereits ${fuehrer.name}`);
       }
+      this.andereHalten(ich, e.id);
       a.angenommenVon = { ...ich };
       a.gespraech.push({ zeit: this.state.zeit, echt: Date.now(), von: "system", text: `${ich.name} übernimmt das Gespräch` });
     } else if (a.status === "klingelt" || a.status === "verpasst") {
@@ -9190,7 +9205,9 @@ export class Simulation extends GsKern {
       if (a.angenommenVon && a.angenommenVon.pid !== ich.pid && (this.istOnline?.(a.angenommenVon.pid) ?? true)) {
         throw new Error(`Das Gespräch führt bereits ${a.angenommenVon.name}`);
       }
+      this.andereHalten(ich, k.id);
       a.angenommenVon = { ...ich };
+      a.gespraech.push({ zeit: this.state.zeit, echt: Date.now(), von: "system", text: `${ich.name} übernimmt das Gespräch` });
     } else if (a.status === "klingelt" || a.status === "verpasst") {
       this.andereHalten(ich, k.id);
       a.rueckruf = a.status === "verpasst";

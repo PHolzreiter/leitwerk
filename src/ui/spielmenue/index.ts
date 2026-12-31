@@ -354,10 +354,10 @@ function bauen(): void {
         lobbyChip: `Lobby offen · ${mp.spieler.length} von 6`,
         lobbyChipCls: `sm-chip${s.verbunden ? " sm-ok" : " sm-gelb"}`,
         lobbyZuText: andere.length ? `Lobby schließen? ${andere.join(", ")} ${andere.length === 1 ? "wird" : "werden"} getrennt, du spielst allein weiter.` : "Lobby schließen? Du spielst allein weiter.",
-        ichName: meinName() || "Du",
+        ichName: (mp.aktiv ? mp.ich.name : meinName()) || "Du",
         ichPlatz: s.rolle === "client" ? platz(mp.ich.pid) : `${platz(mp.ich.pid)} · Host`,
         host: mp.spieler.find((p) => p.host)?.name ?? "–",
-        verbText: `${!s.verbunden ? "Verbindung unterbrochen – verbinde neu …" : !s.hostDa ? "Host nicht verbunden" : typeof ich?.ping === "number" ? `Verbindung ${ich.ping} ms` : "verbunden"} · ${mp.spieler.length} Spieler`,
+        verbText: `${!s.verbunden ? mp.abbruchText : !s.hostDa ? "Host nicht verbunden" : typeof ich?.ping === "number" ? `Verbindung ${ich.ping} ms` : "verbunden"} · ${mp.spieler.length} Spieler`,
         hostWegDa: s.rolle === "client" && !s.hostDa && s.standDa,
         hostUebernehmen: () => mp.hostUebernehmen(),
         spieler: mp.spieler.map((p) => {
