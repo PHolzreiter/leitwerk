@@ -104,7 +104,7 @@
             <div class="sm-karte-in sm-zwei">
               <div>
                 <p class="sm-h3">Dein Hubschrauber</p>
-                <p style="font-size: 15px; color: #C4CAD6; line-height: 1.55; margin: 0 0 14px;">Wechseln gibt deinen Hubschrauber ab – die Leitstelle disponiert ihn dann wieder selbst, der Computer fliegt ihn. Im Einsatz geht das erst nach Status 1 oder 6.</p>
+                <p style="font-size: 15px; color: #C4CAD6; line-height: 1.55; margin: 0 0 14px;">Wechseln gibt deinen Hubschrauber ab – die Leitstelle disponiert ihn dann wieder selbst, der Computer fliegt ihn. Bist du gerade im Einsatz, fliegt der Computer ihn zu Ende.</p>
                 <sc-if value="{{heliFrage}}" hint-placeholder-val="{{false}}"><div class="sm-strip" style="margin-bottom: 12px;"><span>{{heliFrageText}}</span><span class="sm-reihe" style="flex-wrap: nowrap;"><button class="sm-ghost sm-k" onClick="{{heliNein}}">Abbrechen</button><button class="sm-ghost sm-k sm-ja" onClick="{{heliJa}}">Wechseln</button></span></div></sc-if>
                 <sc-if value="{{heliFehlerDa}}" hint-placeholder-val="{{false}}"><div class="sm-strip sm-rot" style="margin-bottom: 12px;"><span>{{heliFehler}}</span></div></sc-if>
                 <p style="font-size: 13px; color: #9AA3B5; margin: 0;">Hubschrauber, die nur bei Tag fliegen, kannst du nachts nehmen – alarmiert werden sie aber erst wieder bei Tag.</p>

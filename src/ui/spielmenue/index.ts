@@ -295,6 +295,7 @@ function bauen(): void {
         fgName: gruppenName(),
         heliName: fz ? fz.kurzname || fz.funkrufname : "",
         heliRuf: fz && fz.kurzname ? fz.funkrufname : "",
+        heliImEinsatz: !!fz && (!!fz.einsatzId || !!sim.pilotKt(fz)),
         pilotText: fz ? `${fz.kurzname || fz.funkrufname} · Status ${sd?.nummer ?? ""} · ${sd?.name ?? ""}` : "Kein Hubschrauber gewählt",
       };
     },
