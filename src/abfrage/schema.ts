@@ -1013,7 +1013,14 @@ function bewusstlosCode(schema: Schema, kap: string, code: string, a: Antworten)
   // Schnappatmung = ineffektiv (D1), Atemnot/erschwert = abnorm (D2), normal = effektiv (D3)
   const nr = a.at === "agonal" || a.at === "keine" ? "D1" : a.at === "abnorm" ? "D2" : a.at === "normal" ? "D3" : "D4";
   const ziel = `${pre}-31${nr}`;
-  return schema.codes[ziel] ? ziel : null;
+  if (!schema.codes[ziel]) return null;
+  // Ein Krampfanfall, der noch läuft, bleibt einer: Bewusstlosigkeit gehört dazu
+  if (t === "krampf" && (a.krampft === "ja" || a.krampft === "mehrere")) return null;
+  // „bewusstlos“ darf einen Einsatz nie weniger dringend machen (brennende Person, unter Wasser, soeben wiederbelebt …)
+  const rang = (c: string) => stufeRang(stufeVonCode(c, schema), schema);
+  const rot = (c: string) => /\brot\b/i.test(schema.codes[c]?.kategorie ?? "");
+  if (rang(ziel) < rang(code) || (rot(code) && !rot(ziel))) return null;
+  return ziel;
 }
 
 /** Ist das das eingebaute LeitWerk-Codesystem (gleiches Code-Muster, aber eigene Bedeutungen)? */

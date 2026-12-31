@@ -43,6 +43,18 @@ function varianteSoll(f: FallVorlage, v: FallVariante, out: FallBefund[]): void 
   if (!v.lage) add("Lagebild fehlt");
 }
 
+/** Der Code, den eine ehrliche Abfrage ergibt: nur Antworten auf Fragen, die auch gestellt werden */
+function erfragterCode(schema: Schema, kap: string, ant: Antworten): string | undefined {
+  const b: Antworten = {};
+  for (const k of ["alter", "geschlecht", "anzahl_patienten", "anforderer", "anrufer"]) if (ant[k] !== undefined) b[k] = ant[k];
+  for (let i = 0; i < 80; i++) {
+    const n = fragenImAblauf(schema, kap, b).find(({ frage }) => b[frage.id] === undefined && ant[frage.id] !== undefined);
+    if (!n) break;
+    b[n.frage.id] = ant[n.frage.id];
+  }
+  return bestimmeCode(schema, kap, b)?.code;
+}
+
 /** Abweichungen bei Anleitungen: nur bekannte */
 function anleitungSoll(f: FallVorlage, out: FallBefund[]): void {
   for (const [typ, ids] of Object.entries(f.anleitung ?? {})) {
@@ -98,6 +110,7 @@ export function fallPruefen(f: FallVorlage, schema: Schema | null): FallBefund[]
           out.push({ fall: f.id, variante: v.id, fehler: "kein Code aus den Antworten" });
           break;
         }
+        if (erfragterCode(schema, kap, ant) !== erg.code) out.push({ fall: f.id, variante: v.id, fehler: `Der hinterlegte Code (${schema.codes[erg.code].name}) hängt an Antworten, nach denen im Gespräch nicht gefragt wird` });
         for (const { frage } of fragenImAblauf(schema, kap, ant)) {
           if (frage.typ === "text" || frage.typ === "kapitelwahl") continue;
           // Arbeitsunfall ergibt sich aus dem Ort (an der Arbeit, auf der Baustelle)
@@ -148,6 +161,38 @@ const REDEN = /\b(sagt|redet|erzählt|antwortet|jammert|klagt|fragt|schreit|ruft
 const SICHT = /\b(blass|bleich|blau|grau im gesicht|schwitzt|atmet|röchelt|lippen)\b/;
 const BEKANNTE_KEYS = new Set(["variante", "ort", "selbst", "wissen", "anrufer", "anrufer_typ"]);
 
+/** „Mein Mann“, „Meine Mutter“: So redet nur ein bestimmter Anrufer; für alle anderen passt {P} */
+const FESTE_PERSON: [RegExp, string[], string?][] = [
+  [/\bmein(?:en|em)? (?:ehe)?mann\b/, ["partner"], "m"],
+  [/\bmeine[rn]? (?:ehe)?frau\b/, ["partner"], "w"],
+  [/\bmein(?:en|em)? (?:sohn|bub)\b/, ["eltern"], "m"],
+  [/\bmeine[r]? tochter\b/, ["eltern"], "w"],
+  [/\bmein(?:em)? (?:kind|baby)\b/, ["eltern"]],
+  [/\bmein(?:en|em)? (?:vater|papa|opa)\b/, ["kind", "fern"], "m"],
+  [/\bmeine[r]? (?:mutter|mama|oma)\b/, ["kind", "fern"], "w"],
+  [/\bmein(?:en|em)? \S*(?:kollege|nachbar|freund)n?\b/, ["kollege", "nachbar", "begleiter"], "m"],
+  [/\bmeine[r]? \S*(?:kollegin|nachbarin|freundin)\b/, ["kollege", "nachbar", "begleiter"], "w"],
+];
+/** So redet nur der Patient selbst */
+const ICH_SATZ = /\bich (?:hab|habe|bin) (?:mich|mir)\b|\bmir (?:tut|ist (?:so )?(?:schlecht|schwindlig|übel))|\bich (?:krieg|bekomm)e? (?:so )?(?:schlecht|keine) luft|\bmein(?:e|en)? (?:genick|kopf|bauch|finger|fuß|arm|bein|hand)\b/;
+
+/** Kann der Satz von einem Anrufer kommen, zu dem er nicht passt? */
+function satzPasstNicht(f: FallVorlage, satz: string): string | null {
+  const bed = bedingungen(satz);
+  const text = ohneKlammer(satz);
+  const typen = f.anrufer.filter((t) => t !== "selbst" && bed.every((b) => (b.key === "anrufer_typ" ? b.werte.includes(t) !== b.nicht : true)));
+  for (const [re, erlaubt, g] of FESTE_PERSON) {
+    const m = re.exec(text);
+    if (!m) continue;
+    const falsch = typen.some((t) => !erlaubt.includes(t));
+    const geschlecht = g && f.geschlecht !== g && !bed.some((b) => b.key === "geschlecht" && !b.nicht && b.werte.join() === g);
+    if (falsch || geschlecht) return `„${m[0]}“ passt nicht zu jedem Anrufer dieses Falls`;
+  }
+  const ich = ICH_SATZ.exec(text);
+  if (ich && typen.length) return `„${ich[0]}“ sagt nur der Patient selbst`;
+  return null;
+}
+
 /**
  * Weiche Prüfung der Texte (Hinweise für den Fall-Editor): Widersprüche innerhalb eines Ausgangs,
  * Zeitangaben außerhalb von „seit wann“, Reden trotz Bewusstlosigkeit, Befunde trotz „sieht ihn nicht“,
@@ -167,6 +212,12 @@ export function fallHinweise(f: FallVorlage): FallBefund[] {
       if (b.key === "variante") for (const w of b.werte) if (!ids.has(w)) add(`Bedingung nennt den Ausgang „${w}“, den es nicht gibt`);
     }
   }
+  // Erster Satz passt zu jedem Anrufer?
+  for (const s of f.spezial ? [] : f.hergang) {
+    const x = satzPasstNicht(f, s);
+    if (x) add(`Erster Satz „${ohneKlammer(s).slice(0, 50)}…“: ${x} – mit {P} passt er immer, oder eine Bedingung wie [anrufer_typ=partner] davor`);
+  }
+  if (f.anrufer.includes("selbst") && !f.hergangIch?.length && f.hergang.some((s) => /\{(?:er|ihn|ihm|sein\w*)\}/i.test(s))) add("Der Patient kann selbst anrufen, aber es fehlt ein Satz in der Ich-Form");
   // Anrufer passen zum Alter?
   const [amin, amax] = f.alter;
   if (f.anrufer.includes("eltern") && amin >= 45) add("Eltern als Anrufer, aber der Patient ist mindestens 45");
@@ -197,6 +248,12 @@ export function fallHinweise(f: FallVorlage): FallBefund[] {
       const t = texte.find((x) => REDEN.test(x) && !/\b(niemand|keiner|nicht mehr|nichts)\b/.test(x) && !/\b(du |ich )/.test(x));
       if (t) add(`bewusstlos, aber im Text redet {er}: „${t.slice(0, 50)}…“`, aktiv.length > 1 ? v.id : undefined);
     }
+    // „es blutet so stark!“ und später auf die Frage „Nein.“
+    const fest = { ...(f.fest ?? {}), ...(v.fest ?? {}) } as Record<string, unknown>;
+    const starkBlut = fest.blutung_stark === "nein" && texte.find((x) => /blutet (?:so |ganz |sehr )?stark|stark blutet|hört nicht auf zu bluten|alles (?:ist )?voller blut/.test(x));
+    if (starkBlut) add(`Text sagt starke Blutung, die Antwort auf „Blutet es stark?“ ist aber nein: „${starkBlut.slice(0, 50)}…“`, aktiv.length > 1 ? v.id : undefined);
+    const schlechtLuft = fest.at === "normal" && texte.find((x) => /(?:krieg|bekomm)\S* (?:ganz |so )?(?:schlecht|keine|kaum) luft/.test(x));
+    if (schlechtLuft) add(`Text sagt Atemnot, die Atmung ist aber als normal hinterlegt: „${schlechtLuft.slice(0, 50)}…“`, aktiv.length > 1 ? v.id : undefined);
   }
   if (f.ohneSicht) {
     const t = fakten.map(ohneKlammer).find((x) => SICHT.test(x) && !/\b(hörst|hört|am telefon|gesagt)\b/.test(x));

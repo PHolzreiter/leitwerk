@@ -23,7 +23,7 @@ export const FAELLE_SPEZIAL: FallVorlage[] = [
     hergang: ["(Rascheln)"],
     seitMin: [0, 1],
     fest: { art: "hilflos", bw: "ja", at: "normal", anzahl_patienten: "1" },
-    varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "kein Notfall – Hosentaschenanruf", bild: "Es gibt keinen Patienten – das Handy hat in einer Hosentasche von selbst gewählt, niemand braucht Hilfe.", braucht: "RS", transport: false, dringlichkeit: 10, buchung: "" }],
+    varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "kein Notfall – Hosentaschenanruf", bild: "Es gibt keinen Patienten – das Handy hat in einer Hosentasche von selbst gewählt, niemand braucht Hilfe.", braucht: "RS", transport: false, fehleinsatz: "kein Patient auffindbar, laut Passanten hat hier niemand die Rettung gerufen, kein Einsatzgrund", dringlichkeit: 10, buchung: "" }],
   },
 
   // ---------------------------------------------------------------- Scherzanruf
@@ -48,7 +48,7 @@ export const FAELLE_SPEZIAL: FallVorlage[] = [
     hergang: ["Hallo, äh … (Kichern) … mein Freund hat den Kopf in einem Kübel stecken!"],
     seitMin: [0, 2],
     fest: { art: "hilflos", bw: "ja", at: "normal", anzahl_patienten: "1" },
-    varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "kein Notfall – Scherzanruf", bild: "Es gibt keinen Patienten – ein paar Jugendliche haben zum Spaß angerufen, niemand braucht Hilfe.", braucht: "RS", transport: false, dringlichkeit: 10, buchung: "" }],
+    varianten: [{ id: "A", p: 1, sichtung: "gruen", lage: "kein Notfall – Scherzanruf", bild: "Es gibt keinen Patienten – ein paar Jugendliche haben zum Spaß angerufen, niemand braucht Hilfe.", braucht: "RS", transport: false, fehleinsatz: "kein Patient vor Ort, offenbar ein Scherzanruf von Jugendlichen, kein Einsatzgrund", dringlichkeit: 10, buchung: "" }],
   },
 
   // ---------------------------------------------------------------- „Bewusstlos“, aber betrunken
@@ -135,13 +135,13 @@ export const FAELLE_SPEZIAL: FallVorlage[] = [
     anrufer: ["partner"],
     hintergrund: ["p:stoehnen", "p:husten?"],
     geschehen: [
-      "{P} hat seit gestern Fieber, heute früh 38,6, dazu Husten und Gliederschmerzen.",
+      "{P} hat seit gestern Fieber, beim letzten Messen 38,6, dazu Husten und Gliederschmerzen.",
       "{Er} liegt im Bett, ist wach, trinkt Tee und redet ganz normal – aber {er} jammert die ganze Zeit.",
     ],
     hergang: ["Meinem Mann geht's sooo schlecht, er hat so hohes Fieber, bitte kommen Sie!", "Mein Mann stirbt mir noch, der hat Fieber und es geht ihm ganz furchtbar!"],
     seitMin: [600, 1800],
     fest: { anz_symptome: "mehrere", brust: "nein", sprachschw: "nein", hautfarbe: "nein", hochrisiko: "nein", bw: "ja", at: "normal", anzahl_patienten: "1" },
-    details: ["Ein Fieberzäpfchen habt ihr noch nicht genommen.", "Der Hausarzt hat heute Nachmittag zu.", "Essen will er nichts, trinken schon."],
+    details: ["Ein Fieberzäpfchen habt ihr noch nicht genommen.", "Der Hausarzt hat gerade zu.", "Essen will er nichts, trinken schon."],
     verlauf: [
       "Du bist sehr aufgeregt und übertreibst: für dich ist es ganz schlimm („Es geht ihm sooo schlecht!“, „Er stirbt mir noch!“). Auf genaue Fragen kommt aber heraus: er ist wach, atmet normal, redet normal.",
     ],
@@ -166,11 +166,11 @@ export const FAELLE_SPEZIAL: FallVorlage[] = [
       "Du bist sofort rechts rangefahren. Jetzt ist {er} wieder da und redet, ist aber ganz schwach und verschwitzt.",
       "Wie {er} heißt, weißt du nicht – du hast {ihn} am Bahnhof aufgenommen.",
     ],
-    hergang: ["Mein Fahrgast ist im Taxi umgekippt, der war kurz weg!", "Ich hab einen Fahrgast hinten, dem ist ganz schlecht geworden, der war kurz weg!"],
+    hergang: ["Mein Fahrgast ist im Taxi umgekippt, {er} war kurz weg!", "Ich hab einen Fahrgast hinten, {ihm} ist ganz schlecht geworden, {er} war kurz weg!"],
     seitMin: [2, 8],
     fest: { hautfarbe: "ja", herzleiden: "unbekannt", bauchschmerz: "nein", ohnmacht: "ja", bw: "ja", at: "normal", anzahl_patienten: "1" },
     wissen: { unbekannt: ["herzleiden", "diabetiker", "epilepsie", "blutverduenner"], ungefaehr: ["alter"] },
-    details: ["{Er} sagt, {er} war auf dem Weg nach Hause.", "{Er} hat seit dem Frühstück nichts gegessen, sagt {er}."],
+    details: ["{Er} sagt, {er} war auf dem Weg nach Hause.", "{Er} hat schon länger nichts gegessen, sagt {er}."],
     varianten: [
       { id: "A", p: 0.8, sichtung: "gelb", lage: "Synkope im Sitzen, jetzt wach, Blutdruck 95 zu 60, Puls 54", bild: "{Er} sitzt blass und verschwitzt auf dem Rücksitz des Taxis, ist wieder wach, wirkt aber sehr schwach.", braucht: "RS", symptom: "bewusstseinsstoerung_gcs_9_15", dringlichkeit: 20, buchung: "bu_exsikkose_synkope_az_verschlechterung" },
       { id: "B", p: 0.2, sichtung: "rot", lage: "Synkope bei Bradykardie 35, AV-Block III, kaltschweißig", bild: "{Er} hängt grau und kaltschweißig auf dem Rücksitz, ist ansprechbar, aber sehr schwach, und sackt immer wieder fast weg.", braucht: "NA", symptom: "herzrhythmusstoerung", dringlichkeit: 30, buchung: "bu_instabile_rhythmusstoerung" },
@@ -190,7 +190,7 @@ export const FAELLE_SPEZIAL: FallVorlage[] = [
     hintergrund: [],
     stunden: [17, 8],
     geschehen: [
-      "Du bist Ärztin/Arzt vom Ärztefunkdienst (141) und gerade bei {P} auf Hausbesuch.",
+      "Du bist Ärztin/Arzt vom Ärztefunkdienst (141) und gerade bei {Pwem} auf Hausbesuch.",
       "{Er} hat seit drei Tagen Fieber und Husten, heute ist {er} schwächer und atmet schneller, Verdacht auf Lungenentzündung.",
       "Du brauchst einen Rettungswagen für den Transport ins Krankenhaus – einen Notarzt braucht es nicht.",
     ],

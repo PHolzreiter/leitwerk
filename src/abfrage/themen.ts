@@ -172,11 +172,33 @@ function zuordnungen(schema: Schema): { frage: string; merkmal: string; werte: M
   return out;
 }
 
+/** Werte, die nicht jedes Codesystem kennt: Ersatz in dieser Reihenfolge */
+const WERT_ERSATZ: Record<string, Record<string, string[]>> = {
+  alpin: { absturz: ["spalte"] },
+  // Oberschenkel: Manche Systeme zählen ihn zu Arm/Bein, manche zum Rumpf (starke Blutungen)
+  region: { oberschenkel: ["extremitaet"] },
+};
+
+/** Gibt es eine Antwort im Codesystem nicht, die nächstliegende nehmen (sonst ergäbe sich ein Code für „Sonstiges“) */
+function werteErsetzen(schema: Schema, a: Antworten): void {
+  for (const [id, werte] of Object.entries(WERT_ERSATZ)) {
+    const wert = String(a[id]);
+    const ersatz = werte[wert];
+    if (!ersatz) continue;
+    const opts = [...Object.values(schema.globale_fragen ?? {}).flat(), ...Object.values(schema.kapitel).flatMap((k) => k.fragen ?? [])].filter((f) => f.id === id).flatMap((f) => f.optionen ?? []);
+    if (opts.some((o) => String(o.wert) === wert)) continue;
+    // eine Antwort, deren Beschriftung das Wort selbst nennt, geht vor
+    const neu = opts.find((o) => o.label.toLowerCase().includes(wert))?.wert ?? ersatz.find((x) => opts.some((o) => String(o.wert) === x));
+    if (neu !== undefined) a[id] = neu;
+  }
+}
+
 /** Merkmale einer Fallgeschichte → Antworten des Codesystems */
 export function merkmaleInSchema(schema: Schema, fest: Antworten): Antworten {
   const z = zuordnungen(schema);
-  if (!z.length) return fest;
   const out: Antworten = { ...fest };
+  werteErsetzen(schema, out);
+  if (!z.length) return out;
   const eigene = alleIds(schema);
   for (const { frage, merkmal, werte } of z) {
     if (!(merkmal in fest)) continue;

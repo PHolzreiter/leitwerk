@@ -112,11 +112,11 @@ export const FAELLE_RUFHILFE: FallVorlage[] = [
     hintergrund: [],
     geschehen: [
       "Du lebst allein und hast eine Rufhilfe-Uhr. Dir ist seit gestern so schwindlig und du bist ganz schwach, du hast kaum etwas getrunken. Beim Aufstehen wird dir schwarz vor den Augen.",
-      "[variante=B] Seit heute in der Früh hast du auch Durchfall gehabt, mehrmals.",
+      "[variante=B] Seit ein paar Stunden hast du auch Durchfall gehabt, mehrmals.",
     ],
     hergang: ["Mir ist so schwindlig, ich kann nicht aufstehen …", "Ich bin so schwach, mir dreht sich alles."],
     seitMin: [60, 600],
-    extern: ["Seit gestern schwindlig und schwach, kaum getrunken", "beim Aufstehen schwarz vor Augen", "[variante=B] seit heute früh mehrmals Durchfall"],
+    extern: ["Seit gestern schwindlig und schwach, kaum getrunken", "beim Aufstehen schwarz vor Augen", "[variante=B] seit ein paar Stunden mehrmals Durchfall"],
     fest: { ...RH, rh_kontakt: "ja", bw: "ja", at: "normal" },
     details: ["Du hast keinen Schmerz in der Brust.", "Hingefallen bist du nicht."],
     varianten: [
