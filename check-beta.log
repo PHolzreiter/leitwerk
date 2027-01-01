@@ -1,6 +1,6 @@
 ### npm install
 
-added 52 packages, and audited 53 packages in 5s
+added 52 packages, and audited 53 packages in 8s
 
 9 packages are looking for funding
   run `npm fund` for details
@@ -91,22 +91,22 @@ computing gzip size...
 [2mdist/[22m[2massets/[22m[32mbg-32x9-mittag-Cqk08wEM.jpg          [39m[1m[2m1,150.58 kB[22m[1m[22m
 [2mdist/[22m[2massets/[22m[32mbg-32x9-abend-DLJpcJQK.jpg           [39m[1m[2m1,159.39 kB[22m[1m[22m
 [2mdist/[22m[2massets/[22m[32meinsatzstellen-BKMVXWRH.csv          [39m[1m[2m2,885.41 kB[22m[1m[22m
-[2mdist/[22m[2massets/[22m[35mindex-DWZKzBGc.css                   [39m[1m[2m  500.28 kB[22m[1m[22m[2m │ gzip:    80.36 kB[22m
-[2mdist/[22m[2massets/[22m[36mdist-js-Bd5CHa9M.js                  [39m[1m[2m    0.54 kB[22m[1m[22m[2m │ gzip:     0.26 kB[22m
-[2mdist/[22m[2massets/[22m[36mwebviewWindow-B1XYaofN.js            [39m[1m[2m    1.78 kB[22m[1m[22m[2m │ gzip:     0.79 kB[22m
-[2mdist/[22m[2massets/[22m[36mfussleiste-DjjnKbSW.js               [39m[1m[2m    2.37 kB[22m[1m[22m[2m │ gzip:     1.19 kB[22m
-[2mdist/[22m[2massets/[22m[36mwebview-CDLsLLpr.js                  [39m[1m[2m    3.34 kB[22m[1m[22m[2m │ gzip:     1.14 kB[22m
-[2mdist/[22m[2massets/[22m[36mpath-lChyj9hD.js                     [39m[1m[2m    3.76 kB[22m[1m[22m[2m │ gzip:     0.92 kB[22m
-[2mdist/[22m[2massets/[22m[36mwindow-3vVbRmi9.js                   [39m[1m[2m   14.37 kB[22m[1m[22m[2m │ gzip:     3.57 kB[22m
-[2mdist/[22m[2massets/[22m[36mzeilen-Dmqea1YI.js                   [39m[1m[2m  106.78 kB[22m[1m[22m[2m │ gzip:    38.12 kB[22m
+[2mdist/[22m[2massets/[22m[35mindex-9hOuJzSD.css                   [39m[1m[2m  500.96 kB[22m[1m[22m[2m │ gzip:    80.48 kB[22m
+[2mdist/[22m[2massets/[22m[36mdist-js-CY2t-GuA.js                  [39m[1m[2m    0.54 kB[22m[1m[22m[2m │ gzip:     0.26 kB[22m
+[2mdist/[22m[2massets/[22m[36mwebviewWindow-CTMpfgB9.js            [39m[1m[2m    1.78 kB[22m[1m[22m[2m │ gzip:     0.80 kB[22m
+[2mdist/[22m[2massets/[22m[36mfussleiste-Dz3JiDZQ.js               [39m[1m[2m    2.37 kB[22m[1m[22m[2m │ gzip:     1.19 kB[22m
+[2mdist/[22m[2massets/[22m[36mwebview-BQ-IU84r.js                  [39m[1m[2m    3.34 kB[22m[1m[22m[2m │ gzip:     1.13 kB[22m
+[2mdist/[22m[2massets/[22m[36mpath-D7qHz6gN.js                     [39m[1m[2m    3.76 kB[22m[1m[22m[2m │ gzip:     0.91 kB[22m
+[2mdist/[22m[2massets/[22m[36mwindow-BwemZMWL.js                   [39m[1m[2m   14.37 kB[22m[1m[22m[2m │ gzip:     3.57 kB[22m
+[2mdist/[22m[2massets/[22m[36mzeilen-EdLm0mXJ.js                   [39m[1m[2m  106.78 kB[22m[1m[22m[2m │ gzip:    38.11 kB[22m
 [2mdist/[22m[2massets/[22m[36mekg-engine-DIq7vWx5.js               [39m[1m[2m  497.21 kB[22m[1m[22m[2m │ gzip:   162.91 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-BXqZ281u.js                    [39m[1m[33m7,439.16 kB[39m[22m[2m │ gzip: 2,104.27 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-BcLsNCS3.js                    [39m[1m[33m7,459.15 kB[39m[22m[2m │ gzip: 2,110.43 kB[22m
 [33m
 (!) Some chunks are larger than 2000 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
-[32m✓ built in 6.74s[39m
+[32m✓ built in 9.22s[39m
 ### npx tauri icon app-icon.png
         Appx Creating StoreLogo.png
         Appx Creating Square30x30Logo.png
@@ -165,35 +165,7 @@ Kleinversion in src-tauri/icons/32x32.png
 Kleinversion in src-tauri/icons/Square30x30Logo.png
 ### cargo check
 [1m[92m    Updating[0m crates.io index
-[1m[92m Downloading[0m crates ...
-[1m[92m  Downloaded[0m flybywireless-simconnect-derive v0.2.1
-[1m[92m  Downloaded[0m flybywireless-simconnect v0.2.1
-[1m[92m  Downloaded[0m flybywireless-simconnect-proto v0.2.1
-[1m[92m  Downloaded[0m sysinfo v0.40.5
-[1m[92m  Downloaded[0m tokio-macros v2.7.2
-[1m[92m   Compiling[0m tokio-macros v2.7.2
 [1m[92m   Compiling[0m leitwerk v1.0.0 (/home/runner/work/leitwerk/leitwerk/src-tauri)
-[1m[92m    Checking[0m flybywireless-simconnect-proto v0.2.1
-[1m[92m   Compiling[0m flybywireless-simconnect-derive v0.2.1
-[1m[92m    Checking[0m sysinfo v0.40.5
-[1m[92m    Checking[0m tokio v1.54.1
-[1m[92m    Checking[0m tauri v2.12.5
-[1m[92m    Checking[0m hyper v1.12.0
-[1m[92m    Checking[0m tokio-rustls v0.26.6
-[1m[92m    Checking[0m tower v0.5.3
-[1m[92m    Checking[0m tokio-util v0.7.20
-[1m[92m    Checking[0m tower-http v0.6.11
-[1m[92m    Checking[0m flybywireless-simconnect v0.2.1
-[1m[92m    Checking[0m hyper-util v0.1.21
-[1m[92m    Checking[0m hyper-rustls v0.27.10
-[1m[92m    Checking[0m reqwest v0.13.5
-[1m[92m    Checking[0m reqwest v0.12.28
-[1m[92m    Checking[0m tauri-plugin-fs v2.7.1
-[1m[92m    Checking[0m tauri-plugin-deep-link v2.6.3
-[1m[92m    Checking[0m tauri-plugin-updater v2.14.1
-[1m[92m    Checking[0m tauri-plugin-global-shortcut v2.4.1
-[1m[92m    Checking[0m tauri-plugin-single-instance v2.5.5
-[1m[92m    Checking[0m tauri-plugin-dialog v2.8.4
 [1m[33mwarning[0m[1m: unused import: `tauri::Manager`[0m
   [1m[94m--> [0msrc/sprache.rs:11:5
    [1m[94m|[0m
@@ -241,7 +213,7 @@ Kleinversion in src-tauri/icons/Square30x30Logo.png
   [1m[94m|[0m            [1m[33m^^^^^^^^[0m
 
 [1m[33mwarning[0m: `leitwerk` (lib) generated 7 warnings (run `cargo fix --lib -p leitwerk` to apply 2 suggestions)
-[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 8.48s
+[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 4.37s
 ### cmake -S tools/xplane-plugin -B xpbau -DCMAKE_BUILD_TYPE=Release
 -- The CXX compiler identification is GNU 13.3.0
 -- Detecting CXX compiler ABI info
@@ -253,7 +225,7 @@ Kleinversion in src-tauri/icons/Square30x30Logo.png
 -- Performing Test CMAKE_HAVE_LIBC_PTHREAD
 -- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
 -- Found Threads: TRUE
--- Configuring done (0.3s)
+-- Configuring done (0.4s)
 -- Generating done (0.0s)
 -- Build files have been written to: /home/runner/work/leitwerk/leitwerk/xpbau
 ### cmake --build xpbau -j4
