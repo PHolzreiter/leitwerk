@@ -1,6 +1,6 @@
 ### npm install
 
-added 52 packages, and audited 53 packages in 8s
+added 52 packages, and audited 53 packages in 7s
 
 9 packages are looking for funding
   run `npm fund` for details
@@ -13,7 +13,7 @@ found 0 vulnerabilities
 
 [36mvite v6.4.6 [32mbuilding for production...[36m[39m
 transforming...
-[32m✓[39m 379 modules transformed.
+[32m✓[39m 381 modules transformed.
 rendering chunks...
 [33m[plugin vite:reporter] 
 (!) /home/runner/work/leitwerk/leitwerk/node_modules/@tauri-apps/api/core.js is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/ui/mithelfen.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/node_modules/@tauri-apps/api/dpi.js, /home/runner/work/leitwerk/leitwerk/node_modules/@tauri-apps/api/event.js, /home/runner/work/leitwerk/leitwerk/node_modules/@tauri-apps/api/image.js, /home/runner/work/leitwerk/leitwerk/node_modules/@tauri-apps/api/path.js, /home/runner/work/leitwerk/leitwerk/node_modules/@tauri-apps/api/webview.js, /home/runner/work/leitwerk/leitwerk/node_modules/@tauri-apps/api/webviewWindow.js, /home/runner/work/leitwerk/leitwerk/node_modules/@tauri-apps/api/window.js, /home/runner/work/leitwerk/leitwerk/node_modules/@tauri-apps/plugin-dialog/dist-js/index.js, /home/runner/work/leitwerk/leitwerk/node_modules/@tauri-apps/plugin-global-shortcut/dist-js/index.js, /home/runner/work/leitwerk/leitwerk/src/abfrage/ki.ts, /home/runner/work/leitwerk/leitwerk/src/abfrage/liveKi.ts, /home/runner/work/leitwerk/leitwerk/src/map.ts, /home/runner/work/leitwerk/leitwerk/src/net/ablage.ts, /home/runner/work/leitwerk/leitwerk/src/net/konto.ts, /home/runner/work/leitwerk/leitwerk/src/net/spielstandOrdner.ts, /home/runner/work/leitwerk/leitwerk/src/platform.ts, /home/runner/work/leitwerk/leitwerk/src/protokoll.ts, /home/runner/work/leitwerk/leitwerk/src/sim/geo.ts, /home/runner/work/leitwerk/leitwerk/src/ui/discord.ts, /home/runner/work/leitwerk/leitwerk/src/ui/freisprechen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/zeilen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/joystick.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/einrichtung.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/flugsim.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/handy.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/hangar.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/hpg.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/msfsExtra.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/neustart.ts, /home/runner/work/leitwerk/leitwerk/src/ui/sounds.ts, /home/runner/work/leitwerk/leitwerk/src/ui/sprache.ts, /home/runner/work/leitwerk/leitwerk/src/ui/sprechfunk.ts, /home/runner/work/leitwerk/leitwerk/src/updates.ts, dynamic import will not move module into another chunk.
@@ -25,7 +25,16 @@ rendering chunks...
 (!) /home/runner/work/leitwerk/leitwerk/node_modules/@tauri-apps/api/event.js is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/ui/ws/bus.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/node_modules/@tauri-apps/api/webview.js, /home/runner/work/leitwerk/leitwerk/node_modules/@tauri-apps/api/webviewWindow.js, /home/runner/work/leitwerk/leitwerk/node_modules/@tauri-apps/api/window.js, /home/runner/work/leitwerk/leitwerk/src/ui/discord.ts, /home/runner/work/leitwerk/leitwerk/src/ui/joystick.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/flugsim.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/handy.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/hpg.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/msfsExtra.ts, dynamic import will not move module into another chunk.
 [39m
 [33m[plugin vite:reporter] 
-(!) /home/runner/work/leitwerk/leitwerk/src/ui/dom.ts is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/abfrage/gespraech.ts, /home/runner/work/leitwerk/leitwerk/src/abfrage/gespraech.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ws/auswahl.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/src/main.ts, /home/runner/work/leitwerk/leitwerk/src/net/konto.ts, /home/runner/work/leitwerk/leitwerk/src/net/spielstand.ts, /home/runner/work/leitwerk/leitwerk/src/net/tickets.ts, /home/runner/work/leitwerk/leitwerk/src/ui/anrufKi.ts, /home/runner/work/leitwerk/leitwerk/src/ui/aufkommenPanel.ts, /home/runner/work/leitwerk/leitwerk/src/ui/codesPrompt.ts, /home/runner/work/leitwerk/leitwerk/src/ui/codesaetze.ts, /home/runner/work/leitwerk/leitwerk/src/ui/dialog.ts, /home/runner/work/leitwerk/leitwerk/src/ui/dienstKarte.ts, /home/runner/work/leitwerk/leitwerk/src/ui/dienstWoche.ts, /home/runner/work/leitwerk/leitwerk/src/ui/dienstplanEditor.ts, /home/runner/work/leitwerk/leitwerk/src/ui/discord.ts, /home/runner/work/leitwerk/leitwerk/src/ui/editForm.ts, /home/runner/work/leitwerk/leitwerk/src/ui/erfolgMeldung.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fallEditor.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fehlerMelden.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/abfrage/daten.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/abfrage/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/einsatzliste/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/einsatzmaske/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/fahrzeuge/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/funk/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/grosseinsatz/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/ktmaske/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/telefon/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fortschritt.ts, /home/runner/work/leitwerk/leitwerk/src/ui/freisprechen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/funkGeraet.ts, /home/runner/work/leitwerk/leitwerk/src/ui/gespraechExport.ts, /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/zeilen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/importDialog.ts, /home/runner/work/leitwerk/leitwerk/src/ui/khAufnahme.ts, /home/runner/work/leitwerk/leitwerk/src/ui/khInfo.ts, /home/runner/work/leitwerk/leitwerk/src/ui/kiView.ts, /home/runner/work/leitwerk/leitwerk/src/ui/kontoDialog.ts, /home/runner/work/leitwerk/leitwerk/src/ui/kontoTickets.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ktCodeEditor.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ktView.ts, /home/runner/work/leitwerk/leitwerk/src/ui/mithelfen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/packsView.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/grosseinsatz.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/kommunikation.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/masken.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/notrufAbfrage.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/notrufGefuehrt.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/teile.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/telefon.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/eingabe.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/einrichtung.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/flugsim.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/handy.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/hpg.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/pilotView.ts, /home/runner/work/leitwerk/leitwerk/src/ui/schaukasten.ts, /home/runner/work/leitwerk/leitwerk/src/ui/settingsView.ts, /home/runner/work/leitwerk/leitwerk/src/ui/spielDialog.ts, /home/runner/work/leitwerk/leitwerk/src/ui/spielmenue/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/spielstaende.ts, /home/runner/work/leitwerk/leitwerk/src/ui/sprache.ts, /home/runner/work/leitwerk/leitwerk/src/ui/sprechfunk.ts, /home/runner/work/leitwerk/leitwerk/src/ui/startseite.ts, /home/runner/work/leitwerk/leitwerk/src/ui/testlauf.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ticketFormular.ts, /home/runner/work/leitwerk/leitwerk/src/ui/updateDienst.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ws/arbeitsplatz.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ws/fussleiste.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ws/kopfleisteInhalt.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ws/nebenfenster.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ws/steuerleiste.ts, dynamic import will not move module into another chunk.
+(!) /home/runner/work/leitwerk/leitwerk/src/ui/sprechTasten.ts is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/main.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/src/ui/fenster/funk/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/bindung.ts, /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/zeilen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/eingabe.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/tasten.ts, /home/runner/work/leitwerk/leitwerk/src/ui/sprache.ts, /home/runner/work/leitwerk/leitwerk/src/ui/sprechfunk.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin vite:reporter] 
+(!) /home/runner/work/leitwerk/leitwerk/src/ui/dom.ts is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/abfrage/gespraech.ts, /home/runner/work/leitwerk/leitwerk/src/abfrage/gespraech.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ws/auswahl.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/src/main.ts, /home/runner/work/leitwerk/leitwerk/src/net/konto.ts, /home/runner/work/leitwerk/leitwerk/src/net/spielstand.ts, /home/runner/work/leitwerk/leitwerk/src/net/tickets.ts, /home/runner/work/leitwerk/leitwerk/src/ui/anrufKi.ts, /home/runner/work/leitwerk/leitwerk/src/ui/aufkommenPanel.ts, /home/runner/work/leitwerk/leitwerk/src/ui/codesPrompt.ts, /home/runner/work/leitwerk/leitwerk/src/ui/codesaetze.ts, /home/runner/work/leitwerk/leitwerk/src/ui/dialog.ts, /home/runner/work/leitwerk/leitwerk/src/ui/dienstKarte.ts, /home/runner/work/leitwerk/leitwerk/src/ui/dienstWoche.ts, /home/runner/work/leitwerk/leitwerk/src/ui/dienstplanEditor.ts, /home/runner/work/leitwerk/leitwerk/src/ui/discord.ts, /home/runner/work/leitwerk/leitwerk/src/ui/editForm.ts, /home/runner/work/leitwerk/leitwerk/src/ui/erfolgMeldung.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fallEditor.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fehlerMelden.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/abfrage/daten.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/abfrage/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/einsatzliste/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/einsatzmaske/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/fahrzeuge/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/funk/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/grosseinsatz/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/ktmaske/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/telefon/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fortschritt.ts, /home/runner/work/leitwerk/leitwerk/src/ui/freisprechen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/funkGeraet.ts, /home/runner/work/leitwerk/leitwerk/src/ui/gespraechExport.ts, /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/bindung.ts, /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/zeilen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/importDialog.ts, /home/runner/work/leitwerk/leitwerk/src/ui/khAufnahme.ts, /home/runner/work/leitwerk/leitwerk/src/ui/khInfo.ts, /home/runner/work/leitwerk/leitwerk/src/ui/kiView.ts, /home/runner/work/leitwerk/leitwerk/src/ui/kontoDialog.ts, /home/runner/work/leitwerk/leitwerk/src/ui/kontoTickets.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ktCodeEditor.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ktView.ts, /home/runner/work/leitwerk/leitwerk/src/ui/mithelfen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/packsView.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/grosseinsatz.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/kommunikation.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/masken.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/notrufAbfrage.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/notrufGefuehrt.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/teile.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/telefon.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/eingabe.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/einrichtung.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/flugsim.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/handy.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/hpg.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/pilotView.ts, /home/runner/work/leitwerk/leitwerk/src/ui/schaukasten.ts, /home/runner/work/leitwerk/leitwerk/src/ui/settingsView.ts, /home/runner/work/leitwerk/leitwerk/src/ui/spielDialog.ts, /home/runner/work/leitwerk/leitwerk/src/ui/spielmenue/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/spielstaende.ts, /home/runner/work/leitwerk/leitwerk/src/ui/sprache.ts, /home/runner/work/leitwerk/leitwerk/src/ui/sprechfunk.ts, /home/runner/work/leitwerk/leitwerk/src/ui/startseite.ts, /home/runner/work/leitwerk/leitwerk/src/ui/testlauf.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ticketFormular.ts, /home/runner/work/leitwerk/leitwerk/src/ui/updateDienst.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ws/arbeitsplatz.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ws/fussleiste.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ws/kopfleisteInhalt.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ws/nebenfenster.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ws/steuerleiste.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin vite:reporter] 
+(!) /home/runner/work/leitwerk/leitwerk/src/ui/sprache.ts is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/main.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/src/abfrage/gespraech.ts, /home/runner/work/leitwerk/leitwerk/src/abfrage/ktGespraech.ts, /home/runner/work/leitwerk/leitwerk/src/abfrage/liveKi.ts, /home/runner/work/leitwerk/leitwerk/src/main.ts, /home/runner/work/leitwerk/leitwerk/src/ui/einrichtenStand.ts, /home/runner/work/leitwerk/leitwerk/src/ui/einstellungen/zusatz.ts, /home/runner/work/leitwerk/leitwerk/src/ui/erfolgMeldung.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fehlerMelden.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/abfrage/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/einsatzmaske/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fenster/funk/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/freisprechen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/funkStimmen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/gespraechExport.ts, /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/bindung.ts, /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/zeilen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/mithelfen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/notrufAbfrage.ts, /home/runner/work/leitwerk/leitwerk/src/ui/panels/telefon.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/eingabe.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/pilotView.ts, /home/runner/work/leitwerk/leitwerk/src/ui/sprechfunk.ts, /home/runner/work/leitwerk/leitwerk/src/ui/startseite.ts, /home/runner/work/leitwerk/leitwerk/src/ui/telefonKlang.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ticketFormular.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ws/steuerleiste.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin vite:reporter] 
+(!) /home/runner/work/leitwerk/leitwerk/src/ui/pegel.ts is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/main.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/src/ui/sprechfunk.ts, dynamic import will not move module into another chunk.
 [39m
 [33m[plugin vite:reporter] 
 (!) /home/runner/work/leitwerk/leitwerk/src/ui/testlauf.ts is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/ui/fenster/einsatzliste/index.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/src/main.ts, /home/runner/work/leitwerk/leitwerk/src/ui/fallEditor.ts, dynamic import will not move module into another chunk.
@@ -43,7 +52,16 @@ rendering chunks...
 (!) /home/runner/work/leitwerk/leitwerk/src/ui/ws/nebenfenster.ts is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/ui/spielDialog.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/src/main.ts, /home/runner/work/leitwerk/leitwerk/src/ui/spielmenue/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/ws/steuerleiste.ts, dynamic import will not move module into another chunk.
 [39m
 [33m[plugin vite:reporter] 
+(!) /home/runner/work/leitwerk/leitwerk/src/ui/pilot/alarmToene.ts is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/main.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/src/ui/einstellungen/zusatz.ts, /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/bindung.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/pilotView.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin vite:reporter] 
+(!) /home/runner/work/leitwerk/leitwerk/src/ui/pilot/tasten.ts is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/main.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/src/ui/fenster/funk/index.ts, /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/bindung.ts, /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/zeilen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/eingabe.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/handy.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/hpg.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/pilotView.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin vite:reporter] 
 (!) /home/runner/work/leitwerk/leitwerk/src/ui/pilot/handy.ts is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/ui/pilot/flugsim.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/bindung.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/einrichtung.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/pilotView.ts, dynamic import will not move module into another chunk.
+[39m
+[33m[plugin vite:reporter] 
+(!) /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/bindung.ts is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/main.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/src/ui/einstellungen/zusatz.ts, /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/anbindung.ts, /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/zeilen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/spielmenue/index.ts, dynamic import will not move module into another chunk.
 [39m
 [33m[plugin vite:reporter] 
 (!) /home/runner/work/leitwerk/leitwerk/src/ui/pilot/einrichtung.ts is dynamically imported by /home/runner/work/leitwerk/leitwerk/src/main.ts, /home/runner/work/leitwerk/leitwerk/src/main.ts but also statically imported by /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/ablauf.ts, /home/runner/work/leitwerk/leitwerk/src/ui/hauptmenue/zeilen.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/hangar.ts, /home/runner/work/leitwerk/leitwerk/src/ui/pilot/pilotView.ts, dynamic import will not move module into another chunk.
@@ -92,21 +110,21 @@ computing gzip size...
 [2mdist/[22m[2massets/[22m[32mbg-32x9-abend-DLJpcJQK.jpg           [39m[1m[2m1,159.39 kB[22m[1m[22m
 [2mdist/[22m[2massets/[22m[32meinsatzstellen-BKMVXWRH.csv          [39m[1m[2m2,885.41 kB[22m[1m[22m
 [2mdist/[22m[2massets/[22m[35mindex-9hOuJzSD.css                   [39m[1m[2m  500.96 kB[22m[1m[22m[2m │ gzip:    80.48 kB[22m
-[2mdist/[22m[2massets/[22m[36mdist-js-CY2t-GuA.js                  [39m[1m[2m    0.54 kB[22m[1m[22m[2m │ gzip:     0.26 kB[22m
-[2mdist/[22m[2massets/[22m[36mwebviewWindow-CTMpfgB9.js            [39m[1m[2m    1.78 kB[22m[1m[22m[2m │ gzip:     0.80 kB[22m
-[2mdist/[22m[2massets/[22m[36mfussleiste-Dz3JiDZQ.js               [39m[1m[2m    2.37 kB[22m[1m[22m[2m │ gzip:     1.19 kB[22m
-[2mdist/[22m[2massets/[22m[36mwebview-BQ-IU84r.js                  [39m[1m[2m    3.34 kB[22m[1m[22m[2m │ gzip:     1.13 kB[22m
-[2mdist/[22m[2massets/[22m[36mpath-D7qHz6gN.js                     [39m[1m[2m    3.76 kB[22m[1m[22m[2m │ gzip:     0.91 kB[22m
-[2mdist/[22m[2massets/[22m[36mwindow-BwemZMWL.js                   [39m[1m[2m   14.37 kB[22m[1m[22m[2m │ gzip:     3.57 kB[22m
-[2mdist/[22m[2massets/[22m[36mzeilen-EdLm0mXJ.js                   [39m[1m[2m  106.78 kB[22m[1m[22m[2m │ gzip:    38.11 kB[22m
+[2mdist/[22m[2massets/[22m[36mdist-js-Rb36aNJa.js                  [39m[1m[2m    0.54 kB[22m[1m[22m[2m │ gzip:     0.26 kB[22m
+[2mdist/[22m[2massets/[22m[36mwebviewWindow-BHEGYNRm.js            [39m[1m[2m    1.78 kB[22m[1m[22m[2m │ gzip:     0.79 kB[22m
+[2mdist/[22m[2massets/[22m[36mfussleiste-BFb2q5-s.js               [39m[1m[2m    2.37 kB[22m[1m[22m[2m │ gzip:     1.19 kB[22m
+[2mdist/[22m[2massets/[22m[36mwebview-DOen4m-d.js                  [39m[1m[2m    3.34 kB[22m[1m[22m[2m │ gzip:     1.13 kB[22m
+[2mdist/[22m[2massets/[22m[36mpath-hQ_nPBIs.js                     [39m[1m[2m    3.76 kB[22m[1m[22m[2m │ gzip:     0.92 kB[22m
+[2mdist/[22m[2massets/[22m[36mwindow-DfJ9DpIa.js                   [39m[1m[2m   14.37 kB[22m[1m[22m[2m │ gzip:     3.57 kB[22m
+[2mdist/[22m[2massets/[22m[36mzeilen-Bxg6WOMh.js                   [39m[1m[2m  107.08 kB[22m[1m[22m[2m │ gzip:    38.17 kB[22m
 [2mdist/[22m[2massets/[22m[36mekg-engine-DIq7vWx5.js               [39m[1m[2m  497.21 kB[22m[1m[22m[2m │ gzip:   162.91 kB[22m
-[2mdist/[22m[2massets/[22m[36mindex-BcLsNCS3.js                    [39m[1m[33m7,459.15 kB[39m[22m[2m │ gzip: 2,110.43 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-DrPkSvqX.js                    [39m[1m[33m7,484.58 kB[39m[22m[2m │ gzip: 2,119.81 kB[22m
 [33m
 (!) Some chunks are larger than 2000 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
-[32m✓ built in 9.22s[39m
+[32m✓ built in 6.62s[39m
 ### npx tauri icon app-icon.png
         Appx Creating StoreLogo.png
         Appx Creating Square30x30Logo.png
@@ -181,9 +199,9 @@ Kleinversion in src-tauri/icons/Square30x30Logo.png
    [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^[0m
 
 [1m[33mwarning[0m[1m: unused import: `cpal::Sample`[0m
-   [1m[94m--> [0msrc/sprache.rs:410:5
+   [1m[94m--> [0msrc/sprache.rs:436:5
     [1m[94m|[0m
-[1m[94m410[0m [1m[94m|[0m use cpal::Sample;
+[1m[94m436[0m [1m[94m|[0m use cpal::Sample;
     [1m[94m|[0m     [1m[33m^^^^^^^^^^^^[0m
 
 [1m[33mwarning[0m[1m: unused import: `tauri::Manager`[0m
@@ -193,17 +211,17 @@ Kleinversion in src-tauri/icons/Square30x30Logo.png
    [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^[0m
 
 [1m[33mwarning[0m[1m: function `spielen_blockierend` is never used[0m
-   [1m[94m--> [0msrc/ton.rs:109:8
+   [1m[94m--> [0msrc/ton.rs:110:8
     [1m[94m|[0m
-[1m[94m109[0m [1m[94m|[0m pub fn spielen_blockierend(samples: Vec<f32>, rate: u32, geraet: &str, laut: f32, stopp: Arc<AtomicBool>) -> Result<(), String> {
+[1m[94m110[0m [1m[94m|[0m pub fn spielen_blockierend(samples: Vec<f32>, rate: u32, geraet: &str, laut: f32, stopp: Arc<AtomicBool>) -> Result<(), String> {
     [1m[94m|[0m        [1m[33m^^^^^^^^^^^^^^^^^^^[0m
     [1m[94m|[0m
     [1m[94m= [0m[1mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
 [1m[33mwarning[0m[1m: function `spielen_mit_id` is never used[0m
-   [1m[94m--> [0msrc/ton.rs:166:14
+   [1m[94m--> [0msrc/ton.rs:167:14
     [1m[94m|[0m
-[1m[94m166[0m [1m[94m|[0m pub async fn spielen_mit_id(samples: Vec<f32>, rate: u32, geraet: String, laut: f32, id: String) -> Result<(), String> {
+[1m[94m167[0m [1m[94m|[0m pub async fn spielen_mit_id(samples: Vec<f32>, rate: u32, geraet: String, laut: f32, id: String) -> Result<(), String> {
     [1m[94m|[0m              [1m[33m^^^^^^^^^^^^^^[0m
 
 [1m[33mwarning[0m[1m: struct `JoyTaste` is never constructed[0m
@@ -213,7 +231,7 @@ Kleinversion in src-tauri/icons/Square30x30Logo.png
   [1m[94m|[0m            [1m[33m^^^^^^^^[0m
 
 [1m[33mwarning[0m: `leitwerk` (lib) generated 7 warnings (run `cargo fix --lib -p leitwerk` to apply 2 suggestions)
-[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 4.37s
+[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 3.39s
 ### cmake -S tools/xplane-plugin -B xpbau -DCMAKE_BUILD_TYPE=Release
 -- The CXX compiler identification is GNU 13.3.0
 -- Detecting CXX compiler ABI info
@@ -225,7 +243,7 @@ Kleinversion in src-tauri/icons/Square30x30Logo.png
 -- Performing Test CMAKE_HAVE_LIBC_PTHREAD
 -- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
 -- Found Threads: TRUE
--- Configuring done (0.4s)
+-- Configuring done (1.8s)
 -- Generating done (0.0s)
 -- Build files have been written to: /home/runner/work/leitwerk/leitwerk/xpbau
 ### cmake --build xpbau -j4
