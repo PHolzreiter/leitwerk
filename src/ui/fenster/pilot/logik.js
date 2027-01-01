@@ -422,6 +422,7 @@ export class PilotLogik extends DCLogic {
       fehlerFehl: !!S.fehlerFehl, fehlerFehlText: (S.fehlerFehl || "") + " – du kannst den Bericht stattdessen als Datei speichern.",
       fehlerBilderText: (S.fehlerBilder || []).length ? "Bilder ändern …" : "Bilder anhängen …",
       fehlerBilderDa: !!(S.fehlerBilder || []).length, fehlerBilderInfo: (S.fehlerBilder || []).map((b) => b.name).join(", "),
+      fehlerAufnAn: String(A.aufnahmenAn()), fehlerAufn: () => { A.aufnahmenWechseln(); this.setState({}); },
       fehlerBilder: async () => { const l = await A.bilderWaehlen(); this.setState({ fehlerBilder: l }); },
       fehlerSendenCls: "kn sm prim" + (S.fehlerLaeuft ? " aus" : ""), fehlerSendenText: S.fehlerLaeuft ? "Sende …" : "Senden",
       fehlerSenden: async () => {

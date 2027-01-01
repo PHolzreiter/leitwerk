@@ -3,6 +3,7 @@ import { ANTWORT, BILDER, FORMULARE, auswerten, type Feld, type Formular } from 
 import { beantwortetMerken, ticketSchicken, ticketVerwerfen, type MeinTicket, type TicketArt } from "../net/tickets";
 import { store } from "../data/store";
 import { el, esc, toast } from "./dom";
+import { setzeSprache, sprachPrefs } from "./sprache";
 
 /** Weiß das Spiel selbst */
 const VON_SELBST = ["geraet", "version"];
@@ -71,7 +72,7 @@ export function ticketFormular(o: { zu?: MeinTicket; vorher?: MeinTicket; erstes
     root.innerHTML = `<h2>${zu ? (frage ? "Rückfrage beantworten" : "Etwas ergänzen") : esc(form.wort)}</h2><p>${zu ? `Zu #${zu.nr}: ${esc(zu.titel)}` : esc(form.kurz ?? "")}</p>
 ${zu?.antwort ? `<div class="ska-antwort"><h3>Antwort vom Team</h3><p>${esc(zu.antwort)}</p></div>` : ""}
 <form novalidate>${form.felder.filter((f) => !VON_SELBST.includes(f.id)).map(feldHtml).join("")}
-${thema === "fehler" ? '<label class="tf-haken"><input type="checkbox" name="bericht" checked><span>Fehlerbericht und Protokoll mitschicken<small>Damit finden wir den Fehler viel schneller.</small></span></label>' : ""}
+${thema === "fehler" ? '<label class="tf-haken"><input type="checkbox" name="bericht" checked><span>Fehlerbericht und Protokoll mitschicken<small>Damit finden wir den Fehler viel schneller.</small></span></label><label class="tf-haken"><input type="checkbox" name="aufnahmen"><span>Funk-Aufnahmen mitschicken<small>Deine letzten 10 Funksprüche zum Anhören.</small></span></label>' : ""}
 <div class="tf-bilder"><label class="ska-knopf" tabindex="0">Bild anhängen<input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden></label><small>Höchstens ${BILDER.anzahl}. Achte darauf, dass keine privaten Daten zu sehen sind.</small><div></div></div>
 <p class="tf-fehler" data-gesamt role="alert" hidden></p>
 <div class="ska-tun"><button type="submit" class="ska-knopf voll">${zu ? "Antwort senden" : "Ticket senden"}</button><button type="button" class="ska-knopf" data-weg>${zu || o.vorher ? "Abbrechen" : "Anderes Thema"}</button></div></form>`;
@@ -93,6 +94,18 @@ ${thema === "fehler" ? '<label class="tf-haken"><input type="checkbox" name="ber
       if (x.type === "radio") (x as HTMLInputElement).checked = x.value === wert;
       else if (x.type === "checkbox") (x as HTMLInputElement).checked = !!wert;
       else x.value = wert;
+    }
+    // Aufnahmen gehen nur zusammen mit dem Bericht; die Wahl ist dieselbe wie bei „Fehler melden“ und in den Einstellungen
+    const bericht = f.querySelector<HTMLInputElement>('[name="bericht"]');
+    const aufn = f.querySelector<HTMLInputElement>('[name="aufnahmen"]');
+    if (bericht && aufn) {
+      const stand = (): void => {
+        aufn.disabled = !bericht.checked;
+        aufn.checked = bericht.checked && sprachPrefs().berichtAufnahmen;
+      };
+      stand();
+      bericht.addEventListener("change", stand);
+      aufn.addEventListener("change", () => setzeSprache({ berichtAufnahmen: aufn.checked }));
     }
     const weg = root.querySelector<HTMLButtonElement>("[data-weg]")!;
     weg.addEventListener("click", () => {

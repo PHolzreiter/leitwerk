@@ -157,9 +157,9 @@
 :where(.ew-maske) .alarmiert .fz .vcrew{display:none;position:absolute;z-index:6;left:34px;top:calc(100% - 6px);padding:6px;border-radius:8px;background:var(--flaeche);box-shadow:0 0 0 1px var(--linie),0 10px 24px -8px rgba(0,0,0,.55);gap:4px;pointer-events:none}
 :where(.ew-maske) .alarmiert .fz .nr:hover ~ .vcrew{display:flex}
 /* storniert bzw. aus dem Einsatz freigegeben: grau hinterlegt (Status bleibt sichtbar), ganz unten */
-.ew-maske .alarmiert .fz.weg{background:var(--flaeche-2);opacity:.8}
+.ew-maske .alarmiert .fz.weg{background:var(--flaeche-2);color:var(--text);opacity:.8}
+.ew-maske .alarmiert .fz.weg :is(.stz,.nr,.zeit,.fz-ty,.fz-wa,.fz-crew,.ew-funk){color:inherit}
 
-/* Storno/Endegrund je Fahrzeug (Paul 15.11.2026) */
-:where(.ew-maske) .alarmiert .ew-ende{grid-column:1/-1;width:100%;height:28px;font-size:12px;margin-top:4px}
-:where(.ew-maske) .alarmiert .ew-ende.offen{height:24px;opacity:.65}
-:where(.ew-maske) .alarmiert .ew-ende.offen:hover,:where(.ew-maske) .alarmiert .ew-ende.offen:focus{opacity:1}
+/* Storno/Endgrund je Fahrzeug: kleiner Text, ein Klick öffnet die Auswahl (Ticket 36) */
+:where(.ew-maske) .alarmiert .ew-ende{order:1;grid-column:2/-1;justify-self:start;max-width:100%;margin:1px 0 0 -4px;padding:1px 4px;border:0;border-radius:4px;background:none;color:var(--dim);font:inherit;font-size:11.5px;text-overflow:ellipsis;cursor:pointer;appearance:none;field-sizing:content}
+:where(.ew-maske) .alarmiert .ew-ende:hover,:where(.ew-maske) .alarmiert .ew-ende:focus-visible{background:var(--flaeche-2);color:var(--text)}

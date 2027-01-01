@@ -1534,6 +1534,14 @@
   color: var(--dim);
   font-size: 11.5px;
 }
+/* Fehler melden: Haken „Funk-Aufnahmen mitschicken“ (Ticket 35) */
+.kl-aufn{display:grid;grid-template-columns:18px minmax(0,1fr);gap:7px;width:calc(100% - 8px);margin:0 4px 8px;padding:6px 4px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-size:12.5px;line-height:1.35;text-align:left;cursor:pointer}
+.kl-aufn:hover{background:var(--flaeche-2)}
+.kl-aufn i{display:grid;place-items:center;width:17px;height:17px;border:1.5px solid var(--dim);border-radius:5px}
+.kl-aufn i svg{width:13px;height:13px;visibility:hidden}
+.kl-aufn[aria-checked="true"] i{border-color:var(--akzent);background:var(--akzent);color:#fff}
+.kl-aufn[aria-checked="true"] i svg{visibility:visible}
+.kl-aufn small{display:block;color:var(--dim);font-size:11.5px}
 .kl-fok {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);

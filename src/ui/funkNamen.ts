@@ -73,7 +73,21 @@ export function funkHinweis(extra = ""): string {
   const ort = (i: number, ersatz: string) => orte[i] ?? ersatz;
   const kh = khs[0] ?? "UK Krems";
   const gruppe = sim.sprechgruppeName(null);
-  const saetze = [
+  // Pilot (Ticket 34): das Beispielgespräch ist eines zwischen Hubschrauber und RTW
+  const ich = sim.pilotVon(sim.ich?.pid ?? "");
+  const C = ich ? name(ich.id) : "";
+  const rtw = wichtig.find((x) => x !== C) ?? "75 1";
+  const saetze = ich ? [
+    `Funkverkehr Rettungsdienst Niederösterreich, Sprechgruppe ${gruppe}.`,
+    `LEO von ${C}, kommen. Hier LEO, kommen.`,
+    `Hier ${C}, Patient übernommen, Transport ins ${kh}, kommen.`,
+    `Hier ${C}, wo können wir landen, wie geht es dem Patienten, kommen.`,
+    `${rtw} von ${C}, kommen. Hier ${rtw}, kommen.`,
+    `Hier ${C}, was ist eure Eintreffzeit, habt ihr eine Lagemeldung für uns, kommen.`,
+    `Hier ${C}, Eintreffzeit von uns 10 Minuten in ${ort(0, "Krems")}, kommen.`,
+    `Hier ${C}, werden wir benötigt, sollen wir weiter zufliegen, kommen.`,
+    `Hier ${rtw}, ja, ihr werdet benötigt, kommen. Hier ${C}, so verstanden, Ende.`,
+  ] : [
     `Funkverkehr Rettungsdienst Niederösterreich, Sprechgruppe ${gruppe}.`,
     `${n(0, "75 1")} von LEO, kommen. Hier ${n(0, "75 1")}, kommen.`,
     `Hier LEO, ${n(1, "NEF Tulln")} ist ab Wache mit einer Eintreffzeit von 12 Minuten zu euch alarmiert, kommen.`,

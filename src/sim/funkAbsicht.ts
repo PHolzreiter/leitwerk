@@ -169,3 +169,45 @@ export function absichtErkennen(text: string, opt: { sicherheit?: number; angesp
   if (sicher < 0.55) return { art: "unklar", grund: `Erkennung unsicher (${Math.round(sicher * 100)} %)` };
   return { art: "info", thema: "sonst" };
 }
+
+// ------------------------------------------------------------------ Pilot → RTW (Ticket 34)
+
+const FUELL = "(?:(?:denn|noch|nicht|mehr|überhaupt|jetzt|weiterhin|unbedingt|wirklich|hier|da|dort|vor ort|bei euch|von euch|am \\w+|als \\w+)\\s+)*";
+const NOETIG = "(?:benötigt|gebraucht|notwendig|nötig|erforderlich)";
+const ARZT = "(?:notarzt|na|nah|nef|hubschrauber|christophorus|c ?\\d+)";
+/** Anfang eines Teilsatzes: „wegen Nebel müssen wir umdrehen“ ist keine Frage, „müssen wir umdrehen“ schon */
+const ANFANG = "(?:^|[,;.:?]\\s*|\\b(?:frage|und|oder|ob|hier)\\s+|\\bc ?\\d+\\s+)";
+const OB_NOETIG = [
+  // „werden wir noch benötigt“, auch verhört: „wann ihr benötigt“
+  `\\b(?:werden|werdet|sind|wären|ob|wann|wenn)\\s+(?:wir|ihr)\\s+${FUELL}${NOETIG}\\b`,
+  `\\b(?:braucht|benötigt)\\s+(?:ihr\\s+)?${FUELL}(?:uns|(?:(?:den|einen|unseren)\\s+)?${ARZT})\\b`,
+  `\\bihr\\s+uns\\s+${FUELL}(?:braucht|benötigt)\\b`,
+  `\\b(?:wird|ist|ob)\\s+${FUELL}(?:(?:der|ein|das|unser)\\s+)?${FUELL}(?:${ARZT}|einsatz)\\s+.{0,20}\\b${NOETIG}\\b`,
+  `${ANFANG}(?:sollen|können|dürfen|müssen) wir\\s+${FUELL}(?:weiter ?(?:zu)?(?:fliegen|fahren|anfliegen)|zufliegen|zufahren|umdrehen|abdrehen|abbrechen|einrücken|stornieren)\\b`,
+  `${ANFANG}(?:sollen|müssen) wir\\s+(?:${FUELL}|weiter\\s+)kommen\\b`,
+  `\\b(?:ist|wäre|wird)\\s+(?:das|es|ein)\\s+(?:ein\\s+)?storno\\b`,
+  `\\bfrage\\b.{0,15}\\bstorno für uns\\b`,
+].map((x) => new RegExp(x));
+
+/**
+ * Fragt der Pilot den RTW, ob er gebraucht wird? „Werden wir noch benötigt?“, „braucht ihr uns?“, „sollen wir weiter zufliegen?“.
+ * Nicht gemeint: „was braucht ihr noch“, „wie lange braucht ihr“, „wegen Nebel müssen wir umdrehen“, „Storno für uns verstanden“.
+ */
+export function fragtObBenoetigt(roh: string): boolean {
+  const t = roh.toLowerCase().trim();
+  if (/\bstorno\b.*\bverstanden\b|\bverstanden\b.*\bstorno\b(?!.*\?)|\b(wetter|nebel|sicht|vereisung|sprit|treibstoff|technisch\w*|defekt|leider)\b/.test(t)) return false;
+  return OB_NOETIG.some((x) => x.test(t));
+}
+
+/** Sagt der Pilot nur, wann er da ist („Eintreffzeit von uns 10 Minuten“)? Minuten, sonst null. Zahlen stehen als Ziffern. */
+export function sagtEintreffzeit(roh: string): number | null {
+  const t = roh.toLowerCase();
+  // eine Frage oder Bitte im selben Spruch geht vor
+  if (/\?|\bfrage\b|\bbitte\b|lagemeldung|landeplatz|landemöglich|einweis|absicher|verzöger|später/.test(t) || FRAGEWORT.test(t)) return null;
+  const MIN = "(\\d{1,3}) ?(?:min\\b|minuten?\\b)";
+  const m =
+    t.match(new RegExp(`(?:eintreff\\w*|ankunft|landen|landung|anflug)\\b(?:(?!seit|minute)[^\\d]){0,30}${MIN}`)) ??
+    t.match(new RegExp(`\\b(?:sind|wir|noch|in)\\b(?:(?!seit|start)[^\\d]){0,20}${MIN}.{0,12}\\b(?:bei euch|vor ort|da|dort|am einsatzort)\\b`)) ??
+    t.match(new RegExp(`\\bwir brauchen (?:noch )?(?:ca\\.? |etwa |ungefähr |circa |rund )?${MIN}`));
+  return m && !/\bseit\b/.test(m[0]) ? Number(m[1]) : null;
+}

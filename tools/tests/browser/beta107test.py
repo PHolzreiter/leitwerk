@@ -206,7 +206,7 @@ try:
             i, n, ruf = neu("transport"); frei(ruf); dlg(); A.click(".dlg .btn:has-text('Einsatz abschließen')"); A.wait_for_timeout(400); A.evaluate("() => window.__lw.sim.notify()"); A.wait_for_timeout(400)
             t = A.evaluate("() => document.querySelector('.ew-masken-panel').innerText"); check(stand() == ["abgeschlossen", False, "storno"] and "Transport ins Krankenhaus" not in t, "abgeschlossen: gilt nicht als Transport ins Krankenhaus")
             i, n, ruf = neu("anfahrt"); frei(ruf); t = dlg(); check("Letztes Fahrzeug" in t, "Storno des einzigen Fahrzeugs: fragt, ob der Einsatz offen bleibt"); A.click(".dlg .btn:has-text('Einsatz offen lassen')"); A.wait_for_timeout(300); check(stand()[0] == "offen", "Storno, offen gelassen")
-            i, n, ruf = neu("vorOrt"); A.locator(f"select[aria-label$='{ruf}']").first.select_option("belassung"); A.wait_for_timeout(300); check(A.evaluate("() => window.__t.prot(E, /^Storno\\/End/)") == 1, "Endgrund ausgewählt: eine Zeile im Protokoll")
+            i, n, ruf = neu("vorOrt"); frei(ruf); dlg(); A.click(".dlg .btn:has-text('Einsatz offen lassen')"); A.wait_for_timeout(300); vor = A.evaluate("() => window.__t.prot(E, /^Storno\\/End/)"); A.locator(f"select[aria-label$='{ruf}']").first.select_option("belassung"); A.wait_for_timeout(300); check(A.evaluate("() => window.__t.prot(E, /^Storno\\/End/)") == vor + 1, "Endgrund ausgewählt: eine Zeile im Protokoll")
             A.evaluate("() => window.__t.weg(E)")
         except Exception as x: check(False, f"Knöpfe: Abbruch {str(x)[:500]}"); A.screenshot(path=f"{S}/b107_abbruch.png"); A.keyboard.press("Escape")
         A.set_default_timeout(60000)

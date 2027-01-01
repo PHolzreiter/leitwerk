@@ -8,7 +8,7 @@
  * - Gemini schreibt den Funk der Leitstelle mit (Funktaste und Sprechfunk), wenn Gemini gewählt ist.
  * - Fällt Gemini aus, liest die Stimme hier vor (jedes Fahrzeug etwas anders) – wie bisher.
  */
-import { funkLiveAuftrag, funkLiveHaken, funkLivePruefen } from "../abfrage/funkKi";
+import { funkLiveAuftrag, funkLiveHaken, funkLivePruefen, patientinGrammatik } from "../abfrage/funkKi";
 import { kiPrefs } from "../abfrage/ki";
 import { FUNK_STIMMEN, liveAktiv, liveFunkSprechen, liveFunkVerstehen, liveMitschrift, livePrefs } from "../abfrage/liveKi";
 import { mp } from "../net/mehrspieler";
@@ -143,7 +143,7 @@ async function ausstehendSprechen(g: FunkGespraech, a: FunkAusstehend): Promise<
     }
     if (!frei || !gesagt) gesagt = a.fest;
     // Mitschrift der Stimme: Zahlen als Ziffern, Rufnamen richtig geschrieben („75 1“ → „75/001“)
-    else gesagt = funkGlaetten(gesagt);
+    else gesagt = patientinGrammatik(funkGlaetten(gesagt));
     if (frei) {
       const p = funkLivePruefen(g, a, gesagt);
       if (p.length) console.info(`[Funk-Stimme] ${a.von}: ${p.join("; ")} – gesagt: ${gesagt}`);
@@ -233,6 +233,21 @@ export function funkStimmenStarten(): void {
   };
   // Mitschrift über Gemini nur, wenn hier kein Sprachmodell geladen ist (die Erkennung hier kennt die Funkrufnamen besser)
   funkHoerHaken.strom = () => {
+    // Pilot (Ticket 34): Gemini kennt Rufnamen, Einsatz und typische Sätze – reines Mitschreiben verhört sich bei schnellem Sprechen öfter
+    const heli = stimmeAn() && (livePrefs().funkVersteher || !modellHier) ? sim.pilotVon(sim.ich?.pid ?? "") : undefined;
+    if (heli) {
+      const ich = sim.rufname(heli);
+      const g = (sim.state.funkGespraeche ?? []).filter((x) => x.status !== "ende" && x.fzId === heli.id).sort((a, b) => (b.echtLetzt ?? 0) - (a.echtLetzt ?? 0))[0];
+      const e = heli.einsatzId ? sim.einsatz(heli.einsatzId) : undefined;
+      const v = liveFunkVerstehen({
+        pilot: ich,
+        fahrzeuge: [...new Set([...(e?.fahrzeuge ?? []).map((id) => sim.state.fahrzeuge[id]).filter((x) => !!x).map((x) => sim.rufname(x)), ...funkNamenAlle()])],
+        partner: g?.an?.funkname ?? (g ? "LEO" : undefined),
+        zuletzt: g?.sprueche.slice(-3).map((x) => `${x.von}: ${x.text}`),
+        orte: orteJetzt(),
+      });
+      if (v) return v;
+    }
     // Test: Gemini versteht den Funk (kennt Fahrzeuge und Gespräch) – auch wenn hier ein Sprachmodell geladen ist
     if (livePrefs().funkVersteher && stimmeAn()) {
       const g = (sim.state.funkGespraeche ?? []).filter((x) => x.status !== "ende" && !x.an).sort((a, b) => (b.echtLetzt ?? 0) - (a.echtLetzt ?? 0))[0];

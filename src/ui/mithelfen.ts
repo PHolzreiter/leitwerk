@@ -38,6 +38,7 @@ import { dienstplanEditor } from "./dienstplanEditor";
 import { el, esc, toast } from "./dom";
 import { inTauri } from "../platform";
 import { fehlerTicketSenden } from "./fehlerMelden";
+import { setzeSprache, sprachPrefs } from "./sprache";
 import { BEZUG, EINGEBUNDEN, WUNSCH_TEILE } from "./pilot/hubschrauber";
 
 export type Reiter = Exclude<TicketArt, "hilfe"> | "meine";
@@ -408,7 +409,18 @@ function fehlerForm(): Formular & { mitBericht: () => boolean } {
   const bericht = el("input", { type: "checkbox", name: "bericht", checked: "" }) as HTMLInputElement;
   const berichtZeile = el("label", { class: "fld wide mh-bericht" });
   berichtZeile.append(bericht, el("span", {}, " Fehlerbericht und Protokoll mitschicken (Spielstand, Einstellungen, letzte Meldungen – hilft bei der Suche)"));
-  root.append(info, feld("Titel *", titel, { breit: true }), berichtZeile);
+  // Aufnahmen gehen nur zusammen mit dem Bericht; die Wahl ist dieselbe wie bei „Fehler melden“ und in den Einstellungen
+  const aufn = el("input", { type: "checkbox", name: "aufnahmen" }) as HTMLInputElement;
+  const aufnZeile = el("label", { class: "fld wide mh-bericht" });
+  aufnZeile.append(aufn, el("span", {}, " Funk-Aufnahmen mitschicken (deine letzten 10 Funksprüche zum Anhören)"));
+  const stand = () => {
+    aufn.disabled = !bericht.checked;
+    aufn.checked = bericht.checked && sprachPrefs().berichtAufnahmen;
+  };
+  stand();
+  bericht.addEventListener("change", stand);
+  aufn.addEventListener("change", () => setzeSprache({ berichtAufnahmen: aufn.checked }));
+  root.append(info, feld("Titel *", titel, { breit: true }), berichtZeile, aufnZeile);
   return {
     root,
     zerstoeren: () => {},

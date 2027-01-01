@@ -6,7 +6,7 @@
  * laufen über die öffentlichen Methoden (alarmieren, Adresse setzen, …).
  */
 import { falscheAdresseZiehen } from "./falscheAdresse";
-import { ohneKopf, absichtErkennen, istQuittung } from "./funkAbsicht";
+import { ohneKopf, absichtErkennen, fragtObBenoetigt, istQuittung, sagtEintreffzeit } from "./funkAbsicht";
 import { funkSprechform, zahlenAlsZiffern } from "./funkErkennung";
 import { fahrzeugAmAnfang, fahrzeugUngefaehr, fahrzeugZuName, rufnamen } from "./funkname";
 import { aktuelleSchicht, dienstEnde, imDienst, naechsterBeginn, type Schicht } from "./dienst";
@@ -1738,6 +1738,8 @@ export class Simulation extends GsKern {
   ich: Bearbeiter | null = null;
   /** Testmodus für Piloten: Spiel nur auf diesem Rechner, ohne Leitstelle und ohne eigene Einsätze – Einsätze per Testmenü */
   pilotTest = false;
+  /** Testmodus: Einsätze, die der Pilot verlassen hat, ohne beim Patienten gewesen zu sein */
+  private testVorbei = new Set<string>();
   /** Testmodus: Wetter zum Ausprobieren (Testmenü), sonst immer klar */
   pilotTestLage: WetterLage | null = null;
   /** Testmodus: Funkgruppe um den Stützpunkt des Hubschraubers (statt der Einstellung) */
@@ -4052,6 +4054,7 @@ export class Simulation extends GsKern {
   freigeben(fz: SimFahrzeug): void {
     const e = fz.einsatzId ? this.einsatz(fz.einsatzId) : undefined;
     if (e && fz.pilot) this.mitPilotFrei(fz, e, fz.pilot.plan);
+    if (this.pilotTest && e && fz.pilot && !fz.vorOrtSeit && !e.gs && !e.gsKind) this.testVorbei.add(e.id);
     // unterwegs aus dem Einsatz genommen (Storno): der Patient ist nicht im Krankenhaus, ein anderes Fahrzeug muss ihn übernehmen
     if (e?.patientWeg === fz.id && !fz.pilot && fz.phase !== "uebergabe") e.patientWeg = null;
     // sollte der Hubschrauber fliegen und hat nicht übergeben: für die nächsten Fahrzeuge wird neu entschieden
@@ -6404,13 +6407,64 @@ export class Simulation extends GsKern {
     }
   }
 
-  /** NEF/NAH unterwegs, aber kein Notarzt nötig → die Besatzung storniert ihn selbst über Funk (LEO hört mit) */
-  private naStornoWennUnnoetig(e: Einsatz, fz: SimFahrzeug): void {
-    if (!this.transportfaehig(fz) || this.bedarfVon(e).na !== 0) return;
+  /** Kommt der Patient ohne Notarzt aus? */
+  private naUnnoetig(e: Einsatz): boolean {
+    if (this.bedarfVon(e).na !== 0) return false;
     // braucht der Patient eine Kompetenz, die nur der Notarzt bringt (z. B. NKV, aber nur RS da), bleibt er
     const braucht = this.brauchtJetzt(e);
     const ohneNa = this.kompetenzMitZufahrt(e, (x) => this.mitNotarzt(x));
-    if (braucht && (ohneNa === null || kompetenzRang(ohneNa) < kompetenzRang(braucht))) return;
+    return !(braucht && (ohneNa === null || kompetenzRang(ohneNa) < kompetenzRang(braucht)));
+  }
+
+  /** Warum die Besatzung den Notarzt braucht, in wenigen Worten (Antwort auf „Werden wir benötigt?“) */
+  private naGrund(e: Einsatz): string {
+    const l = e.wahr.lage;
+    const p = l?.patienten[0];
+    const kern = l?.fall?.kern ?? "";
+    if (p && istStillstand(p)) return "Patient unter Reanimation";
+    if (/Hebung|STEMI/i.test(kern) && !/NSTEMI|(ohne|keine) (ST-)?Hebung/i.test(kern)) return "Patient mit Hebungen im EKG";
+    if (p?.bw === "nein") return "Patient bewusstlos";
+    if (p?.sichtung === "rot" || this.kritisch(e)) return "Patient kritisch";
+    if (p?.bw === "getruebt") return "Patient eingetrübt";
+    return "Patient braucht einen Notarzt";
+  }
+
+  /**
+   * Ticket 34: Der Pilot fragt den RTW, ob er gebraucht wird. Ja mit Grund, nein mit Storno (gilt, sobald es gesagt ist) –
+   * oder noch nicht abschätzbar, solange die Besatzung nicht da ist bzw. noch untersucht (gleiche Zeit wie für ihre eigene Entscheidung).
+   */
+  private nahBedarfAntwort(rtw: SimFahrzeug, heli: SimFahrzeug | undefined): { text: string; aktion?: FunkAktion } {
+    const hier = `Hier ${this.rufname(rtw)}`;
+    const e = rtw.einsatzId ? this.einsatz(rtw.einsatzId) : undefined;
+    if (!e) return { text: `${hier}, sind in keinem Einsatz, kommen` };
+    const da = heli?.einsatzId === e.id && heli.phase === "vorOrt";
+    const weiter = da ? "" : funkZufall([", bitte weiter zufahren", ", bitte weiter zu uns"]);
+    if (e.gs || e.gsKind) return { text: `${hier}, ja, ihr werdet benötigt, mehrere Verletzte${weiter}, kommen` };
+    const unterwegs = rtw.phase === "transport" || rtw.phase === "uebergabe" || rtw.phase === "rendezvous" || rtw.phase === "treffpunkt";
+    if (!unterwegs && rtw.phase !== "vorOrt" && rtw.phase !== "warteKH") return { text: `${hier}, noch nicht abschätzbar, sind selbst noch nicht beim Patienten${weiter}, kommen` };
+    const nein = (grund: string) => {
+      const text = `${hier}, nein, ${grund ? `${grund}, ` : ""}ihr werdet nicht benötigt`;
+      if (da || heli?.einsatzId !== e.id) return { text: `${text}, kommen` };
+      return { text: `${text}, Storno für euch, kommen`, aktion: "naStornoPilot" as const };
+    };
+    if (e.todFestgestellt) return nein("Patient verstorben");
+    if (rtw.phase === "uebergabe") return nein("sind schon im Krankenhaus");
+    // ein anderer Notarzt ist schon beim Patienten: der Hubschrauber lohnt sich nur noch für den raschen Transport
+    if (this.einsatzFz(e).some((x) => x !== heli && this.mitNotarzt(x) && (this.beimPatienten(e, x) || x.phase === "transport"))) {
+      if (unterwegs) return nein("sind schon mit dem Notarzt unterwegs ins Krankenhaus");
+      if (!this.zeitkritisch(e)) return nein("Notarzt ist schon bei uns");
+      return { text: `${hier}, ja, Notarzt ist schon bei uns, brauchen euch für den raschen Transport${weiter}, kommen` };
+    }
+    const p = e.wahr.lage?.patienten[0];
+    if (!unterwegs && e.naEntscheidUm != null && this.state.zeit < e.naEntscheidUm && !(p && istStillstand(p)))
+      return { text: `${hier}, noch nicht abschätzbar, ${funkZufall(["sind gerade erst in der Untersuchung", "haben gerade erst mit der Untersuchung begonnen"])}${weiter}, kommen` };
+    if (!this.naUnnoetig(e)) return { text: `${hier}, ja, ${this.naGrund(e)}, ihr werdet benötigt${rtw.phase === "transport" ? ", sind schon mit dem Patienten unterwegs" : weiter}, kommen` };
+    return nein(this.stornoGrund(e).replace(/,? ?kein Notarzt erforderlich$/, ""));
+  }
+
+  /** NEF/NAH unterwegs, aber kein Notarzt nötig → die Besatzung storniert ihn selbst über Funk (LEO hört mit) */
+  private naStornoWennUnnoetig(e: Einsatz, fz: SimFahrzeug): void {
+    if (!this.transportfaehig(fz) || !this.naUnnoetig(e)) return;
     const naUnterwegs = this.einsatzFz(e).filter((x) => (x.kategorie === "NEF" || fliegt(x)) && x.phase !== "vorOrt" && x.phase !== "treffpunkt");
     for (const na of naUnterwegs) this.naStornoFunk(e, this.sprecher(e, fz), na);
   }
@@ -7581,7 +7635,8 @@ export class Simulation extends GsKern {
     const g = this.neuesGespraech(von, e, "wartet");
     g.an = { fzId: an.id, funkname: this.rufname(an) };
     g.ablauf = saetze;
-    g.mithoeren = mithoeren ?? null;
+    // im Testmodus gibt es keine Leitstelle, die „mitgehört“ sagen könnte
+    g.mithoeren = this.pilotTest ? null : (mithoeren ?? null);
     g.dringend = true;
     g.echtNaechster = Date.now();
     return g;
@@ -7633,6 +7688,11 @@ export class Simulation extends GsKern {
       return;
     }
     const inhalt = ohneVitalwerte(text);
+    // Testmodus für Piloten (Ticket 34): dort sitzt niemand in der Leitstelle – steht nur im Einsatzprotokoll, niemand ruft LEO
+    if (this.pilotTest) {
+      if (e) this.log(e, `${fz.funkrufname} (Testmodus, ohne Funk): ${inhalt}`);
+      return;
+    }
     // dieselbe Lage nicht zweimal melden (z. B. geplante Lagemeldung, nachdem LEO sie schon abgefragt hat)
     if (e && (art === "lage" || art === "nachforderung") && e.lageGemeldet && e.lageGemeldet.fzId === fz.id && this.state.zeit - e.lageGemeldet.um < 20 * MIN && aehnlich(e.lageGemeldet.text, inhalt) > 0.6) {
       this.log(e, `${fz.funkrufname}: Lage schon gemeldet – nicht noch einmal`);
@@ -7936,6 +7996,7 @@ export class Simulation extends GsKern {
 
   private funkTick(t: number): void {
     this.funkUhrAn();
+    this.testAufraeumen();
     for (const fz of Object.values(this.state.fahrzeuge)) {
       const e = fz.einsatzId ? this.einsatz(fz.einsatzId) : undefined;
       // Zwischenmeldung bei langer Versorgung
@@ -8523,7 +8584,20 @@ export class Simulation extends GsKern {
       this.ausstehendSetzen(g, { von: r, art: "satz", fest: w.text, frage: t, an: g.funkname, aktion: w.aktion });
       return;
     }
-    if (/\b(verstanden|ende|danke)\W*$/i.test(t)) return this.funkSchliessen(g);
+    if (/\b(verstanden|ende|danke)\W*$/i.test(t) || /\bstorno\b.{0,20}\bverstanden\b/i.test(t)) return this.funkSchliessen(g);
+    // vor dem Anruf prüfen: „Eintreffzeit von uns 10 Minuten“ sieht sonst aus wie „75/001 von C2“
+    if (fragtObBenoetigt(t)) {
+      g.ablauf = [];
+      const b = this.nahBedarfAntwort(rtw, this.state.fahrzeuge[g.fzId]);
+      this.ausstehendSetzen(g, { von: r, art: "antwort", fest: b.text, frage: t, an: g.funkname, aktion: b.aktion });
+      return;
+    }
+    const eta = sagtEintreffzeit(zahlenAlsZiffern(t));
+    if (eta !== null) {
+      g.ablauf = [];
+      this.ausstehendSetzen(g, { von: r, art: "antwort", fest: `Hier ${r}, verstanden, Eintreffen in ${eta} Minute${eta === 1 ? "" : "n"}, kommen`, frage: t, an: g.funkname });
+      return;
+    }
     if (istRufSpruch(t) || /^[^,]{1,30} von [^,]{1,30}\W*(kommen)?\W*$/i.test(t)) {
       g.ablauf = [{ von: r, text: funkZufall([`Hier ${r}, kommen`, `${r} hört`, `Hier ${r}, kommen`]) }];
       g.echtNaechster = Date.now() + rnd(1.5, 3) * 1000;
@@ -10338,6 +10412,7 @@ export class Simulation extends GsKern {
   /** Testmodus für Piloten starten: neues Spiel nur auf diesem Rechner (ohne Leitstelle, ohne Einsätze von selbst) */
   pilotTestStarten(ich: Bearbeiter): void {
     this.pilotTest = true;
+    this.testVorbei.clear();
     this.pilotTestFg = null;
     this.pilotTestLage = null;
     this.ich = ich;
@@ -10350,6 +10425,24 @@ export class Simulation extends GsKern {
       start = d.getTime();
     }
     this.neuesSpiel(start);
+  }
+
+  /**
+   * Testmodus (Ticket 34): Einsätze still beenden, die der Pilot vor dem Eintreffen verlassen hat. Hat er den Patienten dem RTW
+   * übergeben, läuft der Einsatz weiter, bis der RTW fertig ist (Paul 30.12.2026) – gefunkt wird dabei nicht.
+   */
+  private testAufraeumen(): void {
+    for (const id of this.testVorbei) {
+      const e = this.einsatz(id);
+      const fzs = e ? this.einsatzFz(e) : [];
+      if (fzs.some((x) => x.pilot)) continue;
+      // der Pilot spricht noch mit dem RTW („Storno verstanden“): erst danach
+      if ((this.state.funkGespraeche ?? []).some((g) => g.einsatzId === id && g.status === "mensch")) continue;
+      this.testVorbei.delete(id);
+      if (!e || e.zustand === "abgeschlossen") continue;
+      for (const g of this.state.funkGespraeche ?? []) if (g.einsatzId === id && g.status !== "ende") this.funkSchliessen(g);
+      this.schliesse(id, "Testeinsatz vorbei");
+    }
   }
 
   /** Testmodus: Wetter zum Ausprobieren setzen (z. B. für die Wetter-Übernahme in MSFS/X-Plane) */

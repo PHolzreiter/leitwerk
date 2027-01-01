@@ -204,7 +204,7 @@ function systemText(g: FunkGespraech, a: FunkAusstehend, stimme?: { kopf: string
       : "Du sagst NUR den Inhalt des Funkspruchs. Den Anfang („Hier …“) und das „kommen“ am Ende setzt das Programm – schreib sie NICHT.",
     `Diese Besatzung spricht ${besatzungsArt(fz?.id ?? g.fzId).text}. Formuliere jedes Mal ein wenig anders – nicht immer dieselben Wendungen.`,
     "Funksprache: knapp und sachlich wie eine erfahrene Besatzung, Fachbegriffe sind gut (Pat., kreislaufstabil, Thoraxtrauma, Hemiparese, Hebungen im EKG). Ein bis drei kurze Sätze oder Stichworte. Keine Höflichkeitsfloskeln, keine Erklärungen, keine Regieanweisungen.",
-    "Regeln: NIEMALS den Namen des Patienten. Keine Messwerte (Sättigung, Blutdruck, Puls …), außer die Leitstelle fragt ausdrücklich danach. Fordere nichts an und storniere nichts, was nicht im Inhalt steht. Zahlen, Uhrzeiten, Orte, Krankenhäuser und Rufnamen genau so übernehmen.",
+    "Regeln: NIEMALS den Namen des Patienten. Keine Messwerte (Sättigung, Blutdruck, Puls …), außer die Leitstelle fragt ausdrücklich danach. Fordere nichts an und storniere nichts, was nicht im Inhalt steht. Zahlen, Uhrzeiten, Orte, Krankenhäuser und Rufnamen genau so übernehmen. Ein „ja“, „nein“ oder „noch nicht abschätzbar“ im Inhalt bleibt genau so. Ist es eine Frau, heißt es „bei der Patientin“ und „mit der Patientin“, nie „beim Patientin“ oder „mit dem Patientin“.",
     `So klingt das (nur der Ton, nicht übernehmen): ${BEISPIELE.map((b) => `„${b}“`).join(" / ")}`,
   ].join("\n");
 }

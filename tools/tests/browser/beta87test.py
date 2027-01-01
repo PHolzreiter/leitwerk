@@ -104,16 +104,17 @@ try:
             const sel = [...document.querySelectorAll('.ew-ende')];
             const imEinsatz = { n: sel.length, opts: sel[0] ? [...sel[0].options].map((o) => o.textContent) : [], titel: sel[0] ? sel[0].title : '' };
             s.storno(rtw.id); s.storno(nef.id); await new Promise((r) => setTimeout(r, 1200));
+            const x1 = document.querySelector('.ew-ende'), danach = { opts: x1 ? [...x1.options].map((o) => o.textContent) : [], titel: x1 ? x1.title : '' };
             const band = [...document.querySelectorAll('.ew-ausgang')].map((x) => x.textContent.trim());
             window.__lw.panelZeigen('einsatzliste'); await new Promise((r) => setTimeout(r, 1200));
             const erl = [...document.querySelectorAll('.schalter button')].find((x) => /erledigte/.test(x.textContent));
             if (erl && erl.getAttribute('aria-pressed') !== 'true') erl.click(); await new Promise((r) => setTimeout(r, 1200));
             const zeile = document.querySelector(`[data-id="${e.id}"]`);
-            return { imEinsatz, band, zustand: e.zustand, zeile: zeile ? zeile.textContent : '' }; }""")
+            return { imEinsatz, danach, band, zustand: e.zustand, zeile: zeile ? zeile.textContent : '' }; }""")
         A.screenshot(path=os.path.join(sys.argv[1], "beta87_liste.png"))
         print("    ", r)
-        check(r["imEinsatz"]["n"] >= 2 and "Endgrund: offen" in r["imEinsatz"]["opts"] and "Patient nicht angetroffen" in r["imEinsatz"]["opts"], "Einsatzmaske: Endegrund schon während des Einsatzes wählbar (mit neuen Gründen)")
-        check("deine Wahl bleibt" in r["imEinsatz"]["titel"], "Einsatzmaske: Hinweis zur Auswahl")
+        check(r["imEinsatz"]["n"] == 0, "Einsatzmaske: kein Endgrund, solange der Einsatz läuft (Ticket 36)")
+        check("deine Wahl bleibt" in r["danach"]["titel"] and "Patient nicht angetroffen" in r["danach"]["opts"], "Einsatzmaske: danach Auswahl mit allen Gründen und Hinweis")
         check(any("Ausgang: Storno durch Leitstelle" in x for x in r["band"]), f"Einsatzmaske: Ausgang des Einsatzes ({r['band']})")
         check(r["zustand"] == "abgeschlossen" and "Storno durch Leitstelle" in r["zeile"], f"Einsatzliste: erledigter Einsatz zeigt „Storno durch Leitstelle“ ({r['zeile'][-80:]})")
 

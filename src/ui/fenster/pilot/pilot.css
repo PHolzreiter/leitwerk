@@ -83,6 +83,14 @@
 .ap .kl-fin>div{display:grid;grid-template-columns:18px minmax(0,1fr);gap:7px;font-size:12.5px;line-height:1.35}
 .ap .kl-fin .ic{color:var(--ok)}
 .ap .kl-fin small{display:block;color:var(--dim);font-size:11.5px}
+/* Fehler melden: Haken „Funk-Aufnahmen mitschicken“ (Ticket 35) */
+.ap .kl-aufn{display:grid;grid-template-columns:18px minmax(0,1fr);gap:7px;width:calc(100% - 8px);margin:0 4px 8px;padding:6px 4px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-size:12.5px;line-height:1.35;text-align:left;cursor:pointer}
+.ap .kl-aufn:hover{background:var(--flaeche-2)}
+.ap .kl-aufn i{display:grid;place-items:center;width:17px;height:17px;border:1.5px solid var(--dim);border-radius:5px}
+.ap .kl-aufn i svg{width:13px;height:13px;visibility:hidden}
+.ap .kl-aufn[aria-checked="true"] i{border-color:var(--akzent);background:var(--akzent);color:#fff}
+.ap .kl-aufn[aria-checked="true"] i svg{visibility:visible}
+.ap .kl-aufn small{display:block;color:var(--dim);font-size:11.5px}
 .ap .kl-fok{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;margin:0 4px 10px;padding:12px;border-radius:10px;background:var(--ok-flaeche)}
 .ap .kl-fok .ic{color:var(--ok);width:24px;height:24px}
 .ap .kl-fok b{display:block;font-size:13.5px}

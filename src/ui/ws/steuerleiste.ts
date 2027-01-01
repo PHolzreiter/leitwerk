@@ -18,7 +18,7 @@ import { mp } from "../../net/mehrspieler";
 import { sim } from "../../sim/engine";
 import { etwasGeschlossen } from "../escVorrang";
 import { bilderWaehlen, fehlerBerichtSpeichern, fehlerTicketSenden } from "../fehlerMelden";
-import { sprachPrefs } from "../sprache";
+import { setzeSprache, sprachPrefs } from "../sprache";
 import { ensureCodes } from "../codesPrompt";
 import { el, esc, toast } from "../dom";
 import { setzeEditorDeps } from "../panels/karte";
@@ -646,11 +646,11 @@ export function steuerleisteBauen(kopf: HTMLElement): void {
       ["Letzte Einsätze und der letzte Funk", "gekürzt"],
       ["Protokoll dieser Sitzung", "Log-Datei: Funk, Spieler, Einsätze, Warnungen"],
       ["Einstellungen", "Leitstelle und eigene – ohne KI-Schlüssel"],
-      ...(sprachPrefs().berichtAufnahmen ? ([["Funk-Aufnahmen", "deine letzten Funksprüche zum Anhören"]] as [string, string][]) : []),
     ];
     return `${kopfZ}
       <label class="kl-flab kl-z" style="--d:1">Was ist passiert?<textarea class="feld kl-fta" data-fehler-text placeholder="Was hast du gemacht, und was war falsch? z. B. „RTW fährt nach Status 4 nicht ins Krankenhaus“" aria-label="Was ist passiert?">${esc(fehlerText)}</textarea></label>
       <div class="kl-fin kl-z" style="--d:2"><span class="kl-abs" style="padding:0 0 4px">Kommt ins Ticket</span>${IN.map(([t, z]) => `<div>${ic(IC.haken)}<span>${esc(t)}<small>${esc(z)}</small></span></div>`).join("")}${fehlerBilder.length ? `<div>${ic(IC.haken)}<span>${fehlerBilder.length} ${fehlerBilder.length === 1 ? "Bild" : "Bilder"}<small>${esc(fehlerBilder.map((b) => b.name).join(", "))}</small></span></div>` : ""}</div>
+      <button type="button" class="kl-aufn kl-z" style="--d:2" role="checkbox" aria-checked="${sprachPrefs().berichtAufnahmen}" data-aktion="fehler-aufn"><i>${ic(IC.haken)}</i><span>Funk-Aufnahmen mitschicken<small>Deine letzten 10 Funksprüche zum Anhören</small></span></button>
       ${fehlerFehl ? `<div class="kl-uinfo rot kl-z" style="--d:3">${esc(fehlerFehl)} – du kannst den Bericht stattdessen als Datei speichern.</div>` : ""}
       <div class="kl-uknopf kl-z" style="--d:3"><button type="button" class="kn sm" data-aktion="fehler-bilder">${fehlerBilder.length ? "Bilder ändern …" : "Bilder anhängen …"}</button><button type="button" class="kn sm" data-aktion="fehler-speichern">Als Datei …</button><button type="button" class="kn sm prim${fehlerLaeuft ? " aus" : ""}" data-aktion="fehler-senden"${fehlerLaeuft ? " disabled" : ""}>${fehlerLaeuft ? "Sende …" : "Senden"}</button></div>`;
   }
@@ -726,6 +726,11 @@ export function steuerleisteBauen(kopf: HTMLElement): void {
     },
     "fehler-speichern": () => void fehlerSpeichern(),
     "fehler-senden": () => void fehlerSenden(),
+    "fehler-aufn": () => {
+      setzeSprache({ berichtAufnahmen: !sprachPrefs().berichtAufnahmen });
+      inhaltNeu();
+      popVon()?.querySelector<HTMLElement>('[data-aktion="fehler-aufn"]')?.focus();
+    },
     "fehler-bilder": () =>
       void bilderWaehlen().then((l) => {
         fehlerBilder = l;

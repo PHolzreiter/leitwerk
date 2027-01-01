@@ -417,12 +417,11 @@ export function einsatzFenster(ctx: PanelKontext): { el: HTMLElement; dispose():
           sort: drin ? eta.sort : 1000 + eta.sort,
           kannStorno: drin,
           // Storno/Endegrund (Paul 15.11.2026): sobald das Fahrzeug nicht mehr im Einsatz ist – änderbar
-          // 1.0.2: auch schon während des Einsatzes wählbar (z. B. vor dem Freigeben) – die Wahl bleibt, die Automatik überschreibt sie nicht
-          endeZeigen: !gs && !e.gsKind,
+          // Ticket 36: im Einsatz steht hier nichts, danach klein als Text – ein Klick darauf ändert ihn
+          endeZeigen: !gs && !e.gsKind && (!drin || !!e.endegrund?.[fz.id]),
           ende: e.endegrund?.[fz.id] ?? "",
-          endeCls: drin && !e.endegrund?.[fz.id] ? "offen" : "",
-          endeTitel: `Storno/Endgrund ${fz.funkrufname}: wie der Einsatz für dieses Fahrzeug ausging. Wird meist von selbst gesetzt – deine Wahl bleibt.`,
-          endeOpts: [{ v: "", t: drin ? "Endgrund: offen" : "mit Transport", h: drin ? "Noch offen – wird beim Ende automatisch gesetzt" : "Das Fahrzeug hat den Patienten transportiert" }, ...(Object.keys(ENDEGRUND_TEXT) as Endegrund[]).map((k) => ({ v: k, t: ENDEGRUND_TEXT[k], h: ENDEGRUND_HILFE[k] }))].map((o) => ({ ...o, sel: o.v === (e.endegrund?.[fz.id] ?? "") })),
+          endeTitel: `Storno/Endgrund ${fz.funkrufname}: wie der Einsatz für dieses Fahrzeug ausging. Wird von selbst gesetzt. Anklicken zum Ändern, deine Wahl bleibt.`,
+          endeOpts: [{ v: "", t: drin ? "offen" : "mit Transport", h: drin ? "Noch offen, wird beim Ende von selbst gesetzt" : "Das Fahrzeug hat den Patienten transportiert" }, ...(Object.keys(ENDEGRUND_TEXT) as Endegrund[]).map((k) => ({ v: k, t: ENDEGRUND_TEXT[k], h: ENDEGRUND_HILFE[k] }))].map((o) => ({ ...o, sel: o.v === (e.endegrund?.[fz.id] ?? "") })),
           stornoText: unterwegs ? "Storno" : "Freigeben",
           stornoTitel: unterwegs ? "Storno über Funk – Fahrzeug rückt ein" : "Fahrzeug aus dem Einsatz freigeben",
           titel: "",

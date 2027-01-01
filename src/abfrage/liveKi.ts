@@ -885,15 +885,17 @@ export function liveMitschrift(): { stueck(b64: string): void; ende(): Promise<s
  * und gibt über eine Funktion den Wortlaut zurück (Rufnamen richtig geschrieben, Zahlen als Ziffern) – spricht nichts.
  * Audio: 16 kHz, 16 Bit, Base64.
  */
-export function liveFunkVerstehen(k: { fahrzeuge: string[]; partner?: string; zuletzt?: string[]; orte?: string[] }): { stueck(b64: string): void; ende(): Promise<string>; abbrechen(): void } | null {
+export function liveFunkVerstehen(k: { pilot?: string; fahrzeuge: string[]; partner?: string; zuletzt?: string[]; orte?: string[] }): { stueck(b64: string): void; ende(): Promise<string>; abbrechen(): void } | null {
   if (!liveAktiv()) return null;
   const ws = new WebSocket(`${URL_BASIS}?key=${encodeURIComponent(livePrefs().schluessel.trim())}`);
   const system = [
     "Du bist die Spracherkennung am Funk einer Rettungsleitstelle in Niederösterreich (Rufname der Leitstelle: LEO).",
-    "Du hörst EINEN Funkspruch der Leitstelle. Rufe danach IMMER die Funktion funkspruch auf – sprich NICHTS.",
+    `Du hörst EINEN Funkspruch ${k.pilot ? `der Besatzung des Notarzthubschraubers ${k.pilot}. Sie spricht oft schnell` : "der Leitstelle"}. Rufe danach IMMER die Funktion funkspruch auf – sprich NICHTS.`,
     "text = der Funkspruch Wort für Wort auf Deutsch, nichts dazu, nichts weglassen; Rufnamen in der Schreibweise der Liste (gesprochen „75 1“ = 75/001, „Neff“ = NEF, „Christophorus 2“ = C2), Zahlen als Ziffern.",
     "ziel = Rufname aus der Liste, an den der Spruch geht, oder leer.",
-    "Typische Funksprüche der Leitstelle: „… von LEO, kommen“, „Hier LEO, kommen“, „bitte gebt mir eine Lagemeldung, wenn ihr vor Ort seid“, „wie ist euer Status“, „was ist eure Eintreffzeit“, „Zielkrankenhaus …“, „Zusatzinfo …“, „Storno, rückt ein“, „Notarzt ist alarmiert“, „mitgehört“, „verstanden, Ende“. Die Leitstelle spricht Besatzungen mit „ihr“ an.",
+    k.pilot
+      ? `Typische Funksprüche: „69/051 von ${k.pilot}, kommen“, „Hier ${k.pilot}, kommen“, „werden wir benötigt“, „werden wir noch gebraucht“, „sollen wir weiter zufliegen“, „was ist eure Eintreffzeit“, „Eintreffzeit von uns 10 Minuten“, „habt ihr eine Lagemeldung für uns“, „wie geht es dem Patienten“, „wo können wir landen“, „welches Zielkrankenhaus“, „könnt ihr uns entgegenkommen“, „Storno verstanden“, „so verstanden“, „verstanden, Ende“. Die Besatzung sagt „wir“ und „uns“ zu sich selbst und „ihr“ und „euch“ zum anderen Fahrzeug.`
+      : "Typische Funksprüche der Leitstelle: „… von LEO, kommen“, „Hier LEO, kommen“, „bitte gebt mir eine Lagemeldung, wenn ihr vor Ort seid“, „wie ist euer Status“, „was ist eure Eintreffzeit“, „Zielkrankenhaus …“, „Zusatzinfo …“, „Storno, rückt ein“, „Notarzt ist alarmiert“, „mitgehört“, „verstanden, Ende“. Die Leitstelle spricht Besatzungen mit „ihr“ an.",
     "Ist ein Wort undeutlich, nimm das, was am Funk Sinn ergibt (z. B. „vor Ort“ statt „Fort“, „LEO“ statt „liegen“) – erfinde aber nichts dazu.",
     k.orte?.length ? `Orte und Krankenhäuser in der Nähe: ${k.orte.slice(0, 150).join(", ")}.` : "",
     `Fahrzeuge: ${k.fahrzeuge.slice(0, 250).join(", ")}.`,

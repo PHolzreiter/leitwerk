@@ -2119,6 +2119,9 @@ function ansichtAktionen(): Record<string, (...x: never[]) => unknown> {
       }
     },
     bilderWaehlen: () => bilderWaehlen(),
+    /** Haken „Funk-Aufnahmen mitschicken“ (gleiche Wahl wie beim Disponenten und in den Einstellungen) */
+    aufnahmenAn: () => sprachPrefs().berichtAufnahmen,
+    aufnahmenWechseln: () => setzeSprache({ berichtAufnahmen: !sprachPrefs().berichtAufnahmen }),
     fehlerSpeichern: async (text: string): Promise<string | null> => {
       try {
         const pfad = await fehlerBerichtSpeichern(`${text}\n\n${pilotBericht()}`);
