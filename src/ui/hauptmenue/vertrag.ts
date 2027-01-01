@@ -63,6 +63,10 @@ export interface EinstellungsBindung {
   taste(key: string, e: KeyboardEvent): boolean | string;
   /** Anzeige-Text einer Taste (undefined = Rohwert) */
   tasteText(key: string): string | undefined;
+  /** Sprechtasten: alle belegten Tasten, je Gerät eine (undefined = Zeile mit nur einer Taste) */
+  tasten(key: string): { code: string; text: string }[] | undefined;
+  /** Sprechtasten: eine einzelne Taste entfernen */
+  tasteWeg(key: string, code: string): void;
   /** Ton zur Probe abspielen (Rückgabe: Text für den Chip) */
   probe?(key: string): string | undefined;
 }

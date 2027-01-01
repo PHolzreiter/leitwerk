@@ -4,7 +4,8 @@
  * Erkannt wird lokal mit Whisper im Programm; im Browser (Entwicklung) mit der Erkennung des Browsers.
  */
 import { protokoll } from "../protokoll";
-import { JOY, joyName } from "./joystick";
+import { JOY, joyName, joystickNativ } from "./joystick";
+import { hatTaste, tastenNamen } from "./sprechTasten";
 import { tasteGesperrt } from "./tastenSperre";
 import { funkTextGlaetten, zahlenAlsZiffern } from "../sim/funkErkennung";
 import { invoke, Channel } from "@tauri-apps/api/core";
@@ -31,7 +32,7 @@ export interface SprachPrefs {
   eingabe: boolean;
   /** Whisper-Modell (Dateiname) */
   modell: string;
-  /** Taste zum Sprechen (KeyboardEvent.code) */
+  /** Taste zum Sprechen (KeyboardEvent.code); wie alle Sprechtasten je Gerät eine, siehe sprechTasten.ts */
   taste: string;
   /** erkannten Text gleich abschicken */
   autoSenden: boolean;
@@ -223,8 +224,19 @@ export function tastenFeld(wert: () => string, setzen: (code: string) => string 
   }
   return box;
 }
-/** gerade wird eine Taste belegt: Sprech- und Funktaste reagieren dann nicht */
-export const tastenBelegung = { aktiv: false };
+/** gerade wird eine Taste belegt: Sprech- und Funktaste reagieren dann nicht; joy = eben belegte Joystick-Taste, bis sie losgelassen wird */
+export const tastenBelegung: { aktiv: boolean; joy: string } = { aktiv: false, joy: "" };
+/** Joystick-Taste eben belegt: dieser Druck soll nicht gleich senden (pilot/eingabe.ts) */
+export function joyBelegt(code: string): void {
+  if (!code.startsWith(JOY)) return;
+  tastenBelegung.joy = code;
+  const los = (ev: KeyboardEvent) => {
+    if (ev.code !== code) return;
+    tastenBelegung.joy = "";
+    window.removeEventListener("keyup", los, true);
+  };
+  window.addEventListener("keyup", los, true);
+}
 
 // ------------------------------------------------------------ Vorlesen
 
@@ -896,7 +908,7 @@ function sichtbar(x: HTMLElement): boolean {
 
 function bestesZiel(): SprachZiel | null {
   const fokus = document.activeElement;
-  for (const z of ziele) if (z.input === fokus && z.input.isConnected && z.aktiv()) return z;
+  for (const z of ziele) if (z.input === fokus && !z.input.disabled && z.input.isConnected && z.aktiv()) return z;
   const kandidaten = [...ziele].filter((z) => !z.input.disabled && sichtbar(z.input) && z.aktiv()).sort((a, b) => a.rang - b.rang);
   return kandidaten[0] ?? null;
 }
@@ -906,7 +918,7 @@ export function mikroAnbinden(z: SprachZiel): HTMLElement {
   ziele.add(z);
   const b = el("button", { type: "button", class: "btn small mikro-knopf", title: "" });
   b.textContent = "🎙";
-  const titel = () => (b.title = `Gedrückt halten und sprechen (oder Taste ${tastenName(sprachPrefs().taste)} halten)`);
+  const titel = () => (b.title = `Gedrückt halten und sprechen${sprachPrefs().taste ? ` (oder Taste ${tastenNamen(sprachPrefs().taste, tastenName)} halten)` : ""}`);
   titel();
   b.addEventListener("pointerdown", (ev) => {
     ev.preventDefault();
@@ -1004,10 +1016,33 @@ function browserErkennung(): { stop(): void; ergebnis: Promise<string> } | null 
   return { stop: () => r.stop(), ergebnis };
 }
 
+/** Telefoniere ich gerade selbst (Notruf, KT, Überstellung)? spricht = der Anrufer antwortet noch (setzt panels/telefon.ts) */
+export const telefonHaken: { gespraech: null | (() => { spricht: boolean } | null) } = { gespraech: null };
+let letzterSprichtHinweis = 0;
+
 async function start(z: SprachZiel | null, knopf?: HTMLElement): Promise<void> {
   const p = sprachPrefs();
   if (!p.eingabe || aufnahmeLaeuft || aufnahmeSperre.funk) return;
   if (!z) {
+    // eigenes Telefonat: die Telefontaste geht nie in den Funk. Redet der Anrufer gerade (Feld gesperrt), kommt ein Hinweis
+    const tel = telefonHaken.gespraech?.() ?? null;
+    if (tel) {
+      if (dauerAufnahme.laeuft()) {
+        if (Date.now() - letzterSprichtHinweis > 4000) toast("Freisprechen ist an – einfach reden, ohne Taste.");
+        letzterSprichtHinweis = Date.now();
+        return;
+      }
+      const spricht = tel.spricht || [...ziele].some((x) => x.input.isConnected && x.input.disabled && x.aktiv());
+      // Joystick-Tasten kommen in allen Fenstern an: der Hinweis nur dort, wo gerade gespielt wird
+      // (ohne sichtbares Gespräch hier nimmt es vielleicht schon ein anderes Fenster auf – dann kein Hinweis)
+      const anderswo = !spricht && !!tasteUnten?.startsWith(JOY) && joystickNativ();
+      if (!anderswo && document.hasFocus() && Date.now() - letzterSprichtHinweis > 4000) {
+        letzterSprichtHinweis = Date.now();
+        // sonst ist das Gespräch hier nicht zu sehen (anderes Fenster, anderer Reiter)
+        toast(spricht ? "Der Anrufer spricht noch. Gleich kannst du fragen." : "Du telefonierst gerade. Hol das Gespräch nach vorne, dann hört dich der Anrufer.");
+      }
+      return;
+    }
     // kein Eingabefeld: die Taste spricht in den Funk (z. B. ein Fahrzeug ruft gerade) – statt einer Fehlermeldung
     if (sprechTasteAnFunk.start) {
       sprechTasteAnFunk.aktiv = true;
@@ -1175,6 +1210,14 @@ function auf16k(daten: Float32Array, rate: number): Float32Array {
   return out;
 }
 
+let zuLautGemeldet = false;
+/** Ergebnis einer Aufnahme: Ist das Mikrofon zu laut eingestellt, höchstens einmal je Sitzung darauf hinweisen */
+export function mikrofonZuLautHinweis(r: { uebersteuert?: boolean } | null | undefined): void {
+  if (!r?.uebersteuert || zuLautGemeldet) return;
+  zuLautGemeldet = true;
+  toast("Dein Mikrofon ist zu laut eingestellt, deine Stimme klingt verzerrt. Stell es am Computer etwas leiser oder sprich mit mehr Abstand.", "error");
+}
+
 /** typische Whisper-Erfindungen bei Stille */
 const FANTASIE = /^(untertitel|vielen dank( für)? (fürs )?zuschauen|copyright|\[?musik\]?|\*.*\*|bis zum nächsten mal|tschüss\.?)/i;
 
@@ -1226,7 +1269,8 @@ async function stoppInnen(): Promise<void> {
         const id = (await st) ?? nativId;
         nativId = null;
         // beendet die Aufnahme (mit kurzem Nachlauf); die letzten Stücke kommen noch über den Kanal
-        await invoke("sprache_aufnahme_stopp", { modell: "", hinweis: "", id }).finally(() => id !== null && aufnahmeIds.delete(id));
+        const r = await invoke<{ uebersteuert?: boolean }>("sprache_aufnahme_stopp", { modell: "", hinweis: "", id }).finally(() => id !== null && aufnahmeIds.delete(id));
+        mikrofonZuLautHinweis(r);
         await new Promise((r) => setTimeout(r, 60));
       } else if (liveWeb) {
         await new Promise((r) => setTimeout(r, 250));
@@ -1264,11 +1308,12 @@ async function stoppInnen(): Promise<void> {
       anzeigeZeigen("Erkenne …", "denkt");
       const p = sprachPrefs();
       const t0 = performance.now();
-      const r = await invoke<{ text: string; sekunden: number; pegel: number; sicherheit?: number; ms?: number; gpu?: boolean }>("sprache_aufnahme_stopp", { modell: p.modell, hinweis: z?.hinweis?.() ?? "", id }).finally(() => {
+      const r = await invoke<{ text: string; sekunden: number; pegel: number; sicherheit?: number; ms?: number; gpu?: boolean; uebersteuert?: boolean }>("sprache_aufnahme_stopp", { modell: p.modell, hinweis: z?.hinweis?.() ?? "", id }).finally(() => {
         funkZu();
         if (id !== null) aufnahmeIds.delete(id);
       });
       protokoll("erkannt", { wo: z?.funk ? "funk-eingabe" : "eingabe", text: r.text, sicherheit: r.sicherheit, sekunden: r.sekunden, pegel: r.pegel, ms: r.ms, gpu: r.gpu, modell: p.modell });
+      mikrofonZuLautHinweis(r);
       erkennZeit = Math.round(performance.now() - t0);
       console.info(`[Erkennzeit] ${p.modell}: ${erkennZeit} ms für ${r.sekunden.toFixed(1)} s Sprache`);
       if (r.sekunden < 0.3) {
@@ -1355,15 +1400,16 @@ export async function erkennen(audio: Float32Array, hinweis: string): Promise<st
 }
 
 // Sprechtaste (gedrückt halten)
-let tasteUnten = false;
+/** die Taste, mit der das Sprechen begonnen hat: nur ihr Loslassen beendet es (es kann je Gerät eine geben) */
+let tasteUnten: string | null = null;
 window.addEventListener(
   "keydown",
   (ev) => {
     const p = sprachPrefs();
-    if (tastenBelegung.aktiv || !p.eingabe || ev.code !== p.taste || tasteGesperrt(ev.code)) return;
+    if (tastenBelegung.aktiv || !p.eingabe || !hatTaste(p.taste, ev.code) || tasteGesperrt(ev.code)) return;
     ev.preventDefault();
     if (ev.repeat || tasteUnten) return;
-    tasteUnten = true;
+    tasteUnten = ev.code;
     void start(bestesZiel());
   },
   true,
@@ -1371,16 +1417,16 @@ window.addEventListener(
 window.addEventListener(
   "keyup",
   (ev) => {
-    if (ev.code !== sprachPrefs().taste || !tasteUnten) return;
+    if (!tasteUnten || ev.code !== tasteUnten) return;
     ev.preventDefault();
-    tasteUnten = false;
+    tasteUnten = null;
     void stopp();
   },
   true,
 );
 window.addEventListener("blur", () => {
   if (tasteUnten) {
-    tasteUnten = false;
+    tasteUnten = null;
     void stopp();
   }
 });

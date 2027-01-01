@@ -14,10 +14,12 @@ import { mp } from "../net/mehrspieler";
 import { sim, SPRECHGRUPPEN, type Sprechgruppe } from "../sim/engine";
 import { toast } from "./dom";
 import { FUNK_RATE, FunkKodierer, funkDekodieren, funkVerstaerken } from "./funkCodec";
+import { stimmeAngleichen } from "./pegel";
 import { istPilot } from "./pilot/modus";
 import { tasteGesperrt } from "./tastenSperre";
+import { hatTaste } from "./sprechTasten";
 import { tonBeginn, tonEinsatzRein, tonEnde, tonStatusDruck, tonStatusGesendet } from "./funkToene";
-import { aufnahmeIds, aufnahmeLaeuftJetzt, kanalFuer, aufnahmeSperre, funkHaken, funkHoerHaken, funkTonHaken, sprachPrefs, sprachStatus, sprachTest, sprechTasteAnFunk, tastenBelegung, verstummen } from "./sprache";
+import { aufnahmeIds, aufnahmeLaeuftJetzt, kanalFuer, aufnahmeSperre, funkHaken, funkHoerHaken, funkTonHaken, mikrofonZuLautHinweis, sprachPrefs, sprachStatus, sprachTest, sprechTasteAnFunk, tastenBelegung, verstummen } from "./sprache";
 import { aufnahmeSichern, protokoll } from "../protokoll";
 
 export type FunkZiel = "leo" | "rtw";
@@ -233,6 +235,8 @@ function empfangen(pid: string, name: string, d: Record<string, unknown>): void 
     }
     const samples = funkDekodieren(d.b);
     if (!samples.length) return;
+    // Stimmen der Mitspieler gleich laut; „Funkempfang“ über 100 % darf nicht übersteuern
+    if (!d.ki) stimmeAngleichen(pid, samples, FUNK_RATE, Math.min(0.9, 0.95 / Math.max(0.01, st.basis)));
     const buf = c.createBuffer(1, samples.length, FUNK_RATE);
     buf.copyToChannel(samples, 0);
     const src = c.createBufferSource();
@@ -293,6 +297,8 @@ interface Sendung {
   warte: Record<string, unknown>[];
   freigabe: Promise<void>;
   /** Browser: Aufnahme im Fenster */
+  /** die Mitschrift bekommt den Ton in voller Qualität direkt vom Programm */
+  fein?: boolean;
   browser?: { strom: MediaStream; ctx: AudioContext; proz: ScriptProcessorNode; kod: FunkKodierer; stuecke: Float32Array[] };
   nativ: boolean;
   uhr?: number;
@@ -397,7 +403,8 @@ function stueck(s: Sendung, b64: string): void {
   // Funksenden: eigene Lautstärke (was die anderen hören; die Erkennung hier nimmt die Aufnahme selbst)
   const sende = Math.max(0, Math.min(2, (sprachPrefs().funkSendeLaut ?? 100) / 100));
   if (Math.abs(sende - 1) > 0.02) b64 = funkVerstaerken(b64, sende);
-  s.mitschrift?.stueck(auf16kB64(b64));
+  // im Programm bekommt die Mitschrift den Ton in voller Qualität (Kanal „fein“), sonst aus dem Funkton
+  if (!s.fein) s.mitschrift?.stueck(auf16kB64(b64));
   // zum Nachhören: höchstens 2 Minuten
   if ((s.aufzeichnung ??= []).length < 1200) s.aufzeichnung.push(b64);
   const d = { k: "a", s: s.id, n: s.n++, v: s.von, w: s.wer, r: s.gruppe ?? null, b: b64 };
@@ -550,7 +557,10 @@ export async function sprechStart(ziel: FunkZiel = "leo", gruppe?: Sprechgruppe)
     if (s.nativ) {
       const ch = new Channel<string>();
       ch.onmessage = (b64) => stueck(s, b64);
-      s.aufnahmeId = (await invoke<number>("funk_aufnahme_start", { mikro: sprachPrefs().mikroFunk || sprachPrefs().mikro || null, funk: ch })) ?? null;
+      const fein = new Channel<string>();
+      fein.onmessage = (b64) => void (s.abgelehnt || s.mitschrift?.stueck(b64));
+      s.fein = !!s.mitschrift;
+      s.aufnahmeId = (await invoke<number>("funk_aufnahme_start", { mikro: sprachPrefs().mikroFunk || sprachPrefs().mikro || null, funk: ch, fein, mitFein: s.fein })) ?? null;
       if (s.aufnahmeId !== null) aufnahmeIds.add(s.aufnahmeId);
     } else await browserAufnahme(s);
   } catch (e) {
@@ -592,21 +602,38 @@ function abgelehntAufraeumen(s: Sendung): void {
   sendGeaendert();
 }
 
+/** Nichts verstanden, fremde Sprache oder nur „LEO“ (das „Ende“ dahinter ging verloren, Ticket 39) */
+export function mitschriftUnbrauchbar(t: string): boolean {
+  return !t.trim() || fremdeSprache(t) || /^\W*(hier\s+)?leo\W*$/i.test(t);
+}
+
 /** Aufnahme dieser Sendung beenden; mitText: Text erkennen (sonst nur stoppen) */
 async function aufnahmeBeenden(s: Sendung, mitText: boolean): Promise<{ text: string; sicherheit?: number }> {
   let text = "";
   const ms = s.mitschrift;
-  s.mitschrift = null;
+  // bleibt bis zum Ende der Aufnahme dran: die letzten 250 ms („… Ende“) gehören noch dazu
   if (ms && !mitText) ms.abbrechen();
+  if (!ms || !mitText) s.mitschrift = null;
   const id = s.aufnahmeId;
   s.aufnahmeId = null;
   const fertig = () => {
     if (id !== null) aufnahmeIds.delete(id);
   };
-  // Mitschrift über Gemini: die Aufnahme hier nur beenden
+  // Mitschrift über Gemini: die Aufnahme hier beenden
+  let hier: Promise<{ text: string; sicherheit?: number } | null> | null = null;
   if (ms && mitText) {
     try {
-      if (s.nativ) await invoke("sprache_aufnahme_stopp", { modell: "", hinweis: "", id }).finally(fertig);
+      if (s.nativ) {
+        // ist hier auch ein Sprachmodell da, hört es mit: es hilft, wenn die Cloud nichts Brauchbares oder nur „LEO“ liefert
+        const st = await sprachStatus().catch(() => ({ modelle: [] as string[] }));
+        const modell = funkModell(st.modelle);
+        const stopp = invoke<{ text: string; sicherheit?: number; uebersteuert?: boolean }>("sprache_aufnahme_stopp", { modell, hinweis: modell ? hinweis() : "", id }).finally(fertig);
+        void stopp.then(mikrofonZuLautHinweis, () => undefined);
+        if (modell) {
+          hier = stopp.catch(() => null);
+          await Promise.race([hier, new Promise((r) => setTimeout(r, 450))]);
+        } else await stopp;
+      }
       else if (s.browser) {
         const b = s.browser;
         s.browser = undefined;
@@ -618,8 +645,16 @@ async function aufnahmeBeenden(s: Sendung, mitText: boolean): Promise<{ text: st
     } catch (e) {
       console.warn("Sprechfunk", e);
     }
+    s.mitschrift = null;
     text = await ms.ende();
     protokoll("erkannt", { wo: "funk", sendung: s.id, text, quelle: "gemini" });
+    if (hier && mitschriftUnbrauchbar(text)) {
+      const r = await Promise.race([hier, new Promise<null>((ok) => setTimeout(() => ok(null), 4000))]);
+      const t = r?.text.trim() ?? "";
+      protokoll("erkannt", { wo: "funk", sendung: s.id, text: t, quelle: "hier", sicherheit: r?.sicherheit, statt: text });
+      // „LEO“ allein nur ersetzen, wenn hier mehr gehört wurde
+      if (t && !mitschriftUnbrauchbar(funkGlaetten(t))) return { text: t, sicherheit: r?.sicherheit };
+    }
     return { text: text.trim() ? text.replace(/\s+/g, " ").trim() : "" };
   }
   try {
@@ -631,7 +666,8 @@ async function aufnahmeBeenden(s: Sendung, mitText: boolean): Promise<{ text: st
       }
       const modell = mitText && modellDa ? funkModell(funkModelle) : "";
       const h = mitText ? hinweis() : "";
-      const r = await invoke<{ text: string; sekunden: number; pegel: number; sicherheit?: number; ms?: number; gpu?: boolean }>("sprache_aufnahme_stopp", { modell, hinweis: h, id }).finally(fertig);
+      const r = await invoke<{ text: string; sekunden: number; pegel: number; sicherheit?: number; ms?: number; gpu?: boolean; uebersteuert?: boolean }>("sprache_aufnahme_stopp", { modell, hinweis: h, id }).finally(fertig);
+      mikrofonZuLautHinweis(r);
       if (mitText) protokoll("erkannt", { wo: "funk", sendung: s.id, text: r.text, sicherheit: r.sicherheit, sekunden: r.sekunden, pegel: r.pegel, ms: r.ms, gpu: r.gpu, modell, hinweis: h });
       if (mitText && !modellDa && !modellHinweis) {
         modellHinweis = true;
@@ -721,7 +757,11 @@ export async function sprechStopp(grund?: string): Promise<void> {
   if (s.aufzeichnung?.length) aufnahmeSichern(`${s.von}`, s.aufzeichnung, text ? funkGlaetten(text) : "(nichts erkannt)", r.sicherheit);
   if (text) {
     text = funkGlaetten(text);
-    await sim.call("funkMenschText", s.gId, text, s.gruppe ?? null, r.sicherheit ?? 1).catch((e) => toast(String((e as Error)?.message ?? e), "error"));
+    await sim.call("funkMenschText", s.gId, text, s.gruppe ?? null, r.sicherheit ?? 1).catch((e) => {
+      const grund = String((e as Error)?.message ?? e);
+      toast(grund, "error");
+      protokoll("funkOhneZiel", { sendung: s.id, text, grund });
+    });
   } else if (s.n > 3) toast("Funkspruch nicht verstanden – bitte nochmal (oder tippen)", "error");
 }
 
@@ -795,10 +835,10 @@ let tasteUnten: string | null = null;
 /** welche Sprechgruppe eine Taste meint: Funktaste = die am Funkgerät gewählte, sonst die eigene Taste der Gruppe */
 function tastenGruppe(code: string): Sprechgruppe | undefined | false {
   const p = sprachPrefs();
-  if (code === p.funkTaste) return undefined;
-  if (p.funkTasteNormal && code === p.funkTasteNormal) return null;
-  if (p.funkTaste09 && code === p.funkTaste09) return "gs";
-  if (p.funkTaste10 && code === p.funkTaste10) return "gs2";
+  if (hatTaste(p.funkTaste, code)) return undefined;
+  if (hatTaste(p.funkTasteNormal, code)) return null;
+  if (hatTaste(p.funkTaste09, code)) return "gs";
+  if (hatTaste(p.funkTaste10, code)) return "gs2";
   return false;
 }
 window.addEventListener(

@@ -6,6 +6,8 @@
  *   „Neff Krems“, „NEF Kremz“ → „NEF Krems“; „Leo“, „Lio“ → „LEO“
  */
 
+import { nummerAehnlich } from "./funkname";
+
 // ------------------------------------------------------------------ Zahlwörter → Ziffern
 
 const EINER: Record<string, number> = { eins: 1, ein: 1, zwei: 2, zwo: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9 };
@@ -147,8 +149,11 @@ interface Nummer {
  * Funkrufnamen im gesprochenen Text richtigstellen. namen = alle Funkrufnamen und Rufnamen der Fahrzeuge.
  * Ohne Liste nur die eindeutigen Fälle („75 001“ → „75/001“).
  */
-export function funkTextGlaetten(roh: string, namen?: string[], bevorzugt?: string[]): string {
+export function funkTextGlaetten(roh: string, namen?: string[], bevorzugt?: string[], imEinsatz?: string[], orte?: string[]): string {
+  /** Orte mit Dienststelle: richtig gehört, also nicht in einen ähnlichen Ort verwandeln („Zistersdorf“ ≠ „Ziersdorf“) */
+  const echt = new Set((orte ?? []).map((o) => falten(o).replace(/[^a-z\d]/g, "")));
   const vorne = new Set(bevorzugt ?? []);
+  const draussen = new Set([...(imEinsatz ?? []), ...(bevorzugt ?? [])]);
   let t = zahlenAlsZiffern(roh);
   for (const [re, ersatz] of ABK) t = t.replace(re, ersatz);
   t = funkwoerter(t);
@@ -181,7 +186,12 @@ export function funkTextGlaetten(roh: string, namen?: string[], bevorzugt?: stri
     }
     if (genau) return genau;
     if (!ungefaehr) return null;
-    if (!kand.length || kand[0].d > 6 || (kand[1] && kand[1].d === kand[0].d)) return null;
+    // die Nummer gibt es nicht: ist genau ein ähnliches Fahrzeug gerade im Einsatz, ist das gemeint („61/001“ → 60/001, Ticket 40)
+    const im = kand.filter((k) => draussen.has(k.x.name) && (k.d <= 4 || nummerAehnlich(k.x.name, a, b)));
+    if (im.length === 1) return im[0].x.name;
+    // sonst nachfragen statt raten, wenn mehrere ähnlich klingen
+    if (im.length || (kand[1] && kand[1].d - kand[0].d < 2)) return null;
+    if (!kand.length || kand[0].d > 3 || (kand[1] && kand[1].d === kand[0].d)) return null;
     return kand[0].x.name;
   };
 
@@ -228,6 +238,10 @@ export function funkTextGlaetten(roh: string, namen?: string[], bevorzugt?: stri
           const soll = n.teile[j];
           const ist = toks[i + j].w;
           if (soll === ist) continue;
+          if (echt.has(ist)) {
+            ok = false;
+            break;
+          }
           // Abkürzungen und Zahlen müssen stimmen, das erste Wort auch (sonst wird aus jedem Wort ein Rufname)
           if (j === 0 || /^\d+$/.test(soll) || soll.length <= 4) {
             ok = false;

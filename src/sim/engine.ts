@@ -8,7 +8,7 @@
 import { falscheAdresseZiehen } from "./falscheAdresse";
 import { ohneKopf, absichtErkennen, fragtObBenoetigt, istQuittung, sagtEintreffzeit } from "./funkAbsicht";
 import { funkSprechform, zahlenAlsZiffern } from "./funkErkennung";
-import { fahrzeugAmAnfang, fahrzeugUngefaehr, fahrzeugZuName, rufnamen } from "./funkname";
+import { fahrzeugAmAnfang, fahrzeugUngefaehr, fahrzeugZuName, kurzeRufnamen, ortAusDienststelle, redetUeber, rufnamen, rufnameUnklar } from "./funkname";
 import { aktuelleSchicht, dienstEnde, imDienst, naechsterBeginn, type Schicht } from "./dienst";
 import { nachKlick } from "../klick";
 import { ACTIVE_CATEGORIES, bereicheVon, khAnkunft, khLandung, type Einsatzvorlage, type Hospital, type Station, type Vehicle, type Zufahrt } from "../data/model";
@@ -1679,6 +1679,17 @@ export function funkWiederholung(rufe: number): number {
  */
 export function funkRufInhalt(text: string, namen: string[]): string {
   let t = ` ${text.toLowerCase()} `;
+  // „RTW, Köl von LEO, kommen“: davor steht nur der (falsch gehörte) Rufname, kein Inhalt
+  const kopf = t.match(/^(.{1,42}?)\s+von\s+leo\b/)?.[1];
+  if (kopf) {
+    let rest = kopf;
+    for (const n of namen.filter(Boolean).sort((x, y) => y.length - x.length)) rest = rest.split(n.toLowerCase()).join(" ");
+    // auch wenn nur die Fahrzeugart falsch gehört wurde („LTV Gföhl von LEO“)
+    const worte = rest.split(/[^\p{L}\d]+/u).filter(Boolean);
+    // „60/001, Storno von LEO“: das ist schon die Nachricht
+    const nachricht = worte.some((w) => /^(storno\w*|status|lage\w*|mitgehört|eintreff\w*|standort|werte|ziel\w*|abbrechen|einrücken|verstanden|ende)$/.test(w));
+    if (!nachricht && (rest.trim() === kopf.trim() || worte.length <= 1)) t = t.slice(kopf.length);
+  }
   for (const n of namen.filter(Boolean).sort((a, b) => b.length - a.length)) t = t.split(n.toLowerCase()).join(" ");
   // reiner Anruf („RTW Krems 56/006 von LEO, kommen bitte“) hat keinen Inhalt – sonst meldet sich die Besatzung
   // gleich mit Lage und Status, obwohl niemand gefragt hat
@@ -8155,10 +8166,11 @@ export class Simulation extends GsKern {
     }
     const offen = this.leoGespraech(fz.id);
     const t = text?.trim().slice(0, 300) || `${this.rufname(fz)} von LEO, kommen`;
-    const inhalt = funkRufInhalt(t, [fz.funkrufname, this.rufname(fz), fz.kurzname ?? "", fz.stationName ?? "", funkSprechform(this.rufname(fz))]);
+    const inhalt = funkRufInhalt(t, [fz.funkrufname, this.rufname(fz), fz.kurzname ?? "", fz.stationName ?? "", ortAusDienststelle(fz.stationName ?? ""), funkSprechform(this.rufname(fz)), funkSprechform(fz.funkrufname)]);
     if (offen) {
       if (["ruft", "wartet", "sprechwunsch"].includes(offen.status)) this.funkAntworten(offen.id, t, stimme);
-      else if (offen.status === "offen" && inhalt && !offen.ausstehend) this.funkSenden(offen.id, t, stimme);
+      else if (offen.status === "offen" && inhalt) this.funkSenden(offen.id, t, stimme);
+      else if (text && (offen.status === "offen" || offen.status === "leoRuft")) this.nochmalGerufen(offen, t, inhalt, stimme);
       return offen.id;
     }
     const id = this.leoRuftAn(fz, t, undefined, stimme);
@@ -8169,6 +8181,27 @@ export class Simulation extends GsKern {
     // mit Inhalt („NEF Hollabrunn, mitgehört?“): das Fahrzeug antwortet gleich darauf
     if (g && inhalt && g.leoRuf) g.leoRuf.inhalt = t;
     return id;
+  }
+
+  /** Orte aller Dienststellen (auch ohne Rettungsfahrzeuge, z. B. Feuerwehren) */
+  private stellenOrte(): string[] {
+    return store.list("stations").map((s) => ortAusDienststelle(s.name));
+  }
+
+  /** Derselbe Ruf noch einmal im laufenden Gespräch: das Fahrzeug meldet sich wieder (Tickets 39–41) */
+  private nochmalGerufen(g: FunkGespraech, t: string, inhalt: string, stimme?: boolean): void {
+    // es meldet sich gleich: Frage oder Auftrag im zweiten Ruf dann gleich mit beantworten
+    if (inhalt && g.status === "leoRuft" && g.leoRuf && !g.leoRuf.nachricht) g.leoRuf.inhalt = inhalt;
+    if (!g.ausstehend) this.kanalFrei(g, g.kanal ?? null, stimme);
+    this.nurFunkfuehrer(g);
+    this.spruch(g, "LEO", t, this.calltaker().name);
+    if (stimme) g.sprueche[g.sprueche.length - 1].stimme = true;
+    if (!g.ausstehend && g.status === "offen") {
+      g.status = "leoRuft";
+      g.leoRuf = { text: t };
+      g.echtNaechster = Date.now() + rnd(1.5, 3) * 1000;
+    }
+    this.emit();
   }
 
   /** LEO-Ruf starten bzw. vormerken; nachricht = Durchsage gleich nach der Antwort (Storno …) */
@@ -8450,7 +8483,8 @@ export class Simulation extends GsKern {
       const ziel = fahrzeugZuName(vor, boden);
       if (ziel) return this.menschGespraech(heli.id, ziel.id) ?? neu(ziel);
       // auch Fahrzeuge ohne gemeinsamen Einsatz: sie antworten ganz normal
-      const sonst = fahrzeugZuName(vor, Object.values(this.state.fahrzeuge).filter((f) => f.id !== heli.id && !f.pilot && !fliegt(f)));
+      const andere = Object.values(this.state.fahrzeuge).filter((f) => f.id !== heli.id && !f.pilot && !fliegt(f));
+      const sonst = fahrzeugZuName(vor, andere) ?? fahrzeugUngefaehr(vor, andere, new Set(boden.map((f) => f.id)), this.stellenOrte());
       if (sonst) return this.menschGespraech(heli.id, sonst.id) ?? neu(sonst);
     }
     // ohne Rufnamen: das zuletzt laufende Gespräch des Piloten
@@ -8486,19 +8520,19 @@ export class Simulation extends GsKern {
     // 1) Ruf an ein Fahrzeug: Name am Anfang („56/006 von LEO …“, „Frage NEF Hollabrunn …“)
     const kopf = t.replace(/^(frage|an|für)\b[,:]?\s*/i, "");
     const vorVon = kopf.match(/^(.{1,40}?)\s+von\s+leo\b/i)?.[1];
-    const anfang = kopf.split(/[,.!?]/)[0].split(/\s+/).slice(0, 4).join(" ");
     let ziel = vorVon ? fahrzeugZuName(vorVon, alle) : undefined;
     // ungefähr gehört („Neptun von LEO“ = NEF Tulln, Ticket 29): Fahrzeuge im Einsatz bzw. im Funk zählen zuerst
     if (vorVon && !ziel && !/\bleo\b/i.test(vorVon)) {
       const wichtig = new Set([...alle.filter((f) => f.einsatzId || f.kt).map((f) => f.id), ...gespr.map((g) => g.fzId)]);
-      ziel = fahrzeugUngefaehr(vorVon, alle, wichtig);
+      ziel = fahrzeugUngefaehr(vorVon, alle, wichtig, this.stellenOrte());
       // Ruf an jemanden, den es nicht gibt: nicht beim bisherigen Partner landen lassen
-      if (!ziel) throw new Error(`Rufname „${vorVon}“ nicht erkannt – bitte nochmal rufen (oder tippen)`);
+      if (!ziel) throw new Error(rufnameUnklar(vorVon, alle, wichtig));
     }
     // Rufname nur ganz am Anfang („C9 kommt …“), nicht mitten im Satz („Notarztmittel ist der C9“, Ticket 29)
     if (!ziel && !/^hier\b/i.test(kopf)) {
-      const z = fahrzeugAmAnfang(anfang, alle);
-      if (z && z.id !== partner?.fzId) ziel = z;
+      const z = fahrzeugAmAnfang(kopf, alle);
+      // „RTW Zwettl kommt zu euch“ im laufenden Gespräch: das ist eine Nachricht an den Partner, kein Ruf
+      if (z && z.id !== partner?.fzId && !(partner && redetUeber(kopf))) ziel = z;
     }
     // „Hier LEO, kommen“ (evtl. mit Rufnamen davor): Antwort auf einen Ruf
     const nurAntwort = /^(?:(.{1,40}?)[,\s]+)?(?:hier\s+leo|leo\s+hört)\W*(?:kommen)?\W*$/i.exec(t);
@@ -8775,7 +8809,7 @@ export class Simulation extends GsKern {
     }
     const sicherheitJetzt = this.funkSicherheit;
     // Absicht zuerst – geantwortet wird nur auf das, was die Besatzung wirklich verstanden hat
-    const absicht = absichtErkennen(text, { sicherheit: this.funkSicherheit, angesprochen: [g.funkname, fz.funkrufname, this.rufname(fz), fz.kurzname ?? "", fz.stationName ?? ""] });
+    const absicht = absichtErkennen(text, { sicherheit: this.funkSicherheit, angesprochen: [g.funkname, fz.funkrufname, this.rufname(fz), fz.kurzname ?? "", fz.stationName ?? "", ...kurzeRufnamen(fz)] });
     this.funkSicherheit = 1;
     if (e) this.log(e, `Funk verstanden als: ${absicht.art}${"thema" in absicht ? ` (${absicht.thema})` : ""}${absicht.art === "unklar" ? ` – ${absicht.grund}` : ""}`);
     const min = fz.phaseEnde ? Math.max(1, Math.round((fz.phaseEnde - this.state.zeit) / MIN)) : null;

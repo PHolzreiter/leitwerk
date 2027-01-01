@@ -11,6 +11,11 @@ export function klingeltonAktualisieren(notrufKlingelt: boolean, ktKlingelt = fa
   dauerton("kt", ktKlingelt && p, 1500);
 }
 
+/** Anklopfen, solange während meines Gesprächs ein Anruf klingelt, den ich annehme (erst normal, dann leiser wiederholt) */
+export function anklopfenAktualisieren(klopft: boolean): void {
+  dauerton("anklopfen", klopft && kiPrefs().klingelton && !istPilot());
+}
+
 /** Funk-Piep, solange ein Fahrzeug LEO ruft (dringend: eigener Ton) */
 export function funkPiepAktualisieren(ruft: boolean, dringend = false): void {
   const an = ruft && kiPrefs().klingelton && !istPilot();

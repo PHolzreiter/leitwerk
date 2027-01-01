@@ -288,10 +288,36 @@ struct Ergebnis {
     sicherheit: f32,
 }
 
-/// Aufnahme für die Erkennung vorbereiten: leise Aufnahmen anheben (höchstens 8-fach), kurze Stille davor und danach
-fn vorbereiten(audio: &[f32]) -> Vec<f32> {
+/// Zielpegel der gesprochenen Teile für die Erkennung (Mittel, −20 dBFS)
+const ZIEL_PEGEL: f32 = 0.1;
+
+/// Ein Faktor für die ganze Aufnahme (16 kHz): Mittel der gesprochenen Teile auf ZIEL_PEGEL, lauter und leiser.
+/// Stille zählt nicht mit, höchstens 8-fach, Spitze höchstens 0,9; Rauschen und Stille werden nicht angehoben.
+fn pegel_faktor(audio: &[f32]) -> f32 {
     let spitze = audio.iter().fold(0f32, |m, x| m.max(x.abs()));
-    let faktor = if spitze > 0.0005 { (0.8 / spitze).clamp(1.0, 8.0) } else { 1.0 };
+    if spitze <= 0.0 {
+        return 1.0;
+    }
+    // Stücke zu 20 ms, nach Lautstärke sortiert
+    let mut q: Vec<f32> = audio.chunks(320).map(|c| c.iter().map(|x| x * x).sum::<f32>() / c.len() as f32).collect();
+    q.sort_by(|a, b| b.total_cmp(a));
+    // laut = fünftlautestes Stück (ein kurzes Klicken zählt nicht), leise = Grundrauschen
+    let laut = q[4.min(q.len() - 1)].sqrt();
+    let leise = q[q.len() * 9 / 10].sqrt();
+    let sprache = laut > 0.002 && laut > leise * 2.0;
+    let schwelle = (laut * 0.2).max(leise * 1.5);
+    let (mut summe, mut zahl) = (0f32, 0u32);
+    for x in q.iter().filter(|x| !sprache || x.sqrt() >= schwelle) {
+        summe += x;
+        zahl += 1;
+    }
+    let mittel = (summe / zahl.max(1) as f32).sqrt().max(1e-6);
+    (ZIEL_PEGEL / mittel).min(if sprache { 8.0 } else { 1.0 }).min(0.9 / spitze)
+}
+
+/// Aufnahme für die Erkennung vorbereiten: auf gleichen Pegel bringen, kurze Stille davor und danach
+fn vorbereiten(audio: &[f32]) -> Vec<f32> {
+    let faktor = pegel_faktor(audio);
     let mut a = vec![0f32; 3200];
     a.extend(audio.iter().map(|x| (x * faktor).clamp(-1.0, 1.0)));
     a.extend(std::iter::repeat(0f32).take(6400));
@@ -411,6 +437,41 @@ use cpal::Sample;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
+/// Zählt Werte am Anschlag: Ist das Mikrofon zu laut eingestellt, sind die Wellen oben flach abgeschnitten
+/// (mehrere Werte hintereinander am Anschlag). Das lässt sich nachträglich nicht mehr reparieren.
+#[derive(Default)]
+struct Anschlag {
+    /// so viele Werte hintereinander gerade am Anschlag
+    folge: u64,
+    am_anschlag: u64,
+    gesprochen: u64,
+}
+
+impl Anschlag {
+    fn dazu(&mut self, d: &[f32]) {
+        for x in d {
+            let a = x.abs();
+            if a > 0.01 {
+                self.gesprochen += 1;
+            }
+            if a >= 0.985 {
+                self.folge += 1;
+                if self.folge == 3 {
+                    self.am_anschlag += 3;
+                } else if self.folge > 3 {
+                    self.am_anschlag += 1;
+                }
+            } else {
+                self.folge = 0;
+            }
+        }
+    }
+    /// viele Werte am Anschlag: mindestens 0,5 % des Gesprochenen und zusammen 5 ms (ein einzelner Stoß zählt nicht)
+    fn uebersteuert(&self, rate: u32) -> bool {
+        self.am_anschlag * 200 >= self.gesprochen && self.am_anschlag > rate as u64 / 200
+    }
+}
+
 struct Aufnahme {
     id: u32,
     /// wer aufnimmt: „eingabe“ (Spracheingabe), „funk“ (Sprechfunk), „live“ (Freisprechen mit dem Cloud-Anrufer)
@@ -421,6 +482,8 @@ struct Aufnahme {
     stopp: std::sync::mpsc::Sender<()>,
     faden: std::thread::JoinHandle<()>,
     daten: Arc<Mutex<Vec<f32>>>,
+    /// nur „live“: dort wird die Aufnahme nicht aufgehoben, deshalb gleich mitgezählt
+    anschlag: Arc<Mutex<Anschlag>>,
     rate: u32,
 }
 
@@ -682,28 +745,31 @@ fn base64(b: &[u8]) -> String {
 /// Aufnahme starten (läuft, bis sprache_aufnahme_stopp kommt)
 #[tauri::command]
 pub fn sprache_aufnahme_start(mikro: Option<String>) -> Result<u32, String> {
-    aufnahme_starten(mikro, None, false, "eingabe")
+    aufnahme_starten(mikro, None, None, false, "eingabe")
 }
 
 /// Cloud-Anrufer: die Sprache geht laufend als 16-kHz-Stücke an das Fenster (und von dort an die Cloud)
 #[tauri::command]
 pub fn live_aufnahme_start(mikro: Option<String>, kanal: tauri::ipc::Channel<String>) -> Result<u32, String> {
-    aufnahme_starten(mikro, Some(kanal), true, "live")
+    aufnahme_starten(mikro, Some(kanal), None, true, "live")
 }
 
-/// Sprechfunk: wie sprache_aufnahme_start, die Sprache geht zusätzlich laufend in Stücken an das Fenster
+/// Sprechfunk: wie sprache_aufnahme_start, die Sprache geht zusätzlich laufend in Stücken an das Fenster.
+/// mit_fein: dazu in voller Sprachqualität (16 kHz, 16 Bit) über „fein“ – für die Mitschrift in der Cloud
 #[tauri::command]
-pub fn funk_aufnahme_start(mikro: Option<String>, funk: tauri::ipc::Channel<String>) -> Result<u32, String> {
-    aufnahme_starten(mikro, Some(funk), false, "funk")
+pub fn funk_aufnahme_start(mikro: Option<String>, funk: tauri::ipc::Channel<String>, fein: tauri::ipc::Channel<String>, mit_fein: bool) -> Result<u32, String> {
+    aufnahme_starten(mikro, Some(funk), mit_fein.then_some(fein), false, "funk")
 }
 
-fn aufnahme_starten(mikro: Option<String>, funk: Option<tauri::ipc::Channel<String>>, pcm16: bool, besitz: &'static str) -> Result<u32, String> {
+fn aufnahme_starten(mikro: Option<String>, funk: Option<tauri::ipc::Channel<String>>, fein: Option<tauri::ipc::Channel<String>>, pcm16: bool, besitz: &'static str) -> Result<u32, String> {
     PEGEL.store(0, Ordering::Relaxed);
     let daten = Arc::new(Mutex::new(Vec::<f32>::with_capacity(48_000 * 20)));
     let (stopp_tx, stopp_rx) = std::sync::mpsc::channel::<()>();
     let (bereit_tx, bereit_rx) = std::sync::mpsc::channel::<Result<u32, String>>();
     let d2 = daten.clone();
     let d3 = daten.clone();
+    let anschlag = Arc::new(Mutex::new(Anschlag::default()));
+    let anschlag2 = anschlag.clone();
     // der Audiostrom darf den Faden nicht wechseln (macOS) – eigener Faden bis zum Stopp
     let faden = std::thread::spawn(move || {
         let start = || -> Result<(cpal::Stream, u32), String> {
@@ -730,6 +796,7 @@ fn aufnahme_starten(mikro: Option<String>, funk: Option<tauri::ipc::Channel<Stri
                     Some(kanal) => {
                         // Sprechfunk: alle 100 ms die neuen Samples als Stücke schicken
                         let mut kod = if pcm16 { Kodierer::Pcm(Pcm16Kodierer::neu(rate)) } else { Kodierer::Funk(FunkKodierer::neu(rate)) };
+                        let mut fein_kod = Pcm16Kodierer::neu(rate);
                         let mut ab = 0usize;
                         // Freisprechen mit dem Cloud-Anrufer läuft so lange wie der Anruf (höchstens eine Stunde)
                         // Funk: beliebig lang (Paul 18.11.2026) – nur eine Notbremse nach 10 Minuten
@@ -753,10 +820,23 @@ fn aufnahme_starten(mikro: Option<String>, funk: Option<tauri::ipc::Channel<Stri
                                 }
                                 Err(_) => Vec::new(),
                             };
+                            if pcm16 {
+                                if let Ok(mut a) = anschlag2.lock() {
+                                    a.dazu(&neu);
+                                }
+                            }
                             for st in kod.daten(&neu) {
                                 let _ = kanal.send(st);
                             }
+                            if let Some(f) = &fein {
+                                for st in fein_kod.daten(&neu) {
+                                    let _ = f.send(st);
+                                }
+                            }
                             if fertig {
+                                if let (Some(f), Some(st)) = (&fein, fein_kod.ende()) {
+                                    let _ = f.send(st);
+                                }
                                 if let Some(st) = kod.ende() {
                                     let _ = kanal.send(st);
                                 }
@@ -786,7 +866,7 @@ fn aufnahme_starten(mikro: Option<String>, funk: Option<tauri::ipc::Channel<Stri
     AUFNAHMEN
         .lock()
         .map_err(|_| "Aufnahme blockiert".to_string())?
-        .push(Aufnahme { id, besitz, seit: jetzt, lebt: jetzt, stopp: stopp_tx, faden, daten, rate });
+        .push(Aufnahme { id, besitz, seit: jetzt, lebt: jetzt, stopp: stopp_tx, faden, daten, anschlag, rate });
     Ok(id)
 }
 
@@ -800,11 +880,15 @@ fn aufnahme_nehmen(id: Option<u32>) -> Option<Aufnahme> {
     Some(v.remove(i))
 }
 
-fn aufnahme_beenden(a: Aufnahme) -> (Vec<f32>, u32) {
+/// Aufnahme, Abtastrate und ob sie übersteuert ist
+fn aufnahme_beenden(a: Aufnahme) -> (Vec<f32>, u32, bool) {
     let _ = a.stopp.send(());
     let _ = a.faden.join();
     let roh = a.daten.lock().map(|mut d| std::mem::take(&mut *d)).unwrap_or_default();
-    (roh, a.rate)
+    let mut anschlag = a.anschlag.lock().map(|mut x| std::mem::take(&mut *x)).unwrap_or_default();
+    anschlag.dazu(&roh);
+    let zu_laut = anschlag.uebersteuert(a.rate);
+    (roh, a.rate, zu_laut)
 }
 
 #[derive(Serialize)]
@@ -860,6 +944,8 @@ pub struct Erkannt {
     /// Dauer der Erkennung (ms) und ob sie auf der Grafikkarte lief
     ms: u32,
     gpu: bool,
+    /// das Mikrofon ist zu laut eingestellt (viele Werte am Anschlag)
+    uebersteuert: bool,
 }
 
 /// Auf 16 kHz umrechnen – mit Tiefpass (gefenstertes sinc), damit hohe Töne nicht als Störgeräusch zurückfalten
@@ -902,8 +988,8 @@ pub async fn sprache_aufnahme_stopp(app: tauri::AppHandle, modell: String, hinwe
     // kurz nachlaufen lassen, damit das letzte Wort nicht abgeschnitten wird
     tokio::time::sleep(std::time::Duration::from_millis(250)).await;
     let Some(a) = aufnahme_nehmen(id) else { return Err("Es läuft keine Aufnahme".into()) };
-    let (roh, rate) = tauri::async_runtime::spawn_blocking(move || aufnahme_beenden(a)).await.map_err(|e| e.to_string())?;
-    let leer = |sekunden: f32, pegel: f32| Erkannt { text: String::new(), sekunden, pegel, sicherheit: 1.0, ms: 0, gpu: false };
+    let (roh, rate, uebersteuert) = tauri::async_runtime::spawn_blocking(move || aufnahme_beenden(a)).await.map_err(|e| e.to_string())?;
+    let leer = |sekunden: f32, pegel: f32| Erkannt { text: String::new(), sekunden, pegel, sicherheit: 1.0, ms: 0, gpu: false, uebersteuert };
     let sekunden = roh.len() as f32 / rate.max(1) as f32;
     let pegel = if roh.is_empty() { 0.0 } else { (roh.iter().map(|x| x * x).sum::<f32>() / roh.len() as f32).sqrt() };
     if modell.is_empty() || sekunden < 0.3 || pegel < 0.003 {
@@ -928,6 +1014,7 @@ pub async fn sprache_aufnahme_stopp(app: tauri::AppHandle, modell: String, hinwe
         sicherheit: e.sicherheit,
         ms: start.elapsed().as_millis() as u32,
         gpu: GPU_AKTIV.load(Ordering::Relaxed),
+        uebersteuert,
     })
 }
 
@@ -973,12 +1060,60 @@ mod funk_tests {
     }
 
     #[test]
-    fn vorbereiten_hebt_leise_an() {
-        let v = vorbereiten(&vec![0.05f32; 1600]);
-        assert_eq!(v.len(), 1600 + 3200 + 6400);
-        assert!((v[3200] - 0.4).abs() < 1e-4, "{}", v[3200]);
-        let laut = vorbereiten(&vec![0.9f32; 10]);
-        assert!((laut[3200] - 0.9).abs() < 1e-4);
+    fn vorbereiten_gleicht_pegel_an() {
+        let rms = |v: &[f32]| (v.iter().map(|x| x * x).sum::<f32>() / v.len() as f32).sqrt();
+        let spitze = |v: &[f32]| v.iter().fold(0f32, |m, x| m.max(x.abs()));
+        // 0,5 s „Sprache“ (Ton) in 2 s leisem Rauschen
+        let aufnahme = |laut: f32, rauschen: f32| {
+            let mut z = 1u32;
+            (0..32000)
+                .map(|i| {
+                    z = z.wrapping_mul(1664525).wrapping_add(1013904223);
+                    let r = (z as f32 / u32::MAX as f32 * 2.0 - 1.0) * rauschen;
+                    r + if (8000..16000).contains(&i) { (2.0 * std::f32::consts::PI * 200.0 * i as f32 / 16000.0).sin() * laut } else { 0.0 }
+                })
+                .collect::<Vec<f32>>()
+        };
+        for laut in [0.03f32, 0.1, 0.5, 0.9] {
+            let v = vorbereiten(&aufnahme(laut, 0.001));
+            assert_eq!(v.len(), 32000 + 3200 + 6400);
+            let gesprochen = rms(&v[3200 + 8000..3200 + 16000]);
+            assert!((gesprochen - ZIEL_PEGEL).abs() < 0.01, "{laut}: {gesprochen}");
+        }
+        // sehr leise: höchstens 8-fach
+        let a = aufnahme(0.006, 0.0002);
+        assert!((pegel_faktor(&a) - 8.0).abs() < 1e-4, "{}", pegel_faktor(&a));
+        // Spitze höchstens 0,9, auch wenn es einmal knallt
+        let mut a = aufnahme(0.05, 0.001);
+        a[100] = 1.0;
+        assert!(spitze(&vorbereiten(&a)) <= 0.9001);
+        // reines Rauschen und Stille werden nicht angehoben
+        assert!(pegel_faktor(&aufnahme(0.0, 0.02)) <= 1.0);
+        assert!(pegel_faktor(&aufnahme(0.0, 0.0005)) <= 1.0);
+        assert_eq!(pegel_faktor(&vec![0f32; 16000]), 1.0);
+        assert_eq!(pegel_faktor(&[]), 1.0);
+    }
+
+    #[test]
+    fn uebersteuerung_erkennen() {
+        let sprache = |laut: f32| (0..48000).map(|i| ((2.0 * std::f32::consts::PI * 200.0 * i as f32 / 48000.0).sin() * laut).clamp(-1.0, 1.0)).collect::<Vec<f32>>();
+        let pruefen = |d: &[f32]| {
+            // in Stücken wie bei der laufenden Aufnahme
+            let mut a = Anschlag::default();
+            for c in d.chunks(1001) {
+                a.dazu(c);
+            }
+            a.uebersteuert(48000)
+        };
+        assert!(pruefen(&sprache(2.0)));
+        assert!(!pruefen(&sprache(0.9)));
+        assert!(!pruefen(&vec![0f32; 48000]));
+        // ein einzelner Stoß ans Mikrofon ist noch keine Übersteuerung
+        let mut stoss = sprache(0.3);
+        for x in &mut stoss[1000..1200] {
+            *x = 1.0;
+        }
+        assert!(!pruefen(&stoss));
     }
 
     #[test]

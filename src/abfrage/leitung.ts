@@ -234,11 +234,15 @@ export interface KlangPlan {
 
 const REGEN = /regen|niesel|gewitter|hagel|unwetter|schneeregen|eisregen/;
 
-/** Laute des Patienten selbst (im Fall mit „p:“ davor): ruft er selbst an, macht die KI-Stimme sie – keine zweite Aufnahme */
 /** fehlt eine Aufnahme, klingt dafür diese */
 const ERSATZ: Record<string, string> = { stimmen: "menge" };
 
-export const PATIENT_LAUTE = ["stoehnen", "husten", "erbrechen", "roecheln", "schreien", "baby", "kind_weint", "weinen", "atmen"];
+/**
+ * Menschliche Laute werden nicht eingespielt (Ticket 38: klangen unpassend und zu laut). Die Fälle dürfen sie weiter nennen,
+ * klangPlan lässt sie am Ende weg, auch die weiblichen Aufnahmen („_w“). Stimmengewirr als Umgebung bleibt.
+ */
+const MENSCHLICHE_LAUTE = new Set(["stoehnen", "husten", "erbrechen", "roecheln", "schreien", "baby", "kind_weint", "weinen", "atmen"]);
+const menschlich = (tag: string) => MENSCHLICHE_LAUTE.has(tag.replace(/_w$/, ""));
 
 /**
  * Umgebung je Ort: mehrere mögliche Klangbilder (eines wird je Anruf gewählt). Kennungen ohne Aufnahme werden
@@ -346,9 +350,9 @@ export function klangPlan(e: Einsatz, wetter?: { lage?: string; wind?: number },
     ev.set("roecheln", Math.max(4, ev.get("roecheln") ?? 0));
     vomPatienten.add("roecheln");
   } else if (at === "keine" || (bw !== "nein" && at !== "agonal")) ev.delete("roecheln");
-  const ereignisse = [...ev.entries()].filter(([, g]) => g > 0);
+  const ereignisse = [...ev.entries()].filter(([k, g]) => g > 0 && !menschlich(k));
   const aufregung = Math.max(0, Math.min(1, (ab?.stimmung?.stufe ?? panikStufe(a?.emotion)) / 5));
-  return { leitung, umgebung, ereignisse, vomPatienten: [...vomPatienten], aufregung, draussen, wetter: wt };
+  return { leitung, umgebung, ereignisse, vomPatienten: [...vomPatienten].filter((k) => !menschlich(k)), aufregung, draussen, wetter: wt };
 }
 
 /** wie oft ein Ereignis kommt (Sekunden zwischen zwei), je nach Stufe und Aufregung */

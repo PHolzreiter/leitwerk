@@ -3,7 +3,9 @@
  * Flugsimulator vorne ist) und Joystick-Tasten (Gamepad-Schnittstelle des Fensters).
  */
 import { inTauri } from "../../platform";
-import { JOY, joystickPads } from "../joystick";
+import { JOY, joyCode, joystickNativ, joystickPads } from "../joystick";
+import { joyBelegt, tastenBelegung } from "../sprache";
+import { hatTaste, tasteBelegen, tastenListe, tasteWeg } from "../sprechTasten";
 import { menueOffen, schreibtGerade, spielmenueDavor } from "../tastenSperre";
 import { openDialog } from "../dialog";
 import { el, esc, toast } from "../dom";
@@ -20,28 +22,28 @@ const gesperrt = (a: PilotAktion): boolean => !NUR_FUNK.includes(a) && spielmenu
 
 /** gerade gedrückte Halte-Aktionen (Sprechtasten) und von wo */
 const gehalten = new Map<PilotAktion, Set<string>>();
+/** womit die laufende Halte-Aktion begonnen hat: nur dieses Loslassen beendet sie */
+const begonnen = new Map<PilotAktion, string>();
 
-/** Halte-Aktion gedrückt bzw. losgelassen (quelle: Taste, Kürzel, Joystick …) – mehrfaches Drücken zählt einmal */
+/** Halte-Aktion gedrückt bzw. losgelassen (quelle: Tastencode, Kürzel, Joystick …) – mehrfaches Drücken zählt einmal */
 function halten(a: PilotAktion, quelle: string, an: boolean): void {
   const q = gehalten.get(a) ?? new Set<string>();
-  const vorher = q.size > 0;
+  const neu = an && !q.has(quelle);
   if (an) q.add(quelle);
   else q.delete(quelle);
   gehalten.set(a, q);
-  if (an && !vorher) ausloesen?.(a);
-  if (!an && vorher && q.size === 0) loslassen?.(a);
+  if (neu && !begonnen.has(a)) {
+    begonnen.set(a, quelle);
+    ausloesen?.(a);
+  } else if (!an && begonnen.get(a) === quelle) {
+    begonnen.delete(a);
+    loslassen?.(a);
+  }
 }
 
-/** alle Halte-Aktionen einer Quelle loslassen (Fenster verliert den Fokus …) */
-function allesLoslassen(quelle?: string): void {
-  for (const [a, q] of gehalten) {
-    if (!q.size) continue;
-    if (quelle) halten(a, quelle, false);
-    else {
-      q.clear();
-      loslassen?.(a);
-    }
-  }
+/** Halte-Aktionen loslassen, deren Quelle passt (Fenster verliert den Fokus …), ohne Angabe alle */
+function allesLoslassen(passt: (quelle: string) => boolean = () => true): void {
+  for (const [a, q] of gehalten) for (const quelle of [...q]) if (passt(quelle)) halten(a, quelle, false);
 }
 
 // ------------------------------------------------------------------ Tasten im Fenster
@@ -51,33 +53,35 @@ function onKey(ev: KeyboardEvent): void {
   if (ev.repeat && !schreibtGerade(ev.target)) {
     // gehaltene Sprechtaste: Wiederholungen nicht weitergeben (Leertaste würde sonst Knöpfe drücken)
     const b0 = belegung();
-    if ((Object.keys(b0.taste) as PilotAktion[]).some((k) => b0.taste[k] === ev.code && HALTEN.includes(k))) ev.preventDefault();
+    if ((Object.keys(b0.taste) as PilotAktion[]).some((k) => hatTaste(b0.taste[k], ev.code) && HALTEN.includes(k))) ev.preventDefault();
     return;
   }
   if (ev.repeat) return;
   // in Feldern gehört die Tastatur dem Schreiben; Joystick-Tasten wirken weiter
   if (!ev.code.startsWith(JOY) && (schreibtGerade(ev.target) || (ev.target as HTMLElement | null)?.tagName === "SELECT")) return;
   if (document.querySelector(".dlg-overlay")) return;
-  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  // rechte Strg und rechte Wahltaste/AltGr können selbst Sprechtaste sein
+  if (!["AltRight", "ControlRight"].includes(ev.code) && (ev.ctrlKey || ev.metaKey || ev.altKey)) return;
   const b = belegung();
-  const a = (Object.keys(b.taste) as PilotAktion[]).find((k) => b.taste[k] === ev.code);
+  const a = (Object.keys(b.taste) as PilotAktion[]).find((k) => hatTaste(b.taste[k], ev.code));
   if (!a || gesperrt(a)) return;
   // EKG-Ausdruck groß: dort sind die Zifferntasten zum Zoomen da (die 0) – ein Vertippen soll keinen Status senden
   if (!NUR_FUNK.includes(a) && !ev.code.startsWith(JOY) && document.querySelector(".lwm-weg")) return;
   ev.preventDefault();
-  if (HALTEN.includes(a)) halten(a, "taste", true);
+  if (HALTEN.includes(a)) halten(a, ev.code, true);
   else ausloesen(a);
 }
 
 function onKeyUp(ev: KeyboardEvent): void {
   const b = belegung();
-  const a = (Object.keys(b.taste) as PilotAktion[]).find((k) => b.taste[k] === ev.code);
+  const a = (Object.keys(b.taste) as PilotAktion[]).find((k) => hatTaste(b.taste[k], ev.code));
   if (!a || !HALTEN.includes(a)) return;
   ev.preventDefault();
-  halten(a, "taste", false);
+  halten(a, ev.code, false);
 }
 
-const onBlur = () => allesLoslassen("taste");
+/** ohne Fokus kommt kein Loslassen mehr an (Kürzel, Handy und unter Windows der Joystick melden es weiter) */
+const onBlur = () => allesLoslassen((q) => q !== "global" && q !== "handy" && !q.startsWith("joy:") && !(q.startsWith(JOY) && joystickNativ()));
 
 // ------------------------------------------------------------------ globale Kürzel (Tauri)
 
@@ -135,9 +139,14 @@ function joyAbfragen(): void {
       const war = gedrueckt.get(k) ?? false;
       gedrueckt.set(k, btn.pressed);
       if (btn.pressed === war || lernt || !ausloesen || (btn.pressed && menueOffen())) return;
-      const a = (Object.keys(b.joy) as PilotAktion[]).find((x) => b.joy[x]?.geraet === p.id && b.joy[x]?.taste === i);
+      // Sprechtasten stehen in „taste“; derselbe Code wie in onKey, so zählt ein Druck auf beiden Wegen einmal
+      const code = joyCode(p.id, i);
+      // wird gerade in den Einstellungen belegt: nicht gleich senden
+      if (btn.pressed && (tastenBelegung.joy === code || document.querySelector(".l-key.fang"))) return;
+      const funk = NUR_FUNK.find((x) => hatTaste(b.taste[x], code));
+      const a = funk ?? (Object.keys(b.joy) as PilotAktion[]).find((x) => b.joy[x]?.geraet === p.id && b.joy[x]?.taste === i);
       if (!a || (btn.pressed && gesperrt(a))) return;
-      if (HALTEN.includes(a)) halten(a, `joy:${k}`, btn.pressed);
+      if (HALTEN.includes(a)) halten(a, funk ? code : `joy:${k}`, btn.pressed);
       else if (btn.pressed) ausloesen(a);
     });
   }
@@ -238,7 +247,7 @@ export function tastenDialog(): void {
   let abbruch: AbortController | null = null;
   const zeichnen = () => {
     body.innerHTML = `
-      <p class="plt-leise">Klick auf ein Feld und drück dann die gewünschte Taste. <b>Entf</b> löscht die Belegung, <b>Esc</b> bricht ab.</p>
+      <p class="plt-leise">Klick auf ein Feld und drück dann die gewünschte Taste. <b>Entf</b> löscht die Belegung, <b>Esc</b> bricht ab. Sprechtasten: je Gerät eine Taste (Tastatur, Joystick).</p>
       <label class="plt-check"><input type="checkbox" class="plt-global-an" ${b.globalAn ? "checked" : ""}${inTauri() ? "" : " disabled"}> Globale Tastenkürzel – funktionieren auch, wenn der Flugsimulator im Vordergrund ist${inTauri() ? "" : " (nur im Programm, nicht im Browser)"}</label>
       <table class="plt-tasten-tab"><thead><tr><th>Aktion</th><th>Taste im Fenster</th><th>Global</th><th>Joystick</th><th>H145-Funkgerät</th></tr></thead><tbody></tbody></table>
       <p class="plt-leise plt-klein">Globale Kürzel brauchen eine Zusatztaste (Strg, Alt, Umschalt) – sonst wären die Ziffern im ganzen System belegt. Joystick: die Taste einmal drücken, während das Feld blinkt. Unter Windows erkennt LeitWerk Joystick-Tasten auch, wenn der Flugsimulator vorne ist; am Mac nur, solange LeitWerk vorne ist. Joystick-Tasten lassen sich auch bei „Taste im Fenster“ und überall in den Einstellungen belegen (Funktaste, Spracheingabe, Kürzel). H145-Funkgerät: die Ziffertasten am CARLS-Funkgerät in der Mittelkonsole der HPG H145 (im Tablet muss die Mission „LeitWerk Leitstelle“ laufen); anklicken und dann die Taste im Cockpit drücken.</p>`;
@@ -249,24 +258,45 @@ export function tastenDialog(): void {
     for (const a of AKTIONEN) {
       const tr = el("tr");
       tr.innerHTML = `<td>${esc(a.name)}</td>`;
+      const knopf = (td: HTMLElement, text: string, art: "taste" | "global" | "joy" | "carls", code?: string) => {
+        const btn = el("button", { class: "plt-taste-feld" }, text);
+        btn.addEventListener("click", () => lernen(btn, a.id, art, code));
+        td.appendChild(btn);
+      };
       const feld = (text: string, art: "taste" | "global" | "joy" | "carls") => {
         const td = el("td");
-        const btn = el("button", { class: "plt-taste-feld" }, text);
-        btn.addEventListener("click", () => lernen(btn, a.id, art));
-        td.appendChild(btn);
+        knopf(td, text, art);
         tr.appendChild(td);
       };
-      feld(tastenName(b.taste[a.id]), "taste");
+      // Sprechtaste: je Gerät eine, jede für sich änderbar und löschbar
+      const sprech = (art: "taste" | "joy") => {
+        const td = el("td");
+        const codes = tastenListe(b.taste[a.id]).filter((c) => c.startsWith(JOY) === (art === "joy"));
+        for (const c of codes) knopf(td, tastenName(c), art, c);
+        if (!codes.length) knopf(td, "–", art);
+        else if (art === "joy") knopf(td, "+ weiterer Joystick", art);
+        tr.appendChild(td);
+      };
+      const halteTaste = NUR_FUNK.includes(a.id);
+      if (halteTaste) sprech("taste");
+      else feld(tastenName(b.taste[a.id]), "taste");
       feld(kuerzelName(b.global[a.id]), "global");
       const j = b.joy[a.id];
-      feld(j ? `${kurzGeraet(j.geraet)} · Taste ${j.taste + 1}` : "–", "joy");
+      if (halteTaste) sprech("joy");
+      else feld(j ? `${kurzGeraet(j.geraet)} · Taste ${j.taste + 1}` : "–", "joy");
       const c = b.carls[a.id];
       if (a.id !== "fliegen" && !HALTEN.includes(a.id)) feld(c !== undefined ? `Wert ${c}` : "–", "carls");
       else tr.appendChild(el("td"));
       tb.appendChild(tr);
     }
   };
-  const lernen = (btn: HTMLButtonElement, a: PilotAktion, art: "taste" | "global" | "joy" | "carls") => {
+  /** Taste gehört ab jetzt einer anderen Aktion: überall sonst entfernen */
+  const freimachen = (code: string) => {
+    for (const k of Object.keys(b.taste) as PilotAktion[]) if (hatTaste(b.taste[k], code)) b.taste[k] = tasteWeg(b.taste[k], code);
+    for (const k of Object.keys(b.joy) as PilotAktion[]) if (joyCode(b.joy[k]!.geraet, b.joy[k]!.taste) === code) delete b.joy[k];
+  };
+  /** code: diese Taste der Sprechtaste wurde angeklickt (Entf löscht nur sie) */
+  const lernen = (btn: HTMLButtonElement, a: PilotAktion, art: "taste" | "global" | "joy" | "carls", code?: string) => {
     abbruch?.abort();
     body.querySelectorAll(".plt-taste-feld.lernt").forEach((x) => x.classList.remove("lernt"));
     btn.classList.add("lernt");
@@ -285,16 +315,21 @@ export function tastenDialog(): void {
       ev.stopPropagation();
       if (ev.key === "Escape") return ende();
       if (ev.key === "Delete" || ev.key === "Backspace") {
-        if (art === "taste") delete b.taste[a];
+        if (NUR_FUNK.includes(a) && (art === "taste" || art === "joy")) {
+          if (code) b.taste[a] = tasteWeg(b.taste[a], code);
+        } else if (art === "taste") delete b.taste[a];
         else if (art === "global") delete b.global[a];
         else if (art === "carls") delete b.carls[a];
         else delete b.joy[a];
         return ende();
       }
       if (art === "taste") {
+        joyBelegt(ev.code);
         if (["Shift", "Control", "Alt", "Meta"].includes(ev.key)) return;
-        for (const k of Object.keys(b.taste) as PilotAktion[]) if (b.taste[k] === ev.code) delete b.taste[k];
-        b.taste[a] = ev.code;
+        // die Sprechtaste hat sie schon: nichts ändern
+        if (hatTaste(b.taste[a], ev.code)) return ende();
+        freimachen(ev.code);
+        b.taste[a] = NUR_FUNK.includes(a) ? tasteBelegen(b.taste[a], ev.code) : ev.code;
         return ende();
       }
       if (art === "global") {
@@ -321,8 +356,10 @@ export function tastenDialog(): void {
       abbruch = new AbortController();
       void joyLernen(abbruch.signal).then((j) => {
         if (!j) return;
-        for (const x of Object.keys(b.joy) as PilotAktion[]) if (b.joy[x]?.geraet === j.geraet && b.joy[x]?.taste === j.taste) delete b.joy[x];
-        b.joy[a] = j;
+        const jc = joyCode(j.geraet, j.taste);
+        freimachen(jc);
+        if (NUR_FUNK.includes(a)) b.taste[a] = tasteBelegen(b.taste[a], jc);
+        else b.joy[a] = j;
         ende();
       });
     }

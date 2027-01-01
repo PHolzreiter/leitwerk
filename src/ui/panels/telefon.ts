@@ -5,16 +5,15 @@
 import { funkTon } from "../sprechfunk";
 import { istPilot } from "../pilot/modus";
 import { spielen } from "../sounds";
-import { kiPrefs } from "../../abfrage/ki";
-import { verstummen } from "../sprache";
-import { eroeffnen } from "../../abfrage/gespraech";
-import { KT_FRAGEN, ktFragen } from "../../abfrage/ktGespraech";
+import { telefonHaken, verstummen } from "../sprache";
+import { antwortetGerade, eroeffnen } from "../../abfrage/gespraech";
+import { KT_FRAGEN, ktAntwortetGerade, ktFragen } from "../../abfrage/ktGespraech";
 import { mp } from "../../net/mehrspieler";
 import { sim, type Anruf, type Einsatz } from "../../sim/engine";
 import { nummerAus } from "../../sim/rufnummer";
 import { istUeberstellung } from "../../sim/ktCodes";
 import { toast } from "../dom";
-import { funkPiepAktualisieren, klingeltonAktualisieren } from "../klingelton";
+import { anklopfenAktualisieren, funkPiepAktualisieren, klingeltonAktualisieren } from "../klingelton";
 import { dock, onAnordnungFertig, panelZeigen, registriere } from "../ws/arbeitsplatz";
 import { waehle } from "../ws/auswahl";
 import { onPers, pers } from "../ws/persoenlich";
@@ -88,6 +87,12 @@ export function alleAnrufe(mitBeendeten = false): AnrufEintrag[] {
 export function meinGespraech(): AnrufEintrag | null {
   return alleAnrufe().find((x) => x.anruf.status === "aktiv" && istMeins(x.anruf)) ?? null;
 }
+
+// Telefon-Sprechtaste: solange ich telefoniere, geht sie nicht in den Funk (ui/sprache.ts)
+telefonHaken.gespraech = () => {
+  const x = meinGespraech();
+  return x && { spricht: x.art === "rd" ? antwortetGerade(x.id) : ktAntwortetGerade(x.id) };
+};
 
 /** Klingelt gerade ein Anruf, den ich annehme? */
 export function klingeltFuerMich(): boolean {
@@ -176,6 +181,7 @@ export function anrufBeobachterStarten(): void {
     // Piloten-Interface: Telefon, KT-Hotline und Funk der Leitstelle gehen den Piloten nichts an
     if (istPilot()) {
       klingeltonAktualisieren(false, false);
+      anklopfenAktualisieren(false);
       funkPiepAktualisieren(false);
       erstes = true;
       return;
@@ -198,9 +204,10 @@ export function anrufBeobachterStarten(): void {
     const anrufe = alleAnrufe();
     const klingeltNotruf = anrufe.some((x) => x.typ === "notruf" && x.anruf.status === "klingelt");
     const klingeltKt = anrufe.some((x) => x.typ !== "notruf" && x.anruf.status === "klingelt" && nehmeIchAn(x.typ));
-    // Während ich telefoniere: kein Dauerklingeln, nur ein kurzer Anklopf-Ton je neuem Anruf
+    // Während ich telefoniere: kein Dauerklingeln, ein neuer Anruf klopft nur an (alle paar Sekunden, bis er weg ist)
     const telefoniere = !!meinGespraech();
     klingeltonAktualisieren(!telefoniere && klingeltNotruf && p.notrufe && sim.state.laeuft, !telefoniere && klingeltKt && sim.state.laeuft);
+    anklopfenAktualisieren(telefoniere && sim.state.laeuft && ((klingeltNotruf && p.notrufe) || klingeltKt));
     const rufe = (sim.state.funkGespraeche ?? []).filter((g) => g.status === "ruft");
     funkPiepAktualisieren(p.funkTon && rufe.length > 0, rufe.some((g) => g.dringend));
     // Während ich telefoniere: einmal ein kurzer Ton, wenn jemand funken möchte (der Funk wartet aufs Auflegen)
@@ -216,7 +223,6 @@ export function anrufBeobachterStarten(): void {
       bekannt.add(key);
       if (erstes) continue;
       const fuerMich = nehmeIchAn(x.typ);
-      if (telefoniere && fuerMich && sim.state.laeuft && kiPrefs().klingelton) spielen("anklopfen");
       if (fuerMich) panelZeigen("abfrage");
     }
     erstes = false;

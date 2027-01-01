@@ -1,6 +1,6 @@
 /**
  * Hintergrund am Telefon (Paul 27.11.2026, Beta 82): Leitung (Rauschen, Knistern, Aussetzer), Umgebung je Ort
- * (echte Aufnahmen in Schleife), Wetter (nur draußen) und einzelne Geräusche je Fall (Stöhnen, Husten, Hund …).
+ * (echte Aufnahmen in Schleife), Wetter (nur draußen) und einzelne Geräusche je Fall (Hund, Hupe, Türklingel …).
  * Geplant wird in abfrage/leitung.ts (`klangPlan`), hier wird gespielt – alles durch denselben Telefonfilter.
  * Die Aufnahmen liegen in public/klang (Liste: src/data/klang.json, Herkunft unter „Über LeitWerk“).
  */
@@ -14,7 +14,10 @@ export interface KlangDatei {
   datei: string;
   tag: string;
   art: "loop" | "ereignis";
-  /** Grundlautstärke (0–1), damit alles zueinander passt */
+  /**
+   * Ausgleich (gemessen nach dem Telefonfilter): damit kommen alle Aufnahmen gleich laut an, bei −40 LUFS.
+   * Leise Aufnahmen haben mehr als 1. Einzelne laute Stellen und Spitzen sind schon mitgerechnet.
+   */
   laut: number;
   urheber: string;
   lizenz: string;
@@ -33,14 +36,18 @@ export function klangStufe(): KlangStufe {
   return p.hintergrund ?? "dezent";
 }
 
-/** wie laut Umgebung und Ereignisse je Stufe sind (die Stimme bleibt gleich) */
+/**
+ * wie laut Umgebung und Ereignisse je Stufe sind (die Stimme bleibt gleich).
+ * Gerechnet gegen eine Stimme mit im Mittel −20 dBFS (Annahme): die Umgebung liegt bei „Dezent“ rund 26 dB darunter,
+ * bei „Realistisch“ rund 18 dB. Ereignisse sind höchstens 10 dB lauter als die Umgebung.
+ */
 const PEGEL: Record<KlangStufe, { umgebung: number; ereignis: number; leitung: number }> = {
   aus: { umgebung: 0, ereignis: 0, leitung: 0 },
-  dezent: { umgebung: 0.22, ereignis: 0.3, leitung: 0.6 },
-  realistisch: { umgebung: 0.42, ereignis: 0.55, leitung: 1 },
+  dezent: { umgebung: 0.32, ereignis: 0.76, leitung: 0.6 },
+  realistisch: { umgebung: 0.79, ereignis: 1.9, leitung: 1 },
 };
 
-/** Lautstärke je Umgebung (relativ) – laute Orte lauter */
+/** Lautstärke je Umgebung (relativ) – laute Orte etwas lauter, siehe ortLaut */
 const TAG_LAUT: Record<string, number> = {
   raum: 0.5, uhr: 0.35, fernseher: 0.45, flur: 0.5, verkehr: 0.8, verkehr_land: 0.7, autobahn: 0.9, auto_innen: 0.7,
   menge: 0.7, geschirr: 0.6, maschinen: 0.8, baustelle: 0.8, kinder: 0.7, menge_draussen: 0.7, wind: 0.6, voegel: 0.5,
@@ -50,6 +57,9 @@ const TAG_LAUT: Record<string, number> = {
   verkehr_ort: 0.6, bahnhof: 0.7, feld: 0.55, supermarkt: 0.6, lokal: 0.6, buero: 0.5, werkstatt: 0.6, lager: 0.6,
   schulgang: 0.6, sporthalle: 0.6, park: 0.55, wald: 0.55, berg: 0.5, fluss: 0.6, schwimmbad: 0.6,
 };
+
+/** Unterschied zwischen leisen und lauten Orten: nur gut 1 dB nach oben und unten, sonst stimmt der Abstand zur Stimme nicht */
+const ortLaut = (tag: string) => Math.pow((TAG_LAUT[tag] ?? 0.6) / 0.6, 0.3);
 
 const puffer = new Map<string, Promise<AudioBuffer | null>>();
 function laden(ctx: AudioContext, datei: string): Promise<AudioBuffer | null> {
@@ -117,8 +127,16 @@ export function telefonKlangStarten(e: Einsatz): void {
   const tor = ctx.createGain();
   const ges = ctx.createGain();
   ges.gain.value = Math.max(0, sprachPrefs().laut / 100);
-  hp.connect(tp).connect(zerr).connect(tor).connect(ges).connect(ctx.destination);
+  // Spitzen kappen (Geschirr, Türknall, Hupe): auch ein kurzer Schlag bleibt unter der Stimme, Leises bleibt unverändert
+  const grenze = ctx.createWaveShaper();
+  const hoechst = 0.25 * pegel.umgebung;
+  const gk = new Float32Array(4097);
+  for (let i = 0; i < gk.length; i++) gk[i] = hoechst * Math.tanh(((i / (gk.length - 1)) * 2 - 1) / hoechst);
+  grenze.curve = gk;
+  hp.connect(tp).connect(zerr).connect(grenze).connect(tor).connect(ges).connect(ctx.destination);
   const eingang = hp;
+  // Das Handy (zerr) hebt leise Geräusche stärker an als die Stimme, am Festnetz ist es umgekehrt: ausgleichen
+  const ausgleich = handy ? 0.87 : 1.15;
   // ---- Leitungsrauschen: schwankt langsam, beim Handy dazu Knistern
   const rausch = ctx.createBufferSource();
   rausch.buffer = rauschPuffer(ctx);
@@ -185,13 +203,15 @@ export function telefonKlangStarten(e: Einsatz): void {
     }
     const g = ctx.createGain();
     g.gain.value = 0;
-    g.gain.setTargetAtTime(laut * d.laut * (TAG_LAUT[tag] ?? 0.6), ctx.currentTime, 0.6);
+    g.gain.setTargetAtTime(laut * d.laut * ortLaut(tag), ctx.currentTime, 0.6);
     q.connect(g).connect(eingang);
     q.start(ctx.currentTime, rnd() * Math.max(0, b.duration - 1));
     quellen.push(q);
   };
-  for (const tag of plan.umgebung) void schleife(tag, pegel.umgebung);
-  for (const tag of plan.wetter) void schleife(tag, pegel.umgebung * 0.9);
+  // mehrere zugleich (Verkehr, Stimmen, Regen): zusammen nicht lauter als eines allein
+  const anteil = (ausgleich * pegel.umgebung) / Math.sqrt(Math.max(1, plan.umgebung.length + plan.wetter.length));
+  for (const tag of plan.umgebung) void schleife(tag, anteil);
+  for (const tag of plan.wetter) void schleife(tag, anteil * 0.9);
   // ---- Ereignisse (Beta 83: folgen dem Zustand des Patienten und der Stimmung – der Plan wird laufend nachgezogen)
   let naechster: ReturnType<typeof setTimeout> | undefined;
   const planen = (ms: number) => {
@@ -222,7 +242,7 @@ export function telefonKlangStarten(e: Einsatz): void {
         q.buffer = b;
         const g = ctx.createGain();
         // weiter weg oder näher – und nicht immer gleich laut
-        g.gain.value = pegel.ereignis * d.laut * (0.55 + rnd() * 0.45) * (0.8 + plan.aufregung * 0.4);
+        g.gain.value = ausgleich * pegel.ereignis * d.laut * (0.55 + rnd() * 0.45) * (0.8 + plan.aufregung * 0.4);
         q.connect(g).connect(eingang);
         q.start();
         klangLog.push(t2);
@@ -232,7 +252,7 @@ export function telefonKlangStarten(e: Einsatz): void {
     planen(ereignisAbstand(stufe, plan.aufregung, rnd) * 1000);
   };
   planen((3 + rnd() * 6) * 1000);
-  // Zustand beobachten: wird der Patient bewusstlos, hört das Stöhnen auf und es röchelt; regt sich der Anrufer auf, wird es dichter
+  // Zustand beobachten: regt sich der Anrufer auf, kommen die Geräusche öfter
   const zustand = (x: Einsatz) => {
     const ab = x.wahr.abfrage;
     return `${ab?.antworten?.bw ?? ""}|${ab?.antworten?.at ?? ""}|${ab?.stimmung?.stufe ?? ""}`;

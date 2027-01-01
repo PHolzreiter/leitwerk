@@ -33,6 +33,8 @@ export function joyName(code: string): string {
 /** Zustand aller Tasten (für die Pilot-Belegung mit eigenem Joystick-Feld) */
 const nativZustand = new Map<string, boolean[]>();
 let nativ = false;
+/** Tasten kommen aus dem Programm (Windows): auch, wenn LeitWerk nicht vorne ist */
+export const joystickNativ = (): boolean => nativ;
 
 /** Geräte mit Tasten – aus dem Programm (Windows) oder der Gamepad-Schnittstelle */
 export function joystickPads(): { id: string; buttons: { pressed: boolean }[] }[] {

@@ -121,9 +121,9 @@ try:
         r = A.evaluate("() => { const f = window.__lw.stimmen.affektivAbgelehnt; return [f(1007, 'Request contains an invalid argument.'), f(1007, 'Unknown name \"enableAffectiveDialog\"'), f(1008, 'API key not valid'), f(1011, 'Quota exhausted'), f(1006, '')]; }")
         check(r == [True, True, False, False, False], f"Rückfall nur bei ungültiger Anfrage, nicht bei Schlüssel/Kontingent ({r})")
 
-        # 6) Geräusche folgen dem Zustand: Stöhnen, dann bewusstlos mit Schnappatmung → Röcheln, kein Stöhnen
+        # 6) Seit Ticket 38 keine menschlichen Laute mehr, egal in welchem Zustand; andere Geräusche bleiben
         r = A.evaluate("""async () => { const L = window.__lw, s = L.sim, T = L.telefonKlang; L.live.setLivePrefs({ hintergrund: 'realistisch', klang: true });
-            const e = await s.generiereFall('sturz_leiter'); const ab = e.wahr.abfrage; ab.antworten.bw = 'ja'; ab.antworten.at = 'normal';
+            const e = await s.generiereFall('sturz_leiter'); const ab = e.wahr.abfrage; ab.szenario.hintergrund = ['hund', 'p:stoehnen', 'schreien']; ab.antworten.bw = 'ja'; ab.antworten.at = 'normal';
             const tags = (pl) => pl.ereignisse.map(([k]) => k);
             const vorher = tags(T.plan(e)); T.wechsel.length = 0; T.starten(e); await new Promise(r => setTimeout(r, 800));
             ab.antworten = { ...ab.antworten, bw: 'nein', at: 'agonal' }; await new Promise(r => setTimeout(r, 3500));
@@ -132,9 +132,9 @@ try:
             e.anruf.status = 'verpasst'; e.zustand = 'abgeschlossen'; s.state.einsaetze = [];
             return { vorher, lauf, wechsel, still }; }""")
         print("   ", r)
-        check("stoehnen" in r["vorher"] and "roecheln" not in r["vorher"], f"wach: Stöhnen, kein Röcheln ({r['vorher']})")
-        check("roecheln" in r["lauf"] and "stoehnen" not in r["lauf"] and r["wechsel"], f"bewusstlos mit Schnappatmung: Röcheln, während der Anruf läuft ({r['lauf']}, {r['wechsel']})")
-        check("roecheln" not in r["still"] and "stoehnen" not in r["still"], f"Atemstillstand: vom Patienten nichts ({r['still']})")
+        check(r["vorher"] == ["hund"], f"wach: nur der Hund ({r['vorher']})")
+        check(r["lauf"] == ["hund"] and not r["wechsel"], f"bewusstlos mit Schnappatmung: kein Röcheln, während der Anruf läuft ({r['lauf']}, {r['wechsel']})")
+        check(r["still"] == ["hund"], f"Atemstillstand: nur der Hund ({r['still']})")
         for l in logs[:8]: print("    ", l[:300])
         check(not [l for l in logs if l.startswith("PAGEERROR")], "keine Seitenfehler")
         b.close()

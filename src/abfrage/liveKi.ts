@@ -186,12 +186,29 @@ class Telefonfilter {
 /** Bis wann der Anrufer (Gemini) voraussichtlich noch spricht (Date.now()-Zeit) – fürs Freisprechen */
 export const anruferTon = { bis: 0 };
 
-/** Wiedergabe: Stücke sammeln und der Reihe nach abspielen */
+/** Vorrat vor dem ersten Ton und nach einer Lücke (Sekunden), damit die Stimme nicht hackt */
+const VORRAT = 0.2;
+
+/** Anfang der Strom-Kennungen dieses Fensters */
+const STROM_ID = `stimme-live-${inTauri() ? ((window as unknown as { __TAURI_INTERNALS__?: { metadata?: { currentWindow?: { label?: string } } } }).__TAURI_INTERNALS__?.metadata?.currentWindow?.label ?? "main") : "web"}-`;
+let stromZaehler = 0;
+// Fenster neu geladen: was von vorher noch redet, verstummt
+if (inTauri()) void invoke("ton_stopp", { id: `${STROM_ID}*` }).catch(() => undefined);
+
+/** Wiedergabe: Stücke der Reihe nach abspielen, am gewählten Gerät über einen fortlaufenden Strom */
+/** wessen Stimme gerade in anruferTon.bis steht (Kennung der Sitzung) */
+let tonVon = "";
+
 class Wiedergabe {
   private stuecke: Float32Array[] = [];
   private laeuft = false;
   private ende = false;
-  private zaehler = 0;
+  /** Kennung des laufenden Stroms im Programm (leer = noch keiner) */
+  private strom = "";
+  /** das Programm kennt den fortlaufenden Strom nicht: Stücke einzeln spielen wie früher */
+  private einzeln = false;
+  /** bis wann diese Antwort zu hören ist (wie anruferTon.bis) */
+  private bis = 0;
   private ctx: AudioContext | null = null;
   private webZeit = 0;
   private filter: Telefonfilter | null;
@@ -201,6 +218,8 @@ class Wiedergabe {
   constructor(
     private rate: number,
     leitung?: Leitung,
+    /** Kennung der Sitzung: Stoppen trifft nur die eigene Stimme, nicht den nächsten Anrufer */
+    private wer = "x",
   ) {
     const klang = livePrefs().klang !== false;
     this.leitung = klang && leitung ? new LeitungsFilter(rate, leitung) : null;
@@ -216,7 +235,10 @@ class Wiedergabe {
   dazu(pcm16: Int16Array, rate: number): void {
     if (this.abgebrochen) return;
     this.rate = rate;
-    anruferTon.bis = Math.max(anruferTon.bis, Date.now()) + (pcm16.length / Math.max(1, rate)) * 1000;
+    const jetzt = Date.now();
+    // spricht gerade niemand, kommt zuerst der Vorrat
+    tonVon = this.wer;
+    anruferTon.bis = this.bis = (anruferTon.bis > jetzt ? anruferTon.bis : jetzt + VORRAT * 1000) + (pcm16.length / Math.max(1, rate)) * 1000;
     const f = new Float32Array(pcm16.length);
     for (let i = 0; i < pcm16.length; i++) f[i] = pcm16[i] / 32768;
     if (this.leitung) this.leitung.verarbeiten(f);
@@ -227,20 +249,86 @@ class Wiedergabe {
       return this.web(f);
     }
     this.stuecke.push(f);
-    if (!this.laeuft) void this.schleife();
+    if (!this.laeuft) void (this.einzeln ? this.schleife() : this.anhaengen());
   }
 
   fertig(): void {
     this.ende = true;
+    if (!this.laeuft) void this.stromEnde();
+    // WebAudio nach dem letzten Ton schließen
+    const c = this.ctx;
+    if (c) setTimeout(() => c.state !== "closed" && void c.close().catch(() => undefined), Math.max(0, this.webZeit - c.currentTime) * 1000 + 1000);
   }
 
   stopp(): void {
     this.abgebrochen = true;
     this.stuecke = [];
-    anruferTon.bis = 0;
-    if (inTauri()) void invoke("ton_stopp", { id: "stimme-live-*" }).catch(() => undefined);
+    if (tonVon === this.wer) anruferTon.bis = 0;
+    if (inTauri()) void invoke("ton_stopp", { id: `${STROM_ID}${this.wer}-*` }).catch(() => undefined);
     void this.ctx?.close().catch(() => undefined);
     this.ctx = null;
+  }
+
+  private kopf(id: string): Record<string, string> {
+    const p = sprachPrefs();
+    return { "x-rate": String(this.rate), "x-geraet": encodeURIComponent(p.geraetStimmen), "x-laut": String(Math.max(0, p.laut / 100)), "x-id": id, "x-kanal": kanalFuer("telefon") };
+  }
+
+  /** gesammelte Stücke als eines */
+  private alles(): Float32Array<ArrayBuffer> {
+    const f = new Float32Array(this.stuecke.reduce((s, x) => s + x.length, 0));
+    let o = 0;
+    for (const s of this.stuecke) {
+      f.set(s, o);
+      o += s.length;
+    }
+    this.stuecke = [];
+    return f;
+  }
+
+  /** Stücke an den Strom anhängen, immer eines nach dem anderen (sonst käme die Reihenfolge durcheinander) */
+  private async anhaengen(): Promise<void> {
+    this.laeuft = true;
+    try {
+      while (!this.abgebrochen && !this.einzeln && this.stuecke.length) {
+        // die Leitstelle redet gerade: Anrufer verstummt
+        if (aufnahmeLaeuftJetzt()) return this.stopp();
+        const f = this.alles();
+        // zweiter Versuch: der Strom ist weg (z. B. Gerät abgesteckt) – neu öffnen
+        for (let versuch = 0; versuch < 2 && !this.abgebrochen; versuch++) {
+          const beginn = !this.strom;
+          if (beginn) this.strom = `${STROM_ID}${this.wer}-${Date.now()}-${++stromZaehler}`;
+          const r = await invoke<unknown>("ton_strom", new Uint8Array(f.buffer), { headers: { ...this.kopf(this.strom), "x-beginn": beginn ? "1" : "0" } }).catch((e) => {
+            console.warn("Live-Ton", e);
+            return null;
+          });
+          if (r === true) break;
+          this.strom = "";
+          if (r !== false) {
+            this.einzeln = true;
+            this.stuecke.unshift(f);
+            break;
+          }
+        }
+      }
+    } finally {
+      this.laeuft = false;
+    }
+    // währenddessen abgebrochen: der Strom könnte erst nach dem Stopp aufgegangen sein
+    if (this.abgebrochen) {
+      if (this.strom) void invoke("ton_stopp", { id: this.strom }).catch(() => undefined);
+    } else if (this.einzeln) void this.schleife();
+    else if (this.ende) void this.stromEnde();
+  }
+
+  /** alles geschickt: der Strom spielt fertig und schließt sich */
+  private async stromEnde(): Promise<void> {
+    const id = this.strom;
+    if (!id) return;
+    this.strom = "";
+    await invoke("ton_strom_ende", { id }).catch(() => undefined);
+    // früher fertig als geschätzt
+    if (anruferTon.bis === this.bis) anruferTon.bis = Math.min(anruferTon.bis, Date.now());
   }
 
   private async schleife(): Promise<void> {
@@ -259,22 +347,13 @@ class Wiedergabe {
           await new Promise((r) => setTimeout(r, 40));
           continue;
         }
-        const alle = new Float32Array(n);
-        let o = 0;
-        for (const s of this.stuecke) {
-          alle.set(s, o);
-          o += s.length;
-        }
-        this.stuecke = [];
+        const alle = this.alles();
         if (aufnahmeLaeuftJetzt()) {
           // die Leitstelle redet gerade: Anrufer verstummt
           this.stopp();
           break;
         }
-        const p = sprachPrefs();
-        await invoke("ton_spielen", new Uint8Array(alle.buffer), {
-          headers: { "x-rate": String(this.rate), "x-geraet": encodeURIComponent(p.geraetStimmen), "x-laut": String(Math.max(0, p.laut / 100)), "x-id": `stimme-live-${++this.zaehler}`, "x-kanal": kanalFuer("telefon") },
-        }).catch((e) => console.warn("Live-Ton", e));
+        await invoke("ton_spielen", new Uint8Array(alle.buffer), { headers: this.kopf(`${STROM_ID}${this.wer}-${Date.now()}-${++stromZaehler}`) }).catch((e) => console.warn("Live-Ton", e));
       }
     } finally {
       this.laeuft = false;
@@ -285,7 +364,7 @@ class Wiedergabe {
   private web(f: Float32Array): void {
     if (!this.ctx) {
       this.ctx = new AudioContext({ sampleRate: this.rate });
-      this.webZeit = this.ctx.currentTime + 0.05;
+      this.webZeit = this.ctx.currentTime + VORRAT;
     }
     const b = this.ctx.createBuffer(1, f.length, this.rate);
     b.getChannelData(0).set(f);
@@ -294,7 +373,8 @@ class Wiedergabe {
     const g = this.ctx.createGain();
     g.gain.value = Math.max(0, sprachPrefs().laut / 100);
     q.connect(g).connect(this.ctx.destination);
-    const t = Math.max(this.webZeit, this.ctx.currentTime + 0.02);
+    // Vorrat leer: neu sammeln statt zu stottern
+    const t = this.webZeit < this.ctx.currentTime + 0.01 ? this.ctx.currentTime + VORRAT : this.webZeit;
     q.start(t);
     this.webZeit = t + b.duration;
   }
@@ -363,6 +443,8 @@ class Sitzung {
   private bereitJa!: () => void;
   private bereitNein!: (e: Error) => void;
   runde: Runde | null = null;
+  /** Kennung für die Tonausgabe (nur die eigene Stimme stoppen) */
+  private readonly wer = `s${++stromZaehler}`;
   ton: Wiedergabe | null = null;
   /** Antwort fertig, wird aber evtl. noch gesprochen */
   ausklang: Wiedergabe | null = null;
@@ -513,7 +595,7 @@ class Sitzung {
       const rate = Number(/rate=(\d+)/.exec(p.inlineData.mimeType ?? "")?.[1] ?? 24000);
       if (!r.ersterTon) r.ersterTon = Date.now() - r.start;
       if (sprachPrefs().vorlesen && !r.stumm && !this.opt.stumm) {
-        this.ton ??= new Wiedergabe(rate, this.opt.leitung);
+        this.ton ??= new Wiedergabe(rate, this.opt.leitung, this.wer);
         this.ton.dazu(b64ZuInt16(p.inlineData.data), rate);
       }
     }
@@ -885,7 +967,7 @@ export function liveMitschrift(): { stueck(b64: string): void; ende(): Promise<s
  * und gibt über eine Funktion den Wortlaut zurück (Rufnamen richtig geschrieben, Zahlen als Ziffern) – spricht nichts.
  * Audio: 16 kHz, 16 Bit, Base64.
  */
-export function liveFunkVerstehen(k: { pilot?: string; fahrzeuge: string[]; partner?: string; zuletzt?: string[]; orte?: string[] }): { stueck(b64: string): void; ende(): Promise<string>; abbrechen(): void } | null {
+export function liveFunkVerstehen(k: { pilot?: string; fahrzeuge: string[]; wahrscheinlich?: string[]; partner?: string; zuletzt?: string[]; orte?: string[] }): { stueck(b64: string): void; ende(): Promise<string>; abbrechen(): void } | null {
   if (!liveAktiv()) return null;
   const ws = new WebSocket(`${URL_BASIS}?key=${encodeURIComponent(livePrefs().schluessel.trim())}`);
   const system = [
@@ -898,7 +980,10 @@ export function liveFunkVerstehen(k: { pilot?: string; fahrzeuge: string[]; part
       : "Typische Funksprüche der Leitstelle: „… von LEO, kommen“, „Hier LEO, kommen“, „bitte gebt mir eine Lagemeldung, wenn ihr vor Ort seid“, „wie ist euer Status“, „was ist eure Eintreffzeit“, „Zielkrankenhaus …“, „Zusatzinfo …“, „Storno, rückt ein“, „Notarzt ist alarmiert“, „mitgehört“, „verstanden, Ende“. Die Leitstelle spricht Besatzungen mit „ihr“ an.",
     "Ist ein Wort undeutlich, nimm das, was am Funk Sinn ergibt (z. B. „vor Ort“ statt „Fort“, „LEO“ statt „liegen“) – erfinde aber nichts dazu.",
     k.orte?.length ? `Orte und Krankenhäuser in der Nähe: ${k.orte.slice(0, 150).join(", ")}.` : "",
-    `Fahrzeuge: ${k.fahrzeuge.slice(0, 250).join(", ")}.`,
+    "Den Schluss nie weglassen: „LEO, Ende“ ist etwas anderes als „LEO“. Höre auf das letzte Wort („kommen“, „Ende“, „verstanden“).",
+    "Gibt es die gehörte Nummer nicht in der Liste, schreib die Ziffern so, wie du sie gehört hast. Ortsnamen klingen am Funk oft verschliffen („Gföhl“ wie „Köl“ oder „fühl“).",
+    k.wahrscheinlich?.length ? `Gerade im Einsatz oder am Funk, also am ehesten gemeint: ${k.wahrscheinlich.slice(0, 60).join(", ")}.` : "",
+    `Fahrzeuge: ${k.fahrzeuge.slice(0, 1000).join(", ")}.`,
     k.partner ? `Laufendes Gespräch mit: ${k.partner}.${k.zuletzt?.length ? ` Zuletzt: ${k.zuletzt.join(" / ")}` : ""}` : "",
   ]
     .filter(Boolean)

@@ -20,6 +20,7 @@ import { toast } from "../../dom";
 import { funkGlaetten } from "../../funkNamen";
 import { eigenerName, geraetId, gruppenName, pilotStatus, wenHoereIch } from "../../funkGeraet";
 import { sprachPrefs, tastenName } from "../../sprache";
+import { tastenNamen } from "../../sprechTasten";
 import { onPers } from "../../ws/persoenlich";
 import { belegung, tastenName as pilotTastenName } from "../../pilot/tasten";
 import { istPilot } from "../../pilot/modus";
@@ -263,7 +264,7 @@ export function funkEinbinden(ziel: HTMLElement, props: FunkProps = {}): FunkFen
       sende: funkSendeZustand()?.art ?? null,
       rufe: funkRufe(),
       status: pl ? pilotStatus() : "Frei auf Wache",
-      taste: pl ? pilotTastenName(belegung().taste.funk) : tastenName(sprachPrefs().funkTaste),
+      taste: pl ? tastenNamen(belegung().taste.funk, pilotTastenName) : tastenNamen(sprachPrefs().funkTaste, tastenName),
       eigenerName: pl ? eigenerName() : "LEO",
       beispielFz: beispielFz(),
       bildGeraet: geraetUrl,

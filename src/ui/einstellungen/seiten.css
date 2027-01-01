@@ -177,6 +177,14 @@ input.l-num.ei-falsch,input.l-input.ei-falsch{border-color:#E5484D !important;bo
 /* Niedrige Fläche (Spielmenü auf Bildschirmen bis ca. 1000 px Höhe): alles etwas enger, damit mehr Inhalt sichtbar bleibt */
 .ein-niedrig .ein-kopf{margin-bottom:6px}
 .ein-niedrig .l-tab{padding:5px 2px;font-size:14px}
+/* Sprechtasten: je Gerät eine Taste mit ✕; lange Joystick-Namen rutschen unter den Text */
+.l-srow:has(> .l-sctl > .l-keyp){display:flex;flex-wrap:wrap;gap:8px 20px}
+.l-srow:has(> .l-sctl > .l-keyp) > span:first-child{flex:1 1 170px;min-width:0}
+.l-srow:has(> .l-sctl > .l-keyp) > .l-sctl{margin-left:auto}
+.l-keyp{display:inline-flex;align-items:center;gap:2px}
+.l-keyx{all:unset;box-sizing:border-box;padding:6px 7px;border-radius:6px;font-size:12px;color:#9AA3B5;cursor:pointer}
+.l-keyx:hover{color:#F5F7FA;background:#23262F}
+.l-keyx:focus-visible{outline:2px solid #3B8BFF;outline-offset:2px}
 /* Suchfeld ohne eigenen Kasten, auch im Spielmenü (dort greifen sonst die Farben des Spiels: weiß bei hellem Farbschema) */
 .l-ssuche.l-ssuche input{background:none;border:0;padding:0;border-radius:0;box-shadow:none;color:#F5F7FA}
 .ein-niedrig .l-ssuche{height:32px}

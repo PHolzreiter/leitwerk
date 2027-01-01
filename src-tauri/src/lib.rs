@@ -702,6 +702,8 @@ pub fn run() {
             protokoll::protokoll_ordner,
             ton::ton_geraete,
             ton::ton_spielen,
+            ton::ton_strom,
+            ton::ton_strom_ende,
             ton::ton_stopp,
             stimme::stimmen_status,
             stimme::stimme_laden,

@@ -319,7 +319,11 @@ export class SeitenBasis {
   tasteFangen(e) {
     const st = this.state || {}, k = st.keyCap, ok = 'ok_' + st.keyRk;
     e.preventDefault(); e.stopPropagation();
-    if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+    // rechte Wahltaste und rechte Strg gehen als Sprechtaste (am Mac ist die rechte Wahltaste der Standard)
+    const sprech = this.app.einst && this.app.einst.tasten && this.app.einst.tasten(k);
+    if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key) && !(sprech && ['AltRight', 'ControlRight'].includes(e.code))) return;
+    // Sprechtaste mit mehreren Tasten: Entf entfernt nur die angeklickte
+    if (st.keyAlt && (e.key === 'Delete' || e.key === 'Backspace')) { this.app.einst.tasteWeg(k, st.keyAlt); return this.setState({ keyCap: null, keyAlt: undefined }); }
     const r = this.app.einst ? this.app.einst.taste(k, e) : false;
     if (typeof r === 'string') return this.setState({ keyCap: null, [ok]: '⚠ ' + r });
     if (r || (this.app.einst && this.app.einst.lesen(k) !== undefined)) return this.setState({ keyCap: null });
@@ -543,7 +547,7 @@ export class SeitenBasis {
           H('Am Einsatzort'),
           S('Zielort buchen', 'pbuchen', ['Mit Vorschlag', 'Selbst entscheiden'], 'Mit Vorschlag', 'Mit Vorschlag: LeitWerk schlägt Transport, Grund und Dringlichkeit vor und sagt dir, warum; die Verdachtsdiagnose steht beim Patienten. Selbst entscheiden: ohne Diagnose. Das Krankenhaus wählst immer du'),
           H('Alarmtöne'),
-          { ...TON('Alarmierung', 'pt_alarm', 'Melder RD Prio 1'), options: ['Melder RD Prio 1', 'Melder RD Prio 2', 'Melder FW Prio 1', 'Martinshorn', 'Fünftonfolge', 'Pager', 'Doppelpiep', 'TETRA-Alarm', 'Gong', 'Dringend'] },
+          { ...TON('Alarmierung', 'pt_alarm', 'Melder RD Prio 1'), options: ['Melder RD Prio 1', 'Melder RD Prio 2', 'Melder FW Prio 1', 'Martinshorn', 'Fünftonfolge', 'Pager', 'Doppelpiep', 'Gong', 'Dringend'] },
           { ...TON('Abruf aus dem Bereitstellungsraum', 'pt_abruf', 'Pager'), options: ['Pager', 'Doppelpiep', 'Triller', 'Gong', 'Dringend'] },
           B('Eigener Alarmton', [{ l: 'Hinzufügen …', datei: { accept: '.mp3,.wav,.m4a,audio/*', f: d => this.app.zusatz ? this.app.zusatz.alarm.hinzu(d[0]) : 'nur im Programm' } }, { l: 'Ordner öffnen', act: () => this.app.zusatz ? this.app.zusatz.alarm.ordner() : undefined }], 'MP3, WAV oder M4A · höchstens 30 s und 5 MB'),
           H('Handy als Statusgerät'),
@@ -556,8 +560,8 @@ export class SeitenBasis {
           K('Status 5 – am Zielort', 'pk_s5', '5'),
           K('Status 6 – Frei Funk', 'pk_s6', '6'),
           K('Status 9 – Alarmiert und quittiert', 'pk_s9', '9'),
-          K('Sprechtaste (gedrückt halten)', 'pk_funk', 'Leertaste', 'Auch eine Joystick-Taste oder eine Taste am Cockpit-Funkgerät'),
-          K('Funk zum RTW', 'pk_funkRtw', 'R'),
+          K('Sprechtaste (gedrückt halten)', 'pk_funk', 'Leertaste', 'Je Gerät eine Taste: Tastatur, Joystick'),
+          K('Funk zum RTW', 'pk_funkRtw', 'R', 'Je Gerät eine Taste: Tastatur, Joystick'),
           K('Übungsflug starten/anhalten', 'pk_fliegen', 'F'),
           T('Globale Tastenkürzel', 'pglob', true, 'Strg+Umschalt+Taste – funktionieren auch, wenn der Flugsimulator im Vordergrund ist'),
           T('Status-Tasten am Funkgerät der H145', 'pcarls', true, 'Ziffer kurz drücken: Status nach 1 s, roter Hörer bricht ab'),
@@ -974,8 +978,16 @@ export class SeitenBasis {
       if (r.t === 'key') {
         const fang = st.keyCap === r.key;
         const txt = (this.app.einst && this.app.einst.tasteText(r.key)) || V(r.key, r.def);
+        // Sprechtasten: je Gerät eine Taste, jede einzeln zu ändern und zu entfernen; rechts kommt die nächste dazu
+        const tasten = this.app.einst && this.app.einst.tasten && this.app.einst.tasten(r.key);
+        if (tasten) {
+          const warte = (code) => () => this.setState({ keyCap: fang && !code ? null : r.key, keyAlt: code, keyRk: rk, ['ok_' + rk]: undefined });
+          return { ...base, isKeys: tasten.length > 0, isKey: true,
+            keys: tasten.map(x => ({ text: x.text, aria: r.label + ': ' + x.text + ' – zum Ändern klicken', klick: warte(x.code), wegAria: r.label + ': ' + x.text + ' entfernen', weg: () => { this.app.einst.tasteWeg(r.key, x.code); this.setState({ keyCap: null, ['ok_' + rk]: undefined }); } })),
+            keyText: fang ? 'Taste drücken …' : tasten.length ? '+ Taste' : 'Taste wählen', keyCls: fang ? 'l-key fang' : tasten.length ? 'l-ghost sm' : 'l-key', keyAria: r.label + (fang ? ': Taste drücken' : ': Taste hinzufügen'), keyClick: warte(undefined) };
+        }
         return { ...base, isKey: true, keyText: fang ? 'Taste drücken …' : txt, keyCls: 'l-key' + (fang ? ' fang' : ''), keyAria: r.label + ': ' + txt + ' – zum Ändern klicken',
-          keyClick: () => this.setState({ keyCap: fang ? null : r.key, keyRk: rk, ['ok_' + rk]: undefined }),
+          keyClick: () => this.setState({ keyCap: fang ? null : r.key, keyAlt: undefined, keyRk: rk, ['ok_' + rk]: undefined }),
         };
       }
       if (r.t === 'btns') return { ...base, ...chip, isBtns: btns.length > 0, btns };

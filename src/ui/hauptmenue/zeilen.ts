@@ -49,7 +49,7 @@ import { ABLAGE_INFO, ablageBasis, ablageListe, ablageLesen, ablageLoeschen, abl
 import { ordnerZeigen } from "../../net/spielstandOrdner";
 import { pers, onPers, setzePers } from "../ws/persoenlich";
 import { STATUS_BEDEUTUNG } from "../settingsView";
-import { DATEI_REGELN, EREIGNIS_LABEL, STANDARD_SOUND, VORLAGEN as TON_VORLAGEN, dateiHinzufuegen, dateiLoeschen, eigeneDateien, spielen, type EigeneDatei, type SoundEreignis } from "../sounds";
+import { DATEI_REGELN, EREIGNIS_LABEL, STANDARD_SOUND, VORLAGEN as TON_VORLAGEN, dateiHinzufuegen, dateiLoeschen, eigeneDateien, probehoeren, type EigeneDatei, type SoundEreignis } from "../sounds";
 import { anrufKiModus, livePrefs, liveTesten, prefsHoerer, schluesselDa, schluesselGeprueft } from "../../abfrage/liveKi";
 import { MODELLE as KI_MODELLE, STUFE_LABEL, empfohleneStufe, kiBeenden, kiChat, kiInstallieren, kiModellLaden, kiModellLoeschen, kiPrefs, kiStarten, kiStatus, rechnerRam, setKiPrefs, type KiStatus } from "../../abfrage/ki";
 import { MODELLE as SPRACH_MODELLE, PIPER_STIMMEN, funkSagt, mikroTesten, modellLaden, modellLoeschen, piperLaden, piperLoeschen, piperStatus, probe, setzeSprache, sprachPrefs, sprachStatus, tastenName } from "../sprache";
@@ -57,7 +57,7 @@ import { einrichtenSetzen, hoerenBestaetigen, hoerenBestaetigt, hoerenNeu, hoere
 import { einrichtungBeobachten } from "../pilot/einrichtung";
 import { hangarPruefen, hangarStand, hangarZeile } from "../pilot/hangar";
 import { belegung } from "../pilot/tasten";
-import { joyCode } from "../joystick";
+import { tastenListe } from "../sprechTasten";
 import { einfSprung, type EinfArt, type Fehlt } from "../einfuehrung/schritte";
 import { invoke } from "@tauri-apps/api/core";
 import { audioArt } from "./bindung";
@@ -349,7 +349,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
         out.push(
           b.IT(d.name, `${komma(d.sek)} s · ${Math.max(1, Math.round(d.bytes / 1000))} KB${fuer.length ? ` · für ${fuer.join(", ")}` : ""}`, "", "", {
             btns: [
-              knopf("▶", () => (spielen("chat", `datei:${d.id}`, 70), "▶ läuft")),
+              knopf("▶", async () => (await probehoeren("chat", `datei:${d.id}`, 70), "▶ läuft")),
               knopf(
                 "Löschen",
                 async () => {
@@ -684,9 +684,9 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     return t ? [b.I("Pegel", t, "Die Balken sollen beim Sprechen deutlich ausschlagen", BLAU)] : [];
   };
   /** Probeton über Kopfhörer/Lautsprecher: Klingeln und eine Stimme */
-  const hoerProbe = () => {
-    spielen("notruf", undefined, 70);
+  const hoerProbe = async () => {
     setTimeout(() => probe("w"), 1800);
+    await probehoeren("notruf", undefined, 70);
     return "▶ Klingeln, dann eine Stimme – hörst du beides?";
   };
   const funkProbe = () => {
@@ -703,11 +703,13 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       if (pilot) {
         const bel = belegung();
         for (const [a, n] of [["funk", "Funk"], ["funkRtw", "Zweite"]] as const) {
-          if (bel.taste[a]) namen[bel.taste[a]!] = n;
-          const j = bel.joy[a];
-          if (j) namen[joyCode(j.geraet, j.taste)] = n;
+          for (const code of tastenListe(bel.taste[a])) namen[code] = n;
         }
-      } else Object.assign(namen, { [p.taste]: "Telefon", [p.funkTaste]: "Funk" });
+      } else {
+        for (const code of tastenListe(p.taste)) namen[code] = "Telefon";
+        for (const code of tastenListe(p.funkTaste)) namen[code] = "Funk";
+      }
+      if (!Object.keys(namen).length) return fehler(new Error("Es ist noch keine Sprechtaste belegt"));
       const weg = () => {
         window.removeEventListener("keydown", h, true);
         window.removeEventListener("mousedown", m, true);
@@ -734,7 +736,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
   /** Probeanruf: klingeln, Anrufer spricht, du antwortest (Mikrofon), die KI antwortet */
   async function probeAnruf(): Promise<string> {
     return mitStand("probeanruf", "Es klingelt …", async (setz) => {
-      spielen("notruf", undefined, 70);
+      probehoeren("notruf", undefined, 70).catch((e) => toast((e as Error).message, "error"));
       await warte(2500);
       setz("Der Anrufer spricht …");
       probe("w");
@@ -814,8 +816,8 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
     // 2 Sprechtasten
     out.push(b.H("Schritt 2 · Sprechtasten"));
     if (p.eingabe) {
-      out.push(b.K("Sprechtaste fürs Telefon (gedrückt halten)", "kSprech", "F9", "Solange du sie hältst, hört dich der Anrufer"));
-      out.push(b.K("Sprechtaste für den Funk (gedrückt halten)", "kFunk", "F10", "Solange du sie hältst, sendest du im Funk"));
+      out.push(b.K("Sprechtaste fürs Telefon (gedrückt halten)", "kSprech", "F9", "Solange du sie hältst, hört dich der Anrufer. Je Gerät eine Taste: Tastatur, Joystick"));
+      out.push(b.K("Sprechtaste für den Funk (gedrückt halten)", "kFunk", "F10", "Solange du sie hältst, sendest du im Funk. Je Gerät eine Taste: Tastatur, Joystick"));
       out.push(tastenZeile(b, false));
     } else out.push(b.I("Sprechtasten", "nicht nötig", "Die Spracheingabe ist aus – du tippst deine Fragen und Funksprüche", GRAU));
     // 3 KI
@@ -976,7 +978,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       out.push(b.L("Funk: Fahrzeuge", "fdev", ["Wie am Telefon"], "Wie am Telefon", "Hier hörst du den Funk"));
       out.push(b.B("", [knopf("▶ Testen", funkProbe)]));
       out.push(b.L("Töne (Klingeln, Funk-Piep)", "tdev", ["Wie das System"], "Wie das System", "Z. B. Klingeln über die Lautsprecher, damit du es auch ohne Headset hörst"));
-      out.push(b.B("", [knopf("▶ Testen", () => (spielen("notruf", undefined, 70), "▶ Klingeln"))]));
+      out.push(b.B("", [knopf("▶ Testen", async () => (await probehoeren("notruf", undefined, 70), "▶ Klingeln"))]));
       out.push(b.T("Telefon links, Funk rechts", "stereo", false, "Im Headset: Anrufer nur im linken Ohr, Funk nur im rechten – wie in einer echten Leitstelle. Töne bleiben auf beiden Seiten"));
     } else {
       out.push(b.L(art === "headset" ? "Headset" : "Lautsprecher", "sdev", ["Wie das System"], "Wie das System", "Anrufer, Funk und Töne kommen alle hier heraus"));
@@ -1029,16 +1031,16 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       b.T("Ich nehme die KT-Hotline an", "kthot", true, "Bestellungen von Krankentransporten"),
       b.T("Ich nehme Überstellungen an", "ueberst", true, "Anrufe von Krankenhäusern, die einen Patienten verlegen"),
       b.T("Mit der Stimme sprechen", "eingabe", true, "Aus: Du tippst deine Fragen"),
-      b.K("Sprechtaste fürs Telefon (gedrückt halten)", "kSprech", "F9", "Solange du sie hältst, hört dich der Anrufer"),
+      b.K("Sprechtaste fürs Telefon (gedrückt halten)", "kSprech", "F9", "Solange du sie hältst, hört dich der Anrufer. Je Gerät eine Taste: Tastatur, Joystick"),
       b.T("Erkannten Text gleich abschicken", "autosend", true, "Aus: Du kannst den Text vor dem Abschicken noch ändern"),
       b.T("Freisprechen (ohne Sprechtaste)", "freispr", false, "Der Anrufer hört dich, sobald du sprichst – nur mit Headset, sonst hört er sich selbst"),
       b.T("Anrufer vorlesen", "vorl", true, "Aus: Du liest nur mit, was der Anrufer sagt"),
       b.T("Telefonklang", "klang", true, "Der Anrufer klingt wie am Telefon – über Handy (manchmal mit Aussetzern) oder Festnetz. Nur mit Gemini"),
-      b.S("Hintergrundgeräusche", "hgr", ["Aus", "Dezent", "Realistisch"], "Dezent", "Was man beim Anrufer hört: Straße, Wohnung, Wind, Stöhnen, Husten, Hund … – passend zum Notfall. Nur mit Gemini"),
+      b.S("Hintergrundgeräusche", "hgr", ["Aus", "Dezent", "Realistisch"], "Dezent", "Was man beim Anrufer hört: Straße, Wohnung, Wind, Stimmengewirr, Hund, Hupe … – passend zum Notfall. Nur mit Gemini"),
       b.T("Knopf „Gespräch exportieren“", "gexp", false, "Speichert ein Gespräch als Datei – zum Melden von Fehlern"),
       // Funk
       b.H("Funk"),
-      b.K("Sprechtaste für den Funk (gedrückt halten)", "kFunk", "F10", "Spricht in die Gruppe, die am Funkgerät gewählt ist"),
+      b.K("Sprechtaste für den Funk (gedrückt halten)", "kFunk", "F10", "Spricht in die Gruppe, die am Funkgerät gewählt ist. Je Gerät eine Taste: Tastatur, Joystick"),
       b.K("Eigene Funktaste: normale Gruppe", "kFunkN", "–", "Nur wenn du für jede Gruppe eine eigene Taste willst"),
       b.K("Eigene Funktaste: RD-NOE-09", "kF09", "–", "Gruppe für Großeinsätze"),
       b.K("Eigene Funktaste: RD-NOE-10", "kF10", "–", "Zweite Gruppe für Großeinsätze"),

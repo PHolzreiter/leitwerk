@@ -51,15 +51,16 @@ try:
         check(r["schlecht"] >= 2 and r["festnetz"] == 0 and r["gut"] <= r["schlecht"], f"Aussetzer: schlechtes Netz {r['schlecht']}, gutes {r['gut']}, Festnetz {r['festnetz']}")
         check("…" in r["v1"] and r["v1"].count("…") == 1 and r["v2"] == "Ja." and r["max"] <= 1, f"Mitschrift mit „…“: {r['v1']}")
 
-        # 4) Hintergrund läuft (Realistisch), Ereignisse kommen, Aus = nichts
+        # 4) Hintergrund läuft (Realistisch), Ereignisse kommen, Aus = nichts. Seit Ticket 38 keine menschlichen Laute mehr:
+        #    der Fall bekommt deshalb einen Hund dazu, nur der darf zu hören sein
         r = A.evaluate("""async () => { const L = window.__lw, s = L.sim, T = L.telefonKlang; L.live.setLivePrefs({ hintergrund: 'realistisch', klang: true });
-            const e = await s.generiereFall('sturz_leiter'); T.starten(e); const j = T.jetzt();
+            const e = await s.generiereFall('sturz_leiter'); e.wahr.abfrage.szenario.hintergrund = ['hund', 'p:stoehnen', 'schreien', 'baby']; T.starten(e); const j = T.jetzt();
             await new Promise(r => setTimeout(r, 11000)); const log = [...T.log]; T.stoppen();
             L.live.setLivePrefs({ hintergrund: 'aus' }); T.starten(e); const aus = T.jetzt(); L.live.setLivePrefs({ hintergrund: 'dezent' });
             return { laeuft: !!j, umgebung: j && j.plan.umgebung, ereignisse: j && j.plan.ereignisse, log, aus: !!aus, stufe: T.stufe() }; }""")
         print("   ", r)
         check(r["laeuft"] and r["umgebung"], f"Hintergrund läuft ({r['umgebung']})")
-        check(len(r["log"]) >= 1, f"Geräusche kommen ({r['log']})")
+        check(len(r["log"]) >= 1 and set(r["log"]) == {"hund"}, f"Geräusche kommen, aber keine menschlichen Laute ({r['log']})")
         check(not r["aus"] and r["stufe"] == "dezent", "Aus: kein Hintergrund; Standard Dezent")
         for l in logs[:8]: print("    ", l[:300])
         check(not [l for l in logs if l.startswith("PAGEERROR")], "keine Seitenfehler")

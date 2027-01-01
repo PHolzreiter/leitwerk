@@ -87,7 +87,7 @@ try:
         check(not r["selbstLaut"], f"Patient ruft selbst an: keine zweite Stimme mit Patientenlauten ({r['selbstLaut'][:6]})")
         check(not r["fehlt"], f"alle Geräusche als Aufnahme vorhanden ({r['fehlt']})")
 
-        # 6) Zustand: bewusstlos = keine Patientenlaute; Schnappatmung = Röcheln (nicht beim Selbst-Anruf)
+        # 6) Seit Ticket 38: in keinem Zustand menschliche Laute, auch wenn der Fall sie nennt
         r = A.evaluate("""async () => { const L = window.__lw, s = L.sim, T = L.telefonKlang;
             const F = L.faelle.alleFaelle().filter(f => (f.hintergrund ?? []).includes('p:stoehnen') && f.gruppe !== 'rufhilfe');
             let e = null; for (const f of F) { try { e = await s.generiereFall(f.id); } catch (x) { e = null; } if (e && (e.wahr.abfrage?.szenario?.hintergrund ?? []).includes('p:stoehnen')) break; e = null; }
@@ -97,8 +97,8 @@ try:
             ab.antworten.at = 'keine'; const still = k();
             e.anruf.status = 'verpasst'; e.zustand = 'abgeschlossen'; s.state.einsaetze = []; return { fall: ab.szenario.vorlage, wach, agonal, still }; }""")
         print("   ", r)
-        check(r and "stoehnen" in r["wach"] and "roecheln" not in r["wach"], f"wach: Stöhnen ({r})")
-        check(r and "roecheln" in r["agonal"] and "stoehnen" not in r["agonal"] and "stoehnen" not in r["still"] and "roecheln" not in r["still"], "bewusstlos: Röcheln bzw. nichts vom Patienten")
+        laute = {"stoehnen", "husten", "erbrechen", "roecheln", "schreien", "baby", "kind_weint", "weinen", "atmen"}
+        check(r and not laute & set(r["wach"] + r["agonal"] + r["still"]), f"keine menschlichen Laute, weder wach noch bewusstlos ({r})")
 
         # 7) KTR: Fahrzeug, das erst später Dienst hat, kann vorgemerkt werden; Dienstzeit sichtbar (Ticket 28)
         r = A.evaluate("""async () => { const L = window.__lw, s = L.sim; const k = await s.generiereKt('online');

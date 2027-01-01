@@ -2,6 +2,7 @@
 import { sim } from "../sim/engine";
 import { store } from "../data/store";
 import { funkSprechform, funkTextGlaetten } from "../sim/funkErkennung";
+import { ortAusDienststelle } from "../sim/funkname";
 import { orteImText } from "./ortNamen";
 
 /** alle Funkrufnamen und Rufnamen („75/001“, „NEF Krems“, „C2“) */
@@ -23,9 +24,14 @@ export function funkNamenAktiv(): string[] {
   });
 }
 
+/** Fahrzeuge laufender Einsätze und Transporte: sie sind am ehesten gemeint */
+export function funkNamenEinsatz(): string[] {
+  return Object.values(sim.state.fahrzeuge).filter((f) => f.einsatzId || f.kt).flatMap((f) => [f.funkrufname, sim.rufname(f)]);
+}
+
 /** gesprochenen Funk richtigstellen (Zahlen, Rufnamen, „Leo“ → „LEO“) */
 export function funkGlaetten(t: string): string {
-  return orteImText(funkTextGlaetten(t, funkNamenAlle(), funkNamenAktiv()));
+  return orteImText(funkTextGlaetten(t, funkNamenAlle(), funkNamenAktiv(), funkNamenEinsatz(), [...new Set(Object.values(sim.state.fahrzeuge).flatMap((f) => ortAusDienststelle(f.stationName ?? "").split(/[\s/-]+/)))].filter((o) => o.length >= 4)));
 }
 
 /**
@@ -98,6 +104,8 @@ export function funkHinweis(extra = ""): string {
     `Hier LEO, Notarzt kommt, Rendezvous in ${ort(0, "Krems")}, kommen.`,
     `Hier ${n(3, "C 2")}, Patient übernommen, Transport ins ${kh}, Voranmeldung Schockraum, kommen.`,
     `Hier LEO, Storno für euren Einsatz, rückt ein, kommen.`,
+    // Ortsnamen als Ruf: so erkennt Whisper sie am sichersten („RTW Gföhl von LEO“, Ticket 42)
+    ...wichtig.slice(1).filter((x) => /^(RTW|KTW|NAW|NEF|ACN) \p{L}/u.test(x)).slice(0, 3).map((x) => `${x} von LEO, kommen.`),
     `Wo seid ihr gerade, wie lange noch bis ${ort(1, "Tulln")}? Hier LEO, verstanden, Ende.`,
   ];
   // höchstens MAX_HINWEIS Zeichen (das Ende zählt am meisten): vorne ganze Sätze weglassen, nie mitten im Wort abschneiden

@@ -16,7 +16,7 @@ import { sim, type FunkAusstehend, type FunkGespraech, type SimFahrzeug } from "
 import { distanceM } from "../sim/geo";
 import { inTauri } from "../platform";
 import { funkAussprache, funkHoerHaken, funkStimmeAudio, funkVorleseHaken, sprachPrefs, sprachStatus } from "./sprache";
-import { funkGlaetten, funkNamenAlle } from "./funkNamen";
+import { funkGlaetten, funkNamenAktiv, funkNamenAlle, funkNamenEinsatz } from "./funkNamen";
 import { rufnamenAlsWorte } from "../sim/funkErkennung";
 import { orteJetzt } from "./ortNamen";
 import { funkAbgesagt, funkAngekuendigt, kiFunkAbsagen, kiFunkAnkuendigen, kiFunkStrom } from "./sprechfunk";
@@ -251,7 +251,7 @@ export function funkStimmenStarten(): void {
     // Test: Gemini versteht den Funk (kennt Fahrzeuge und Gespräch) – auch wenn hier ein Sprachmodell geladen ist
     if (livePrefs().funkVersteher && stimmeAn()) {
       const g = (sim.state.funkGespraeche ?? []).filter((x) => x.status !== "ende" && !x.an).sort((a, b) => (b.echtLetzt ?? 0) - (a.echtLetzt ?? 0))[0];
-      const v = liveFunkVerstehen({ fahrzeuge: [...new Set(funkNamenAlle())], partner: g?.funkname, zuletzt: g?.sprueche.slice(-2).map((x) => `${x.von}: ${x.text}`), orte: orteJetzt() });
+      const v = liveFunkVerstehen({ fahrzeuge: [...new Set(funkNamenAlle())], wahrscheinlich: [...new Set([...funkNamenAktiv(), ...funkNamenEinsatz()])], partner: g?.funkname, zuletzt: g?.sprueche.slice(-2).map((x) => `${x.von}: ${x.text}`), orte: orteJetzt() });
       if (v) return v;
     }
     if (!stimmeAn() || modellHier) return null;

@@ -15,15 +15,18 @@ import { FUNK_FARBEN } from "../../sim/funkgruppen";
 import { istDunkel, KUERZEL_STANDARD, pers, setzePers, STANDARD as PERS_STANDARD, KUERZEL_LABEL, type KuerzelId, type Persoenlich } from "../ws/persoenlich";
 import { VORLAGEN as FARB_VORLAGEN } from "../ws/farben";
 import { tasteText as kuerzelText, tasteVon } from "../ws/kuerzel";
-import { DATEI_REGELN, eigeneDateien, IST_KLINGELTON, spielen, STANDARD_SOUND, VORLAGEN as TON_VORLAGEN, type EigeneDatei, type SoundEreignis } from "../sounds";
-import { ausgabeGeraete, mikrofone, setzeSprache, SPRACH_STANDARD, sprachPrefs, tastenName as sprachTastenName, type SprachPrefs } from "../sprache";
+import { toast } from "../dom";
+import { DATEI_REGELN, eigeneDateien, IST_KLINGELTON, probehoeren, STANDARD_SOUND, VORLAGEN as TON_VORLAGEN, type EigeneDatei, type SoundEreignis } from "../sounds";
+import { ausgabeGeraete, mikrofone, setzeSprache, SPRACH_STANDARD, joyBelegt, sprachPrefs, tastenName as sprachTastenName, type SprachPrefs } from "../sprache";
 import { kiPrefs, setKiPrefs } from "../../abfrage/ki";
 import { anrufKiModus, livePrefs, setLivePrefs } from "../../abfrage/liveKi";
 import { funkGruppenSetzen, funkGruppenWahl, telefonModus } from "../sprechfunk";
 import { ALARM_AUFNAHMEN, ALARM_STANDARD, ALARM_VORLAGEN, alarmPrefs, alarmPrefsSetzen, eigeneAlarmtoene, probeSpielen, type AlarmArt } from "../pilot/alarmToene";
 import { carlsAn, carlsUmschalten, gtnAn, gtnUmschalten, vorgabe, vorgabeSetzen } from "../pilot/flugsim";
 import { tabletAppSetzen } from "../pilot/handy";
-import { AKTIONEN, belegung, belegungSpeichern, standardBelegung, tastenName as pilotTastenName, type PilotAktion } from "../pilot/tasten";
+import { AKTIONEN, belegung, belegungSpeichern, HALTEN as PILOT_SPRECH, standardBelegung, tastenName as pilotTastenName, type PilotAktion } from "../pilot/tasten";
+import { joyCode } from "../joystick";
+import { hatTaste, tasteBelegen, tastenListe, tastenNamen, tasteWeg } from "../sprechTasten";
 import { abfrageAnsicht, setzeAbfrageAnsicht } from "../abfrageAnsicht";
 
 type Eintrag = { l: () => unknown; s: (w: unknown) => boolean };
@@ -169,8 +172,6 @@ function textQuelle(ev: SoundEreignis, t: unknown): string | null {
 
 type SprachTaste = "taste" | "funkTaste" | "funkTasteNormal" | "funkTaste09" | "funkTaste10";
 const SPRACH_TASTEN: Record<string, SprachTaste> = { kSprech: "taste", kFunk: "funkTaste", kFunkN: "funkTasteNormal", kF09: "funkTaste09", kF10: "funkTaste10" };
-/** ohne diese Tasten geht es nicht – nicht leeren */
-const SPRACH_PFLICHT: SprachTaste[] = ["taste", "funkTaste"];
 const PILOT_TASTEN: Record<string, PilotAktion> = {
   pk_s1: "s1",
   pk_s2: "s2",
@@ -191,23 +192,41 @@ const vergeben = (wofuer: string) => `Diese Taste ist schon vergeben für „${w
 const GEHT_NICHT = "Enter und Tab braucht LeitWerk selbst, nimm eine andere Taste";
 const gesperrt = (e: KeyboardEvent) => ["Enter", "NumpadEnter", "Tab"].includes(e.code) || e.key === "Enter" || e.key === "Tab";
 
-/** Taste belegen: true oder der Grund, warum es nicht geht (ebenso pilotTasteSetzen und kuerzelSetzen) */
-function sprachTasteSetzen(feld: SprachTaste, code: string): true | string {
-  if (!code && SPRACH_PFLICHT.includes(feld)) return "Ohne diese Taste kannst du nicht sprechen. Du kannst sie ändern, aber nicht leeren";
-  const wer = code && (Object.values(SPRACH_TASTEN) as SprachTaste[]).find((k) => k !== feld && sprachPrefs()[k] === code);
+/**
+ * Tasten einer Sprechtaste setzen (alle auf einmal, siehe sprechTasten.ts): true oder der Grund, warum es nicht geht
+ * (ebenso pilotTasteSetzen und kuerzelSetzen). Geprüft werden nur neue Tasten.
+ */
+function sprachTasteSetzen(feld: SprachTaste, wert: string): true | string {
+  const p = sprachPrefs();
+  const neu = tastenListe(wert).filter((c) => !hatTaste(p[feld], c));
+  const wer = (Object.values(SPRACH_TASTEN) as SprachTaste[]).find((k) => k !== feld && neu.some((c) => hatTaste(p[k], c)));
   if (wer) return vergeben(SPRACH_NAME[wer]);
-  setzeSprache({ [feld]: code } as Partial<SprachPrefs>);
+  setzeSprache({ [feld]: wert } as Partial<SprachPrefs>);
   return true;
 }
-function pilotTasteSetzen(a: PilotAktion, code: string | undefined): true | string {
+function pilotTasteSetzen(a: PilotAktion, wert: string | undefined): true | string {
   const b = belegung();
-  const wer = code && (Object.keys(b.taste) as PilotAktion[]).find((k) => k !== a && b.taste[k] === code);
-  if (wer) return vergeben(AKTIONEN.find((x) => x.id === wer)?.name ?? wer);
+  const neu = tastenListe(wert).filter((c) => !hatTaste(b.taste[a], c));
+  const wer = AKTIONEN.find(({ id }) => {
+    const j = b.joy[id];
+    return id !== a && neu.some((c) => hatTaste(b.taste[id], c) || (!!j && joyCode(j.geraet, j.taste) === c));
+  });
+  if (wer) return vergeben(wer.name);
   const taste = { ...b.taste };
-  if (code) taste[a] = code;
+  if (wert) taste[a] = wert;
+  // leere Sprechtaste merken, sonst käme beim nächsten Lesen wieder der Standard
+  else if (PILOT_SPRECH.includes(a)) taste[a] = "";
   else delete taste[a];
   belegungSpeichern({ ...b, taste });
   return true;
+}
+/** Sprechtaste (Telefon, Funk, Pilot): gespeicherter Wert, Setzen und Name einer einzelnen Taste */
+function sprechZeile(key: string): { wert: string | undefined; setzen: (wert: string) => true | string; name: (code: string) => string } | undefined {
+  const feld = SPRACH_TASTEN[key];
+  if (feld) return { wert: sprachPrefs()[feld], setzen: (w) => sprachTasteSetzen(feld, w), name: sprachTastenName };
+  const a = PILOT_TASTEN[key];
+  if (a && PILOT_SPRECH.includes(a)) return { wert: belegung().taste[a], setzen: (w) => pilotTasteSetzen(a, w), name: pilotTastenName };
+  return undefined;
 }
 function kuerzelSetzen(id: KuerzelId, t: string): true | string {
   const k = pers().kuerzel;
@@ -804,7 +823,7 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
           if (!q) return false;
           const laut = zahl(jetzt().laut, 70);
           setzePers({ sounds: { ...pers().sounds, [ev]: { quelle: q, laut } } });
-          if (w !== undefined) spielen(ev, q, laut);
+          if (w !== undefined) probehoeren(ev, q, laut).catch((e) => toast((e as Error).message, q === "aus" ? "ok" : "error"));
           return true;
         },
       };
@@ -813,7 +832,7 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
     if (SPRACH_TASTEN[key]) {
       const feld = SPRACH_TASTEN[key];
       return {
-        l: () => sprachTastenName(sprachPrefs()[feld]),
+        l: () => tastenNamen(sprachPrefs()[feld], sprachTastenName),
         s: (w) => sprachTasteSetzen(feld, w === undefined ? SPRACH_STANDARD[feld] : LEER(w) ? "" : String(w)) === true,
       };
     }
@@ -821,7 +840,7 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
     if (PILOT_TASTEN[key]) {
       const a = PILOT_TASTEN[key];
       return {
-        l: () => pilotTastenName(belegung().taste[a]),
+        l: () => tastenNamen(belegung().taste[a], pilotTastenName),
         s: (w) => pilotTasteSetzen(a, w === undefined ? standardBelegung().taste[a] : LEER(w) ? undefined : String(w)) === true,
       };
     }
@@ -890,10 +909,15 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
         if (!t || ["Ctrl", "Alt", "Shift"].includes(t) || /(^|\+)(Ctrl|Alt|Shift)$/.test(t)) return false;
         return kuerzelSetzen(KUERZEL[key], t);
       }
-      if (SPRACH_TASTEN[key]) {
-        if (loeschen) return sprachTasteSetzen(SPRACH_TASTEN[key], "");
+      const sprech = sprechZeile(key);
+      if (sprech) {
+        if (loeschen) return "Zum Entfernen klick auf das ✕ neben der Taste";
         if (!e.code) return false;
-        return sprachTasteSetzen(SPRACH_TASTEN[key], e.code);
+        // Esc bricht ab und lässt alles, wie es war
+        if (e.code === "Escape") return true;
+        joyBelegt(e.code);
+        if (hatTaste(sprech.wert, e.code)) return true;
+        return sprech.setzen(tasteBelegen(sprech.wert, e.code));
       }
       if (PILOT_TASTEN[key]) {
         if (loeschen) return pilotTasteSetzen(PILOT_TASTEN[key], undefined);
@@ -901,6 +925,14 @@ export function einstellungsBindung(geladen?: () => void): EinstellungsBindung {
         return pilotTasteSetzen(PILOT_TASTEN[key], e.code);
       }
       return false;
+    },
+    tasten(key) {
+      const sprech = sprechZeile(key);
+      return sprech && tastenListe(sprech.wert).map((code) => ({ code, text: sprech.name(code) }));
+    },
+    tasteWeg(key, code) {
+      const sprech = sprechZeile(key);
+      if (sprech) sprech.setzen(tasteWeg(sprech.wert, code));
     },
     tasteText(key) {
       if (KUERZEL[key] || SPRACH_TASTEN[key] || PILOT_TASTEN[key]) {

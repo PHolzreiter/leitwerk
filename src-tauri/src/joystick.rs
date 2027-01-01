@@ -76,6 +76,12 @@ pub fn starten(app: tauri::AppHandle) {
                 }
                 let mut ji = win::JoyInfoEx { dw_size: std::mem::size_of::<win::JoyInfoEx>() as u32, dw_flags: win::JOY_RETURNBUTTONS | win::JOY_RETURNPOV, ..Default::default() };
                 if unsafe { win::joyGetPosEx(id, &mut ji) } != 0 {
+                    // abgesteckt, während eine Taste gedrückt war: loslassen melden, sonst bliebe man auf Sendung
+                    if let (Some(alt), Some(n)) = (vorher[i], &namen[i]) {
+                        for b in (0..36u32).filter(|b| alt & (1u64 << b) != 0) {
+                            let _ = app.emit("joy-taste", JoyTaste { geraet: n.clone(), taste: b, unten: false });
+                        }
+                    }
                     vorher[i] = None;
                     continue;
                 }

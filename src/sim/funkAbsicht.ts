@@ -56,12 +56,36 @@ export function ohneKopf(t: string): string {
     .trim();
 }
 
+/** Rufname am Anfang („rtw st. valentin“ = „rtw sankt valentin“) */
+function namensMuster(name: string): RegExp {
+  const m = name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\b(?:sankt|st)\b(?:\\\.)?\s*/g, "(?:sankt|st\\.?)\\s*").replace(/\s+/g, "\\s*");
+  return new RegExp(`^${m}(?![\\p{L}\\d])`, "u");
+}
+
+/**
+ * Der angesprochene Rufname am Anfang ist die Anrede, nicht ein anderes Fahrzeug: „RTW Langenlois, Storno, rückt ein“ gilt dem
+ * RTW Langenlois genauso wie „60/001, Storno, rückt ein“. Auch mit der Nummer davor.
+ */
+function ohneEigenenNamen(inhalt: string, namen: string[]): string {
+  const lang = [...namen].sort((a, b) => b.length - a.length);
+  let t = inhalt;
+  for (let i = 0; i < 3; i++) {
+    let laenge = 0;
+    for (const n of lang) laenge ||= t.match(namensMuster(n))?.[0].length ?? 0;
+    if (!laenge) break;
+    const rest = t.slice(laenge).replace(/^[\s,.;:!?-]+/, "").replace(/^hier leo\b[\s,.;:!?-]*/, "");
+    if (!rest) break;
+    t = rest;
+  }
+  return t;
+}
+
 /** Sätze, die die Spracherkennung bei Stille oder Rauschen erfindet (aus Untertiteln gelernt) */
 const HALLUZINATION = /untertitel|amara|zuschauen|abonnier|copyright|vielen dank für ihre aufmerksamkeit|bis zum nächsten mal|♪|\[musik\]|\*musik\*/i;
 
 /** Wörter, die im Rettungsdienst-Funk vorkommen – fehlen sie ganz, ist der Spruch vermutlich falsch erkannt */
 const FUNKWORT =
-  /\b(leo|kommen|ende|verstanden|patient\w*|einsatz\w*|lage\w*|storno|notarzt\w*|nef|rtw|nah|krankenhaus|kh|klinik|schockraum|notaufnahme|transport\w*|status|eintreff\w*|minute\w*|unterwegs|alarmiert|alarm|vor ort|wache|frei|fahrt|fahrzeug\w*|feuerwehr|polizei|rendezvous|treffpunkt|ziel\w*|nachforder\w*|bitte|danke|ja|nein|wo|wie|was|wann|hubschrauber|christophorus|werte|standort|navi|dienststelle|gebietsabdeckung|heimatdienststelle|sättigung|blutdruck|puls|zustand|verdacht|wiederhol\w*|warten|wartet|rückt|ein|aus|ort|adresse|stock|stiege|tür|landeplatz|lande\w*|übernehm\w*|übergabe|sichtung|rot|gelb|grün|reanimation|kind|mann|frau|jahre|alt|wach|atmung|bewusst\w*|okay|ok|unterstützung|kräfte|hilfe|braucht|benötigt|ihr|euch|seid|fährt|code|schlüssel)\b/i;
+  /\b(leo|kommen|ende|verstanden|patient\w*|einsatz\w*|lage\w*|storno|notarzt\w*|nef|rtw|nah|krankenhaus|kh|klinik|schockraum|notaufnahme|transport\w*|status|eintreff\w*|minute\w*|unterwegs|alarmiert|alarm|vor ort|wache|frei|fahrt|fahrzeug\w*|feuerwehr|polizei|rendezvous|treffpunkt|ziel\w*|nachforder\w*|bitte|danke|ja|nein|wo|wie|was|wann|hubschrauber|christophorus|werte|standort|navi|dienststelle|gebietsabdeckung|heimatdienststelle|sättigung|blutdruck|puls|zustand|verdacht|wiederhol\w*|warten|wartet|rückt|ein|aus|ort|adresse|stock|stiege|tür|landeplatz|lande\w*|übernehm\w*|übergabe|sichtung|rot|gelb|grün|reanimation|kind|mann|frau|jahre|alt|wach|atmung|bewusst\w*|okay|ok|unterstützung|kräfte|hilfe|braucht|benötigt|ihr|euch|seid|fährt|code|schlüssel|uk|lk|bringt|nehmt|gebucht|reserviert|angemeldet|storniert|einrücken|anrufer\w*|türcode|hund|aufzug|lift|zufahrt|eingang|bergrettung)\b/i;
 
 /**
  * Absicht eines Funkspruchs der Leitstelle an ein Fahrzeug.
@@ -76,7 +100,8 @@ export function absichtErkennen(text: string, opt: { sicherheit?: number; angesp
   // „verstanden, warten ab“ / „verstanden, wartet“: Bestätigung einer Meldung der Besatzung, keine neue Information
   if (/^(ja,?\s*)?(hier\s+)?(leo,?\s*)?(hat\s+)?verstanden\b/.test(t) && !/\?/.test(t) && t.replace(/^.*?verstanden\W*/, "").replace(/\b(kommen|ende)\W*$/, "").trim().split(/\s+/).filter(Boolean).length <= 2 && !DRITTE.test(t) && !/storno|storniert/.test(t))
     return { art: "quittung" };
-  const inhalt = ohneKopf(roh).toLowerCase();
+  const angesprochen = (opt.angesprochen ?? []).map((x) => x.toLowerCase()).filter(Boolean);
+  const inhalt = ohneEigenenNamen(ohneKopf(roh).toLowerCase(), angesprochen);
   const sicher = opt.sicherheit ?? 1;
   // nur „Hier LEO, kommen“ (LEO meldet sich auf einen Anruf): das Fahrzeug spricht weiter
   if (!inhalt.replace(/\W/g, "")) return { art: "quittung" };
@@ -84,12 +109,12 @@ export function absichtErkennen(text: string, opt: { sicherheit?: number; angesp
   if (HALLUZINATION.test(inhalt)) return { art: "unklar", grund: "Rauschen erkannt" };
   // sehr unsichere Erkennung oder kein einziges Wort aus dem Funk: nicht raten
   if (sicher < 0.35) return { art: "unklar", grund: `Erkennung unsicher (${Math.round(sicher * 100)} %)` };
-  if (!FUNKWORT.test(inhalt) && inhalt.split(/\s+/).length <= 4) return { art: "unklar", grund: "kein Funkwort" };
+  if (!FUNKWORT.test(inhalt) && ohneKopf(roh).split(/\s+/).length <= 4) return { art: "unklar", grund: "kein Funkwort" };
 
   // Dritte im Spruch (anderes Fahrzeug als das angesprochene): z. B. „das NEF Tulln ist alarmiert“ oder „Storno für das NEF“
-  const angesprochen = (opt.angesprochen ?? []).map((x) => x.toLowerCase());
   const m = inhalt.match(DRITTE);
-  const dritter = m && !angesprochen.some((a) => a && m[0].replace(/\s/g, "").includes(a.replace(/\s/g, "")) ) ? m[0] : undefined;
+  const eigen = (teil: string, ab: string) => angesprochen.some((a) => teil.replace(/\s/g, "").includes(a.replace(/\s/g, "")) || (/^(rtw|ktw|naw|nef|acn)\s/.test(a) && namensMuster(a).test(ab)));
+  const dritter = m && !eigen(m[0], inhalt.slice(m.index)) ? m[0] : undefined;
   const frage = /\?/.test(roh) || FRAGEWORT.test(inhalt);
 
   // Standort (Paul 15.11.2026): fragen, halten, verlegen, zurück – und Abziehen („Storno für euch, für euch geht's weiter …“)
@@ -109,22 +134,21 @@ export function absichtErkennen(text: string, opt: { sicherheit?: number; angesp
     // Wem gilt der Storno? Steht vor dem Storno-Wort (im selben Satz) ein anderes Fahrzeug und dazwischen kein
     // „euch/ihr“, gilt er dem anderen („das NEF Krems ist, abbestellt, ihr fahrt weiter“). Gilt eines der Storno-Wörter
     // niemand anderem, ist es ein Storno für das angesprochene Fahrzeug.
-    const istSelbst = (x: string) => angesprochen.some((a) => a && x.replace(/\s/g, "").includes(a.replace(/\s/g, "")));
     let fremd: string | undefined;
-    let eigen = false;
+    let fuerUns = false;
     for (const satz of inhalt.split(/[.;!?]\s*/)) {
       const re = new RegExp(STORNO.source, "g");
       for (let m = re.exec(satz); m; m = re.exec(satz)) {
         const davor = satz.slice(0, m.index);
-        const treffer = [...davor.matchAll(new RegExp(DRITTE.source, "gi"))].filter((d) => !istSelbst(d[0]));
+        const treffer = [...davor.matchAll(new RegExp(DRITTE.source, "gi"))].filter((d) => !eigen(d[0], satz.slice(d.index)));
         const letzter = treffer[treffer.length - 1];
         const zwischen = letzter ? davor.slice((letzter.index ?? 0) + letzter[0].length) : davor;
         if (letzter && !/\beuch\b|\beuren?\b|\bihr\b/.test(zwischen)) fremd ??= letzter[0];
-        else eigen = true;
+        else fuerUns = true;
       }
     }
-    if (!eigen && fremd) return { art: "info", thema: "dritteStorno", wer: fremd };
-    if (!frage && eigen) return { art: "storno" };
+    if (!fuerUns && fremd) return { art: "info", thema: "dritteStorno", wer: fremd };
+    if (!frage && fuerUns) return { art: "storno" };
   }
   if (/\blage\s?meldung\b|wie (ist|schaut|sieht) (eure|die|es mit der) lage|\blage\W*$|\blage\b.*\b(durchgeben|melden|bitte)\b|gebt? mir (eine|die) lage/.test(inhalt)) return { art: "lageAnfordern" };
 

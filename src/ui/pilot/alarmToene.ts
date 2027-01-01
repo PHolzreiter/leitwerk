@@ -49,7 +49,6 @@ export const ALARM_VORLAGEN: Record<string, Vorlage> = {
   triller: { name: "Melder – Trillerton", folge: wdh(16, [[1800, 0.05], [2300, 0.05]]).concat([[0, 0.3]], wdh(16, [[1800, 0.05], [2300, 0.05]])) },
   dauer: { name: "Melder – Dauerpiepen", folge: wdh(12, [[2800, 0.09], [0, 0.07]]), welle: "square" },
   melodie: { name: "Melder – Melodie", folge: [[1318, 0.15], [1568, 0.15], [2093, 0.15], [1568, 0.15], [2093, 0.3], [0, 0.4], [1318, 0.15], [1568, 0.15], [2093, 0.15], [1568, 0.15], [2093, 0.3]], welle: "triangle" },
-  tetra: { name: "TETRA-Alarm (Funkgerät)", folge: wdh(6, [[900, 0.04], [0, 0.015], [900, 0.04], [0, 0.015], [900, 0.06], [0, 0.08], [1800, 0.09], [0, 0.25]]) },
   gong: { name: "Gong", folge: [[660, 0.9], [523, 1.3]], gong: true },
   dringend: { name: "Dringend (bisheriger Ton)", folge: wdh(3, [[880, 0.16], [0, 0.05], [660, 0.16], [0, 0.05], [880, 0.16], [0, 0.35]]), welle: "sawtooth" },
 };
@@ -67,7 +66,10 @@ export interface AlarmPrefs {
 
 export function alarmPrefs(): AlarmPrefs {
   try {
-    return { alarm: STANDARD.alarm, abruf: STANDARD.abruf, laut: 80, ...(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<AlarmPrefs>) };
+    const p: AlarmPrefs = { alarm: STANDARD.alarm, abruf: STANDARD.abruf, laut: 80, ...(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<AlarmPrefs>) };
+    // den früheren Ton „TETRA-Alarm“ gibt es nicht mehr: dafür „Melder RD Prio 1“
+    for (const art of ["alarm", "abruf"] as const) if (p[art] === "vorlage:tetra") p[art] = "aufnahme:rdprio01";
+    return p;
   } catch {
     return { alarm: STANDARD.alarm, abruf: STANDARD.abruf, laut: 80 };
   }
