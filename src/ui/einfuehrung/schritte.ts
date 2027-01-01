@@ -5,6 +5,9 @@
  * - Disponent: kommt beim ersten Klick auf „Spiel starten“ oder „Als Disponent beitreten“ (einmal für beide).
  * - Pilot: kommt beim ersten Klick auf „Als Pilot beitreten“.
  *
+ * - Mit Freunden: beim ersten Klick auf „Multiplayer“, „Als Disponent beitreten“ oder „Als Pilot beitreten“. Fehlt dort auch die
+ *   erste Einführung noch, kommen beide nacheinander. Wiederholen: Knopf in den drei Menüs oder Einstellungen › Bedienung.
+ *
  * Seit 1.0.4-beta (Paul 22.12.2026) ist „Weiter“ gesperrt, bis ein Schritt fertig ist (zeilen.ts → fehlt); beenden kann
  * man die Einführung jederzeit.
  *

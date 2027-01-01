@@ -207,7 +207,7 @@ export class Komponente {
     clearTimeout(this.t1);
     const cur = (this.state || {}).screen || 'main';
     // Einführung beim ersten Öffnen von „Spiel starten“/„Als Disponent beitreten“ bzw. „Als Pilot beitreten“ (1.0.3)
-    if (cur !== id && (id === 'start' || id === 'join' || id === 'pilot')) this.einfPruefen(id === 'pilot' ? 'pilot' : 'dispo', id !== 'start');
+    if (cur !== id && (id === 'start' || id === 'join' || id === 'pilot')) this.einfPruefen(id === 'pilot' ? 'pilot' : 'dispo', id !== 'start' || (this.state || {}).modus === 'Multiplayer' || this.app.ablauf.rolle() === 'host');
     const oeffnen = () => this.setState(id === 'settings' ? { screen: id, sw: ((this.state || {}).sw || 0) + 1, swLate: true } : { screen: id });
     if (cur === id) return this.setState({ screen: 'main', swapping: false });
     // Beitreten: Code-Feld gleich bereit zum Tippen
@@ -222,19 +222,22 @@ export class Komponente {
   einfPruefen(art, freunde) {
     const E = this.app.einfuehrung;
     if (!E || (this.state || {}).ez) return;
-    // „Mit Freunden spielen“ (1.0.5): beim ersten „Beitreten“ bzw. „Multiplayer“ – nie zwei Einführungen auf einmal
-    if (E.gesehen(art)) { if (!freunde || E.gesehen('freunde')) return; art = 'freunde'; }
+    // „Mit Freunden spielen“: beim ersten „Beitreten“ bzw. „Multiplayer“. Fehlt auch die erste Einführung noch, kommen beide
+    // nacheinander (Paul 01.01.2027)
+    const offen = (freunde ? [art, 'freunde'] : [art]).filter(a => !E.gesehen(a));
+    if (!offen.length) return;
     // automatische Tests: nur mit ?einf (sonst stünde das Fenster vor jedem Menü-Klick)
     if (navigator.webdriver && !/[?&]einf\b/.test(location.search)) return;
-    this.einfOeffnen(art);
+    this.einfOeffnen(offen[0], offen[1]);
   }
-  einfOeffnen(art) {
+  /** dann: Einführung, die gleich danach kommt */
+  einfOeffnen(art, dann) {
     const E = this.app.einfuehrung;
     if (E && E.neu) E.neu();
     if (E && E.sprung) E.sprung.f = id => { const i = E.schritte((this.state || {}).ez || art).findIndex(x => x.id === id); if (i >= 0) this.einfGehe(i); };
     // alte Rückmeldungen (Chips) nicht in die neue Einführung mitnehmen
     const leer = {}; Object.keys(this.state || {}).forEach(k => { if (k.startsWith('ok_')) leer[k] = undefined; });
-    this.setState({ ...leer, ez: art, ezI: 0, ezSub: null, ezOhne: {} });
+    this.setState({ ...leer, ez: art, ezDann: dann || null, ezI: 0, ezSub: null, ezOhne: {} });
   }
   /** Was im Schritt noch fehlt; null = fertig, nur ein Tipp oder bewusst übersprungen */
   einfSperre(liste, k) {
@@ -251,7 +254,14 @@ export class Komponente {
       const zeile = document.querySelector('.ez-zeilen .l-srow'), feld = document.querySelector('.ez-inhalt');
       if (st.ez !== 'freunde' && !st.ezSub && (st.ezI || 0) >= E.schritte(st.ez).length - 1 && zeile && zeile.getBoundingClientRect().bottom <= feld.getBoundingClientRect().bottom + 1) E.statistikGefragt();
     }
-    this.setState({ ez: null, ezI: 0, ezSub: null, cfm: null, keyCap: null });
+    const dann = st.ez ? st.ezDann : null;
+    this.setState({ ez: null, ezDann: null, ezI: 0, ezSub: null, cfm: null, keyCap: null });
+    if (dann) this.einfOeffnen(dann);
+  }
+  /** „Einführung wiederholen“ in den Menüs: allein ein Knopf, mit Freunden zwei */
+  einfWieder(art, freunde) {
+    const k = (t, a) => ({ t, klick: () => this.einfOeffnen(a) });
+    return freunde ? { vor: 'Einführung wiederholen:', knoepfe: [k(art === 'pilot' ? 'Pilot' : 'Disponent', art), k('Mit Freunden', 'freunde')] } : { vor: '', knoepfe: [k('Einführung wiederholen', art)] };
   }
   einfGehe(i) {
     this.setState({ ezI: i, ezSub: null, cfm: null, keyCap: null, ezW: ((this.state || {}).ezW || 0) + 1 });
@@ -325,7 +335,7 @@ export class Komponente {
       ezHatWo: !!s.wo, ezWo: s.wo || '',
       ezHatZurueck: i > 0, ezZurueck: () => this.einfGehe(i - 1),
       ezWeiter: () => { if (sperre) return; if (letzter) this.einfZu(); else this.einfGehe(i + 1); },
-      ezWeiterText: frei ? (letzter ? 'Verstanden' : 'Weiter') : letzter ? (st.ez === 'pilot' ? 'Fertig – guten Flug' : 'Fertig – los geht’s') : i === 0 ? 'Los geht’s' : 'Weiter',
+      ezWeiterText: frei ? (letzter ? 'Verstanden' : 'Weiter') : letzter ? (st.ezDann ? 'Weiter zu „Mit Freunden spielen“' : st.ez === 'pilot' ? 'Fertig – guten Flug' : 'Fertig – los geht’s') : i === 0 ? 'Los geht’s' : 'Weiter',
       ezBeenden: () => this.einfZu(),
     };
   }
@@ -590,6 +600,7 @@ export class Komponente {
       artenLeer: !arten.some(([k, , , d]) => V('a_' + k, d)),
       arten: arten.map(([k, l, t, d]) => { const on = !!V('a_' + k, d); return { label: l, title: t, on: on ? 'true' : 'false', cls: 'l-mini' + (on ? ' on' : ''), flip: () => this.wert('a_' + k, !on) }; }),
       modus: ['Solo', 'Multiplayer'].map(o => ({ label: o, cls: 'l-seg' + (modus === o ? ' on' : ''), pick: () => { if (o === modus) return; if (o === 'Solo' && A.rolle() === 'host') { if (lobby.spieler.some(x => !x.ich)) return this.setState({ lzu: 'solo', startFehler: null }); A.lobbySchliessen(); } this.setState({ modus: o, startFehler: null, lzu: false }); if (o === 'Multiplayer') this.einfPruefen('dispo', true); } })),
+      ewStart: this.einfWieder('dispo', modus === 'Multiplayer'), ewJoin: this.einfWieder('dispo', true), ewPilot: this.einfWieder('pilot', true),
       isSolo: modus === 'Solo', isMulti: modus === 'Multiplayer',
       // Lobby-Rechte je Spieler (wie im Spiel): der Host hat alle, Mitspieler starten mit den Standardrechten
       lobbyRechte: lobby.spieler.map(p => {

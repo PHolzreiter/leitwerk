@@ -501,6 +501,12 @@ a{color:#3B8BFF}a:hover{color:#6AA6FF}
 .l-smodus{margin-left:auto;display:flex;align-items:center;gap:12px}
 .l-smodus .l-segs{padding:3px;width:240px}
 .l-smodus .l-seg{padding:6px 12px;font-size:13px}
+/* „Einführung wiederholen“ in „Spiel starten“, „Als Disponent/Pilot beitreten“ */
+.l-ew{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 12px;margin:14px 0 0;font-size:13px;color:#9AA3B5}
+.l-ew .l-link:focus-visible{outline:2px solid #3B8BFF;outline-offset:3px;border-radius:4px}
+.l-shead .l-ew{margin:0 0 0 auto}
+.l-shead .l-ew + .l-smodus{margin-left:20px}
+@media (max-width:1150px){.l-shead .l-ew{flex-wrap:nowrap;white-space:nowrap;gap:0 8px;font-size:12px}.l-shead .l-ew .l-link{font-size:12px}.l-shead .l-ew + .l-smodus{margin-left:12px;gap:8px}.l-shead .l-ew + .l-smodus .l-segs{width:190px}.l-shead .l-ew + .l-smodus .l-seg{padding:6px 8px}}
 .l-sneu{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.25fr) minmax(0,1fr);gap:30px;height:calc(100% - 48px);min-height:0}
 .l-smap{display:flex;flex-direction:column;min-height:0;min-width:0}
 .l-smap svg{flex:1 1 0;min-height:0;width:100%;display:block}
@@ -960,6 +966,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
             <button class="{{tabNeu}}" onClick="{{goNeu}}">Neues Spiel</button>
             <button class="{{tabFort}}" onClick="{{goFort}}">{{fortLabel}}</button>
             <sc-if value="{{isNeu}}" hint-placeholder-val="{{true}}">
+              <span class="l-ew"><sc-if value="{{ewStart.vor}}" hint-placeholder-val="{{false}}"><span>{{ewStart.vor}}</span></sc-if><sc-for list="{{ewStart.knoepfe}}" as="w" hint-placeholder-count="1"><button class="l-link" onClick="{{w.klick}}">{{w.t}}</button></sc-for></span>
               <span class="l-smodus"><span class="l-lab" style="margin: 0;">Spielmodus</span><span class="l-segs"><sc-for list="{{modus}}" as="o" hint-placeholder-count="2"><button class="{{o.cls}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></span></span>
             </sc-if>
           </div>
@@ -1113,6 +1120,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
                 <input id="l-name" class="l-input big" type="text" maxlength="30" placeholder="Dein Name" aria-label="Dein Name" value="{{jname}}" onChange="{{onJname}}" onKeyDown="{{joinKey}}">
                 <button class="{{weiterCls}}" onClick="{{joinWeiter}}">Weiter <span class="l-kbd">Enter</span></button>
               </div>
+              <p class="l-ew"><sc-if value="{{ewJoin.vor}}" hint-placeholder-val="{{false}}"><span>{{ewJoin.vor}}</span></sc-if><sc-for list="{{ewJoin.knoepfe}}" as="w" hint-placeholder-count="1"><button class="l-link" onClick="{{w.klick}}">{{w.t}}</button></sc-for></p>
             </div>
           </sc-if>
           <!-- Schritt 2: kompakt in drei Spalten – Leitstelle · Einstellungen des Hosts · Lobby & beitreten -->
@@ -1183,6 +1191,7 @@ select.l-select.dd-auf{border-color:#3B8BFF}
                 <button class="{{pWeiterCls}}" onClick="{{pWeiter}}">Weiter <span class="l-kbd">Enter</span></button>
               </div>
               <p class="l-jfoot"><button class="l-pc btn" style="margin-right: 10px;" title="{{pEinrTitel}}" onClick="{{pEinr}}"><i style="{{pEinrDot}}"></i>{{pEinrText}}</button><button class="l-jlast" onClick="{{pTest}}"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"></path></svg>Ohne Leitstelle testen</button></p>
+              <p class="l-ew"><sc-if value="{{ewPilot.vor}}" hint-placeholder-val="{{false}}"><span>{{ewPilot.vor}}</span></sc-if><sc-for list="{{ewPilot.knoepfe}}" as="w" hint-placeholder-count="1"><button class="l-link" onClick="{{w.klick}}">{{w.t}}</button></sc-for></p>
             </div>
           </sc-if>
           <!-- Schritt 2: Leitstelle · Hubschrauber · Lobby, unten Cockpit-Status und Start -->

@@ -504,6 +504,12 @@ a{color:#3B8BFF}a:hover{color:#6AA6FF}
 .l-smodus{margin-left:auto;display:flex;align-items:center;gap:12px}
 .l-smodus .l-segs{padding:3px;width:240px}
 .l-smodus .l-seg{padding:6px 12px;font-size:13px}
+/* „Einführung wiederholen“ in „Spiel starten“, „Als Disponent/Pilot beitreten“ */
+.l-ew{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 12px;margin:14px 0 0;font-size:13px;color:#9AA3B5}
+.l-ew .l-link:focus-visible{outline:2px solid #3B8BFF;outline-offset:3px;border-radius:4px}
+.l-shead .l-ew{margin:0 0 0 auto}
+.l-shead .l-ew + .l-smodus{margin-left:20px}
+@media (max-width:1150px){.l-shead .l-ew{flex-wrap:nowrap;white-space:nowrap;gap:0 8px;font-size:12px}.l-shead .l-ew .l-link{font-size:12px}.l-shead .l-ew + .l-smodus{margin-left:12px;gap:8px}.l-shead .l-ew + .l-smodus .l-segs{width:190px}.l-shead .l-ew + .l-smodus .l-seg{padding:6px 8px}}
 .l-sneu{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.25fr) minmax(0,1fr);gap:30px;height:calc(100% - 48px);min-height:0}
 .l-smap{display:flex;flex-direction:column;min-height:0;min-width:0}
 .l-smap svg{flex:1 1 0;min-height:0;width:100%;display:block}
