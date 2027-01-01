@@ -87,6 +87,7 @@
     </div>
 </header>
 <div class="pv-band">
+  <sc-for list="{{hinweise}}" as="h"><div class="pv-warte pv-hinweis" role="status"><span>{{h.t}}</span><button class="kn sm" onClick="{{h.klick}}">{{h.k}}</button></div></sc-for>
   <sc-if value="{{warte}}"><div class="pv-warte" role="status">{{warte}}</div></sc-if>
   <sc-if value="{{alarm}}">
   <div class="pv-alarm" role="alert">

@@ -954,7 +954,7 @@ export function zeilenQuelle(neuZeichnen: () => void): { zeilen: ZeilenQuelle; l
       hgMeldung = { t: "", fehler: false };
       void Promise.resolve()
         .then(f)
-        .then((r) => (hgMeldung = { t: typeof r === "string" && r !== "Alles eingebaut" ? r : "", fehler: false }))
+        .then((r) => (hgMeldung = { t: typeof r === "string" ? r : "", fehler: typeof r === "string" && !!r }))
         .catch((e) => (hgMeldung = { t: fehlerText(e), fehler: true }))
         .finally(neu);
     };

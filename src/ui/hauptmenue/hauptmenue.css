@@ -264,6 +264,10 @@ a{color:#3B8BFF}a:hover{color:#6AA6FF}
 .l-logback.on{pointer-events:auto}
 
 /* Changelog, In Arbeit, Mithelfen: wachsen aus ihrem Knopf nach oben (gleiche Logik wie die Menüpunkte) */
+/* Bleibende Hinweise unter der Kopfzeile */
+.l-hinwbox{position:absolute;z-index:40;right:var(--rand, 72px);top:112px;display:flex;flex-direction:column;gap:8px;width:min(460px,calc(100% - 2 * var(--rand, 72px)))}
+.l-hinw{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1px solid rgba(255,199,44,.45);border-radius:12px;background:#22201A;font-size:14px;line-height:1.4;color:#F5F7FA}
+.l-hinw span{flex:1;min-width:0}
 /* Bereitschafts-Check: fährt aus dem Knopf nach unten */
 .l-dpw{position:relative;display:inline-flex}
 .l-chkbtn{all:unset;box-sizing:border-box;position:relative;z-index:41;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid #2A2F3A;border-radius:19px;font-size:14px;font-weight:500;color:#F5F7FA;cursor:pointer;white-space:nowrap;width:300px;justify-content:center;transition:background .2s ease .5s,border-color .2s ease .5s,border-radius .2s ease .5s,width .35s cubic-bezier(.65,0,.35,1) .45s}

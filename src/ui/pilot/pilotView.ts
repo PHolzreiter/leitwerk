@@ -43,13 +43,13 @@ import { ALARM_AUFNAHMEN, ALARM_STANDARD, ALARM_VORLAGEN, alarmPrefs, alarmPrefs
 import { dateiLoeschen } from "../sounds";
 import { ablageZeigen } from "../../net/ablage";
 import { flugEingeschraenkt, flugverbot, lageVon, type WetterLage } from "../../sim/weather";
-import { einrichtungAuto, einrichtungBeobachten, einrichtungDialog, einrichtungOffen } from "./einrichtung";
+import { einrichtungAuto, einrichtungBeobachten, einrichtungHinweise, einrichtungOffen } from "./einrichtung";
 import { efbStarten, handyAktionen, handyBuchung, handyDialog, handyEkg, handyLaeuft, handyStand, handyStandBauen } from "./handy";
 import { carlsStand, hpg, hpgAktualisieren, hpgCarlsTest, hpgEinrichten, hpgMissionFuer, hpgStarten, hpgTestNachricht } from "./hpg";
 import { letzterCarls } from "./eingabe";
 import { carlsAn, carlsUmschalten, communityWaehlen, gtn, gtnAn, gtnBereitlegen, gtnSuchen, gtnUmschalten } from "./flugsim";
 import { msfsExtraTick, msfsProps, propsSoll, msfsZeit, PROP_PAKETE, paketSeite, propsAn, propsSuchen, propsTest, propsUmschalten, propTitel } from "./msfsExtra";
-import { datenEmpfangen, datenFrisch, dllWaehlen, flugplanSpeichern, flugsim, flugsimAnbinden, flugsimBeenden, flugsimTrennen, flugsimVerbinden, koordText, vorgabe, wetterDialog, msfsWetter, msfsWetterStand, wetterUebergang, xpAbgleich, xplaneFlugplanBereitlegen, xpPlugin, xpPluginDa, xpZeitUmschalten } from "./flugsim";
+import { datenEmpfangen, datenFrisch, flugplanSpeichern, flugsim, flugsimAnbinden, flugsimBeenden, flugsimTrennen, flugsimVerbinden, koordText, vorgabe, wetterDialog, msfsWetter, msfsWetterStand, wetterUebergang, xpAbgleich, xplaneFlugplanBereitlegen, xpPlugin, xpPluginDa, xpZeitUmschalten } from "./flugsim";
 import { IC, wetterHtml, wetterKurz, wetterSchluessel, type WetterReiter } from "../ws/kopfleisteInhalt";
 import { mb, onUpdate, updateImHintergrund, updateInfo, updateStand, updateStandZuruecksetzen } from "../updateDienst";
 import { bilderWaehlen, fehlerBerichtSpeichern, fehlerTicketSenden } from "../fehlerMelden";
@@ -996,7 +996,7 @@ function flugJetzt(): "ok" | "gelb" | "rot" {
   return flugverbot(j.lage, j.wind) ? "rot" : flugEingeschraenkt(j.lage, j.wind) ? "gelb" : "ok";
 }
 
-const SIM_TEXT: Record<string, string> = { aus: "nicht verbunden", keineDll: "SimConnect fehlt", wartet: "wartet", verbunden: "verbunden", getrennt: "getrennt", fehler: "Fehler" };
+const SIM_TEXT: Record<string, string> = { aus: "nicht verbunden", keineDll: "SimConnect-Datei fehlt", wartet: "wartet", verbunden: "verbunden", getrennt: "getrennt", fehler: "Fehler" };
 const PUNKT = { ok: "#4CC38A", warn: "#F5A524", aus: "#9AA3B5", fehl: "#E5484D" };
 
 interface Knopf {
@@ -1024,12 +1024,12 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
       : ew.offen
         ? `${ew.offen} ${ew.offen === 1 ? "Punkt ist" : "Punkte sind"} noch offen (EFB-App, Plugin, H145, EC135 …) – „Einrichten …“ zeigt was und baut es mit einem Klick ein.`
         : `EFB-App, X-Plane-Plugin und gewählte Hubschrauber sind auf dem Stand dieser Version.${ew.neustart ? " Manches wirkt erst nach dem nächsten Start des Simulators." : ""}`,
-    knoepfe: [{ t: "Einrichten …", prim: ew.offen > 0, klick: () => einrichtungDialog() }],
+    knoepfe: [{ t: "Einrichten …", prim: ew.offen > 0, klick: () => einstellungenSeite("hangar") }],
   });
   const msfsKn: Knopf[] = [];
   const xp = flugsim.quelle === "xplane";
   if (z === "aus" || z === "fehler" || z === "keineDll" || z === "getrennt") msfsKn.push({ t: "Mit Flugsimulator verbinden", prim: true, klick: () => void flugsimVerbinden() });
-  if (!xp && (flugsim.ms.zustand === "keineDll" || flugsim.ms.zustand === "fehler") && !/Windows/.test(flugsim.ms.text)) msfsKn.push({ t: "SimConnect.dll wählen (MSFS) …", klick: () => void dllWaehlen() });
+  if (!xp && (flugsim.ms.zustand === "keineDll" || flugsim.ms.zustand === "fehler") && !/Windows/.test(flugsim.ms.text)) msfsKn.push({ t: "Verbindung einstellen …", klick: () => einstellungenSeite("hangar") });
   if (z === "verbunden" || z === "wartet") msfsKn.push({ t: "Trennen", klick: () => void flugsimTrennen() });
   out.push({
     k: "msfs",
@@ -1038,7 +1038,7 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
     f: z === "verbunden" ? (frisch ? PUNKT.ok : PUNKT.warn) : z === "wartet" ? PUNKT.warn : z === "aus" ? PUNKT.aus : PUNKT.fehl,
     d:
       z === "verbunden" && frisch
-        ? `${xp ? `${flugsim.xp.text || "X-Plane verbunden"}` : "MSFS (SimConnect) verbunden"} · Position geht 1× pro Sekunde an die Leitstelle.`
+        ? `${xp ? `${flugsim.xp.text || "X-Plane verbunden"}` : `MSFS verbunden (${flugsim.ms.weg === "datei" ? "über die SimConnect-Datei" : "direkt"})`} · Position geht 1× pro Sekunde an die Leitstelle.`
         : z === "verbunden"
           ? "Keine Flugdaten – bist du im Flug (nicht im Menü)?"
           : flugsim.text || (z === "aus" ? "Nicht verbunden – LeitWerk sucht MSFS und X-Plane 12. Ohne Flugsimulator geht der Übungsflug." : ""),
@@ -1046,7 +1046,7 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
       flugsim.xp.zustand === "fehler"
         ? "X-Plane 12 ab Version 12.1.1; in X-Plane darf unter Einstellungen „Disable Incoming Traffic“ nicht eingeschaltet sein."
         : !xp && (flugsim.ms.zustand === "keineDll" || flugsim.ms.zustand === "fehler") && !/Windows/.test(flugsim.ms.text)
-        ? "Die Datei kommt mit dem kostenlosen MSFS-SDK (Entwicklermodus › Help › SDK Installer), danach liegt sie unter C:\\MSFS 2024 SDK\\SimConnect SDK\\lib\\SimConnect.dll."
+        ? "Unter „Verbindung einstellen …“ siehst du die zwei Wege zu MSFS. „Automatisch“ passt fast immer."
         : "",
     werte:
       d && frisch
@@ -1103,7 +1103,7 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
             ? "In dieser Version ist das Plugin nicht dabei."
             : pl?.fehler || "Plugin nicht eingebaut – „Einbauen“ legt es in X-Plane 12/Resources/plugins/LeitWerk.",
       hinw: "Tasten: in X-Plane unter Einstellungen › Joystick bzw. Tastatur nach „LeitWerk“ suchen – Status 1–9, Sprechtaste (halten), Tablet zeigen, Zielort buchen, Navigation. Das geht auch, wenn X-Plane vorne ist.",
-      knoepfe: pm ? [] : [{ t: "Einrichtung …", klick: () => einrichtungDialog() }],
+      knoepfe: pm ? [] : [{ t: "Mein Hangar …", klick: () => einstellungenSeite("hangar") }],
     });
     return out.concat(cockpitRest(fz).filter((x) => x.k === "handy"));
   }
@@ -1172,7 +1172,7 @@ function cockpitRest(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
       z: v ? "verbunden" : hpg.zustand === "fehler" ? "Fehler" : "wartet",
       f: v ? PUNKT.ok : hpg.zustand === "fehler" ? PUNKT.fehl : PUNKT.warn,
       d: v ? "Mission „LeitWerk Leitstelle“ läuft · Einsatz, Patient und Krankenhauswahl auch am Tablet." : hpg.mission ? "Im Tablet: Missions › Library › „LeitWerk Leitstelle“ wählen (nach dem Einrichten einmal REFRESH)." : hpg.text || "Einmal einrichten, dann im Tablet die Mission wählen.",
-      knoepfe: !hpg.mission ? [{ t: "Einrichtung …", klick: () => einrichtungDialog() }] : !v ? [{ t: "Missions-Index neu bauen", klick: () => void hpgEinrichten() }] : [],
+      knoepfe: !hpg.mission ? [{ t: "Mein Hangar …", klick: () => einstellungenSeite("hangar") }] : !v ? [{ t: "Missions-Index neu bauen", klick: () => void hpgEinrichten() }] : [],
     });
   }
   // HPG H145: CARLS-Funkgerät (Status-Tasten) – läuft über die Mission „LeitWerk Leitstelle“ im Tablet (v0.115.0)
@@ -1880,6 +1880,7 @@ function ansichtDaten(): Record<string, unknown> {
       { ic: IC.tuer, t: "Zum Hauptmenü", i: fz ? `${fz.kurzname || fz.funkrufname} geht zurück an die Leitstelle` : "Spiel verlassen", gefahr: true, klick: () => void pilotVerlassen() },
     ],
     warte: warteText(fz),
+    hinweise: einrichtungHinweise(true).map((h) => ({ t: h.text, k: h.knopf, klick: () => einstellungenSeite("hangar") })),
     alarm,
     gs: G ? gsD : null,
     phasen,
@@ -2081,7 +2082,7 @@ function ansichtAktionen(): Record<string, (...x: never[]) => unknown> {
       else if (n === "handy") handyDialog();
       else if (n === "alarm") alarmDialog();
       else if (n === "wetter") wetterDialog();
-      else if (n === "einrichtung") einrichtungDialog();
+      else if (n === "einrichtung") einstellungenSeite("hangar");
       else einstellungenSeite("pilot");
     },
     hubschrauberWechseln: () => void wechseln(),

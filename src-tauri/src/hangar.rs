@@ -9,6 +9,28 @@ use serde::Serialize;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
+/// Seit wann ein Programm läuft, dessen Name passt (ms seit 1970); None = läuft nicht
+fn laeuft_seit(passt: impl Fn(&str) -> bool) -> Option<u64> {
+    let mut s = sysinfo::System::new().ok()?;
+    s.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, sysinfo::ProcessRefreshKind::nothing());
+    s.processes().values().filter(|p| passt(&p.name().to_string_lossy().to_lowercase())).map(|p| p.start_time() * 1000).max()
+}
+
+#[derive(Serialize)]
+pub struct SimProzesse {
+    msfs: Option<u64>,
+    xplane: Option<u64>,
+}
+
+/// Laufen MSFS (2020: FlightSimulator.exe, 2024: FlightSimulator2024.exe) und X-Plane, und seit wann?
+#[tauri::command(async)]
+pub fn sim_prozesse() -> SimProzesse {
+    SimProzesse {
+        msfs: laeuft_seit(|n| n.starts_with("flightsimulator") && n.ends_with(".exe")),
+        xplane: laeuft_seit(|n| n == "x-plane" || n == "x-plane.exe" || n.starts_with("x-plane-")),
+    }
+}
+
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
 pub struct HangarHeli {
     /// "msfs" | "xplane"
@@ -156,6 +178,15 @@ mod tests {
         fs::write(p, t).unwrap();
     }
 
+    #[test]
+    fn eigener_prozess_laeuft() {
+        let ich = std::env::current_exe().unwrap().file_name().unwrap().to_string_lossy().to_lowercase();
+        // Linux kürzt Namen auf 15 Zeichen
+        let seit = laeuft_seit(|n| ich.starts_with(n) && n.len() > 7).expect("nicht gefunden");
+        let jetzt = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+        assert!(seit <= jetzt && jetzt - seit < 3_600_000, "{seit} {jetzt}");
+        assert_eq!(laeuft_seit(|n| n == "gibt-es-nicht.exe"), None);
+    }
     #[test]
     fn findet_nur_hubschrauber() {
         let d = std::env::temp_dir().join(format!("lw-hangar-{}", std::process::id()));

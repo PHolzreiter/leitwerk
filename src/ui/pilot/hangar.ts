@@ -1,15 +1,16 @@
 /**
- * Mein Hangar (1.0.4-beta): je Simulator die Grundlage und darunter eine Karte je installiertem Hubschrauber mit genau
- * den Teilen, die LeitWerk für dieses Modell hat. Zu sehen in der Einführung für Piloten und in den Einstellungen.
+ * Mein Hangar: je Simulator eine Zeile je Sache (Verbindung, Tablet, H145, GTN750, EC135) mit genau einem Stand und einem Knopf,
+ * Einzelheiten hinter „Details“. Zu sehen in der Einführung für Piloten und in den Einstellungen.
  *
- * Neues Modell einbinden: einen Eintrag in MODELLE ergänzen (woran man es erkennt, welche Teile es hat). Der Stand der
- * Teile und das Einbauen kommen aus einrichtung.ts, damit Hangar und Einrichtungs-Fenster immer dasselbe zeigen.
+ * Nur was eingebaut oder in Arbeit ist, kommt hier hinein. Neues Modell: einen Eintrag in MODELLE ergänzen (woran man es erkennt,
+ * welche Teile es hat, Seite des Herstellers – dieselbe Adresse auch in msfs.rs, link_erlaubt). Der Stand der Teile und das
+ * Einbauen kommen aus einrichtung.ts.
  */
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../../platform";
-import { einrichtungGruppen, einrichtungPruefen, einrichtungStand, melden, type Aktion, type Eintrag, type Zustand } from "./einrichtung";
-import { carlsAn, carlsUmschalten, ec135, flugsim, flugsimVerbinden, vorgabe } from "./flugsim";
-import { hpg } from "./hpg";
+import { einrichtungGruppen, einrichtungPruefen, einrichtungStand, melden, type Aktion, type Eintrag, type Gruppe, type Zustand } from "./einrichtung";
+import { carlsAn, carlsUmschalten, ec135, flugsim, flugsimVerbinden, gtn, gtnAn, gtnUmschalten, msfsWegSetzen, vorgabe, type MsfsWeg } from "./flugsim";
+import { paketSeite } from "./msfsExtra";
 
 type SimId = "msfs" | "xplane";
 export interface HangarHeli { sim: SimId; ordner: string; paket: string; name: string; hersteller: string; version: string }
@@ -17,24 +18,32 @@ export interface HangarHeli { sim: SimId; ordner: string; paket: string; name: s
 interface Modell {
   id: string;
   sim: SimId;
-  /** Name und Hersteller für „LeitWerk kann mehr mit …“ */
-  name: string;
+  titel: string;
   was: string;
+  /** Seite des Herstellers, auf der man es bekommt */
+  seite: string;
+  /** zählt dieser gefundene Hubschrauber dazu? */
   passt: (h: HangarHeli) => boolean;
+  da: () => boolean;
   /** Kennungen aus einrichtung.ts bzw. eigene Einträge */
-  teile: (h: HangarHeli) => (string | Eintrag)[];
+  teile: () => (string | Eintrag)[];
 }
 
-/** Teile, die in jedem Hubschrauber des Simulators gehen */
-const FUER_ALLE: Record<SimId, string> = { msfs: "efb", xplane: "xpplugin" };
+/** Das Tablet für jeden Hubschrauber des Simulators */
+const FUER_ALLE: Record<SimId, { teil: string; titel: string; was: string }> = {
+  msfs: { teil: "efb", titel: "Tablet „LeitWerk“ für alle Hubschrauber", was: "Alarm, Route und Patient auf dem Tablet im Cockpit" },
+  xplane: { teil: "xpplugin", titel: "Tablet „LeitWerk“ für alle Hubschrauber", was: "Alarm, Route und Patient als Fenster in X-Plane" },
+};
 
 export const MODELLE: Modell[] = [
   {
     id: "h145",
     sim: "msfs",
-    name: "HPG Airbus H145",
-    was: "App im Cockpit-Tablet, Mission, Browser-Link und CARLS-Funkgerät mit Statustasten",
+    titel: "Airbus H145 von HPG",
+    was: "Eigenes Symbol im Tablet, Mission und Statustasten am Funkgerät",
+    seite: "https://www.hypeperformancegroup.com/collections/all",
     passt: (h) => h.paket === "hpg-airbus-h145",
+    da: () => (st.helis ?? []).some((h) => h.paket === "hpg-airbus-h145"),
     teile: () => [
       "h145app",
       "h145mission",
@@ -49,12 +58,32 @@ export const MODELLE: Modell[] = [
     ],
   },
   {
+    id: "gtn",
+    sim: "msfs",
+    titel: "PMS50 GTN750",
+    was: "Navi im Cockpit: Der Flugplan zum Einsatz liegt dort bereit",
+    seite: "https://pms50.com/msfs/",
+    passt: () => false,
+    da: () => !!gtn.paket,
+    teile: () => [
+      {
+        id: "gtn",
+        titel: "Flugplan zum Einsatzort und ins Krankenhaus",
+        zustand: gtnAn() ? "ok" : "optional",
+        text: "Kommt bei Alarm und nach der Zielwahl von selbst ins GTN. Einzubauen ist nichts.",
+        aktionen: [{ t: gtnAn() ? "Ausschalten" : "Einschalten", klick: () => gtnUmschalten(!gtnAn()) }],
+      },
+    ],
+  },
+  {
     id: "ec135",
     sim: "xplane",
-    name: "Rotorsim EC135 V5",
-    was: "linker Bildschirm (MFD), Klapp-Tablet und TETRA-Funkgerät mit Statustasten",
+    titel: "EC135 V5 von Rotorsim",
+    was: "Linker Bildschirm, Klapp-Tablet und Funkgerät mit Statustasten",
+    seite: "https://www.rotorsim.de/de/ec-135-fuer-x-plane/download-ec135v5/xp12",
     passt: (h) => !!ec135.stand?.flugzeuge.some((f) => f.ordner === h.ordner),
-    teile: (h) => [`ec135:${h.ordner}`],
+    da: () => !!ec135.stand?.flugzeuge.length,
+    teile: () => (ec135.stand?.flugzeuge ?? []).map((f) => `ec135:${f.ordner}`),
   },
 ];
 
@@ -79,71 +108,83 @@ export async function hangarPruefen(): Promise<void> {
 }
 
 const OFFEN: Zustand[] = ["fehlt", "update", "fehler"];
-const WORT: Record<Zustand, [string, string]> = {
-  ok: ["✓", "eingebaut"],
-  update: ["↑", "Update nötig"],
-  fehlt: ["+", "fehlt"],
-  optional: ["○", "möglich"],
-  unnoetig: ["–", "nicht nötig"],
-  neustart: ["↻", "wirkt nach Neustart"],
-  fehler: ["!", "Fehler"],
-  pruefe: ["…", "wird geprüft"],
-};
+/** Der Stand einer Zeile ist der wichtigste Stand ihrer Teile (was ausgeschaltet oder nicht nötig ist, zählt nicht) */
+const RANG: Zustand[] = ["fehler", "fehlt", "update", "pruefe", "neustart", "ok"];
+const ZEICHEN: Record<Zustand, string> = { ok: "✓", update: "↑", fehlt: "+", optional: "○", unnoetig: "–", neustart: "↻", fehler: "!", pruefe: "…" };
 
-export interface HangarKarte { id: string; titel: string; unter: string; offen: number; teile: Eintrag[]; hinweis?: string; wunsch?: boolean }
-export interface HangarSim { id: SimId; titel: string; da: boolean; pfad: string; verbindung: string; verbunden: boolean; karten: HangarKarte[]; mehr: string[] }
+function wort(z: Zustand, sim: SimId, id = ""): string {
+  if (id.startsWith("ec135") && z === "neustart") return "Hubschrauber neu laden";
+  return {
+    ok: "Bereit",
+    update: "Muss erneuert werden",
+    fehlt: id === "verbindung" || id === "simconnect" ? "Fehlt noch" : "Noch nicht eingebaut",
+    optional: id === "simconnect" ? "Nicht nötig" : "Ausgeschaltet",
+    unnoetig: "Nicht installiert",
+    neustart: sim === "msfs" ? "MSFS einmal neu starten" : "X-Plane einmal neu starten",
+    fehler: "Fehler",
+    pruefe: "Wird geprüft",
+  }[z];
+}
+
+export interface HangarReihe { id: string; titel: string; was: string; zustand: Zustand; wort: string; teile: Eintrag[]; seite?: string }
+export interface HangarSim { id: SimId; titel: string; da: boolean; reihen: HangarReihe[]; andere: string[] }
 
 /** Eintrag für den Hangar: eigene Titel, und die Tablet-App der H145 gehört dazu, solange man sie nicht abgewählt hat */
 function anpassen(e: Eintrag): Eintrag {
-  if (e.id === "efb") return { ...e, titel: "App „LeitWerk“ im EFB-Tablet" };
+  if (e.id === "efb") return { ...e, titel: "App „LeitWerk“ im Tablet von MSFS" };
   if (e.id === "h145app") return { ...e, titel: "App „LeitWerk“ im Tablet der H145", ...(e.zustand === "optional" && vorgabe().tabletApp === undefined ? { zustand: "fehlt" as const, text: "Eigenes Symbol auf dem Startbildschirm des Tablets. Ändert zwei Dateien der H145, eine Sicherung bleibt." } : {}) };
   if (e.id.startsWith("ec135:")) {
     const an = !!e.wahl?.an;
     const aktionen: Aktion[] = e.aktionen.length ? e.aktionen : [{ t: an ? "Entfernen" : "Einbauen", klick: () => e.wahl?.umschalten() }];
-    return { ...e, unter: false, wahl: undefined, titel: "MFD, Klapp-Tablet und TETRA-Funkgerät", zustand: e.zustand === "unnoetig" ? "optional" : e.zustand, text: an ? e.text : "Für diese Variante nicht vorausgewählt – du kannst sie trotzdem einbauen.", aktionen };
+    return { ...e, unter: false, wahl: undefined, zustand: e.zustand === "unnoetig" ? "optional" : e.zustand, text: an ? e.text : "Für diese Variante nicht vorausgewählt – du kannst sie trotzdem einbauen.", aktionen };
   }
   return e;
 }
 
-export function hangarSims(): HangarSim[] {
-  return einrichtungGruppen().map((g) => {
-    const alle = new Map(g.eintraege.map((e) => [e.id, e]));
-    const hole = (x: string | Eintrag) => (typeof x === "string" ? (alle.get(x) ? [anpassen(alle.get(x)!)] : []) : [x]);
-    const helis = (st.helis ?? []).filter((h) => h.sim === g.id);
-    // EC135, die nur die Cockpit-Suche kennt, gehören auch in den Hangar
-    if (g.id === "xplane") for (const f of ec135.stand?.flugzeuge ?? []) if (!helis.some((h) => h.ordner === f.ordner)) helis.push({ sim: "xplane", ordner: f.ordner, paket: f.name, name: f.name, hersteller: "", version: "" });
-    const karte = (id: string, titel: string, unter: string, teile: Eintrag[], x: Partial<HangarKarte> = {}): HangarKarte => ({ id, titel, unter, teile, offen: teile.filter((t) => OFFEN.includes(t.zustand)).length, ...x });
-    const grund = (g.id === "msfs" ? ["community", "simconnect", "gtn"] : ["xplane"]).flatMap(hole).filter((e) => e.zustand !== "unnoetig" || e.id === "community");
-    const karten: HangarKarte[] = g.da
-      ? [
-          karte(`${g.id}:grund`, "Grundlage", g.id === "msfs" ? "Damit LeitWerk weiß, wo du fliegst" : "Simulator gefunden", grund),
-          ...helis.map((h) => {
-            const m = MODELLE.find((x) => x.sim === g.id && x.passt(h));
-            return karte(h.ordner, h.name, [h.hersteller, h.version && `Version ${h.version}`].filter(Boolean).join(" · "), [...hole(FUER_ALLE[g.id]), ...(m ? m.teile(h).flatMap(hole) : [])], m ? {} : { wunsch: true, hinweis: "Für dieses Modell gibt es noch keine eigenen Cockpit-Teile. Alarm, Route und Patient siehst du im Tablet." });
-          }),
-          // kein Hubschrauber erkannt: das Teil für alle trotzdem anbieten
-          ...(helis.length || !st.helis ? [] : [karte(`${g.id}:alle`, "Alle Hubschrauber", "Kein Hubschrauber im Ordner erkannt", hole(FUER_ALLE[g.id]), { hinweis: g.id === "msfs" ? "Hubschrauber aus dem Marketplace oder die mit dem Simulator kommen, kann LeitWerk nicht im Ordner sehen. Die App im EFB-Tablet ist für alle da." : "Das Tablet als Fenster gibt es in jedem Hubschrauber." })]),
-        ]
-      : [];
-    const s = g.id === "msfs" ? flugsim.ms : flugsim.xp;
-    const h145da = g.id === "msfs" && hpg.zustand === "verbunden";
-    return {
-      id: g.id,
-      titel: g.titel,
-      da: g.da,
-      pfad: (g.id === "msfs" ? alle.get("community") : alle.get("xplane"))?.text ?? "",
-      verbunden: s.zustand === "verbunden",
-      verbindung: s.zustand === "verbunden" ? `verbunden${h145da ? " · H145-Tablet verbunden" : ""}` : s.zustand === "wartet" ? "wartet – starte den Simulator und lade einen Flug" : s.zustand === "aus" ? "noch nicht geprüft" : s.text || "nicht verbunden",
-      karten,
-      mehr: MODELLE.filter((m) => m.sim === g.id && !helis.some((h) => m.passt(h))).map((m) => `${m.name}: ${m.was}`),
-    };
-  });
+const windows = () => /Windows/i.test(navigator.userAgent);
+
+function verbindungReihe(alle: Map<string, Eintrag>): HangarReihe {
+  const ms = flugsim.ms;
+  const datei = alle.get("simconnect");
+  const fehlt = datei?.zustand === "fehlt";
+  const z: Zustand = !windows() ? "unnoetig" : fehlt ? "fehlt" : ms.zustand === "fehler" ? "fehler" : "ok";
+  const was = !windows()
+    ? "MSFS gibt es nur unter Windows"
+    : ms.weg
+      ? `Verbunden, ${ms.weg === "direkt" ? "direkt" : "über die SimConnect-Datei"}`
+      : fehlt
+        ? "Die SimConnect-Datei wurde nicht gefunden"
+        : z === "fehler"
+          ? ms.text
+          : "LeitWerk verbindet sich, sobald du als Pilot fliegst";
+  return { id: "verbindung", titel: "Verbindung zu MSFS", was, zustand: z, wort: !windows() ? "Nur unter Windows" : ms.weg ? "Verbunden" : wort(z, "msfs", "verbindung"), teile: [alle.get("community"), datei].filter((e): e is Eintrag => !!e && (e.id === "community" || windows())) };
 }
 
-export function hangarStand(): { bereit: boolean; sucht: boolean; laeuft: boolean; simDa: boolean; offen: number; neustart: number; helis: number; fehler: string } {
+function simBauen(g: Gruppe): HangarSim {
+  const alle = new Map(g.eintraege.map((e) => [e.id, e]));
+  const hole = (x: string | Eintrag) => (typeof x === "string" ? (alle.get(x) ? [anpassen(alle.get(x)!)] : []) : [x]);
+  const reihe = (id: string, titel: string, was: string, teile: Eintrag[], x: Partial<HangarReihe> = {}): HangarReihe => {
+    const z = RANG.find((r) => teile.some((t) => t.zustand === r)) ?? "optional";
+    return { id, titel, was, zustand: z, wort: wort(z, g.id, id), teile, ...x };
+  };
+  const reihen: HangarReihe[] = [];
+  if (g.id === "msfs" && (g.da || windows())) reihen.push(verbindungReihe(alle));
+  if (g.da) {
+    const a = FUER_ALLE[g.id];
+    reihen.push(reihe(a.teil, a.titel, a.was, hole(a.teil)));
+    for (const m of MODELLE.filter((x) => x.sim === g.id))
+      reihen.push(m.da() ? reihe(m.id, m.titel, m.was, m.teile().flatMap(hole)) : { id: m.id, titel: m.titel, was: m.was, teile: [], ...(st.helis ? { zustand: "unnoetig", wort: wort("unnoetig", g.id), seite: m.seite } : { zustand: "pruefe", wort: wort("pruefe", g.id) }) });
+  }
+  const andere = (st.helis ?? []).filter((h) => h.sim === g.id && !MODELLE.some((m) => m.sim === g.id && m.passt(h))).map((h) => h.name);
+  return { id: g.id, titel: g.titel, da: g.da, reihen, andere: [...new Set(andere)] };
+}
+
+export const hangarSims = (): HangarSim[] => einrichtungGruppen().map(simBauen);
+
+export function hangarStand(): { bereit: boolean; sucht: boolean; laeuft: boolean; simDa: boolean; offen: number; neustart: number; kaputt: number; fehler: string } {
   const sims = hangarSims();
-  const teile = new Map(sims.flatMap((s) => s.karten.flatMap((k) => k.teile)).map((t) => [t.id, t]));
-  const zahl = (f: (z: Zustand) => boolean) => [...teile.values()].filter((t) => f(t.zustand)).length;
+  const teile = sims.flatMap((s) => (s.da ? s.reihen.flatMap((r) => r.teile) : []));
+  const zahl = (f: (z: Zustand) => boolean) => teile.filter((t) => f(t.zustand)).length;
   return {
     bereit: !!st.helis && einrichtungStand().geprueft,
     sucht: st.sucht,
@@ -151,7 +192,7 @@ export function hangarStand(): { bereit: boolean; sucht: boolean; laeuft: boolea
     simDa: sims.some((s) => s.da),
     offen: zahl((z) => OFFEN.includes(z)),
     neustart: zahl((z) => z === "neustart"),
-    helis: sims.reduce((n, s) => n + s.karten.filter((k) => !k.id.includes(":grund") && !k.id.endsWith(":alle")).length, 0),
+    kaputt: zahl((z) => z === "update" || z === "fehler"),
     fehler: st.fehler,
   };
 }
@@ -163,8 +204,7 @@ async function einbauen(teile: Eintrag[]): Promise<string> {
   try {
     const fertig = new Set<string>();
     for (const t of teile) {
-      // SimConnect kommt von Microsoft, das kann LeitWerk nicht selbst einbauen
-      if (fertig.has(t.id) || !OFFEN.includes(t.zustand) || t.id === "simconnect") continue;
+      if (fertig.has(t.id) || !OFFEN.includes(t.zustand)) continue;
       fertig.add(t.id);
       const a = t.aktionen.find((x) => x.prim) ?? t.aktionen[0];
       if (a) await a.klick();
@@ -175,60 +215,104 @@ async function einbauen(teile: Eintrag[]): Promise<string> {
     melden();
   }
   const o = hangarStand().offen;
-  return o ? `${o} ${o === 1 ? "Teil fehlt" : "Teile fehlen"} noch` : "Alles eingebaut";
+  return o ? `${o} ${o === 1 ? "Teil ließ" : "Teile ließen"} sich nicht einbauen. Schließ den Simulator und versuch es noch einmal.` : "";
 }
 
-export const hangarAlles = (): Promise<string> => einbauen(hangarSims().flatMap((s) => s.karten.flatMap((k) => k.teile)));
+export const hangarAlles = (): Promise<string> => einbauen(hangarSims().flatMap((s) => (s.da ? s.reihen.flatMap((r) => r.teile) : [])));
+
+const WEGE: [MsfsWeg, string][] = [["auto", "Automatisch"], ["direkt", "Direkt"], ["datei", "SimConnect-Datei"]];
+const WEG_INFO = [
+  "Wofür ist das? LeitWerk liest aus MSFS, wo du gerade fliegst. So sieht dich die Leitstelle auf der Karte, und Uhrzeit und Fahrzeuge am Einsatzort passen zum Spiel.",
+  "Warum zwei Wege? „Direkt“ ist in LeitWerk eingebaut, du musst nichts installieren. „SimConnect-Datei“ nutzt eine Datei von Microsoft aus dem kostenlosen MSFS-SDK. Stört ein Update von MSFS den direkten Weg, geht es damit weiter.",
+  "„Automatisch“ nimmt den direkten Weg und nur, wenn der nicht klappt, die Datei. Es läuft immer nur einer von beiden.",
+];
+
+/** Aufgeklappte Zeilen („sim:zeile“), (i) als „weg“ */
+const auf = new Set<string>();
+const klappen = (id: string) => () => {
+  if (!auf.delete(id)) auf.add(id);
+  melden();
+};
 
 /** Werte für die Zeilenart „hangar“ (einstellungen/zusatz.html) */
 export function hangarZeile(melde: (f: () => unknown) => void): Record<string, unknown> {
   const s = hangarStand();
-  const wunsch = () => void import("../mithelfen").then((m) => m.mithelfenOeffnen({ reiter: "hubschrauber", oben: true }));
   const nach = (f: () => unknown) => () => melde(async () => { await f(); await einrichtungPruefen(); });
-  const sims = hangarSims();
+  const fertig = s.bereit && s.simDa && !s.offen && !s.laeuft;
+  const [summe, text] = s.fehler
+    ? ["Die Suche hat nicht geklappt", s.fehler]
+    : !s.bereit
+      ? ["Hubschrauber werden gesucht …", "Das dauert einen Moment."]
+      : s.laeuft
+        ? ["Wird eingebaut …", "Das dauert einen Moment."]
+        : !s.simDa
+          ? ["Kein Flugsimulator gefunden", "Du kannst auch ohne fliegen. Hast du einen: Wähle bei MSFS den Community-Ordner, X-Plane einmal starten, dann „Neu prüfen“."]
+          : s.kaputt
+            ? [s.kaputt === 1 ? "Ein Teil muss erneuert werden" : `${s.kaputt} Teile müssen erneuert werden`, "Das passiert zum Beispiel nach einem Update. Schließ den Simulator und klick auf „Alles einrichten“."]
+            : s.offen
+              ? ["Hubschrauber einrichten", `${s.offen === 1 ? "Ein Teil fehlt" : `${s.offen} Teile fehlen`} noch. Schließ den Simulator und klick auf „Alles einrichten“.`]
+              : s.neustart
+                ? ["Fast fertig", "Starte den Simulator einmal neu, dann wirkt alles."]
+                : ["Alles bereit", "Du kannst losfliegen."];
+  const weg = vorgabe().weg ?? "auto";
   return {
     t: "hangar",
     label: "Mein Hangar",
-    summe: !s.bereit ? "Hubschrauber werden gesucht …" : s.laeuft ? "Wird eingebaut …" : !s.simDa ? "Kein Flugsimulator gefunden" : s.offen ? `${s.offen} ${s.offen === 1 ? "Teil fehlt" : "Teile fehlen"} noch` : "Alles eingebaut",
-    summeCls: "hg-summe" + (s.bereit && s.simDa && !s.offen ? " hg-gut" : s.offen ? " hg-offen" : ""),
-    summeText: s.fehler || (!s.bereit ? "Das dauert einen Moment." : !s.simDa ? "Du kannst auch ohne Flugsimulator fliegen. Ist einer installiert, wähle bei MSFS den Community-Ordner bzw. starte X-Plane einmal und such dann neu." : `${s.helis} ${s.helis === 1 ? "Hubschrauber" : "Hubschrauber"} erkannt${s.neustart ? ` · ${s.neustart}× wirkt nach dem nächsten Start des Simulators` : ""}`),
+    summe,
+    summeCls: "hg-summe" + (fertig && !s.neustart ? " hg-gut" : ""),
+    summeText: text,
     allesDa: s.bereit && s.offen > 0 && !s.laeuft,
     alles: () => melde(hangarAlles),
     neu: () => melde(hangarPruefen),
-    wunsch,
-    sims: sims.map((x) => ({
+    wunsch: () => void import("../mithelfen").then((m) => m.mithelfenOeffnen({ reiter: "hubschrauber", oben: true })),
+    sims: hangarSims().map((x) => ({
       titel: x.titel,
-      pfad: x.da ? x.pfad : "nicht gefunden",
+      arbeit: x.id === "xplane" ? "noch in Arbeit" : "",
       cls: "hg-sim" + (x.da ? "" : " hg-weg"),
-      da: x.da,
+      weg: !x.da,
       ordnerDa: !x.da && x.id === "msfs",
       ordner: nach(() => einrichtungGruppen()[0].eintraege[0].aktionen[0]?.klick()),
-      verbindung: x.verbindung,
-      verbCls: "hg-verb" + (x.verbunden ? " hg-gut" : ""),
-      pruefen: () => melde(() => flugsimVerbinden()),
-      karten: x.karten.map((k) => ({
-        titel: k.titel,
-        unter: k.unter,
-        cls: "hg-karte" + (k.id.endsWith(":grund") ? " hg-grund" : ""),
-        stand: k.offen ? `${k.offen} offen` : "fertig",
-        standCls: "hg-stand" + (k.offen ? " hg-offen" : " hg-gut"),
-        alleDa: k.offen > 1 && !s.laeuft,
-        alle: () => melde(() => einbauen(k.teile)),
-        hinweis: k.hinweis ?? "",
-        wunschDa: !!k.wunsch,
-        wunsch,
-        teile: k.teile.map((t) => ({
-          titel: t.titel,
-          text: t.text,
-          hinw: t.hinw ?? "",
-          zeichen: WORT[t.zustand][0],
-          wort: t.id === "community" || t.id === "xplane" ? "gefunden" : WORT[t.zustand][1],
-          cls: `hg-teil hg-${t.zustand}`,
-          knoepfe: s.laeuft ? [] : t.aktionen.map((a) => ({ t: a.t, cls: "l-ghost sm" + (a.prim || t.zustand === "fehlt" ? " hg-prim" : ""), klick: nach(a.klick) })),
-        })),
-      })),
-      mehrDa: x.da && x.mehr.length > 0,
-      mehr: x.mehr.map((m) => ({ m })),
+      hatReihen: x.reihen.length > 0,
+      reihen: x.reihen.map((r) => {
+        const id = `${x.id}:${r.id}`;
+        const offen = OFFEN.includes(r.zustand) && !s.laeuft;
+        const verb = r.id === "verbindung";
+        return {
+          titel: r.titel,
+          was: r.was,
+          zeichen: ZEICHEN[r.zustand],
+          wort: r.wort,
+          cls: `hg-reihe hg-${r.zustand}`,
+          info: verb && windows(),
+          infoAuf: auf.has("weg") ? "true" : "false",
+          infoKlick: klappen("weg"),
+          infoText: verb && auf.has("weg") ? WEG_INFO.map((t) => ({ t })) : [],
+          infoDa: verb && auf.has("weg"),
+          knopf: offen ? (verb ? (weg === "datei" ? "Automatisch verbinden" : "Neu verbinden") : r.zustand === "fehlt" ? "Einbauen" : r.zustand === "update" ? "Erneuern" : "Nochmal versuchen") : "",
+          knopfKlick: verb ? nach(() => (weg === "datei" ? msfsWegSetzen("auto") : flugsimVerbinden())) : () => melde(() => einbauen(r.teile)),
+          seite: r.seite ? "Seite des Herstellers" : "",
+          seiteKlick: () => paketSeite(r.seite!),
+          details: r.teile.length > 0,
+          detailsAuf: auf.has(id) ? "true" : "false",
+          detailsKlick: klappen(id),
+          detailsText: auf.has(id) ? "Weniger" : "Details",
+          detailsDa: auf.has(id) && r.teile.length > 0,
+          wege: verb && windows() ? WEGE.map(([w, t]) => ({ t, cls: "hg-wahl" + (w === weg ? " on" : ""), an: w === weg ? "true" : "false", klick: nach(() => msfsWegSetzen(w)) })) : [],
+          wegeDa: verb && windows(),
+          teile: !auf.has(id)
+            ? []
+            : r.teile.map((t) => ({
+                titel: t.titel,
+                text: t.text,
+                hinw: t.hinw ?? "",
+                wort: t.id === "community" ? "Gefunden" : wort(t.zustand, x.id, t.id),
+                cls: `hg-teil hg-${t.zustand}`,
+                knoepfe: s.laeuft ? [] : t.aktionen.map((a) => ({ t: a.t, cls: "l-ghost sm", klick: nach(a.klick) })),
+              })),
+        };
+      }),
+      andereDa: x.andere.length > 0,
+      andere: `Auch gefunden: ${x.andere.join(", ")}. Dafür gibt es das Tablet für alle Hubschrauber.`,
     })),
   };
 }

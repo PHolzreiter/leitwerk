@@ -15,6 +15,7 @@ import { inTauri } from "../../platform";
 import { openDialog } from "../dialog";
 import { el, esc, toast } from "../dom";
 import { msfsWetterMeldung, vorgabe, vorgabeSetzen, xpPluginMeldung } from "./flugsim";
+import { neustartMerken, neustartOffen, neustartPruefen } from "./neustart";
 import { funkGeraetTaste } from "./hpg";
 import { AKTIONEN, HALTEN, type PilotAktion } from "./tasten";
 
@@ -69,14 +70,26 @@ export async function efbStarten(): Promise<void> {
  */
 export async function tabletLinkPruefen(community?: string | null): Promise<void> {
   if (!inTauri() || !efbPort) return;
+  const v = vorgabe();
+  // vorher nachsehen: fehlt die App, obwohl sie eingebaut war, wurde die H145 aktualisiert oder neu installiert
+  const vorher = v.tabletApp ? await invoke<{ h145: boolean; app: boolean }>("hpg_tablet_stand", { community: community ?? v.community ?? null, port: efbPort }).catch(() => null) : null;
+  const update = !!vorher?.h145 && !vorher.app;
   try {
     const r = await invoke<boolean | null>("hpg_tablet_link", { community: community ?? vorgabe().community ?? null, port: efbPort });
-    if (r === true) toast("H145-Tablet: „LeitWerk“ im Web-Browser eingetragen – wirkt nach dem nächsten Start von MSFS");
+    if (r === true) {
+      neustartMerken("h145link", "msfs", update);
+      if (!update) toast("H145-Tablet: „LeitWerk“ im Web-Browser eingetragen – wirkt nach dem nächsten Start von MSFS");
+    }
   } catch (e) {
     toast(`H145-Tablet: LeitWerk konnte nicht eingetragen werden – ${String((e as Error)?.message ?? e)}`, "error");
   }
   // eingebaute App aktuell halten (z. B. anderer Port, oder nach einer Neuinstallation der H145 wieder einbauen)
-  if (vorgabe().tabletApp) await tabletAppSetzen(true, community, true);
+  if (v.tabletApp && (await tabletAppSetzen(true, community, true)) && update) {
+    neustartMerken("h145app", "msfs", true);
+    await neustartPruefen();
+    // läuft MSFS gerade, bleibt der Hinweis „einmal neu starten“ stehen (hangar.ts); sonst reicht einmal Bescheid sagen
+    if (!neustartOffen("h145app")) toast("Die H145 wurde aktualisiert. LeitWerk ist wieder eingebaut.");
+  }
 }
 
 /** App „LeitWerk“ neu einbauen (entfernen und wieder einbauen) – falls etwas hängt */
@@ -93,14 +106,15 @@ export const tabletApp = { fehler: "" };
  * App „LeitWerk“ ins Tablet der HPG H145 einbauen bzw. entfernen (eigene Datei + eine Zeile in tablet.html).
  * Wirkt beim nächsten Start von MSFS – deshalb am besten vor dem Start einschalten.
  */
-export async function tabletAppSetzen(an: boolean, community?: string | null, still = false): Promise<void> {
+export async function tabletAppSetzen(an: boolean, community?: string | null, still = false): Promise<boolean> {
   vorgabeSetzen({ tabletApp: an });
-  if (!inTauri()) return;
+  if (!inTauri()) return false;
   if (!efbPort) await efbStarten();
-  if (!efbPort) return;
+  if (!efbPort) return false;
   try {
     const r = await invoke<boolean | null>("hpg_tablet_app", { community: community ?? vorgabe().community ?? null, port: efbPort, an });
     tabletApp.fehler = "";
+    if (r) neustartMerken("h145app");
     if (r === null) {
       if (!still) toast("HPG H145 im Community-Ordner nicht gefunden", "error");
     } else if (r && !still) {
@@ -108,9 +122,11 @@ export async function tabletAppSetzen(an: boolean, community?: string | null, st
     } else if (!still) {
       toast(an ? "H145-Tablet: App „LeitWerk“ ist schon eingebaut" : "H145-Tablet: App „LeitWerk“ ist nicht eingebaut");
     }
+    return !!r;
   } catch (e) {
     tabletApp.fehler = String((e as Error)?.message ?? e);
     toast(`H145-Tablet: App „LeitWerk“ – ${tabletApp.fehler}`, "error");
+    return false;
   }
 }
 

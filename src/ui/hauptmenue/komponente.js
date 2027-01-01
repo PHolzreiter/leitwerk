@@ -539,6 +539,8 @@ export class Komponente {
       fSwap: st.fpSwap ? 'l-fswap' : '',
       navRef: this.navRef, refLog: this.fpRefs.log, refArb: this.fpRefs.arbeit, refHilfe: this.fpRefs.hilfe,
       chkBtn: 'l-chkbtn' + (fp === 'check' ? ' on' : ''), chkExp: fp === 'check' ? 'true' : 'false', chkCls: 'l-drop' + (fp === 'check' ? ' on' : ''), toggleCheck: fpT('check'),
+      // bleibende Hinweise (z. B. „MSFS einmal neu starten“), auf der Seite „Mein Hangar“ selbst nicht doppelt
+      hinwListe: (st.screen === 'settings' ? [] : A.hinweise()).map(h => ({ t: h.text, k: h.knopf, go: () => this.einstellungOeffnen('platz', 'hangar') })),
       chkList: bereit.map((b, i) => ({ name: b.name, detail: b.detail, ziel: b.ziel, i, dot: b.dot, go: () => this.einstellungOeffnen(b.g, b.p) })),
       chkSumme: bereit.some(b => b.stufe === 'fehler') ? 'Bereitschafts-Check · ' + bereit.filter(b => b.stufe === 'fehler').length + ' Problem' + (bereit.filter(b => b.stufe === 'fehler').length > 1 ? 'e' : '')
         : bereit.some(b => b.stufe === 'warn') ? 'Bereitschafts-Check · ' + bereit.filter(b => b.stufe === 'warn').length + ' Hinweis' + (bereit.filter(b => b.stufe === 'warn').length > 1 ? 'e' : '') : 'Bereitschafts-Check · alles bereit',
@@ -709,7 +711,7 @@ export class Komponente {
           pEinrText: !e.geprueft ? 'Einrichtung …' : e.laeuft ? 'Einrichtung läuft …' : e.offen ? `Einrichtung · ${e.offen} offen` : 'Einrichtung ✓',
           pEinrDot: 'background: ' + (!e.geprueft || e.laeuft ? '#9AA3B5' : e.offen ? '#FFC72C' : '#4CC38A') + ';',
           pEinrTitel: 'MSFS und X-Plane: was LeitWerk einbaut (EFB-App, Plugin, H145, EC135) – Stand und Updates' + (e.neustart ? ' · wirkt teils erst nach Neustart des Simulators' : ''),
-          pEinr: () => A.einrichtungZeigen(),
+          pEinr: () => this.einstellungOeffnen('platz', 'hangar'),
         };
       })(),
       pMitLst: !st.ptest, pOhneLst: !!st.ptest,

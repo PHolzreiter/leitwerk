@@ -26,12 +26,14 @@ tauri-plugin-updater = "2.14"
 tauri-plugin-global-shortcut = "2"
 # Spieler-NAH: SimConnect.dll (MSFS) wird zur Laufzeit geladen
 libloading = "0.8"
+# Spieler-NAH: Verbindung zum MSFS ohne SimConnect.dll (genau diese Fassung, Neues erst nach einem Test im Simulator)
+simconnect = { package = "flybywireless-simconnect", version = "=0.2.1" }
 # Spieler-NAH: Missions-Server für die HPG H145 (WebSocket)
 tungstenite = "0.24"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"] }
 futures-util = "0.3"
 sha2 = "0.10"
-tokio = { version = "1", features = ["time"] }
+tokio = { version = "1", features = ["time", "rt-multi-thread", "net"] }
 # Spracherkennung (whisper.cpp, läuft lokal)
 whisper-rs = "0.14"
 # Mikrofon und Tonausgabe direkt im Programm (Gerätewahl; das Fenster darf es auf dem Mac nicht)
@@ -49,6 +51,8 @@ discord-rich-presence = "1.1"
 # Beitreten über einen Link (leitwerk://beitreten/<Code>, Discord-Knopf „Mitspielen“); ein laufendes LeitWerk bekommt den Link
 tauri-plugin-deep-link = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+# Läuft MSFS bzw. X-Plane, und seit wann (Hinweis „einmal neu starten“)
+sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
 
 # Piper-Stimmen (sherpa-onnx): Mac und Windows fest eingebunden, Linux nur für die Prüfung
 # Mac zusätzlich: Spracherkennung auf dem Grafikchip (Metal) – deutlich schneller

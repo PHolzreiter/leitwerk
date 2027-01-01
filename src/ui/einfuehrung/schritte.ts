@@ -246,7 +246,7 @@ const PILOT: Schritt[] = [
     kurz: "Hangar",
     teil: "einrichten",
     titel: "Mein Hangar",
-    text: ["LeitWerk sucht deine Hubschrauber und zeigt zu jedem, was es dafür gibt: das Tablet im Cockpit, Funkgerät oder Bildschirm. „Alles einrichten“ baut alles ein, was noch fehlt. Schließ den Flugsimulator vorher."],
+    text: ["LeitWerk sieht nach, was du hast, und zeigt je Zeile, was bereit ist und was fehlt. „Alles einrichten“ baut alles Fehlende ein. Schließ den Flugsimulator vorher."],
     quellen: [EIGEN("hangar")],
     wo: "Einstellungen › Mein Platz › Mein Hangar",
   },

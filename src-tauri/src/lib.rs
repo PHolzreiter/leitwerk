@@ -6,6 +6,7 @@ mod hangar;
 mod handy;
 mod hpg;
 mod msfs;
+mod msfs_draht;
 mod ki;
 mod packs;
 mod routing;
@@ -747,6 +748,7 @@ pub fn run() {
             einrichtung::efb_app,
             einrichtung::flugzeug_lesen,
             hangar::hangar_suchen,
+            hangar::sim_prozesse,
             app_version
         ])
         .build(kontext)

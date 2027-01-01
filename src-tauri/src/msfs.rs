@@ -1,55 +1,22 @@
 //! Brücke zum Microsoft Flight Simulator (2024, auch 2020) für den Spieler-NAH.
 //!
-//! SimConnect.dll wird zur Laufzeit geladen (nicht fest eingebaut): Sie kommt aus dem MSFS-SDK
-//! (im Simulator unter „Entwicklermodus → SDK“ kostenlos) oder liegt neben LeitWerk; der Pilot kann
-//! die Datei auch selbst wählen. Gelesen werden nur Position, Höhe, Kurs, Geschwindigkeit,
-//! „am Boden“ und „Triebwerk an“ – einmal pro Sekunde, als Ereignis „msfs-daten“ an die Oberfläche.
-//! Den Zustand („verbunden“, „wartet auf MSFS“ …) meldet das Ereignis „msfs-status“.
+//! Zwei Wege (msfs_draht.rs): direkt (braucht nichts von Microsoft) oder über die SimConnect.dll aus dem MSFS-SDK.
+//! „Automatisch“ nimmt den direkten Weg und nur, wenn der nicht klappt, die Datei. Nie sind beide zugleich offen.
+//! Gelesen werden nur Position, Höhe, Kurs, Geschwindigkeit, „am Boden“ und „Triebwerk an“ – einmal pro Sekunde,
+//! als Ereignis „msfs-daten“ an die Oberfläche. Den Zustand („verbunden“, „wartet auf MSFS“ …) meldet „msfs-status“.
 //!
-//! Zum Testen ohne Windows: Umgebungsvariable LEITWERK_SIMCONNECT auf eine Attrappe
-//! (eine Bibliothek mit denselben Funktionen) setzen.
+//! Zum Testen ohne Windows: LEITWERK_SIMCONNECT auf eine Attrappe der SimConnect.dll setzen bzw.
+//! LEITWERK_SIMCONNECT_TCP auf den Port eines Nachbaus (wie in den Tests unten).
 
+use crate::msfs_draht::{direkt_moeglich, laden, Datei, Direkt, Draht, Empfang, Periode, Weg};
 use serde::Serialize;
-use std::ffi::{c_char, c_void, CString};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
-type Handle = *mut c_void;
-type FnOpen = unsafe extern "system" fn(*mut Handle, *const c_char, *mut c_void, u32, *mut c_void, u32) -> i32;
-type FnClose = unsafe extern "system" fn(Handle) -> i32;
-type FnAddDef = unsafe extern "system" fn(Handle, u32, *const c_char, *const c_char, u32, f32, u32) -> i32;
-type FnRequest = unsafe extern "system" fn(Handle, u32, u32, u32, u32, u32, u32, u32, u32) -> i32;
-type FnDispatch = unsafe extern "system" fn(Handle, *mut *mut u8, *mut u32) -> i32;
-type FnSetData = unsafe extern "system" fn(Handle, u32, u32, u32, u32, u32, *mut c_void) -> i32;
-// Uhrzeit (Ereignisse) und Fahrzeuge am Einsatzort (Objekte) – Beta 66
-type FnMapEvent = unsafe extern "system" fn(Handle, u32, *const c_char) -> i32;
-type FnTransmit = unsafe extern "system" fn(Handle, u32, u32, u32, u32, u32) -> i32;
-type FnCreate = unsafe extern "system" fn(Handle, *const c_char, InitPos, u32) -> i32;
-type FnCreateEx1 = unsafe extern "system" fn(Handle, *const c_char, *const c_char, InitPos, u32) -> i32;
-type FnRemove = unsafe extern "system" fn(Handle, u32, u32) -> i32;
-type FnEnumerate = unsafe extern "system" fn(Handle, u32, u32) -> i32;
-
-/// SIMCONNECT_DATA_INITPOSITION (56 Byte: 6 × double, 2 × DWORD)
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct InitPos {
-    lat: f64,
-    lon: f64,
-    alt: f64,
-    pitch: f64,
-    bank: f64,
-    heading: f64,
-    on_ground: u32,
-    airspeed: u32,
-}
-
-const DATATYPE_FLOAT64: u32 = 4;
-const UNUSED: u32 = 0xFFFF_FFFF;
 const OBJECT_ID_USER: u32 = 0;
-const PERIOD_SECOND: u32 = 4;
 const RECV_EXCEPTION: u32 = 1;
 const RECV_OPEN: u32 = 2;
 const RECV_QUIT: u32 = 3;
@@ -61,8 +28,6 @@ const REQ: u32 = 1;
 /// HPG H145: Tasten am CARLS-Funkgerät (Status-Pads) – nur bei Änderung, dafür jedes Bild
 const DEF_CARLS: u32 = 2;
 const REQ_CARLS: u32 = 2;
-const PERIOD_VISUAL_FRAME: u32 = 2;
-const FLAG_CHANGED: u32 = 1;
 /// HPG H145: Verbindung zum CARLS-Funkgerät (wie ein Missionsdienst): lesen 1×/s, schreiben bei Bedarf
 const DEF_HPG: u32 = 3;
 const REQ_HPG: u32 = 3;
@@ -80,15 +45,12 @@ const EV_JAHR: u32 = 10;
 const EV_TAG: u32 = 11;
 const EV_STUNDE: u32 = 12;
 const EV_MINUTE: u32 = 13;
-const GRUPPE_HOECHSTE: u32 = 1;
-const FLAG_GRUPPE_IST_PRIO: u32 = 0x10;
 /// Fahrzeuge am Einsatzort: Blaulicht an, danach anhalten (Bodenfahrzeuge fahren sonst los)
 const DEF_PROP_LICHT: u32 = 8;
 const DEF_PROP_HALT: u32 = 9;
 const REQ_ENUM: u32 = 20;
 const REQ_PROP_AB: u32 = 1000;
 const RECV_ASSIGNED_OBJECT_ID: u32 = 12;
-const SIMOBJECT_TYPE_ALL: u32 = 1;
 /// Suchwörter für Einsatzfahrzeuge, Trage und Unfallobjekte (Titel der SimObjects)
 const PROP_WOERTER: [&str; 34] = [
     "ambulan", "rettung", "rtw", "ktw", "notarzt", "nef", "doctor", "emergency", "police", "polizei", "fire", "feuerwehr", "rescue", "drk", "asb", "krankenwagen",
@@ -204,15 +166,17 @@ pub struct MsfsStatus {
     zustand: String,
     text: String,
     dll: Option<String>,
+    /// direkt | datei – über welchen Weg (nur wenn verbunden)
+    weg: Option<&'static str>,
 }
 
 static LAEUFT: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
 
-fn status(app: &AppHandle, zustand: &str, text: &str, dll: Option<&Path>) {
-    let _ = app.emit(
-        "msfs-status",
-        MsfsStatus { zustand: zustand.into(), text: text.into(), dll: dll.map(|p| p.display().to_string()) },
-    );
+/// Hält, wer gerade mit MSFS verbunden ist bzw. es versucht: Beim Umschalten wartet der neue Weg, bis der alte zu ist
+static SITZUNG: Mutex<()> = Mutex::new(());
+
+fn status(app: &dyn Melder, zustand: &str, text: &str, dll: Option<&Path>, weg: Option<Weg>) {
+    melde(app, "msfs-status", MsfsStatus { zustand: zustand.into(), text: text.into(), dll: dll.map(|p| p.display().to_string()), weg: weg.map(Weg::kennung) });
 }
 
 /// Mögliche Orte der SimConnect.dll
@@ -258,62 +222,13 @@ pub fn msfs_dll_suchen(app: AppHandle, gewaehlt: Option<String>) -> Option<Strin
     dll_finden(&app, gewaehlt.as_deref()).map(|p| p.display().to_string())
 }
 
-struct Api {
-    _lib: libloading::Library,
-    open: FnOpen,
-    close: FnClose,
-    add: FnAddDef,
-    request: FnRequest,
-    dispatch: FnDispatch,
-    set: Option<FnSetData>,
-    map_event: Option<FnMapEvent>,
-    transmit: Option<FnTransmit>,
-    create: Option<FnCreate>,
-    create_ex1: Option<FnCreateEx1>,
-    remove: Option<FnRemove>,
-    enumerate: Option<FnEnumerate>,
-}
-
-fn laden(p: &Path) -> Result<Api, String> {
-    unsafe {
-        let lib = libloading::Library::new(p).map_err(|e| format!("SimConnect.dll lässt sich nicht laden: {e}"))?;
-        macro_rules! f {
-            ($n:literal, $t:ty) => {
-                *lib.get::<$t>($n).map_err(|e| format!("SimConnect.dll ohne {}: {e}", String::from_utf8_lossy(&$n[..$n.len() - 1])))?
-            };
-        }
-        let open = f!(b"SimConnect_Open\0", FnOpen);
-        let close = f!(b"SimConnect_Close\0", FnClose);
-        let add = f!(b"SimConnect_AddToDataDefinition\0", FnAddDef);
-        let request = f!(b"SimConnect_RequestDataOnSimObject\0", FnRequest);
-        let dispatch = f!(b"SimConnect_GetNextDispatch\0", FnDispatch);
-        // Schreiben braucht nur das CARLS-Funkgerät – ohne geht der Rest trotzdem
-        let set = lib.get::<FnSetData>(b"SimConnect_SetDataOnSimObject\0").ok().map(|f| *f);
-        // Uhrzeit und Fahrzeuge: optional (ältere SimConnect.dll ohne _EX1 bzw. ohne Liste der Objekte)
-        let map_event = lib.get::<FnMapEvent>(b"SimConnect_MapClientEventToSimEvent\0").ok().map(|f| *f);
-        let transmit = lib.get::<FnTransmit>(b"SimConnect_TransmitClientEvent\0").ok().map(|f| *f);
-        let create = lib.get::<FnCreate>(b"SimConnect_AICreateSimulatedObject\0").ok().map(|f| *f);
-        let create_ex1 = lib.get::<FnCreateEx1>(b"SimConnect_AICreateSimulatedObject_EX1\0").ok().map(|f| *f);
-        let remove = lib.get::<FnRemove>(b"SimConnect_AIRemoveObject\0").ok().map(|f| *f);
-        let enumerate = lib.get::<FnEnumerate>(b"SimConnect_EnumerateSimObjectsAndLiveries\0").ok().map(|f| *f);
-        Ok(Api { _lib: lib, open, close, add, request, dispatch, set, map_event, transmit, create, create_ex1, remove, enumerate })
-    }
-}
-
-/// Werte (FLOAT64) in eine Definition schreiben
-fn schreiben(api: &Api, h: Handle, def: u32, werte: &[f64]) {
-    let Some(set) = api.set else { return };
-    let mut daten: Vec<f64> = werte.to_vec();
-    unsafe { set(h, def, OBJECT_ID_USER, 0, 0, (8 * daten.len()) as u32, daten.as_mut_ptr() as *mut c_void) };
-}
-
 /// Lebenszeichen fürs CARLS-Funkgerät (wie ein Missionsdienst): Die H145 antwortet auf
 /// L:SERVICE_CONNECTED = 1 mit 2; bleibt es länger als 3 s bei 1, ist die Verbindung weg.
 /// Dazu L:INHIBVAR = 0 und L:LIVERY_RESCUETRACK_ID = 1 (so macht es auch ein Missionsdienst).
-fn carls_dienst(api: &Api, h: Handle, w: &[f64; 5], verbunden: &mut bool, warte: &mut u32) {
+fn carls_dienst(d: &mut dyn Draht, w: &[f64; 5], verbunden: &mut bool, warte: &mut u32) {
     let [dienst, inhib, livery, _, _] = *w;
     if inhib != 0.0 || livery != 1.0 {
-        schreiben(api, h, DEF_TX_SETUP, &[0.0, 1.0]);
+        d.schreiben(DEF_TX_SETUP, OBJECT_ID_USER, &[0.0, 1.0]);
     }
     if dienst == 1.0 {
         *warte += 1;
@@ -326,7 +241,7 @@ fn carls_dienst(api: &Api, h: Handle, w: &[f64; 5], verbunden: &mut bool, warte:
         *verbunden = true;
         *warte = 0;
     }
-    schreiben(api, h, DEF_TX_DIENST, &[1.0]);
+    d.schreiben(DEF_TX_DIENST, OBJECT_ID_USER, &[1.0]);
 }
 
 fn u32_bei(b: &[u8], i: usize) -> u32 {
@@ -339,59 +254,63 @@ fn f64_bei(b: &[u8], i: usize) -> f64 {
     f64::from_le_bytes(x)
 }
 
-/// Eine Verbindung: öffnen, Werte anmelden, lesen bis MSFS beendet wird oder gestoppt wird.
-/// Ok(true) = war verbunden (dann gleich wieder versuchen), Ok(false) = MSFS läuft nicht.
-fn sitzung(api: &Api, app: &AppHandle, stop: &AtomicBool, dll: &Path) -> Result<bool, String> {
-    let name = CString::new("LeitWerk").unwrap();
-    let mut h: Handle = std::ptr::null_mut();
-    let hr = unsafe { (api.open)(&mut h, name.as_ptr(), std::ptr::null_mut(), 0, std::ptr::null_mut(), 0) };
-    if hr < 0 || h.is_null() {
-        return Ok(false);
+/// Meldungen an die Oberfläche (in den Tests ein Sammler)
+trait Melder {
+    fn sende(&self, ereignis: &str, wert: serde_json::Value);
+}
+impl Melder for AppHandle {
+    fn sende(&self, ereignis: &str, wert: serde_json::Value) {
+        let _ = self.emit(ereignis, wert);
     }
+}
+fn melde<T: Serialize>(m: &dyn Melder, ereignis: &str, wert: T) {
+    m.sende(ereignis, serde_json::to_value(wert).unwrap_or_default());
+}
+
+/// Wie eine Sitzung zu Ende ging
+#[derive(Debug, PartialEq)]
+enum Ende {
+    /// gestoppt oder MSFS beendet
+    Normal,
+    /// verbunden, aber es kamen nie Flugdaten (dann den anderen Weg versuchen)
+    Stumm,
+    Fehler(String),
+}
+
+/// So lange wartet „Automatisch“ beim direkten Weg auf die ersten Flugdaten, bevor es die Datei versucht
+const STUMM_NACH: Duration = Duration::from_secs(20);
+
+/// Eine offene Verbindung: Werte anmelden, lesen bis MSFS beendet wird oder gestoppt wird.
+/// `stumm_nach`: nach dieser Zeit ohne ein einziges Mal Flugdaten aufgeben (None = nie).
+fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&Path>, stumm_nach: Option<Duration>) -> Ende {
+    let weg = Some(d.weg());
     for (var, einheit) in WERTE {
-        let v = CString::new(var).unwrap();
-        let e = CString::new(einheit).unwrap();
-        unsafe { (api.add)(h, DEF, v.as_ptr(), e.as_ptr(), DATATYPE_FLOAT64, 0.0, UNUSED) };
+        d.wert(DEF, var, einheit);
     }
-    unsafe { (api.request)(h, REQ, DEF, OBJECT_ID_USER, PERIOD_SECOND, 0, 0, 0, 0) };
+    d.anfordern(REQ, DEF, Periode::Sekunde, false);
     // HPG H145: zuletzt gedrückte Taste am CARLS-Funkgerät (andere Hubschrauber liefern hier einfach 0)
-    let carls = CString::new("L:CARLS_RT_BUTTON").unwrap();
-    let zahl = CString::new("number").unwrap();
-    unsafe {
-        (api.add)(h, DEF_CARLS, carls.as_ptr(), zahl.as_ptr(), DATATYPE_FLOAT64, 0.0, UNUSED);
-        (api.request)(h, REQ_CARLS, DEF_CARLS, OBJECT_ID_USER, PERIOD_VISUAL_FRAME, FLAG_CHANGED, 0, 0, 0);
-        for var in HPG_WERTE {
-            let v = CString::new(var).unwrap();
-            (api.add)(h, DEF_HPG, v.as_ptr(), zahl.as_ptr(), DATATYPE_FLOAT64, 0.0, UNUSED);
-        }
-        (api.request)(h, REQ_HPG, DEF_HPG, OBJECT_ID_USER, PERIOD_SECOND, 0, 0, 0, 0);
-        let dienst = CString::new("L:SERVICE_CONNECTED").unwrap();
-        (api.add)(h, DEF_TX_DIENST, dienst.as_ptr(), zahl.as_ptr(), DATATYPE_FLOAT64, 0.0, UNUSED);
-        for var in ["L:INHIBVAR", "L:LIVERY_RESCUETRACK_ID"] {
-            let v = CString::new(var).unwrap();
-            (api.add)(h, DEF_TX_SETUP, v.as_ptr(), zahl.as_ptr(), DATATYPE_FLOAT64, 0.0, UNUSED);
-        }
-        (api.add)(h, DEF_TX_CARLS, carls.as_ptr(), zahl.as_ptr(), DATATYPE_FLOAT64, 0.0, UNUSED);
-        // Uhrzeit: lesen (1×/s) und setzen (Ereignisse)
-        for (var, einheit) in ZEIT_WERTE {
-            let v = CString::new(var).unwrap();
-            let e = CString::new(einheit).unwrap();
-            (api.add)(h, DEF_ZEIT, v.as_ptr(), e.as_ptr(), DATATYPE_FLOAT64, 0.0, UNUSED);
-        }
-        (api.request)(h, REQ_ZEIT, DEF_ZEIT, OBJECT_ID_USER, PERIOD_SECOND, 0, 0, 0, 0);
-        if let Some(map) = api.map_event {
-            for (id, name) in [(EV_JAHR, "ZULU_YEAR_SET"), (EV_TAG, "ZULU_DAY_SET"), (EV_STUNDE, "ZULU_HOURS_SET"), (EV_MINUTE, "ZULU_MINUTES_SET")] {
-                let n = CString::new(name).unwrap();
-                map(h, id, n.as_ptr());
-            }
-        }
-        // Fahrzeuge am Einsatzort: Blaulicht (Beacon) und Anhalten (eigene Simulation aus)
-        let bool_ = CString::new("Bool").unwrap();
-        let beacon = CString::new("LIGHT BEACON").unwrap();
-        (api.add)(h, DEF_PROP_LICHT, beacon.as_ptr(), bool_.as_ptr(), DATATYPE_FLOAT64, 0.0, UNUSED);
-        let aus = CString::new("SIM DISABLED").unwrap();
-        (api.add)(h, DEF_PROP_HALT, aus.as_ptr(), bool_.as_ptr(), DATATYPE_FLOAT64, 0.0, UNUSED);
+    d.wert(DEF_CARLS, "L:CARLS_RT_BUTTON", "number");
+    d.anfordern(REQ_CARLS, DEF_CARLS, Periode::Bild, true);
+    for var in HPG_WERTE {
+        d.wert(DEF_HPG, var, "number");
     }
+    d.anfordern(REQ_HPG, DEF_HPG, Periode::Sekunde, false);
+    d.wert(DEF_TX_DIENST, "L:SERVICE_CONNECTED", "number");
+    for var in ["L:INHIBVAR", "L:LIVERY_RESCUETRACK_ID"] {
+        d.wert(DEF_TX_SETUP, var, "number");
+    }
+    d.wert(DEF_TX_CARLS, "L:CARLS_RT_BUTTON", "number");
+    // Uhrzeit: lesen (1×/s) und setzen (Ereignisse)
+    for (var, einheit) in ZEIT_WERTE {
+        d.wert(DEF_ZEIT, var, einheit);
+    }
+    d.anfordern(REQ_ZEIT, DEF_ZEIT, Periode::Sekunde, false);
+    for (id, name) in [(EV_JAHR, "ZULU_YEAR_SET"), (EV_TAG, "ZULU_DAY_SET"), (EV_STUNDE, "ZULU_HOURS_SET"), (EV_MINUTE, "ZULU_MINUTES_SET")] {
+        d.ereignis(id, name);
+    }
+    // Fahrzeuge am Einsatzort: Blaulicht (Beacon) und Anhalten (eigene Simulation aus)
+    d.wert(DEF_PROP_LICHT, "LIGHT BEACON", "Bool");
+    d.wert(DEF_PROP_HALT, "SIM DISABLED", "Bool");
     // gesetzte Fahrzeuge: Kennung → Objekt im Simulator; offene Anfragen; später anhalten
     let mut props: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
     let mut offen: std::collections::HashMap<u32, (String, Instant, String)> = std::collections::HashMap::new();
@@ -404,72 +323,56 @@ fn sitzung(api: &Api, app: &AppHandle, stop: &AtomicBool, dll: &Path) -> Result<
     if let Ok(mut l) = AUFTRAEGE.lock() {
         l.retain(|a| matches!(a, Auftrag::Zeit(_) | Auftrag::Suchen));
     }
-    let _ = app.emit("msfs-props-neu", ());
+    melde(app, "msfs-props-neu", ());
     let mut carls_verbunden = false;
     let mut carls_warte = 0u32;
     let mut carls_gemeldet: Option<CarlsStatus> = None;
-    status(app, "verbunden", "Mit dem Flugsimulator verbunden", Some(dll));
+    status(app, "verbunden", "Mit dem Flugsimulator verbunden", dll, weg);
     let mut letzte = Instant::now();
-    let mut ergebnis = Ok(true);
+    let seit = Instant::now();
+    let mut flugdaten = false;
+    let mut ergebnis = Ende::Normal;
     while !stop.load(Ordering::SeqCst) {
         let auftraege: Vec<Auftrag> = AUFTRAEGE.lock().map(|mut l| std::mem::take(&mut *l)).unwrap_or_default();
         for a in auftraege {
             match a {
                 Auftrag::Zeit(ms) => {
-                    let Some(tx) = api.transmit else {
-                        let _ = app.emit("msfs-zeit-gesetzt", "Diese SimConnect.dll kann die Uhrzeit nicht setzen");
-                        continue;
-                    };
                     let (j, tag, std, min) = utc_teile(ms);
                     // Jahr, Tag, Stunde, Minute – die Stunde noch einmal, falls das Setzen der Minute sie verstellt
+                    let mut geht = true;
                     for (ev, w) in [(EV_JAHR, j), (EV_TAG, tag), (EV_STUNDE, std), (EV_MINUTE, min), (EV_STUNDE, std)] {
-                        unsafe { tx(h, OBJECT_ID_USER, ev, w as u32, GRUPPE_HOECHSTE, FLAG_GRUPPE_IST_PRIO) };
+                        geht &= d.ausloesen(ev, w as u32);
                     }
-                    let _ = app.emit("msfs-zeit-gesetzt", format!("{j}-{tag:03} {std:02}:{min:02} UTC"));
+                    if !geht {
+                        melde(app, "msfs-zeit-gesetzt", "Diese SimConnect.dll kann die Uhrzeit nicht setzen");
+                        continue;
+                    }
+                    melde(app, "msfs-zeit-gesetzt", format!("{j}-{tag:03} {std:02}:{min:02} UTC"));
                 }
                 Auftrag::Setzen { id, titel, lat, lon, kurs } => {
-                    if let (Some(alt), Some(rm)) = (props.remove(&id), api.remove) {
-                        unsafe { rm(h, alt, 0) };
+                    if let Some(alt) = props.remove(&id) {
+                        d.entfernen(alt);
                     }
                     weg_offen.remove(&id);
-                    let pos = InitPos { lat, lon, alt: 0.0, pitch: 0.0, bank: 0.0, heading: kurs, on_ground: 1, airspeed: 0 };
-                    let t = CString::new(titel.clone()).unwrap_or_default();
-                    let leer = CString::new("").unwrap();
                     let req = naechste_req;
                     naechste_req = if naechste_req > 900_000 { REQ_PROP_AB } else { naechste_req + 1 };
-                    let hr = unsafe {
-                        if let Some(c) = api.create_ex1 {
-                            c(h, t.as_ptr(), leer.as_ptr(), pos, req)
-                        } else if let Some(c) = api.create {
-                            c(h, t.as_ptr(), pos, req)
-                        } else {
-                            -1
-                        }
-                    };
-                    if hr < 0 {
-                        let _ = app.emit("msfs-prop", PropMeldung { id, ok: false, text: format!("„{titel}“ ließ sich nicht setzen (0x{:08x})", hr as u32) });
+                    if let Err(e) = d.setzen(&titel, lat, lon, kurs, req) {
+                        melde(app, "msfs-prop", PropMeldung { id, ok: false, text: format!("„{titel}“ ließ sich nicht setzen ({e})") });
                     } else {
                         offen.insert(req, (id, Instant::now(), titel));
                     }
                 }
                 Auftrag::Weg(id) => {
                     if let Some(o) = props.remove(&id) {
-                        if let Some(rm) = api.remove {
-                            unsafe { rm(h, o, 0) };
-                        }
+                        d.entfernen(o);
                     } else if offen.values().any(|(i, _, _)| *i == id) {
                         weg_offen.insert(id);
                     }
                 }
                 Auftrag::Suchen => {
                     liste.clear();
-                    match api.enumerate {
-                        Some(en) => unsafe {
-                            en(h, REQ_ENUM, SIMOBJECT_TYPE_ALL);
-                        },
-                        None => {
-                            let _ = app.emit("msfs-props-liste", (Vec::<String>::new(), "Diese SimConnect.dll kann die Modelle nicht auflisten (erst ab MSFS 2024)"));
-                        }
+                    if !d.auflisten(REQ_ENUM) {
+                        melde(app, "msfs-props-liste", (Vec::<String>::new(), "Die Modelle lassen sich hier nicht auflisten (erst ab MSFS 2024)"));
                     }
                 }
             }
@@ -481,10 +384,7 @@ fn sitzung(api: &Api, app: &AppHandle, stop: &AtomicBool, dll: &Path) -> Result<
                 if *wann > jetzt {
                     return true;
                 }
-                if let Some(set) = api.set {
-                    let mut eins = 1.0f64;
-                    unsafe { set(h, DEF_PROP_HALT, *o, 0, 0, 8, &mut eins as *mut f64 as *mut c_void) };
-                }
+                d.schreiben(DEF_PROP_HALT, *o, &[1.0]);
                 false
             });
         }
@@ -493,14 +393,20 @@ fn sitzung(api: &Api, app: &AppHandle, stop: &AtomicBool, dll: &Path) -> Result<
         for r in alt {
             if let Some((id, _, titel)) = offen.remove(&r) {
                 weg_offen.remove(&id);
-                let _ = app.emit("msfs-prop", PropMeldung { id, ok: false, text: format!("MSFS hat „{titel}“ nicht gesetzt – Modell nicht installiert?") });
+                melde(app, "msfs-prop", PropMeldung { id, ok: false, text: format!("MSFS hat „{titel}“ nicht gesetzt – Modell nicht installiert?") });
             }
         }
-        let mut p: *mut u8 = std::ptr::null_mut();
-        let mut n: u32 = 0;
-        let hr = unsafe { (api.dispatch)(h, &mut p, &mut n) };
-        if hr >= 0 && !p.is_null() && n >= 12 {
-            let b = unsafe { std::slice::from_raw_parts(p, n as usize) };
+        let empfang = d.empfangen();
+        if let Empfang::Weg(e) = empfang {
+            // gleich wieder abgerissen, ohne dass je etwas ankam: wie „stumm“, der andere Weg ist dran
+            ergebnis = if !flugdaten && stumm_nach.is_some() { Ende::Stumm } else { Ende::Fehler(e) };
+            break;
+        }
+        if let Empfang::Paket(paket) = empfang {
+            let b = paket.as_slice();
+            if b.len() < 12 {
+                continue;
+            }
             let art = u32_bei(b, 8);
             // Liste der Modelle (SIMCONNECT_RECV_ENUMERATE_SIMOBJECT_AND_LIVERY_LIST): Kopf 28 Byte, je Eintrag 256 + 256 Byte Text
             if art != RECV_SIMOBJECT_DATA && b.len() >= 28 && u32_bei(b, 12) == REQ_ENUM && (b.len() - 28) % 512 == 0 {
@@ -517,7 +423,7 @@ fn sitzung(api: &Api, app: &AppHandle, stop: &AtomicBool, dll: &Path) -> Result<
                     }
                 }
                 if nr + 1 >= von {
-                    let _ = app.emit("msfs-props-liste", (liste.clone(), ""));
+                    melde(app, "msfs-props-liste", (liste.clone(), ""));
                 }
                 continue;
             }
@@ -527,63 +433,60 @@ fn sitzung(api: &Api, app: &AppHandle, stop: &AtomicBool, dll: &Path) -> Result<
                     let obj = u32_bei(b, 16);
                     if let Some((id, _, titel)) = offen.remove(&req) {
                         if weg_offen.remove(&id) {
-                            if let Some(rm) = api.remove {
-                                unsafe { rm(h, obj, 0) };
-                            }
+                            d.entfernen(obj);
                             continue;
                         }
-                        if let Some(set) = api.set {
-                            let mut eins = 1.0f64;
-                            unsafe { set(h, DEF_PROP_LICHT, obj, 0, 0, 8, &mut eins as *mut f64 as *mut c_void) };
-                        }
+                        d.schreiben(DEF_PROP_LICHT, obj, &[1.0]);
                         halt.push((Instant::now() + Duration::from_secs(4), obj));
                         props.insert(id.clone(), obj);
-                        let _ = app.emit("msfs-prop", PropMeldung { id, ok: true, text: titel });
+                        melde(app, "msfs-prop", PropMeldung { id, ok: true, text: titel });
                     }
                 }
                 RECV_SIMOBJECT_DATA if b.len() >= DATEN_AB + 8 * ZEIT_WERTE.len() && u32_bei(b, 12) == REQ_ZEIT => {
                     let w = |k: usize| f64_bei(b, DATEN_AB + 8 * k);
-                    let _ = app.emit("msfs-zeit", MsfsZeit { zulu: w(0), tag: w(1), jahr: w(2), abs: w(3) });
+                    melde(app, "msfs-zeit", MsfsZeit { zulu: w(0), tag: w(1), jahr: w(2), abs: w(3) });
                 }
                 RECV_EXCEPTION if b.len() >= 16 => {
                     // zur Fehlersuche (z. B. Ereignis oder Wert unbekannt): Code an die Oberfläche, höchstens 50
                     if ausnahmen < 50 {
                         ausnahmen += 1;
-                        let _ = app.emit("msfs-ausnahme", u32_bei(b, 12));
+                        melde(app, "msfs-ausnahme", u32_bei(b, 12));
                     }
                 }
                 RECV_QUIT => {
-                    status(app, "getrennt", "Flugsimulator wurde beendet", Some(dll));
+                    status(app, "getrennt", "Flugsimulator wurde beendet", dll, weg);
                     break;
                 }
                 RECV_SIMOBJECT_DATA if b.len() >= DATEN_AB + 8 && u32_bei(b, 12) == REQ_CARLS => {
                     let w = f64_bei(b, DATEN_AB);
                     let n = w.round();
                     if (1.0..=9.0).contains(&n) {
-                        let _ = app.emit("msfs-carls", n);
+                        melde(app, "msfs-carls", n);
                         // zurücksetzen, damit dieselbe Taste beim nächsten Mal wieder ankommt
                         if CARLS_AN.load(Ordering::SeqCst) {
-                            schreiben(api, h, DEF_TX_CARLS, &[-1.0]);
+                            d.schreiben(DEF_TX_CARLS, OBJECT_ID_USER, &[-1.0]);
                         }
                     }
                 }
                 RECV_SIMOBJECT_DATA if b.len() >= DATEN_AB + 8 * HPG_WERTE.len() && u32_bei(b, 12) == REQ_HPG => {
                     let w: [f64; 5] = std::array::from_fn(|k| f64_bei(b, DATEN_AB + 8 * k));
                     if CARLS_AN.load(Ordering::SeqCst) {
-                        carls_dienst(api, h, &w, &mut carls_verbunden, &mut carls_warte);
+                        carls_dienst(d, &w, &mut carls_verbunden, &mut carls_warte);
                     } else {
                         carls_verbunden = false;
                     }
                     let st = CarlsStatus { verbunden: carls_verbunden, modus: w[3], phase: w[4] };
                     if carls_gemeldet.as_ref() != Some(&st) {
-                        let _ = app.emit("msfs-carls-status", st.clone());
+                        melde(app, "msfs-carls-status", st.clone());
                         carls_gemeldet = Some(st);
                     }
                 }
                 RECV_SIMOBJECT_DATA if b.len() >= DATEN_AB + 8 * WERTE.len() && u32_bei(b, 12) == REQ => {
                     letzte = Instant::now();
+                    flugdaten = true;
                     let w = |k: usize| f64_bei(b, DATEN_AB + 8 * k);
-                    let _ = app.emit(
+                    melde(
+                        app,
                         "msfs-daten",
                         MsfsDaten { lat: w(0), lon: w(1), hoehe: w(2), agl: w(3), kurs: w(4), kts: w(5), am_boden: w(6) > 0.5, motor: w(7) > 0.5, kurs_mag: w(8) },
                     );
@@ -595,64 +498,128 @@ fn sitzung(api: &Api, app: &AppHandle, stop: &AtomicBool, dll: &Path) -> Result<
         }
         // keine Daten mehr seit 15 s (z. B. Hauptmenü): Hinweis, Verbindung bleibt
         if letzte.elapsed() > Duration::from_secs(15) {
-            status(app, "wartet", "Verbunden, aber keine Flugdaten – bist du im Flug (nicht im Menü)?", Some(dll));
+            status(app, "wartet", "Verbunden, aber keine Flugdaten – bist du im Flug (nicht im Menü)?", dll, weg);
             letzte = Instant::now();
         }
-        if hr < 0 && hr != -2147467259 {
-            // anderer Fehler als „nichts da“ (E_FAIL): Verbindung weg
-            ergebnis = Err(format!("SimConnect-Fehler 0x{:08x}", hr as u32));
+        if !flugdaten && stumm_nach.is_some_and(|s| seit.elapsed() > s) {
+            ergebnis = Ende::Stumm;
             break;
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    unsafe { (api.close)(h) };
     ergebnis
 }
 
-/// Startet die Verbindung zum Flugsimulator (versucht es laufend neu, bis msfs_stoppen)
+/// Welche Wege in welcher Reihenfolge? `stumm`: Direkt war verbunden, brachte aber keine Flugdaten.
+fn reihenfolge(wahl: &str, direkt: bool, datei: bool, stumm: bool) -> Vec<Weg> {
+    let mut l = match wahl {
+        "direkt" => vec![Weg::Direkt],
+        "datei" => vec![Weg::Datei],
+        _ if stumm => vec![Weg::Datei, Weg::Direkt],
+        _ => vec![Weg::Direkt, Weg::Datei],
+    };
+    l.retain(|w| if *w == Weg::Direkt { direkt } else { datei });
+    l
+}
+
+/// Öffnet einen Weg. Ok(None) = der Simulator läuft nicht
+type Oeffner<'a> = dyn Fn(Weg) -> Result<Option<Box<dyn Draht + 'a>>, String> + 'a;
+
+/// Versucht es laufend neu, bis gestoppt wird. Öffnet immer nur einen Weg und schließt ihn, bevor der nächste drankommt.
+fn dauerlauf(app: &dyn Melder, stop: &AtomicBool, wege: &dyn Fn(bool) -> Vec<Weg>, oeffnen: &Oeffner, dll: Option<&Path>, stumm_nach: Duration) {
+    let mut gemeldet = false;
+    let mut stumm = false;
+    while !stop.load(Ordering::SeqCst) {
+        let liste = wege(stumm);
+        let vorher_stumm = std::mem::take(&mut stumm);
+        let mut fehler = None;
+        let mut war_offen = false;
+        for weg in &liste {
+            if stop.load(Ordering::SeqCst) {
+                break;
+            }
+            let mut draht = match oeffnen(*weg) {
+                Ok(Some(d)) => d,
+                Ok(None) => continue,
+                Err(e) => {
+                    fehler = Some(e);
+                    continue;
+                }
+            };
+            war_offen = true;
+            gemeldet = false;
+            let ausweichen = liste.len() > 1 && *weg == Weg::Direkt && !vorher_stumm;
+            let ende = sitzung(draht.as_mut(), app, stop, dll, ausweichen.then_some(stumm_nach));
+            drop(draht);
+            stumm = ende == Ende::Stumm;
+            fehler = if let Ende::Fehler(e) = ende { Some(e) } else { None };
+            break;
+        }
+        if stumm {
+            continue;
+        }
+        if let Some(e) = fehler {
+            status(app, "fehler", &e, dll, None);
+            gemeldet = false;
+        } else if !war_offen && !gemeldet {
+            status(app, "wartet", "Warte auf den Flugsimulator – MSFS starten", dll, None);
+            gemeldet = true;
+        }
+        for _ in 0..30 {
+            if stop.load(Ordering::SeqCst) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+}
+
+/// Startet die Verbindung zum Flugsimulator (versucht es laufend neu, bis msfs_stoppen).
+/// `weg`: auto (Standard) | direkt | datei. Zurück kommt der Pfad der SimConnect.dll, sonst "".
 #[tauri::command]
-pub fn msfs_starten(app: AppHandle, dll: Option<String>) -> Result<String, String> {
+pub fn msfs_starten(app: AppHandle, dll: Option<String>, weg: Option<String>) -> Result<String, String> {
     msfs_stoppen();
-    let pfad = dll_finden(&app, dll.as_deref());
-    let Some(pfad) = pfad else {
+    let wahl = weg.filter(|w| w == "direkt" || w == "datei").unwrap_or_else(|| "auto".into());
+    let direkt = wahl != "datei" && direkt_moeglich();
+    let pfad = if wahl == "direkt" { None } else { dll_finden(&app, dll.as_deref()) };
+    if !direkt && pfad.is_none() {
         let text = if cfg!(windows) {
-            "SimConnect.dll nicht gefunden – bitte das MSFS-SDK installieren oder die Datei wählen"
+            "SimConnect.dll nicht gefunden – bitte das MSFS-SDK installieren, die Datei wählen oder auf „Automatisch“ stellen"
         } else {
             "Die Verbindung zum MSFS gibt es nur unter Windows"
         };
-        status(&app, "keineDll", text, None);
+        status(&app, "keineDll", text, None, None);
         return Err(text.into());
+    }
+    let api = match pfad.as_deref().map(laden) {
+        Some(Ok(a)) => Some(a),
+        // eine kaputte Datei stört nur, wenn es ohne sie nicht geht
+        Some(Err(e)) if !direkt => {
+            status(&app, "fehler", &e, pfad.as_deref(), None);
+            return Err(e);
+        }
+        _ => None,
     };
-    let api = laden(&pfad).inspect_err(|e| status(&app, "fehler", e, Some(&pfad)))?;
     let stop = Arc::new(AtomicBool::new(false));
     *LAEUFT.lock().map_err(|e| e.to_string())? = Some(stop.clone());
-    let p2 = pfad.clone();
+    let text = pfad.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
     std::thread::spawn(move || {
-        let mut gemeldet = false;
-        while !stop.load(Ordering::SeqCst) {
-            match sitzung(&api, &app, &stop, &p2) {
-                Ok(true) => gemeldet = false,
-                Ok(false) => {
-                    if !gemeldet {
-                        status(&app, "wartet", "Warte auf den Flugsimulator – MSFS starten", Some(&p2));
-                        gemeldet = true;
-                    }
-                }
-                Err(e) => {
-                    status(&app, "fehler", &e, Some(&p2));
-                    gemeldet = false;
-                }
-            }
-            for _ in 0..30 {
-                if stop.load(Ordering::SeqCst) {
-                    break;
-                }
-                std::thread::sleep(Duration::from_millis(100));
-            }
+        let _allein = SITZUNG.lock().unwrap_or_else(|e| e.into_inner());
+        let wege = |stumm| reihenfolge(&wahl, direkt_moeglich(), api.is_some(), stumm);
+        let oeffnen = |weg| -> Result<Option<Box<dyn Draht + '_>>, String> {
+            Ok(match weg {
+                Weg::Direkt => Direkt::oeffnen(&stop)?.map(|d| Box::new(d) as Box<dyn Draht>),
+                Weg::Datei => api.as_ref().and_then(Datei::oeffnen).map(|d| Box::new(d) as Box<dyn Draht>),
+            })
+        };
+        dauerlauf(&app, &stop, &wege, &oeffnen, pfad.as_deref(), STUMM_NACH);
+        // „aus“ nur melden, wenn nicht schon der nächste Weg übernommen hat
+        let abgeloest = LAEUFT.lock().map(|l| l.as_ref().is_some_and(|s| !Arc::ptr_eq(s, &stop))).unwrap_or(false);
+        if !abgeloest {
+            status(&app, "aus", "Verbindung zum Flugsimulator beendet", pfad.as_deref(), None);
         }
-        status(&app, "aus", "Verbindung zum Flugsimulator beendet", Some(&p2));
     });
-    Ok(pfad.display().to_string())
+    Ok(text)
 }
 
 /// CARLS-Funkgerät der HPG H145 verbinden (Lebenszeichen) – an oder aus
@@ -723,15 +690,18 @@ pub fn msfs_props_ordner(community: Option<String>) -> Vec<String> {
     l
 }
 
-/// Adressen, die LeitWerk im Browser öffnen darf: Download-Seiten auf flightsim.to (Fahrzeuge für MSFS), die Schlüssel-Seite für Gemini
-/// und die eigenen Seiten rund ums Discord-Konto
+/// Adressen, die LeitWerk im Browser öffnen darf: Download-Seiten auf flightsim.to (Fahrzeuge für MSFS), die Schlüssel-Seite für Gemini,
+/// die Seiten der Hersteller aus „Mein Hangar“ (src/ui/pilot/hangar.ts) und die eigenen Seiten rund ums Discord-Konto
 fn link_erlaubt(url: &str) -> bool {
-    const GENAU: [&str; 5] = [
+    const GENAU: [&str; 8] = [
         "https://aistudio.google.com/apikey",
         "https://leitwerk.org/tickets",
         "https://leitwerk.org/tickets/konto",
         "https://leitwerk.org/discord",
         "https://leitwerk.org/datenschutz",
+        "https://www.hypeperformancegroup.com/collections/all",
+        "https://pms50.com/msfs/",
+        "https://www.rotorsim.de/de/ec-135-fuer-x-plane/download-ec135v5/xp12",
     ];
     let bekannt = GENAU.contains(&url) || url.starts_with("https://flightsim.to/") || url.starts_with("https://leitwerk.org/tickets#");
     bekannt && !url.contains(['"', ' ', '&', '|', '^', '<', '>'])
@@ -775,6 +745,9 @@ mod tests {
             "https://leitwerk.org/datenschutz",
             "https://flightsim.to/file/1",
             "https://aistudio.google.com/apikey",
+            "https://www.hypeperformancegroup.com/collections/all",
+            "https://pms50.com/msfs/",
+            "https://www.rotorsim.de/de/ec-135-fuer-x-plane/download-ec135v5/xp12",
         ] {
             assert!(link_erlaubt(gut), "{gut}");
         }
@@ -786,6 +759,8 @@ mod tests {
             "https://leitwerk.org.example.com/tickets#a",
             "http://leitwerk.org/tickets",
             "https://discord.gg/abc",
+            "https://pms50.com/msfs/andere",
+            "https://pms50.com.example.com/msfs/",
             "file:///etc/hosts",
         ] {
             assert!(!link_erlaubt(schlecht), "{schlecht}");
@@ -798,5 +773,292 @@ mod tests {
         // 2024-12-31 23:59 UTC (Schaltjahr: Tag 366)
         assert_eq!(utc_teile(1_735_689_540_000.0), (2024, 366, 23, 59));
         assert_eq!(utc_teile(0.0), (1970, 1, 0, 0));
+    }
+
+    // ---------------- Verbindung: ein nachgebauter MSFS am Rechner (spricht dasselbe Protokoll wie der echte)
+
+    use simconnect::proto::codec::{PacketReader, PacketWriter};
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::sync::atomic::AtomicUsize;
+
+    #[derive(Default)]
+    struct Sammler(Mutex<Vec<(String, serde_json::Value)>>);
+    impl Melder for Sammler {
+        fn sende(&self, e: &str, w: serde_json::Value) {
+            self.0.lock().unwrap().push((e.into(), w));
+        }
+    }
+    impl Sammler {
+        fn hat(&self, e: &str, f: impl Fn(&serde_json::Value) -> bool) -> bool {
+            self.0.lock().unwrap().iter().any(|(n, w)| n == e && f(w))
+        }
+        fn warte(&self, sek: u64, e: &str, f: impl Fn(&serde_json::Value) -> bool) {
+            let t = Instant::now();
+            while !self.hat(e, &f) {
+                assert!(t.elapsed() < Duration::from_secs(sek), "kein „{e}“ in {sek} s, bisher: {:?}", self.0.lock().unwrap().iter().filter(|(n, _)| n != "msfs-daten").collect::<Vec<_>>());
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+    }
+
+    /// Wie viele Verbindungen gerade und höchstens zugleich offen waren (beide Wege zusammen)
+    #[derive(Default)]
+    struct Zaehler(AtomicUsize, AtomicUsize);
+    impl Zaehler {
+        fn auf(&self) {
+            let n = self.0.fetch_add(1, Ordering::SeqCst) + 1;
+            self.1.fetch_max(n, Ordering::SeqCst);
+        }
+        fn zu(&self) {
+            self.0.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum Art {
+        Normal,
+        /// nimmt die Verbindung an, schickt aber nie Flugdaten
+        Stumm,
+        /// legt gleich nach dem Öffnen wieder auf
+        LegtAuf,
+    }
+
+    struct Nachbau {
+        port: u16,
+        /// angekommene Pakete: Art (ohne die festen oberen Bits) und Inhalt ohne Kopf
+        pakete: Arc<Mutex<Vec<(u32, Vec<u8>)>>>,
+        beenden: Arc<AtomicBool>,
+    }
+
+    fn paket_lesen(s: &mut TcpStream) -> Option<(u32, Vec<u8>)> {
+        let mut g = [0u8; 4];
+        s.read_exact(&mut g).ok()?;
+        let mut rest = vec![0u8; u32::from_le_bytes(g) as usize - 4];
+        s.read_exact(&mut rest).ok()?;
+        Some((u32_bei(&rest, 4) & 0xFFFF, rest[12..].to_vec()))
+    }
+
+    fn nachbau(name: &'static str, art: Art, offen: Arc<Zaehler>) -> Nachbau {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let pakete: Arc<Mutex<Vec<(u32, Vec<u8>)>>> = Arc::default();
+        let beenden = Arc::new(AtomicBool::new(false));
+        let (p2, b2) = (pakete.clone(), beenden.clone());
+        std::thread::spawn(move || {
+            for s in l.incoming() {
+                let (mut s, pakete, beenden, offen) = (s.unwrap(), p2.clone(), b2.clone(), offen.clone());
+                std::thread::spawn(move || {
+                    offen.auf();
+                    paket_lesen(&mut s);
+                    let mut w = PacketWriter::new_inbound(RECV_OPEN, 4);
+                    w.fixed_str(256, name).unwrap();
+                    w.i32(12).i32(0).i32(0).i32(0).i32(12).i32(0).i32(0).i32(0).u32(0).u32(0);
+                    s.write_all(&w.finish_inbound()).unwrap();
+                    if art != Art::LegtAuf {
+                        let mut aus = s.try_clone().unwrap();
+                        let (an, b3) = (Arc::new(AtomicBool::new(true)), beenden.clone());
+                        let an2 = an.clone();
+                        std::thread::spawn(move || {
+                            while an2.load(Ordering::SeqCst) {
+                                if b3.load(Ordering::SeqCst) {
+                                    let _ = aus.write_all(&PacketWriter::new_inbound(RECV_QUIT, 4).finish_inbound());
+                                    return;
+                                }
+                                if art == Art::Normal {
+                                    let mut w = PacketWriter::new_inbound(RECV_SIMOBJECT_DATA, 4);
+                                    w.u32(REQ).u32(OBJECT_ID_USER).u32(DEF).u32(0).u32(1).u32(1).u32(WERTE.len() as u32);
+                                    for k in 0..WERTE.len() {
+                                        w.f64(40.0 + k as f64);
+                                    }
+                                    if aus.write_all(&w.finish_inbound()).is_err() {
+                                        return;
+                                    }
+                                }
+                                std::thread::sleep(Duration::from_millis(100));
+                            }
+                        });
+                        let mut antwort = s.try_clone().unwrap();
+                        while let Some((id, inhalt)) = paket_lesen(&mut s) {
+                            // Fahrzeug setzen (mit und ohne Bemalung): die Anfrage steht ganz hinten
+                            if inhalt.len() == 256 + 56 + 4 || inhalt.len() == 512 + 56 + 4 {
+                                let mut w = PacketWriter::new_inbound(RECV_ASSIGNED_OBJECT_ID, 4);
+                                w.u32(u32_bei(&inhalt, inhalt.len() - 4)).u32(777);
+                                antwort.write_all(&w.finish_inbound()).unwrap();
+                            }
+                            pakete.lock().unwrap().push((id, inhalt));
+                        }
+                        an.store(false, Ordering::SeqCst);
+                    }
+                    offen.zu();
+                });
+            }
+        });
+        Nachbau { port, pakete, beenden }
+    }
+
+    /// Ersatz für den Weg über die Datei: verbindet immer und liefert Flugdaten
+    struct Falsch(Arc<Zaehler>);
+    impl Drop for Falsch {
+        fn drop(&mut self) {
+            self.0.zu();
+        }
+    }
+    impl Draht for Falsch {
+        fn weg(&self) -> Weg {
+            Weg::Datei
+        }
+        fn wert(&mut self, _: u32, _: &str, _: &str) {}
+        fn anfordern(&mut self, _: u32, _: u32, _: Periode, _: bool) {}
+        fn schreiben(&mut self, _: u32, _: u32, _: &[f64]) {}
+        fn ereignis(&mut self, _: u32, _: &str) {}
+        fn ausloesen(&mut self, _: u32, _: u32) -> bool {
+            true
+        }
+        fn setzen(&mut self, _: &str, _: f64, _: f64, _: f64, _: u32) -> Result<(), String> {
+            Ok(())
+        }
+        fn entfernen(&mut self, _: u32) {}
+        fn auflisten(&mut self, _: u32) -> bool {
+            true
+        }
+        fn empfangen(&mut self) -> Empfang {
+            Empfang::Nichts
+        }
+    }
+
+    /// Die Aufträge sind für alle Sitzungen gemeinsam: Der Test, der welche stellt, läuft allein
+    static AUFTRAG_TEST: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
+    /// Lässt den Dauerlauf laufen, solange `f` prüft
+    fn mit_lauf(wahl: &str, port: u16, datei_da: bool, offen: &Arc<Zaehler>, f: impl FnOnce(&Sammler)) {
+        let (m, stop) = (Sammler::default(), AtomicBool::new(false));
+        let wege = |stumm| reihenfolge(wahl, true, datei_da, stumm);
+        let oeffnen = |weg| -> Result<Option<Box<dyn Draht>>, String> {
+            Ok(match weg {
+                Weg::Direkt => Direkt::oeffnen_an(Some(port), &stop)?.map(|d| Box::new(d) as Box<dyn Draht>),
+                Weg::Datei => {
+                    offen.auf();
+                    Some(Box::new(Falsch(offen.clone())))
+                }
+            })
+        };
+        std::thread::scope(|s| {
+            s.spawn(|| dauerlauf(&m, &stop, &wege, &oeffnen, None, Duration::from_millis(1500)));
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&m)));
+            stop.store(true, Ordering::SeqCst);
+            if let Err(e) = r {
+                std::panic::resume_unwind(e);
+            }
+        });
+    }
+
+    fn ueber(weg: &'static str) -> impl Fn(&serde_json::Value) -> bool {
+        move |w| w["zustand"] == "verbunden" && w["weg"] == weg
+    }
+
+    #[test]
+    fn reihenfolge_der_wege() {
+        use Weg::*;
+        assert_eq!(reihenfolge("auto", true, true, false), [Direkt, Datei]);
+        assert_eq!(reihenfolge("auto", true, true, true), [Datei, Direkt]);
+        assert_eq!(reihenfolge("auto", true, false, true), [Direkt]);
+        assert_eq!(reihenfolge("auto", false, true, false), [Datei]);
+        assert_eq!(reihenfolge("direkt", true, true, true), [Direkt]);
+        assert_eq!(reihenfolge("datei", true, true, false), [Datei]);
+        assert!(reihenfolge("datei", true, false, false).is_empty());
+    }
+
+    #[test]
+    fn direkt_bringt_flugdaten_uhrzeit_und_fahrzeuge() {
+        let offen = Arc::new(Zaehler::default());
+        let n = nachbau("SunRise", Art::Normal, offen.clone());
+        let _allein = AUFTRAG_TEST.write().unwrap_or_else(|e| e.into_inner());
+        mit_lauf("auto", n.port, true, &offen, |m| {
+            m.warte(5, "msfs-status", ueber("direkt"));
+            m.warte(5, "msfs-daten", |w| w["lat"] == 40.0 && w["lon"] == 41.0 && w["kts"] == 45.0);
+            AUFTRAEGE.lock().unwrap().extend([
+                Auftrag::Zeit(1_794_992_700_000.0),
+                Auftrag::Setzen { id: "a".into(), titel: "Löschwagen".into(), lat: 48.5, lon: 15.5, kurs: 90.0 },
+            ]);
+            m.warte(5, "msfs-zeit-gesetzt", |w| w == "2026-322 09:05 UTC");
+            m.warte(5, "msfs-prop", |w| w["ok"] == true);
+            std::thread::sleep(Duration::from_millis(200));
+            let p = n.pakete.lock().unwrap();
+            let (_, auto) = p.iter().find(|(_, i)| i.len() == 512 + 56 + 4).expect("Fahrzeug nicht gesetzt");
+            // Umlaute kommen als UTF-8 an, genau wie über die Datei
+            assert!(auto.starts_with("Löschwagen\0".as_bytes()));
+            let mut r = PacketReader::new(&auto[512..]);
+            assert_eq!((r.f64().unwrap(), r.f64().unwrap()), (48.5, 15.5));
+            // Blaulicht: ein Wert, 8 Byte, am neuen Fahrzeug
+            assert!(p.iter().any(|(_, i)| i.len() == 28 && u32_bei(i, 0) == DEF_PROP_LICHT && u32_bei(i, 4) == 777 && u32_bei(i, 16) == 8 && f64_bei(i, 20) == 1.0));
+            drop(p);
+            // MSFS zu: melden und wieder warten, ohne zur Datei zu springen
+            n.beenden.store(true, Ordering::SeqCst);
+            m.warte(5, "msfs-status", |w| w["zustand"] == "getrennt");
+            assert!(!m.hat("msfs-status", ueber("datei")));
+        });
+        assert_eq!(offen.1.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn msfs_2020_bekommt_den_alten_befehl() {
+        let n = nachbau("KittyHawk", Art::Stumm, Arc::default());
+        let mut d = Direkt::oeffnen_an(Some(n.port), &AtomicBool::new(false)).unwrap().unwrap();
+        assert!(!d.auflisten(REQ_ENUM));
+        d.setzen("Auto", 1.0, 2.0, 3.0, 9).unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(n.pakete.lock().unwrap().iter().any(|(_, i)| i.len() == 256 + 56 + 4));
+    }
+
+    #[test]
+    fn klappt_direkt_nicht_kommt_die_datei_und_nie_beide() {
+        let _mit = AUFTRAG_TEST.read().unwrap_or_else(|e| e.into_inner());
+        for art in [Art::Stumm, Art::LegtAuf] {
+            let offen = Arc::new(Zaehler::default());
+            let n = nachbau("SunRise", art, offen.clone());
+            mit_lauf("auto", n.port, true, &offen, |m| {
+                m.warte(8, "msfs-status", ueber("datei"));
+                assert!(m.hat("msfs-status", ueber("direkt")));
+            });
+            assert_eq!(offen.1.load(Ordering::SeqCst), 1, "zwei Verbindungen zugleich");
+        }
+    }
+
+    #[test]
+    fn umschalter_haelt_sich_an_die_wahl() {
+        let _mit = AUFTRAG_TEST.read().unwrap_or_else(|e| e.into_inner());
+        let offen = Arc::new(Zaehler::default());
+        let n = nachbau("SunRise", Art::Stumm, offen.clone());
+        // nur direkt: bleibt dabei, auch ohne Flugdaten
+        mit_lauf("direkt", n.port, true, &offen, |m| {
+            m.warte(5, "msfs-status", ueber("direkt"));
+            std::thread::sleep(Duration::from_secs(3));
+            assert!(!m.hat("msfs-status", ueber("datei")));
+        });
+        // nur Datei: direkt wird gar nicht versucht
+        n.pakete.lock().unwrap().clear();
+        mit_lauf("datei", n.port, true, &offen, |m| m.warte(5, "msfs-status", ueber("datei")));
+        assert!(n.pakete.lock().unwrap().is_empty());
+        assert_eq!(offen.1.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn ohne_simulator_wird_gewartet() {
+        let _mit = AUFTRAG_TEST.read().unwrap_or_else(|e| e.into_inner());
+        // Port, an dem niemand ist
+        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        mit_lauf("auto", port, false, &Arc::default(), |m| m.warte(5, "msfs-status", |w| w["zustand"] == "wartet" && w["weg"].is_null()));
+    }
+
+    #[test]
+    fn lange_stille_trennt_nicht() {
+        let n = nachbau("SunRise", Art::Stumm, Arc::default());
+        let mut d = Direkt::oeffnen_an(Some(n.port), &AtomicBool::new(false)).unwrap().unwrap();
+        std::thread::sleep(Duration::from_secs(32));
+        assert!(matches!(d.empfangen(), Empfang::Nichts));
+        n.beenden.store(true, Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(400));
+        assert!(matches!(d.empfangen(), Empfang::Paket(p) if u32_bei(&p, 8) == RECV_QUIT));
     }
 }

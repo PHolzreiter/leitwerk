@@ -28,7 +28,11 @@ export interface SimDaten {
 }
 
 const SCHLUESSEL = "leitwerk.pilot.msfs";
+/** Verbindung zum MSFS: direkt (in LeitWerk eingebaut) oder über die SimConnect.dll; auto = direkt, und nur wenn das nicht klappt, die Datei */
+export type MsfsWeg = "auto" | "direkt" | "datei";
 interface Vorgabe {
+  /** Weg zum MSFS (Standard auto) */
+  weg?: MsfsWeg;
   dll?: string;
   auto?: boolean;
   /** Community-Ordner (wenn LeitWerk ihn nicht selbst findet) */
@@ -79,7 +83,7 @@ export const flugsim = {
   /** woher die Flugdaten gerade kommen */
   quelle: null as Quelle | null,
   /** Zustand je Simulator (die Felder oben sind daraus zusammengesetzt) */
-  ms: { zustand: "aus" as SimZustand, text: "" },
+  ms: { zustand: "aus" as SimZustand, text: "", /** über welchen Weg verbunden (null = keine Verbindung) */ weg: null as "direkt" | "datei" | null },
   xp: { zustand: "aus" as SimZustand, text: "", version: null as string | null },
 };
 
@@ -102,7 +106,7 @@ function zusammenfassen(): void {
   if (xp.zustand === "fehler") { flugsim.zustand = "fehler"; flugsim.text = xp.text; return; }
   if (ms.zustand === "wartet" || (xp.zustand === "wartet" && ms.zustand !== "fehler")) {
     flugsim.zustand = "wartet";
-    flugsim.text = ms.zustand === "wartet" ? "Warte auf MSFS oder X-Plane 12" : `Warte auf X-Plane 12${ms.zustand === "keineDll" && !/Windows/.test(ms.text) ? " – für MSFS fehlt die SimConnect.dll" : ""}`;
+    flugsim.text = ms.zustand === "wartet" ? "Warte auf MSFS oder X-Plane 12" : `Warte auf X-Plane 12${ms.zustand === "keineDll" && !/Windows/.test(ms.text) ? " – für MSFS fehlt die SimConnect-Datei" : ""}`;
     return;
   }
   flugsim.zustand = ms.zustand;
@@ -123,8 +127,8 @@ export function flugsimAnbinden(fz: () => SimFahrzeug | undefined, aenderung: ()
 async function zuhoeren(): Promise<void> {
   if (hoertZu) return;
   hoertZu = true;
-  await listen<{ zustand: SimZustand; text: string; dll: string | null }>("msfs-status", (ev) => {
-    flugsim.ms = { zustand: ev.payload.zustand, text: ev.payload.text };
+  await listen<{ zustand: SimZustand; text: string; dll: string | null; weg?: "direkt" | "datei" | null }>("msfs-status", (ev) => {
+    flugsim.ms = { zustand: ev.payload.zustand, text: ev.payload.text, weg: ev.payload.zustand === "getrennt" ? null : (ev.payload.weg ?? null) };
     flugsim.dll = ev.payload.dll;
     zusammenfassen();
     geaendert();
@@ -196,13 +200,19 @@ export async function flugsimVerbinden(dll?: string): Promise<void> {
     // X-Plane 12 wird immer mitgesucht (läuft auch ohne SimConnect.dll)
     await invoke("xplane_starten").catch(() => undefined);
     vorgabeSetzen({ auto: true, ...(dll ? { dll } : {}) });
-    const pfad = await invoke<string>("msfs_starten", { dll: dll ?? vorgabe().dll ?? null });
+    const pfad = await invoke<string>("msfs_starten", { dll: dll ?? vorgabe().dll ?? null, weg: vorgabe().weg ?? "auto" });
     flugsim.dll = pfad;
   } catch (e) {
-    flugsim.ms = { zustand: flugsim.ms.zustand === "aus" ? "fehler" : flugsim.ms.zustand, text: String((e as Error)?.message ?? e) };
+    flugsim.ms = { zustand: flugsim.ms.zustand === "aus" ? "fehler" : flugsim.ms.zustand, text: String((e as Error)?.message ?? e), weg: null };
   }
   zusammenfassen();
   geaendert();
+}
+
+/** Weg zum MSFS umstellen; läuft die Suche schon, gleich neu verbinden (der alte Weg wird zuerst geschlossen) */
+export async function msfsWegSetzen(weg: MsfsWeg): Promise<void> {
+  vorgabeSetzen({ weg });
+  if (vorgabe().auto && flugsim.ms.zustand !== "aus") await flugsimVerbinden();
 }
 
 export async function flugsimTrennen(): Promise<void> {
@@ -216,7 +226,7 @@ export async function flugsimTrennen(): Promise<void> {
   flugsim.text = "";
   flugsim.daten = null;
   flugsim.quelle = null;
-  flugsim.ms = { zustand: "aus", text: "" };
+  flugsim.ms = { zustand: "aus", text: "", weg: null };
   flugsim.xp = { zustand: "aus", text: "", version: null };
   geaendert();
 }
@@ -231,6 +241,7 @@ export function flugsimBeenden(): void {
   flugsim.carls = null;
   flugsim.daten = null;
   flugsim.quelle = null;
+  flugsim.ms = { zustand: "aus", text: "", weg: null };
 }
 
 export async function dllWaehlen(): Promise<void> {

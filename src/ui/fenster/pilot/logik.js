@@ -360,7 +360,7 @@ export class PilotLogik extends DCLogic {
       ...r, cls: "pvn-r" + (tab === r.id ? " an" : ""), aktuell: tab === r.id ? "page" : "false", istEinsatz: r.id === "einsaetze", istStatus: r.id === "status", istEinst: r.id === "einst", istKarte: r.id === "karte",
       punkt: r.id === "einsaetze" && tab !== "einsaetze" && !!D.alarm, klick: () => this.setState({ tab: r.id, buchen: r.id === "einsaetze" ? this.state.buchen : false }) }));
     // Funk im Reiter „Status“: feste Höhe (das Funkfenster rechnet mit ihr), unter den Statustasten bis zum Rand
-    const funkH = Math.max(420, H - 52 - 50 - (D.alarm ? 66 : 0) - (D.warte ? 34 : 0) - 290);
+    const funkH = Math.max(420, H - 52 - 50 - (D.alarm ? 66 : 0) - (D.warte ? 34 : 0) - 42 * (D.hinweise || []).length - 290);
     const haupt = {
       hauptCls, rb, lw, funkH, reiter, liste, tasten, mitteRef: this.mitteRef, animN, d, ...b,
       listeZahl: L.length ? String(L.length) : "", listeLeer: !L.length, listeLeerT: kein ? "Noch kein Hubschrauber gewählt." : "Noch keine Einsätze in dieser Sitzung.",
@@ -439,7 +439,7 @@ export class PilotLogik extends DCLogic {
       pop: { update: pp === "update", fehler: pp === "fehler", spiel: pp === "spiel", cockpit: pp === "cockpit" }, ppZu: S.ppZuIst ? " zu" : "", ppZuKlick: () => this.schubladeZu(),
       ppR: (() => { const r = (n) => (pp === n ? " reiter" + (S.ppZuIst ? " schliesst" : "") : ""); return { update: r("update"), fehler: r("fehler"), spiel: r("spiel"), cockpit: r("cockpit") }; })(),
       // Hinweis (Verbindung, kein Hubschrauber) und Alarm
-      warte: D.warte,
+      warte: D.warte, hinweise: D.hinweise || [],
       alarm: !!D.alarm, alT: D.alarm ? D.alarm.t : "", alS: D.alarm ? D.alarm.s : "", alZ: !!(D.alarm && (D.alarm.ziB || D.alarm.ziT)), alZB: D.alarm ? D.alarm.ziB : "", alZT: D.alarm ? (D.alarm.ziB && D.alarm.ziT ? "// " + D.alarm.ziT : D.alarm.ziT) : "",
       quitt: () => A.sofortStatus("alarmiert"), abheben: () => A.sofortStatus("zumBO"),
       phasen, stl, cockpit, einstKlick: () => A.einstellungen(),

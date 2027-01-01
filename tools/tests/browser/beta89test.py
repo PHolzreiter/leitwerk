@@ -1,7 +1,7 @@
 # 1.0.4-beta (Paul 22.12.2026): Einführung überarbeitet, Hangar für Piloten, Tastenfehler.
 # - „Weiter“ gesperrt, bis der Schritt fertig ist (auch die Schrittleiste); „Ich habe beides gehört“ verschwindet.
 # - Sprechtasten wirken nicht im Hauptmenü und nicht, während man in ein Feld schreibt (Leitsymptom beim Buchen).
-# - Mein Hangar: je Hubschrauber eine Karte mit seinen Teilen, „Alles einrichten“ (Programm-Befehle sind nachgestellt).
+# - Mein Hangar: je Sache eine Zeile mit einem Stand (mehr dazu in beta119test), „Alles einrichten“ (Programm-Befehle sind nachgestellt).
 # Aufruf: python3 beta89test.py <arbeitsordner> <web-build>; Bilder: LW_BILDER=<ordner>
 import os, subprocess, sys, time
 from playwright.sync_api import sync_playwright
@@ -26,7 +26,7 @@ TAURI = r"""() => {
   const S = window.__fake = { efb: null, mission: false, link: true, app: false, xp: false, ec: false, modelle: [], ruf: [] };
   const ec = () => ({ xplane: true, meldung: '', fehler: '', flugzeuge: [{ ordner: X + '/Aircraft/EC135 V5', name: 'EC135 V5', zustand: S.ec ? 'eingebaut' : 'original', teile: S.ec ? ['MFD', 'Tablet', 'Funkgerät'] : [], hinweis: '', aktuell: S.ec, vorschlag: true }] });
   const f = {
-    efb_starten: () => 8766, hpg_tablet_link: () => false,
+    sim_prozesse: () => ({ msfs: null, xplane: null }), efb_starten: () => 8766, hpg_tablet_link: () => false,
     gtn_suchen: () => ({ community: C, paket: null }), msfs_dll_suchen: () => 'C:/MSFS 2024 SDK/SimConnect.dll',
     efb_app: (a) => { if (a.aktion === 'einbauen') S.efb = '0.5.0'; return { community: C, installiert: S.efb, mitgeliefert: '0.5.0', fremd: false, geaendert: a.aktion === 'einbauen', fehler: '' }; },
     hpg_tablet_stand: () => ({ h145: true, mission: S.mission, link: S.link, app: S.app, app_aktuell: S.app }),
@@ -122,17 +122,17 @@ try:
             A.click(".ez-fenster .l-srow:has-text('Mit der Stimme sprechen') .l-tog"); A.wait_for_timeout(500)
             z = weiter(A); check(z["titel"] == "Dein Alarmton" and A.locator(".ez-fenster select").count() == 2 and "Hinzufügen" in z["text"], "Pilot: Alarmton wählbar, eigener Ton möglich"); bild(A, "pilot-toene"); weiter(A)
             z = weiter(A); A.wait_for_timeout(1500); z = A.evaluate(Z)
-            check(z["titel"] == "Mein Hangar" and all(x in z["text"] for x in ("Airbus H145", "Testhubschrauber", "EC135 V5")), "Hangar erkennt drei Hubschrauber")
-            karte = lambda n: A.locator(f".hg-karte:has(.hg-kk b:text-is('{n}'))").inner_text()
-            check("CARLS" in karte("Airbus H145") and "Tablet der H145" in karte("Airbus H145") and "Mission" in karte("Airbus H145"), "H145: eigene Teile (Tablet, Mission, CARLS)")
-            check("CARLS" not in karte("Testhubschrauber") and "EFB-Tablet" in karte("Testhubschrauber") and "wünschen" in karte("Testhubschrauber"), "anderes Modell: EFB-App und Wunsch-Knopf")
-            check("TETRA" in karte("EC135 V5"), "EC135: MFD, Klapp-Tablet, TETRA")
+            check(z["titel"] == "Mein Hangar" and all(x in z["text"] for x in ("Airbus H145 von HPG", "Auch gefunden: Testhubschrauber", "EC135 V5 von Rotorsim")), "Hangar erkennt drei Hubschrauber")
+            reihe = lambda n: A.locator(f".hg-reihe:has(.hg-was b:text-is('{n}'))")
+            check("Noch nicht eingebaut" in reihe("Airbus H145 von HPG").inner_text() and "wünschen" in z["text"], "H145: ein Stand, Wunsch-Knopf da")
+            reihe("Airbus H145 von HPG").locator(".hg-det").click(); A.wait_for_timeout(400); t = reihe("Airbus H145 von HPG").inner_text()
+            check(all(x in t for x in ("CARLS", "Tablet der H145", "Mission")), "H145, Details: Tablet, Mission, CARLS")
             check(z["zu"] and "fehlen noch" in z["fehlt"] and z["trotzdem"] == "Später machen", f"Hangar sperrt, „Später machen“ möglich ({z['fehlt']})")
             bild(A, "pilot-hangar")
             A.click(".hg-alles"); A.wait_for_timeout(2500); z = A.evaluate(Z)
             st = A.evaluate("() => { const f = window.__fake; return [f.efb, f.mission, f.app, f.xp, f.ec]; }")
             check(st == ["0.5.0", True, True, True, True], f"„Alles einrichten“ baut alle Teile ein ({st})")
-            check(not z["zu"] and "Alles eingebaut" in z["text"], "danach ist „Weiter“ frei"); bild(A, "pilot-hangar-fertig")
+            check(not z["zu"] and "Alles bereit" in z["text"], "danach ist „Weiter“ frei"); bild(A, "pilot-hangar-fertig")
             for n in range(6): z = weiter(A); bild(A, f"pilot-{n + 5}")
             check(z["titel"].startswith("Fertig") and "alles eingebaut" in z["text"], "Pilot: Übersicht mit Hangar")
             A.click(".ez-weiter"); A.wait_for_timeout(500)
