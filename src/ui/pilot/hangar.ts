@@ -8,8 +8,8 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../../platform";
-import { einrichtungGruppen, einrichtungPruefen, einrichtungStand, melden, type Aktion, type Eintrag, type Gruppe, type Zustand } from "./einrichtung";
-import { carlsAn, carlsUmschalten, ec135, flugsim, flugsimVerbinden, gtn, gtnAn, gtnUmschalten, msfsWegSetzen, vorgabe, type MsfsWeg } from "./flugsim";
+import { einrichtungGruppen, einrichtungPruefen, einrichtungStand, gescheitertSetzen, melden, OFFEN, verbindungKaputt, type Aktion, type Eintrag, type Gruppe, type Zustand } from "./einrichtung";
+import { autoVerbinden, carlsAn, carlsUmschalten, ec135, flugsim, flugsimVerbinden, gtn, gtnAn, gtnUmschalten, msfsWegSetzen, vorgabe, wiederVerbinden, type MsfsWeg } from "./flugsim";
 import { paketSeite } from "./msfsExtra";
 
 type SimId = "msfs" | "xplane";
@@ -43,7 +43,7 @@ export const MODELLE: Modell[] = [
     was: "Eigenes Symbol im Tablet, Mission und Statustasten am Funkgerät",
     seite: "https://www.hypeperformancegroup.com/collections/all",
     passt: (h) => h.paket === "hpg-airbus-h145",
-    da: () => (st.helis ?? []).some((h) => h.paket === "hpg-airbus-h145"),
+    da: () => einrichtungStand().h145 || (st.helis ?? []).some((h) => h.paket === "hpg-airbus-h145"),
     teile: () => [
       "h145app",
       "h145mission",
@@ -107,7 +107,6 @@ export async function hangarPruefen(): Promise<void> {
   }
 }
 
-const OFFEN: Zustand[] = ["fehlt", "update", "fehler"];
 /** Der Stand einer Zeile ist der wichtigste Stand ihrer Teile (was ausgeschaltet oder nicht nötig ist, zählt nicht) */
 const RANG: Zustand[] = ["fehler", "fehlt", "update", "pruefe", "neustart", "ok"];
 const ZEICHEN: Record<Zustand, string> = { ok: "✓", update: "↑", fehlt: "+", optional: "○", unnoetig: "–", neustart: "↻", fehler: "!", pruefe: "…" };
@@ -135,29 +134,48 @@ function anpassen(e: Eintrag): Eintrag {
   if (e.id === "h145app") return { ...e, titel: "App „LeitWerk“ im Tablet der H145", ...(e.zustand === "optional" && vorgabe().tabletApp === undefined ? { zustand: "fehlt" as const, text: "Eigenes Symbol auf dem Startbildschirm des Tablets. Ändert zwei Dateien der H145, eine Sicherung bleibt." } : {}) };
   if (e.id.startsWith("ec135:")) {
     const an = !!e.wahl?.an;
-    const aktionen: Aktion[] = e.aktionen.length ? e.aktionen : [{ t: an ? "Entfernen" : "Einbauen", klick: () => e.wahl?.umschalten() }];
-    return { ...e, unter: false, wahl: undefined, zustand: e.zustand === "unnoetig" ? "optional" : e.zustand, text: an ? e.text : "Für diese Variante nicht vorausgewählt – du kannst sie trotzdem einbauen.", aktionen };
+    const um = () => e.wahl?.umschalten();
+    const nochDrin = !an && e.zustand === "update";
+    const aktionen: Aktion[] = e.aktionen.length ? e.aktionen : [an ? { t: "Entfernen", nein: true, klick: um } : { t: "Einbauen", klick: um }];
+    return {
+      ...e,
+      unter: false,
+      wahl: undefined,
+      // Abgewähltes ist nichts, was „Alles einrichten“ angehen soll
+      zustand: an ? e.zustand : "optional",
+      wort: nochDrin ? "Noch nicht entfernt" : an ? undefined : "Nicht ausgewählt",
+      text: an || nochDrin ? e.text : "Diese Variante bleibt, wie sie ist. Du kannst LeitWerk jederzeit einbauen.",
+      aktionen: an && e.zustand === "fehlt" ? [...aktionen, { t: "Nicht einbauen", nein: true, klick: um }] : aktionen,
+    };
   }
   return e;
 }
 
 const windows = () => /Windows/i.test(navigator.userAgent);
 
-function verbindungReihe(alle: Map<string, Eintrag>): HangarReihe {
+const GETRENNT = "Getrennt";
+
+function verbindungReihe(alle: Map<string, Eintrag>, simDa: boolean): HangarReihe {
   const ms = flugsim.ms;
   const datei = alle.get("simconnect");
-  const fehlt = datei?.zustand === "fehlt";
-  const z: Zustand = !windows() ? "unnoetig" : fehlt ? "fehlt" : ms.zustand === "fehler" ? "fehler" : "ok";
-  const was = !windows()
-    ? "MSFS gibt es nur unter Windows"
+  const [zustand, w, was]: [Zustand, string, string] = !windows()
+    ? ["unnoetig", "Nur unter Windows", "MSFS gibt es nur unter Windows"]
     : ms.weg
-      ? `Verbunden, ${ms.weg === "direkt" ? "direkt" : "über die SimConnect-Datei"}`
-      : fehlt
-        ? "Die SimConnect-Datei wurde nicht gefunden"
-        : z === "fehler"
-          ? ms.text
-          : "LeitWerk verbindet sich, sobald du als Pilot fliegst";
-  return { id: "verbindung", titel: "Verbindung zu MSFS", was, zustand: z, wort: !windows() ? "Nur unter Windows" : ms.weg ? "Verbunden" : wort(z, "msfs", "verbindung"), teile: [alle.get("community"), datei].filter((e): e is Eintrag => !!e && (e.id === "community" || windows())) };
+      ? ["ok", "Verbunden", ms.weg === "direkt" ? "Direkt verbunden" : "Über die SimConnect-Datei verbunden"]
+      : vorgabe().auto === false
+        ? ["optional", GETRENNT, "Du hast die Verbindung getrennt. Die Leitstelle sieht deinen Flug im Simulator nicht."]
+        : datei?.zustand === "fehlt"
+          ? ["fehlt", "Fehlt noch", "Die SimConnect-Datei wurde nicht gefunden"]
+          : flugsim.gesucht && ms.zustand === "fehler"
+            ? ["fehler", "Nicht verbunden", ms.text]
+            : verbindungKaputt()
+              ? ["fehler", "Nicht verbunden", "MSFS läuft, antwortet LeitWerk aber nicht. Hilft „Neu verbinden“ nicht, starte MSFS neu oder nimm unter „Details“ den anderen Weg."]
+              : flugsim.gesucht
+                ? ["ok", "Wartet auf MSFS", "LeitWerk verbindet sich, sobald MSFS läuft"]
+                : !simDa && !autoVerbinden()
+                  ? ["optional", "Noch nicht nötig", "MSFS wurde auf diesem PC nicht gefunden"]
+                  : ["ok", "Bereit", "LeitWerk verbindet sich, sobald du als Pilot fliegst"];
+  return { id: "verbindung", titel: "Verbindung zu MSFS", was, zustand, wort: w, teile: [alle.get("community"), datei].filter((e): e is Eintrag => !!e && (e.id === "community" || windows())) };
 }
 
 function simBauen(g: Gruppe): HangarSim {
@@ -168,7 +186,7 @@ function simBauen(g: Gruppe): HangarSim {
     return { id, titel, was, zustand: z, wort: wort(z, g.id, id), teile, ...x };
   };
   const reihen: HangarReihe[] = [];
-  if (g.id === "msfs" && (g.da || windows())) reihen.push(verbindungReihe(alle));
+  if (g.id === "msfs" && (g.da || windows())) reihen.push(verbindungReihe(alle, g.da));
   if (g.da) {
     const a = FUER_ALLE[g.id];
     reihen.push(reihe(a.teil, a.titel, a.was, hole(a.teil)));
@@ -181,12 +199,15 @@ function simBauen(g: Gruppe): HangarSim {
 
 export const hangarSims = (): HangarSim[] => einrichtungGruppen().map(simBauen);
 
-export function hangarStand(): { bereit: boolean; sucht: boolean; laeuft: boolean; simDa: boolean; offen: number; neustart: number; kaputt: number; fehler: string } {
+export function hangarStand(): { bereit: boolean; geprueft: boolean; verbindung: boolean; sucht: boolean; laeuft: boolean; simDa: boolean; offen: number; neustart: number; kaputt: number; fehler: string } {
   const sims = hangarSims();
   const teile = sims.flatMap((s) => (s.da ? s.reihen.flatMap((r) => r.teile) : []));
   const zahl = (f: (z: Zustand) => boolean) => teile.filter((t) => f(t.zustand)).length;
   return {
     bereit: !!st.helis && einrichtungStand().geprueft,
+    geprueft: einrichtungStand().geprueft,
+    /** MSFS läuft und die Verbindung klappt nicht */
+    verbindung: sims.some((s) => s.reihen.some((r) => r.id === "verbindung" && r.zustand === "fehler")),
     sucht: st.sucht,
     laeuft: st.laeuft || einrichtungStand().laeuft,
     simDa: sims.some((s) => s.da),
@@ -197,24 +218,30 @@ export function hangarStand(): { bereit: boolean; sucht: boolean; laeuft: boolea
   };
 }
 
+/** Was „Einbauen“ bei diesem Teil auslöst (nie Entfernen oder Abwählen) */
+const tun = (t: Eintrag): Aktion | undefined => t.aktionen.find((x) => x.prim) ?? t.aktionen.find((x) => !x.nein);
+
 async function einbauen(teile: Eintrag[]): Promise<string> {
   if (st.laeuft) return "";
   st.laeuft = true;
+  let o = 0;
   melden();
   try {
     const fertig = new Set<string>();
     for (const t of teile) {
       if (fertig.has(t.id) || !OFFEN.includes(t.zustand)) continue;
       fertig.add(t.id);
-      const a = t.aktionen.find((x) => x.prim) ?? t.aktionen[0];
+      const a = tun(t);
       if (a) await a.klick();
     }
     await einrichtungPruefen();
+    gescheitertSetzen();
+    // nur zählen, was gerade dran war
+    o = new Set(hangarSims().flatMap((s) => s.reihen.flatMap((r) => r.teile)).filter((t) => fertig.has(t.id) && OFFEN.includes(t.zustand)).map((t) => t.id)).size;
   } finally {
     st.laeuft = false;
     melden();
   }
-  const o = hangarStand().offen;
   return o ? `${o} ${o === 1 ? "Teil ließ" : "Teile ließen"} sich nicht einbauen. Schließ den Simulator und versuch es noch einmal.` : "";
 }
 
@@ -238,7 +265,8 @@ const klappen = (id: string) => () => {
 export function hangarZeile(melde: (f: () => unknown) => void): Record<string, unknown> {
   const s = hangarStand();
   const nach = (f: () => unknown) => () => melde(async () => { await f(); await einrichtungPruefen(); });
-  const fertig = s.bereit && s.simDa && !s.offen && !s.laeuft;
+  const fertig = s.bereit && s.simDa && !s.offen && !s.laeuft && !s.verbindung;
+  const nurEc135 = s.neustart > 0 && hangarSims().every((x) => x.reihen.every((r) => r.id === "ec135" || r.teile.every((t) => t.zustand !== "neustart")));
   const [summe, text] = s.fehler
     ? ["Die Suche hat nicht geklappt", s.fehler]
     : !s.bereit
@@ -251,9 +279,11 @@ export function hangarZeile(melde: (f: () => unknown) => void): Record<string, u
             ? [s.kaputt === 1 ? "Ein Teil muss erneuert werden" : `${s.kaputt} Teile müssen erneuert werden`, "Das passiert zum Beispiel nach einem Update. Schließ den Simulator und klick auf „Alles einrichten“."]
             : s.offen
               ? ["Hubschrauber einrichten", `${s.offen === 1 ? "Ein Teil fehlt" : `${s.offen} Teile fehlen`} noch. Schließ den Simulator und klick auf „Alles einrichten“.`]
-              : s.neustart
-                ? ["Fast fertig", "Starte den Simulator einmal neu, dann wirkt alles."]
-                : ["Alles bereit", "Du kannst losfliegen."];
+              : s.verbindung
+                ? ["Nicht mit MSFS verbunden", "Eingebaut ist alles. Sieh bei „Verbindung zu MSFS“ nach."]
+                : s.neustart
+                  ? ["Fast fertig", nurEc135 ? "Lade die EC135 in X-Plane einmal neu, dann wirkt alles." : "Starte den Simulator einmal neu, dann wirkt alles."]
+                  : ["Alles bereit", "Du kannst losfliegen."];
   const weg = vorgabe().weg ?? "auto";
   return {
     t: "hangar",
@@ -288,8 +318,8 @@ export function hangarZeile(melde: (f: () => unknown) => void): Record<string, u
           infoKlick: klappen("weg"),
           infoText: verb && auf.has("weg") ? WEG_INFO.map((t) => ({ t })) : [],
           infoDa: verb && auf.has("weg"),
-          knopf: offen ? (verb ? (weg === "datei" ? "Automatisch verbinden" : "Neu verbinden") : r.zustand === "fehlt" ? "Einbauen" : r.zustand === "update" ? "Erneuern" : "Nochmal versuchen") : "",
-          knopfKlick: verb ? nach(() => (weg === "datei" ? msfsWegSetzen("auto") : flugsimVerbinden())) : () => melde(() => einbauen(r.teile)),
+          knopf: verb && r.wort === GETRENNT ? "Verbinden" : offen && (verb || r.teile.some((t) => OFFEN.includes(t.zustand) && tun(t))) ? (verb ? (r.zustand === "fehlt" ? "Automatisch verbinden" : "Neu verbinden") : r.zustand === "fehlt" ? "Einbauen" : r.zustand === "update" ? "Erneuern" : "Nochmal versuchen") : "",
+          knopfKlick: verb ? nach(() => (r.wort === GETRENNT ? wiederVerbinden() : r.zustand === "fehlt" ? msfsWegSetzen("auto") : flugsimVerbinden())) : () => melde(() => einbauen(r.teile)),
           seite: r.seite ? "Seite des Herstellers" : "",
           seiteKlick: () => paketSeite(r.seite!),
           details: r.teile.length > 0,
@@ -305,7 +335,7 @@ export function hangarZeile(melde: (f: () => unknown) => void): Record<string, u
                 titel: t.titel,
                 text: t.text,
                 hinw: t.hinw ?? "",
-                wort: t.id === "community" ? "Gefunden" : wort(t.zustand, x.id, t.id),
+                wort: t.wort ? t.wort : t.id === "community" ? (t.zustand === "ok" ? "Gefunden" : "Nicht gefunden") : wort(t.zustand, x.id, t.id),
                 cls: `hg-teil hg-${t.zustand}`,
                 knoepfe: s.laeuft ? [] : t.aktionen.map((a) => ({ t: a.t, cls: "l-ghost sm", klick: nach(a.klick) })),
               })),

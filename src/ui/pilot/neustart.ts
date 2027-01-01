@@ -34,6 +34,8 @@ export function neustartMerken(id: string, sim: NeustartSim = "msfs", update = f
   const alt = lesen();
   schreiben([...alt.filter((m) => m.id !== id), { id, sim, um: Date.now(), ...(update || alt.some((m) => m.id === id && m.update) ? { update: true } : {}) }]);
 }
+/** Wurde etwas wieder entfernt, gibt es dafür nichts zu melden */
+export const neustartVergessen = (id: string): void => schreiben(lesen().filter((m) => m.id !== id));
 export const neustartOffen = (id?: string): boolean => lesen().some((m) => !id || m.id === id);
 export const neustartListe = (): readonly Merk[] => lesen();
 

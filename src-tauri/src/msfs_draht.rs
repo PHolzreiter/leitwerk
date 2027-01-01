@@ -73,6 +73,8 @@ const PROGRAMM: &str = "LeitWerk";
 /// So lange darf das Öffnen bzw. ein Senden dauern (MSFS antwortet beim Laden manchmal nicht)
 const WARTE_OEFFNEN: Duration = Duration::from_secs(10);
 const WARTE_SENDEN: Duration = Duration::from_secs(5);
+/// Nachfrage nach langer Stille; die Antwort selbst wird nicht gebraucht (Nummer, die msfs.rs nicht verwendet)
+const ANFRAGE_LEBST_DU: u32 = 990_001;
 
 pub struct Direkt {
     rt: Option<tokio::runtime::Runtime>,
@@ -133,16 +135,22 @@ impl Direkt {
         let (tx, rx) = channel();
         let lesen = sc.clone();
         let leser = rt.spawn(async move {
+            let mut gefragt = false;
             loop {
                 match lesen.recv().await {
                     Ok(p) => {
+                        gefragt = false;
                         if tx.send(Ok(p)).is_err() {
                             return;
                         }
                     }
-                    // Die Bibliothek meldet nach 30 s Stille „TimedOut“. Im Menü und beim Laden ist Stille normal;
-                    // wird MSFS beendet, kommt ein anderer Fehler (Leitung zu).
-                    Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {}
+                    // Die Bibliothek meldet nach 30 s Stille „TimedOut“. Im Menü und beim Laden ist Stille normal. Stürzt MSFS
+                    // ab, kommt aber manchmal auch kein Fehler. Deshalb einmal nachfragen: Bleibt auch das 30 s ohne
+                    // Antwort, gilt die Verbindung als abgerissen und wird neu aufgebaut.
+                    Err(e) if e.kind() == std::io::ErrorKind::TimedOut && !gefragt => {
+                        gefragt = true;
+                        let _ = tokio::time::timeout(WARTE_SENDEN, lesen.request_system_state(ANFRAGE_LEBST_DU, "Sim")).await;
+                    }
                     Err(_) => {
                         let _ = tx.send(Err("Die Verbindung zum MSFS ist abgerissen".into()));
                         return;

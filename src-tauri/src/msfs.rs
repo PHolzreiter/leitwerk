@@ -11,7 +11,7 @@
 use crate::msfs_draht::{direkt_moeglich, laden, Datei, Direkt, Draht, Empfang, Periode, Weg};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
@@ -174,6 +174,22 @@ static LAEUFT: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
 
 /// Hält, wer gerade mit MSFS verbunden ist bzw. es versucht: Beim Umschalten wartet der neue Weg, bis der alte zu ist
 static SITZUNG: Mutex<()> = Mutex::new(());
+
+/// Zählt jedes Verbinden mit: Ein abgelöster Lauf meldet nichts mehr, auch kein „aus“
+static LAUF: AtomicU64 = AtomicU64::new(0);
+
+/// Lässt nur durch, was der aktuelle Lauf meldet
+struct NurAktuell<'a> {
+    app: &'a dyn Melder,
+    lauf: u64,
+}
+impl Melder for NurAktuell<'_> {
+    fn sende(&self, ereignis: &str, wert: serde_json::Value) {
+        if LAUF.load(Ordering::SeqCst) == self.lauf {
+            self.app.sende(ereignis, wert);
+        }
+    }
+}
 
 fn status(app: &dyn Melder, zustand: &str, text: &str, dll: Option<&Path>, weg: Option<Weg>) {
     melde(app, "msfs-status", MsfsStatus { zustand: zustand.into(), text: text.into(), dll: dll.map(|p| p.display().to_string()), weg: weg.map(Weg::kennung) });
@@ -555,6 +571,9 @@ fn dauerlauf(app: &dyn Melder, stop: &AtomicBool, wege: &dyn Fn(bool) -> Vec<Weg
             fehler = if let Ende::Fehler(e) = ende { Some(e) } else { None };
             break;
         }
+        if stop.load(Ordering::SeqCst) {
+            break;
+        }
         if stumm {
             continue;
         }
@@ -578,6 +597,7 @@ fn dauerlauf(app: &dyn Melder, stop: &AtomicBool, wege: &dyn Fn(bool) -> Vec<Weg
 /// `weg`: auto (Standard) | direkt | datei. Zurück kommt der Pfad der SimConnect.dll, sonst "".
 #[tauri::command]
 pub fn msfs_starten(app: AppHandle, dll: Option<String>, weg: Option<String>) -> Result<String, String> {
+    let lauf = LAUF.fetch_add(1, Ordering::SeqCst) + 1;
     msfs_stoppen();
     let wahl = weg.filter(|w| w == "direkt" || w == "datei").unwrap_or_else(|| "auto".into());
     let direkt = wahl != "datei" && direkt_moeglich();
@@ -605,6 +625,7 @@ pub fn msfs_starten(app: AppHandle, dll: Option<String>, weg: Option<String>) ->
     let text = pfad.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
     std::thread::spawn(move || {
         let _allein = SITZUNG.lock().unwrap_or_else(|e| e.into_inner());
+        let melder = NurAktuell { app: &app, lauf };
         let wege = |stumm| reihenfolge(&wahl, direkt_moeglich(), api.is_some(), stumm);
         let oeffnen = |weg| -> Result<Option<Box<dyn Draht + '_>>, String> {
             Ok(match weg {
@@ -612,12 +633,8 @@ pub fn msfs_starten(app: AppHandle, dll: Option<String>, weg: Option<String>) ->
                 Weg::Datei => api.as_ref().and_then(Datei::oeffnen).map(|d| Box::new(d) as Box<dyn Draht>),
             })
         };
-        dauerlauf(&app, &stop, &wege, &oeffnen, pfad.as_deref(), STUMM_NACH);
-        // „aus“ nur melden, wenn nicht schon der nächste Weg übernommen hat
-        let abgeloest = LAEUFT.lock().map(|l| l.as_ref().is_some_and(|s| !Arc::ptr_eq(s, &stop))).unwrap_or(false);
-        if !abgeloest {
-            status(&app, "aus", "Verbindung zum Flugsimulator beendet", pfad.as_deref(), None);
-        }
+        dauerlauf(&melder, &stop, &wege, &oeffnen, pfad.as_deref(), STUMM_NACH);
+        status(&melder, "aus", "Verbindung zum Flugsimulator beendet", pfad.as_deref(), None);
     });
     Ok(text)
 }
@@ -1052,13 +1069,26 @@ mod tests {
     }
 
     #[test]
-    fn lange_stille_trennt_nicht() {
+    fn stille_wird_nachgefragt_bevor_es_als_abriss_gilt() {
         let n = nachbau("SunRise", Art::Stumm, Arc::default());
         let mut d = Direkt::oeffnen_an(Some(n.port), &AtomicBool::new(false)).unwrap().unwrap();
         std::thread::sleep(Duration::from_secs(32));
         assert!(matches!(d.empfangen(), Empfang::Nichts));
-        n.beenden.store(true, Ordering::SeqCst);
-        std::thread::sleep(Duration::from_millis(400));
-        assert!(matches!(d.empfangen(), Empfang::Paket(p) if u32_bei(&p, 8) == RECV_QUIT));
+        // nach 30 s einmal nachgefragt, und weil auch darauf nichts kommt: abgerissen (MSFS abgestürzt)
+        assert_eq!(n.pakete.lock().unwrap().iter().filter(|(_, i)| i.len() >= 7 && u32_bei(i, 0) == 990_001 && i[4..].starts_with(b"Sim\0")).count(), 1);
+        std::thread::sleep(Duration::from_secs(30));
+        assert!(matches!(d.empfangen(), Empfang::Weg(_)));
+    }
+
+    #[test]
+    fn abgeloester_lauf_meldet_nichts_mehr() {
+        let m = Sammler::default();
+        let lauf = LAUF.fetch_add(1, Ordering::SeqCst) + 1;
+        let alt = NurAktuell { app: &m, lauf };
+        status(&alt, "verbunden", "", None, Some(Weg::Direkt));
+        LAUF.fetch_add(1, Ordering::SeqCst);
+        status(&alt, "aus", "", None, None);
+        assert!(m.hat("msfs-status", |w| w["zustand"] == "verbunden"));
+        assert!(!m.hat("msfs-status", |w| w["zustand"] == "aus"));
     }
 }

@@ -181,7 +181,7 @@ Microsoft Flight Simulator, X-Plane, Discord, Google Gemini und andere genannte 
 - **Schriften:** [Inter](https://rsms.me/inter/) und Noto Sans (SIL Open Font License 1.1).
 
 ### Verwendete Software (Auszug)
-[Tauri](https://tauri.app) (MIT/Apache-2.0), [MapLibre GL JS](https://maplibre.org) (BSD-3), [PMTiles](https://github.com/protomaps/PMTiles) (BSD-3), [dockview](https://dockview.dev) (MIT), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0), [ONNX Runtime](https://onnxruntime.ai) (MIT), [cpal](https://github.com/RustAudio/cpal) (Apache-2.0), [Dear ImGui](https://github.com/ocornut/imgui) (MIT, X-Plane-Plugin), X-Plane SDK (Sandy Barbour, Ben Supnik), MSFS-EFB-Vorlage von Rafael Coelho (MIT). Die vollständigen Lizenztexte liegen bei den jeweiligen Paketen bzw. in diesem Repo.
+[Tauri](https://tauri.app) (MIT/Apache-2.0), [MapLibre GL JS](https://maplibre.org) (BSD-3), [PMTiles](https://github.com/protomaps/PMTiles) (BSD-3), [dockview](https://dockview.dev) (MIT), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0), [ONNX Runtime](https://onnxruntime.ai) (MIT), [cpal](https://github.com/RustAudio/cpal) (Apache-2.0), [Dear ImGui](https://github.com/ocornut/imgui) (MIT, X-Plane-Plugin), [flybywireless-simconnect](https://github.com/wegylexy/SimConnect) (MIT, Verbindung zum MSFS), [sysinfo](https://github.com/GuillaumeGomez/sysinfo) (MIT), X-Plane SDK (Sandy Barbour, Ben Supnik), MSFS-EFB-Vorlage von Rafael Coelho (MIT). Die vollständigen Lizenztexte liegen bei den jeweiligen Paketen bzw. in diesem Repo.
 
 ---
 

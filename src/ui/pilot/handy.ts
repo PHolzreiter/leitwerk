@@ -15,7 +15,7 @@ import { inTauri } from "../../platform";
 import { openDialog } from "../dialog";
 import { el, esc, toast } from "../dom";
 import { msfsWetterMeldung, vorgabe, vorgabeSetzen, xpPluginMeldung } from "./flugsim";
-import { neustartMerken, neustartOffen, neustartPruefen } from "./neustart";
+import { neustartMerken, neustartOffen, neustartPruefen, neustartVergessen } from "./neustart";
 import { funkGeraetTaste } from "./hpg";
 import { AKTIONEN, HALTEN, type PilotAktion } from "./tasten";
 
@@ -114,7 +114,8 @@ export async function tabletAppSetzen(an: boolean, community?: string | null, st
   try {
     const r = await invoke<boolean | null>("hpg_tablet_app", { community: community ?? vorgabe().community ?? null, port: efbPort, an });
     tabletApp.fehler = "";
-    if (r) neustartMerken("h145app");
+    if (!an) neustartVergessen("h145app");
+    else if (r) neustartMerken("h145app");
     if (r === null) {
       if (!still) toast("HPG H145 im Community-Ordner nicht gefunden", "error");
     } else if (r && !still) {

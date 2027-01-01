@@ -11,6 +11,7 @@ import { LAGE, WETTER_LABEL, type WetterLage } from "../../sim/weather";
 import { openDialog } from "../dialog";
 import { el, esc, toast } from "../dom";
 import { carlsEmpfangen } from "./eingabe";
+import { neustartMerken, neustartVergessen } from "./neustart";
 
 export type SimZustand = "aus" | "keineDll" | "wartet" | "verbunden" | "getrennt" | "fehler";
 
@@ -85,7 +86,19 @@ export const flugsim = {
   /** Zustand je Simulator (die Felder oben sind daraus zusammengesetzt) */
   ms: { zustand: "aus" as SimZustand, text: "", /** über welchen Weg verbunden (null = keine Verbindung) */ weg: null as "direkt" | "datei" | null },
   xp: { zustand: "aus" as SimZustand, text: "", version: null as string | null },
+  /** LeitWerk sucht die Simulatoren (bis zum Trennen oder Schließen der Pilotenansicht) */
+  gesucht: false,
+  /** wann die Verbindung zu MSFS zuletzt abgerissen ist (beim Beenden von MSFS normal) */
+  msWegUm: 0,
 };
+
+/** Soll sich LeitWerk als Pilot von selbst verbinden? Ohne eigene Wahl: ja, sobald ein Simulator installiert ist */
+export const autoVerbinden = (): boolean => vorgabe().auto ?? !!(gtn.community || xpPlugin.stand?.ordner);
+/** Nach „Trennen“ wieder verbinden: als Pilot gleich, sonst beim nächsten Flug */
+export async function wiederVerbinden(): Promise<void> {
+  vorgabeSetzen({ auto: true });
+  if (flugsim.gesucht || fzVon()) await flugsimVerbinden();
+}
 
 export type Quelle = "msfs" | "xplane" | "test";
 const letzte: Partial<Record<Quelle, { d: SimDaten; um: number }>> = {};
@@ -128,7 +141,9 @@ async function zuhoeren(): Promise<void> {
   if (hoertZu) return;
   hoertZu = true;
   await listen<{ zustand: SimZustand; text: string; dll: string | null; weg?: "direkt" | "datei" | null }>("msfs-status", (ev) => {
+    const vorher = flugsim.ms.weg;
     flugsim.ms = { zustand: ev.payload.zustand, text: ev.payload.text, weg: ev.payload.zustand === "getrennt" ? null : (ev.payload.weg ?? null) };
+    if (vorher && !flugsim.ms.weg) flugsim.msWegUm = Date.now();
     flugsim.dll = ev.payload.dll;
     zusammenfassen();
     geaendert();
@@ -193,6 +208,7 @@ export async function flugsimVerbinden(dll?: string): Promise<void> {
     geaendert();
     return;
   }
+  flugsim.gesucht = true;
   await zuhoeren();
   try {
     // CARLS läuft über die Tablet-Mission (hpg.ts) – das Lebenszeichen über SimConnect bleibt aus
@@ -212,10 +228,11 @@ export async function flugsimVerbinden(dll?: string): Promise<void> {
 /** Weg zum MSFS umstellen; läuft die Suche schon, gleich neu verbinden (der alte Weg wird zuerst geschlossen) */
 export async function msfsWegSetzen(weg: MsfsWeg): Promise<void> {
   vorgabeSetzen({ weg });
-  if (vorgabe().auto && flugsim.ms.zustand !== "aus") await flugsimVerbinden();
+  if (flugsim.gesucht) await flugsimVerbinden();
 }
 
 export async function flugsimTrennen(): Promise<void> {
+  flugsim.gesucht = false;
   vorgabeSetzen({ auto: false });
   if (inTauri()) {
     await invoke("msfs_stoppen").catch(() => undefined);
@@ -233,6 +250,7 @@ export async function flugsimTrennen(): Promise<void> {
 
 /** Programm schließt das Piloten-Interface: Verbindung beenden, Einstellung „automatisch“ bleibt */
 export function flugsimBeenden(): void {
+  flugsim.gesucht = false;
   if (inTauri()) {
     void invoke("msfs_stoppen").catch(() => undefined);
     void invoke("xplane_stoppen").catch(() => undefined);
@@ -706,6 +724,8 @@ export async function xplanePluginPruefen(einbauen = vorgabe().xpPlugin !== fals
   try {
     const st = await invoke<PluginStand>("xplane_plugin", { einbauen, entfernen: null });
     xpPlugin.stand = st;
+    // Plugins lädt X-Plane nur beim Start; läuft es nicht, streicht neustartPruefen das wieder
+    if (st.neu || st.neustart) neustartMerken("xpplugin", "xplane");
     if (st.fehler) toast(st.fehler, "error");
     else if (st.neu) toast(st.neustart ? "X-Plane: Tablet-Plugin „LeitWerk“ erneuert – wirkt nach dem nächsten Start von X-Plane" : "X-Plane: Tablet-Plugin „LeitWerk“ eingebaut – in X-Plane unter Plugins › LeitWerk");
     else if (laut && !st.ordner) toast("X-Plane 12 nicht gefunden (x-plane_install_12.txt)", "error");
@@ -723,6 +743,7 @@ export async function xplanePluginEntfernen(): Promise<void> {
   try {
     const st = await invoke<PluginStand>("xplane_plugin", { einbauen: false, entfernen: true });
     xpPlugin.stand = st;
+    neustartVergessen("xpplugin");
     toast(st.neustart ? "X-Plane: Tablet-Plugin entfernt – ab dem nächsten Start von X-Plane" : "X-Plane: Tablet-Plugin entfernt");
   } catch (e) {
     toast(`X-Plane-Plugin: ${String((e as Error)?.message ?? e)}`, "error");

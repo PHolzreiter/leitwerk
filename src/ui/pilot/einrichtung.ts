@@ -10,9 +10,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../../platform";
 import { toast } from "../dom";
 import { communityWaehlen, dllWaehlen, ec135, ec135Cockpit, flugsim, gtn, gtnSuchen, msfsWegSetzen, vorgabe, vorgabeSetzen, xplanePluginEntfernen, xplanePluginPruefen, xpPlugin, type Ec135Flugzeug } from "./flugsim";
-import { efbPort, efbStarten, tabletApp, tabletAppSetzen } from "./handy";
+import { efbPort, efbStarten, tabletApp, tabletAppSetzen, tabletLinkPruefen } from "./handy";
 import { hpgEinrichten } from "./hpg";
-import { neustartListe, neustartMerken, neustartOffen, neustartPruefen, prozesse } from "./neustart";
+import { neustartListe, neustartMerken, neustartOffen, neustartPruefen, neustartVergessen, prozesse } from "./neustart";
 
 export type Zustand = "ok" | "update" | "fehlt" | "optional" | "unnoetig" | "neustart" | "fehler" | "pruefe";
 
@@ -20,6 +20,8 @@ export interface Aktion {
   t: string;
   klick: () => unknown;
   prim?: boolean;
+  /** baut etwas aus bzw. wählt es ab – nie das, was „Einbauen“ oder „Alles einrichten“ auslöst */
+  nein?: boolean;
 }
 
 export interface Eintrag {
@@ -30,6 +32,8 @@ export interface Eintrag {
   /** Hinweis in kleinerer Schrift (z. B. Anleitung) */
   hinw?: string;
   aktionen: Aktion[];
+  /** eigenes Wort für den Stand */
+  wort?: string;
   /** EC135: ein Hubschrauber (eingerückt, mit Auswahl) */
   wahl?: { an: boolean; umschalten: () => unknown };
   unter?: boolean;
@@ -49,13 +53,11 @@ interface H145Stand { h145: boolean; mission: boolean; link: boolean; app: boole
 const st = {
   geprueft: false,
   laeuft: false,
-  /** einrichtungAuto war fertig – was jetzt noch fehlt, konnte LeitWerk nicht selbst erledigen */
-  auto: false,
+  /** Teile, bei denen das Einbauen versucht wurde und nicht geklappt hat */
+  gescheitert: new Set<string>(),
   efb: null as EfbStand | null,
   h145: null as H145Stand | null,
   dll: undefined as string | null | undefined,
-  /** EC135: in dieser Sitzung geändert – wirkt beim nächsten Laden des Hubschraubers */
-  neu: new Set<string>(),
   fehler: {} as Record<string, string>,
 };
 
@@ -75,7 +77,7 @@ export function melden(): void {
   }
 }
 
-export const einrichtungStand = (): { geprueft: boolean; laeuft: boolean } => ({ geprueft: st.geprueft, laeuft: st.laeuft || ec135.laeuft });
+export const einrichtungStand = (): { geprueft: boolean; laeuft: boolean; h145: boolean } => ({ h145: !!st.h145?.h145, geprueft: st.geprueft, laeuft: st.laeuft || ec135.laeuft });
 
 const fehlerText = (e: unknown) => String((e as Error)?.message ?? e);
 
@@ -83,7 +85,8 @@ async function efbLesen(aktion: "pruefen" | "einbauen" | "entfernen"): Promise<v
   try {
     const s = await invoke<EfbStand>("efb_app", { community: vorgabe().community ?? null, aktion });
     st.efb = s;
-    if (s.geaendert) neustartMerken("efb");
+    if (aktion === "entfernen") neustartVergessen("efb");
+    else if (s.geaendert) neustartMerken("efb");
     if (s.fehler && aktion !== "pruefen") toast(s.fehler, "error");
     else if (s.geaendert) toast(aktion === "entfernen" ? "MSFS: EFB-App „LeitWerk“ entfernt – ab dem nächsten Start von MSFS" : `MSFS: EFB-App „LeitWerk“ ${s.installiert} eingebaut – wirkt nach dem nächsten Start von MSFS`);
   } catch (e) {
@@ -123,7 +126,6 @@ export async function einrichtungPruefen(): Promise<void> {
     xplanePluginPruefen(false),
     ec135Cockpit("pruefen"),
   ]);
-  if (xpPlugin.stand?.neustart) neustartMerken("xpplugin", "xplane");
   await neustartPruefen();
   st.geprueft = true;
   melden();
@@ -139,7 +141,19 @@ function takten(): void {
 }
 
 /** LeitWerk sucht MSFS, hat aber keine Verbindung */
-const verbindungFehlt = (): boolean => !!vorgabe().auto && flugsim.ms.zustand !== "aus" && !flugsim.ms.weg;
+const verbindungFehlt = (): boolean => flugsim.gesucht && flugsim.ms.zustand !== "aus" && !flugsim.ms.weg;
+/**
+ * MSFS läuft, die Verbindung kommt aber nicht zustande. MSFS braucht zum Laden ein paar Minuten, und beim Beenden
+ * läuft es nach dem Abreißen noch kurz weiter – beides ist kein Fehler.
+ */
+export const verbindungKaputt = (): boolean => verbindungFehlt() && typeof prozesse.msfs === "number" && Date.now() - prozesse.msfs > 180_000 && Date.now() - flugsim.msWegUm > 45_000;
+
+/** Das hält LeitWerk selbst aktuell. Ist es nach einem Versuch noch offen, hat es nicht geklappt */
+const vonSelbst = (e: Eintrag): boolean => OFFEN.includes(e.zustand) && (["efb", "h145mission", "h145link", "h145app", "xpplugin"].includes(e.id) || (!!e.unter && !!e.wahl?.an && e.zustand === "update"));
+/** Nach einem Versuch merken, was noch offen ist (für die bleibenden Hinweise) */
+export function gescheitertSetzen(): void {
+  st.gescheitert = new Set(einrichtungGruppen().flatMap((g) => (g.da ? g.eintraege.filter(vonSelbst).map((e) => e.id) : [])));
+}
 
 /** Ist dieser Hubschrauber für LeitWerk gewählt? (ohne eigene Wahl: die drei vorgeschlagenen) */
 export function ec135Gewaehlt(f: Ec135Flugzeug): boolean {
@@ -158,6 +172,8 @@ function ec135Wahl(f: Ec135Flugzeug, an: boolean): void {
 export async function einrichtungAuto(): Promise<void> {
   if (!inTauri() || st.laeuft) return;
   st.laeuft = true;
+  // der erste Start der EFB-App prüft Link und App der H145 schon selbst
+  const h145Geprueft = !efbPort;
   try {
     await einrichtungPruefen();
     const v = vorgabe();
@@ -168,18 +184,19 @@ export async function einrichtungAuto(): Promise<void> {
     if (xpPlugin.stand?.ordner && v.xpPlugin !== false && xpPlugin.stand.mitgeliefert && !xpPlugin.stand.aktuell) arbeit.push(xplanePluginPruefen(true));
     // H145: Mission anlegen (der Link kommt mit efbStarten), App aktuell halten, wenn eingebaut
     if (st.h145?.h145 && !st.h145.mission) arbeit.push(hpgEinrichten().then(() => neustartMerken("h145mission")));
-    if (st.h145?.h145 && v.tabletApp && !st.h145.app_aktuell) arbeit.push(tabletAppSetzen(true, null, true));
+    // H145 installiert oder aktualisiert, während LeitWerk offen ist: Link und App fehlen
+    if (st.h145?.h145 && !h145Geprueft && (!st.h145.link || (v.tabletApp && !st.h145.app))) arbeit.push(tabletLinkPruefen());
+    else if (st.h145?.h145 && v.tabletApp && !st.h145.app_aktuell) arbeit.push(tabletAppSetzen(true, null, true));
     await Promise.all(arbeit);
     // EC135: eingebaute, gewählte Hubschrauber auf den Stand dieser Version bringen (nacheinander)
     for (const f of ec135.stand?.flugzeuge ?? []) {
       if (f.zustand !== "original" && !f.aktuell && ec135Gewaehlt(f)) {
         await ec135Cockpit("aktualisieren", f.ordner);
-        st.neu.add(`ec135:${f.ordner}`);
+        neustartMerken(`ec135:${f.ordner}`, "xplane");
       }
     }
-    if (xpPlugin.stand?.neustart) neustartMerken("xpplugin", "xplane");
     await Promise.all([h145Lesen(), neustartPruefen()]);
-    st.auto = true;
+    gescheitertSetzen();
   } catch (e) {
     console.warn("Einrichtung", e);
   } finally {
@@ -226,7 +243,7 @@ function msfsGruppe(): Gruppe {
   e.push({
     id: "efb",
     titel: "EFB-App „LeitWerk“ (Tablet in jedem Flugzeug)",
-    zustand: !efb ? "pruefe" : efb.fremd || st.fehler.efb ? "fehler" : !efb.installiert ? (efbAus ? "optional" : "fehlt") : efb.installiert !== efb.mitgeliefert ? "update" : neustartOffen("efb") ? "neustart" : "ok",
+    zustand: !efb ? "pruefe" : efb.fremd && efbAus ? "optional" : efb.fremd || st.fehler.efb ? "fehler" : !efb.installiert ? (efbAus ? "optional" : "fehlt") : efb.installiert !== efb.mitgeliefert ? "update" : neustartOffen("efb") ? "neustart" : "ok",
     text: !efb
       ? "…"
       : efb.fremd
@@ -238,12 +255,13 @@ function msfsGruppe(): Gruppe {
               ? `Version ${efb.installiert} eingebaut, ${efb.mitgeliefert} ist dabei.`
               : `Version ${efb.installiert} · Wetter und Uhrzeit von LeitWerk, Einsatz-App im EFB.${neustartOffen("efb") ? " Wirkt nach dem nächsten Start von MSFS." : ""}`),
     aktionen: efb?.fremd
-      ? []
+      ? efbAus ? [] : [{ t: "Nicht einbauen", nein: true, klick: () => vorgabeSetzen({ efbApp: false }) }]
       : [
           ...(!efb?.installiert || efb.installiert !== efb.mitgeliefert
             ? [{ t: efb?.installiert ? "Aktualisieren" : "Einbauen", prim: true, klick: async () => (vorgabeSetzen({ efbApp: true }), await efbLesen("einbauen")) }]
             : []),
-          ...(efb?.installiert ? [{ t: "Entfernen", klick: async () => (vorgabeSetzen({ efbApp: false }), await efbLesen("entfernen")) }] : []),
+          ...(!efb?.installiert && !efbAus ? [{ t: "Nicht einbauen", nein: true, klick: () => vorgabeSetzen({ efbApp: false }) }] : []),
+          ...(efb?.installiert ? [{ t: "Entfernen", nein: true, klick: async () => (vorgabeSetzen({ efbApp: false }), await efbLesen("entfernen")) }] : []),
         ],
   });
   const h = st.h145;
@@ -262,7 +280,7 @@ function msfsGruppe(): Gruppe {
       titel: "H145: Link im Web-Browser des Tablets",
       zustand: h.link ? (neustartOffen("h145link") ? "neustart" : "ok") : "fehlt",
       text: h.link ? "„LeitWerk“ in der Web-Browser-App des Tablets." : "Wird mit dem nächsten Prüfen eingetragen (wirkt nach dem Start von MSFS).",
-      aktionen: h.link ? [] : [{ t: "Eintragen", prim: true, klick: async () => (await import("./handy")).tabletLinkPruefen() }],
+      aktionen: h.link ? [] : [{ t: "Eintragen", prim: true, klick: () => tabletLinkPruefen() }],
     });
     const an = !!v.tabletApp;
     e.push({
@@ -281,9 +299,9 @@ function msfsGruppe(): Gruppe {
       aktionen: an
         ? [
             ...(tabletApp.fehler || !h.app || !h.app_aktuell ? [{ t: "Aktualisieren", prim: true, klick: () => tabletAppSetzen(true, null, true) }] : []),
-            { t: "Entfernen", klick: () => tabletAppSetzen(false) },
+            { t: "Entfernen", nein: true, klick: () => tabletAppSetzen(false) },
           ]
-        : [{ t: "Einbauen", klick: () => tabletAppSetzen(true) }],
+        : [{ t: "Einbauen", prim: true, klick: () => tabletAppSetzen(true) }, ...(v.tabletApp === undefined ? [{ t: "Nicht einbauen", nein: true, klick: () => vorgabeSetzen({ tabletApp: false }) }] : [])],
     });
   }
   e.push({
@@ -321,7 +339,8 @@ function xplaneGruppe(): Gruppe {
         ? []
         : [
             ...(!pl.aktuell ? [{ t: "Einbauen", prim: true, klick: async () => (vorgabeSetzen({ xpPlugin: true }), await xplanePluginPruefen(true, true)) }] : []),
-            ...(pl.aktuell ? [{ t: "Entfernen", klick: () => xplanePluginEntfernen() }] : []),
+            ...(!pl.aktuell && !pl.version && !aus ? [{ t: "Nicht einbauen", nein: true, klick: () => vorgabeSetzen({ xpPlugin: false }) }] : []),
+            ...(pl.aktuell ? [{ t: "Entfernen", nein: true, klick: () => xplanePluginEntfernen() }] : []),
           ],
     });
     const es = ec135.stand;
@@ -336,7 +355,9 @@ function xplaneGruppe(): Gruppe {
     for (const f of fl) {
       const an = ec135Gewaehlt(f);
       const drin = f.zustand !== "original";
-      const neu = st.neu.has(`ec135:${f.ordner}`);
+      const merken = () => neustartMerken(`ec135:${f.ordner}`, "xplane");
+      const weg = () => neustartVergessen(`ec135:${f.ordner}`);
+      const neu = neustartOffen(`ec135:${f.ordner}`);
       const z: Zustand = an ? (!drin ? "fehlt" : !f.aktuell ? "update" : neu ? "neustart" : "ok") : drin ? "update" : "unnoetig";
       e.push({
         id: `ec135:${f.ordner}`,
@@ -361,20 +382,20 @@ function xplaneGruppe(): Gruppe {
             ec135Wahl(f, !an);
             if (!an && !drin) {
               await ec135Cockpit("einbauen", f.ordner);
-              st.neu.add(`ec135:${f.ordner}`);
+              merken();
             } else if (an && drin) {
               await ec135Cockpit("entfernen", f.ordner);
-              st.neu.add(`ec135:${f.ordner}`);
+              weg();
             }
           },
         },
         aktionen:
           an && drin && !f.aktuell
-            ? [{ t: "Aktualisieren", prim: true, klick: async () => (await ec135Cockpit("aktualisieren", f.ordner), st.neu.add(`ec135:${f.ordner}`)) }]
+            ? [{ t: "Aktualisieren", prim: true, klick: async () => (await ec135Cockpit("aktualisieren", f.ordner), merken()) }]
             : !an && drin
-              ? [{ t: "Entfernen", klick: async () => (await ec135Cockpit("entfernen", f.ordner), st.neu.add(`ec135:${f.ordner}`)) }]
+              ? [{ t: "Entfernen", nein: true, klick: async () => (await ec135Cockpit("entfernen", f.ordner), weg()) }]
               : an && !drin
-                ? [{ t: "Einbauen", prim: true, klick: async () => (await ec135Cockpit("einbauen", f.ordner), st.neu.add(`ec135:${f.ordner}`)) }]
+                ? [{ t: "Einbauen", prim: true, klick: async () => (await ec135Cockpit("einbauen", f.ordner), merken()) }]
                 : [],
       });
     }
@@ -386,21 +407,7 @@ export function einrichtungGruppen(): Gruppe[] {
   return [msfsGruppe(), xplaneGruppe()];
 }
 
-const OFFEN: Zustand[] = ["fehlt", "update", "fehler"];
-
-/** Wie viel noch zu tun ist (nur in gefundenen Simulatoren) */
-export function einrichtungOffen(): { offen: number; neustart: number; geprueft: boolean; laeuft: boolean } {
-  let offen = 0;
-  let neustart = 0;
-  for (const g of einrichtungGruppen()) {
-    if (!g.da) continue;
-    for (const e of g.eintraege) {
-      if (OFFEN.includes(e.zustand)) offen++;
-      if (e.zustand === "neustart") neustart++;
-    }
-  }
-  return { offen, neustart, geprueft: st.geprueft, laeuft: st.laeuft || ec135.laeuft };
-}
+export const OFFEN: Zustand[] = ["fehlt", "update", "fehler"];
 
 export interface Hinweis { id: string; text: string; knopf: string }
 
@@ -414,19 +421,18 @@ export function einrichtungHinweise(verbindung: boolean): Hinweis[] {
   const ms = merk.filter((m) => m.sim === "msfs");
   if (ms.length)
     out.push({ id: "msfs-neustart", knopf: "Ansehen", text: ms.some((m) => m.update) ? "Die H145 wurde aktualisiert. LeitWerk ist wieder eingebaut, starte MSFS einmal neu." : "LeitWerk wurde in MSFS erneuert. Starte MSFS einmal neu, damit es wirkt." });
-  if (merk.some((m) => m.sim === "xplane")) out.push({ id: "xplane-neustart", knopf: "Ansehen", text: "LeitWerk wurde in X-Plane erneuert. Starte X-Plane einmal neu, damit es wirkt." });
-  // Das hält LeitWerk selbst aktuell: Ist es danach noch offen, hat es nicht geklappt
-  if (st.auto && !st.laeuft && !ec135.laeuft)
+  // EC135: Hubschrauber neu laden genügt, das steht im Hangar
+  if (merk.some((m) => m.id === "xpplugin")) out.push({ id: "xplane-neustart", knopf: "Ansehen", text: "LeitWerk wurde in X-Plane erneuert. Starte X-Plane einmal neu, damit es wirkt." });
+  if (!st.laeuft && !ec135.laeuft)
     for (const g of einrichtungGruppen()) {
       if (!g.da) continue;
-      const e = g.eintraege.find((x) => OFFEN.includes(x.zustand) && (["efb", "h145mission", "h145link", "h145app", "xpplugin"].includes(x.id) || (x.unter && x.wahl?.an && x.zustand === "update")));
+      const e = g.eintraege.find((x) => vonSelbst(x) && st.gescheitert.has(x.id));
       if (e) out.push({ id: `${g.id}-fehler`, knopf: "Beheben", text: `${g.id === "msfs" ? (e.id.startsWith("h145") ? "LeitWerk fehlt in der H145" : "Das Tablet „LeitWerk“ fehlt in MSFS") : "LeitWerk fehlt in X-Plane"}: Das Einbauen hat nicht geklappt.` });
     }
   if (verbindung && verbindungFehlt()) {
     const windows = /Windows/i.test(navigator.userAgent);
     if (flugsim.ms.zustand === "keineDll" && windows) out.push({ id: "msfs-datei", knopf: "Beheben", text: "MSFS lässt sich nicht verbinden: Die SimConnect-Datei fehlt." });
-    // MSFS braucht zum Laden ein paar Minuten
-    else if (typeof prozesse.msfs === "number" && Date.now() - prozesse.msfs > 180_000) out.push({ id: "msfs-verbindung", knopf: "Beheben", text: "MSFS läuft, aber LeitWerk ist nicht verbunden. Die Leitstelle sieht deinen Hubschrauber nicht." });
+    else if (verbindungKaputt()) out.push({ id: "msfs-verbindung", knopf: "Beheben", text: "MSFS läuft, aber LeitWerk ist nicht verbunden. Die Leitstelle sieht deinen Hubschrauber nicht." });
   }
   return out;
 }

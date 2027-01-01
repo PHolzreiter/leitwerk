@@ -43,13 +43,14 @@ import { ALARM_AUFNAHMEN, ALARM_STANDARD, ALARM_VORLAGEN, alarmPrefs, alarmPrefs
 import { dateiLoeschen } from "../sounds";
 import { ablageZeigen } from "../../net/ablage";
 import { flugEingeschraenkt, flugverbot, lageVon, type WetterLage } from "../../sim/weather";
-import { einrichtungAuto, einrichtungBeobachten, einrichtungHinweise, einrichtungOffen } from "./einrichtung";
+import { einrichtungAuto, einrichtungBeobachten, einrichtungHinweise } from "./einrichtung";
+import { hangarStand } from "./hangar";
 import { efbStarten, handyAktionen, handyBuchung, handyDialog, handyEkg, handyLaeuft, handyStand, handyStandBauen } from "./handy";
 import { carlsStand, hpg, hpgAktualisieren, hpgCarlsTest, hpgEinrichten, hpgMissionFuer, hpgStarten, hpgTestNachricht } from "./hpg";
 import { letzterCarls } from "./eingabe";
 import { carlsAn, carlsUmschalten, communityWaehlen, gtn, gtnAn, gtnBereitlegen, gtnSuchen, gtnUmschalten } from "./flugsim";
 import { msfsExtraTick, msfsProps, propsSoll, msfsZeit, PROP_PAKETE, paketSeite, propsAn, propsSuchen, propsTest, propsUmschalten, propTitel } from "./msfsExtra";
-import { datenEmpfangen, datenFrisch, flugplanSpeichern, flugsim, flugsimAnbinden, flugsimBeenden, flugsimTrennen, flugsimVerbinden, koordText, vorgabe, wetterDialog, msfsWetter, msfsWetterStand, wetterUebergang, xpAbgleich, xplaneFlugplanBereitlegen, xpPlugin, xpPluginDa, xpZeitUmschalten } from "./flugsim";
+import { autoVerbinden, datenEmpfangen, datenFrisch, flugplanSpeichern, flugsim, flugsimAnbinden, flugsimBeenden, flugsimTrennen, flugsimVerbinden, koordText, vorgabe, wetterDialog, msfsWetter, msfsWetterStand, wetterUebergang, xpAbgleich, xplaneFlugplanBereitlegen, xpPlugin, xpPluginDa, xpZeitUmschalten } from "./flugsim";
 import { IC, wetterHtml, wetterKurz, wetterSchluessel, type WetterReiter } from "../ws/kopfleisteInhalt";
 import { mb, onUpdate, updateImHintergrund, updateInfo, updateStand, updateStandZuruecksetzen } from "../updateDienst";
 import { bilderWaehlen, fehlerBerichtSpeichern, fehlerTicketSenden } from "../fehlerMelden";
@@ -518,9 +519,11 @@ export function pilotOeffnen(): void {
   void efbStarten();
   // Einrichtung (EFB-App, X-Plane-Plugin, H145, EC135) prüfen und aktuell halten
   void einrichtungAuto();
-  aus.push(einrichtungBeobachten(() => zeichneAlles()));
   flugsimAnbinden(meinFz, () => planen());
-  if (vorgabe().auto) void flugsimVerbinden();
+  // neue Spieler: verbinden, sobald die Einrichtung einen Simulator gefunden hat
+  const verbinden = () => void (!flugsim.gesucht && autoVerbinden() && flugsimVerbinden());
+  aus.push(einrichtungBeobachten(() => (verbinden(), zeichneAlles())));
+  verbinden();
   void gtnSuchen();
   void hpgStarten({
     status: (s) => pilotStatusDruecken(s),
@@ -533,6 +536,7 @@ export function pilotOeffnen(): void {
   if (location.search.includes("debug"))
     Object.assign(window, {
       __pilot: {
+        flugsimTrennen,
         datenEmpfangen,
         flugsim,
         hpgMissionFuer,
@@ -1013,7 +1017,7 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
   const frisch = datenFrisch();
   const z = flugsim.zustand;
   const out: Record<string, unknown>[] = [];
-  const ew = einrichtungOffen();
+  const ew = hangarStand();
   out.push({
     k: "einrichtung",
     t: "Einrichtung",

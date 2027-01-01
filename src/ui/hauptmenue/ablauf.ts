@@ -20,7 +20,8 @@ import { kontoDialog, kontoKnopf, kontoName } from "../kontoDialog";
 import { eigeneTickets, fortschrittLaden, hilfeLaden, hilfeLokal, meineTickets, onTickets, ticketSchicken, type FortschrittPunkt, type TicketArt } from "../../net/tickets";
 import { livePrefs, setLivePrefs, schluesselGeprueft } from "../../abfrage/liveKi";
 import { letzterHeli, merkeHeli, pilotOeffnen } from "../pilot/pilotView";
-import { einrichtungBeobachten, einrichtungHinweise, einrichtungOffen } from "../pilot/einrichtung";
+import { einrichtungBeobachten, einrichtungHinweise } from "../pilot/einrichtung";
+import { hangarStand } from "../pilot/hangar";
 import { WETTER_LABEL } from "../../sim/weather";
 import { funkgruppe } from "../../sim/funkgruppen";
 
@@ -437,7 +438,7 @@ export function ablaufBauen(neuZeichnen: () => void, schliessen: () => void) {
     },
     pilotWartet: () => mp.status.rolle === "client" && !!sim.state.lobby,
     /** Einrichtung für MSFS und X-Plane: wie viel offen ist, was der Spieler merken soll */
-    einrichtung: () => einrichtungOffen(),
+    einrichtung: () => hangarStand(),
     hinweise: () => einrichtungHinweise(false),
     /** Hubschrauber-Wunsch: Formular mit Modell, Hersteller, Bezugsquelle (Dialog über dem Hauptmenü) */
     hubschrauberWunsch: () => void import("../mithelfen").then((m) => m.mithelfenOeffnen({ reiter: "hubschrauber", oben: true })),

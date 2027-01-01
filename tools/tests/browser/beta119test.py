@@ -16,17 +16,17 @@ WIN = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like
 # X: was auf dem Rechner ist; S.ruf: gerufene Befehle mit Werten; __ruf(ereignis, wert): Ereignis aus dem Programm
 TAURI = r"""(X) => {
   const C = 'C:/MSFS/Community', P = 'D:/X-Plane 12';
-  const S = window.__fake = Object.assign({ efb: '0.5.0', mission: true, link: true, app: true, h145: true, gtn: C + '/pms50-gtn750', msfs: null, xplane: null, dll: null, efbFehler: '', xp: true, ruf: [] }, X);
+  const S = window.__fake = Object.assign({ efb: '0.5.0', mission: true, link: true, app: true, h145: true, gtn: C + '/pms50-gtn750', msfs: null, xplane: null, dll: null, efbFehler: '', xp: true, ec: [], ruf: [] }, X);
   const h = {}; let nr = 0; const cb = {};
   const f = {
     efb_starten: () => 8766, hpg_tablet_link: () => { const neu = !S.link; S.link = true; return neu; },
     gtn_suchen: () => ({ community: C, paket: S.gtn }), msfs_dll_suchen: () => S.dll, sim_prozesse: () => ({ msfs: S.msfs, xplane: S.xplane }),
-    efb_app: (a) => { const ein = a.aktion === 'einbauen'; if (ein && !S.efbFehler) S.efb = '0.5.0'; return { community: C, installiert: S.efb, mitgeliefert: '0.5.0', fremd: false, geaendert: ein && !S.efbFehler, fehler: ein ? S.efbFehler : '' }; },
+    efb_app: (a) => { const ein = a.aktion === 'einbauen'; if (ein && !S.efbFehler) S.efb = '0.5.0'; if (a.aktion === 'entfernen') S.efb = null; return { community: C, installiert: S.efb, mitgeliefert: '0.5.0', fremd: false, geaendert: ein && !S.efbFehler, fehler: ein ? S.efbFehler : '' }; },
     hpg_tablet_stand: () => ({ h145: S.h145, mission: S.mission, link: S.link, app: S.app, app_aktuell: S.app }),
     hpg_einrichten: () => { S.mission = true; return { paket: C + '/hpg-airbus-h145', mission: 'x' }; }, hpg_suchen: () => ({ paket: null, mission: null }),
     hpg_tablet_app: (a) => { const neu = S.app !== a.an; S.app = a.an; return neu; },
     xplane_plugin: () => S.xp ? { ordner: P, mitgeliefert: true, version: '0.5', aktuell: true, neu: false, neustart: false, fehler: '' } : { ordner: null, mitgeliefert: true, version: '', aktuell: false, neu: false, neustart: false, fehler: '' },
-    ec135_cockpit: () => ({ xplane: S.xp, meldung: '', fehler: '', flugzeuge: [] }),
+    ec135_cockpit: (a) => { const z = S.ec.find((x) => x.ordner === a.ordner); if (z && a.aktion === 'einbauen') Object.assign(z, { zustand: 'umgebaut', aktuell: true }); if (z && a.aktion === 'entfernen') Object.assign(z, { zustand: 'original', aktuell: false }); return { xplane: S.xp, meldung: '', fehler: '', flugzeuge: S.ec.map((x) => ({ ...x })) }; },
     hangar_suchen: () => S.h145 ? [{ sim: 'msfs', ordner: C + '/hpg-airbus-h145', paket: 'hpg-airbus-h145', name: 'Airbus H145', hersteller: 'HPG', version: '1.4.2' }] : [],
     msfs_starten: () => '', msfs_stoppen: () => null, msfs_carls: () => null, xplane_starten: () => null, xplane_stoppen: () => null, link_oeffnen: () => null,
     'plugin:event|listen': (a) => { (h[a.event] ||= []).push(a.handler); return ++nr; }, 'plugin:event|unlisten': () => null,
@@ -49,6 +49,10 @@ try:
         def hangar(A):
             A.evaluate("() => { const h = window.__lw.hauptmenue; if (h.offen()) h.schliessen(false); h.zeigen(undefined, { splash: false, seite: 'einstellungen' }); }"); A.wait_for_timeout(1300)
             A.evaluate("() => window.__lw.einrichtungAuto()"); A.click(".l-tab:has-text('Mein Platz')"); A.wait_for_timeout(500); A.click(".l-spage:has-text('Mein Hangar')"); A.wait_for_timeout(1300)
+        def PILOT(A):
+            A.evaluate("""async () => { const L = window.__lw, s = L.sim; s.settings.generatorAktiv = false; s.settings.ktAktiv = false; const ich = s.wer(); s.pilotTestStarten({ pid: ich.pid, name: 'Test' }); await new Promise(r => setTimeout(r, 1000));
+              const h = Object.values(s.state.fahrzeuge).find(f => f.kategorie === 'NAH'); await s.call('pilotUebernehmen', h.id); if (L.hauptmenue.offen()) L.hauptmenue.schliessen(false); await L.pilotUi.oeffnen(); }""")
+            A.wait_for_timeout(2500)
         R = lambda A, n: A.locator(f".hg-reihe:has(.hg-was b:text-is('{n}'))")
         rufe = lambda A, n: [x[1] for x in A.evaluate("() => window.__fake.ruf") if x[0] == n]
         hinw = lambda A: A.locator(".l-hinw").all_inner_texts()
@@ -108,17 +112,45 @@ try:
 
         # ---------------- 6) Pilotenansicht: MSFS läuft, aber keine Verbindung
         A = seite({"msfs": jetzt - 3600_000}, "localStorage.setItem('leitwerk.pilot.msfs', JSON.stringify({ auto: true }));")
-        A.evaluate("""async () => { const L = window.__lw, s = L.sim; s.settings.generatorAktiv = false; s.settings.ktAktiv = false; const ich = s.wer(); s.pilotTestStarten({ pid: ich.pid, name: 'Test' }); await new Promise(r => setTimeout(r, 1000));
-          const h = Object.values(s.state.fahrzeuge).find(f => f.kategorie === 'NAH'); await s.call('pilotUebernehmen', h.id); if (L.hauptmenue.offen()) L.hauptmenue.schliessen(false); await L.pilotUi.oeffnen(); }""")
-        A.wait_for_timeout(2500); P = lambda: A.locator(".pv-hinweis").all_inner_texts()
+        PILOT(A)
+        P = lambda: A.locator(".pv-hinweis").all_inner_texts()
         check(rufe(A, "msfs_starten")[-1].get("weg") == "auto", "Verbindung wird automatisch gesucht")
         A.evaluate("() => window.__sende('msfs-status', { zustand: 'wartet', text: 'Warte', dll: null, weg: null })"); A.wait_for_timeout(1300); bild(A, "pilot-hinweis")
         check(len(P()) == 1 and "nicht verbunden" in P()[0], f"MSFS läuft ohne Verbindung: Hinweis ({P()})")
         A.evaluate("() => window.__sende('msfs-status', { zustand: 'verbunden', text: 'Mit dem Flugsimulator verbunden', dll: null, weg: 'direkt' })"); A.wait_for_timeout(1300); check(P() == [], "verbunden: Hinweis weg")
         A.evaluate("() => window.__sende('msfs-status', { zustand: 'wartet', text: 'Warte', dll: null, weg: null })"); A.wait_for_timeout(1300)
+        check(P() == [], "gerade erst getrennt (MSFS wird beendet): noch kein Hinweis"); A.evaluate("() => { window.__pilot.flugsim.msWegUm = Date.now() - 60000; }"); A.wait_for_timeout(1300)
         A.locator(".pv-hinweis button").click(); A.wait_for_timeout(1500); v = R(A, "Verbindung zu MSFS"); check(v.count() == 1, "Knopf öffnet „Mein Hangar“ im Spiel"); bild(A, "pilot-hangar-spiel")
         v.locator(".hg-det").click(); A.wait_for_timeout(300); n = len(rufe(A, "msfs_starten")); v.locator(".hg-wahl:text-is('Direkt')").click(); A.wait_for_timeout(700)
         r = rufe(A, "msfs_starten"); check(len(r) == n + 1 and r[-1].get("weg") == "direkt", "beim Spielen umgestellt: verbindet gleich neu, nur direkt"); A.context.close()
+
+        # ---------------- 8) Gegenprüfung: was sonst noch schiefgehen konnte
+        EC = lambda o, n, v: {"ordner": o, "name": n, "vorschlag": v, "zustand": "original", "aktuell": False, "teile": [], "hinweis": ""}
+        A = seite({"efb": None, "ec": [EC("x/a", "EC135 A", True), EC("x/b", "EC135 B", True), EC("x/c", "EC135 C", False)], "msfs": jetzt - 3600_000, "xplane": jetzt - 3600_000}, TAB + "localStorage.setItem('leitwerk.pilot.msfs', JSON.stringify({ tabletApp: true, efbApp: false }));")
+        hangar(A); T = R(A, "Tablet „LeitWerk“ für alle Hubschrauber").first
+        T.locator(".hg-det").click(); A.wait_for_timeout(300); T.locator("button:text-is('Einbauen')").last.click(); A.wait_for_timeout(1000)
+        check(A.locator(".hg-rot").count() == 0 and "MSFS einmal neu starten" in T.inner_text(), "nur eine Zeile eingebaut: kein Fehler wegen der anderen")
+        e = R(A, "EC135 V5 von Rotorsim"); check("2 Teile fehlen noch" in A.locator(".hg-kopf").inner_text(), "zwei vorgeschlagene EC135 sind offen")
+        n = A.evaluate("() => window.__lw.hangarOffen()"); check(n == 2, f"Hauptmenü zählt gleich wie der Hangar ({n})")
+        e.locator(".hg-det").click(); A.wait_for_timeout(300); e.locator("button:text-is('Nicht einbauen')").last.click(); A.wait_for_timeout(700)
+        check("Nicht ausgewählt" in e.inner_text() and "Ein Teil fehlt noch" in A.locator(".hg-kopf").inner_text(), "EC135 B abgewählt, ohne sie erst einzubauen"); bild(A, "hangar-ec135")
+        A.click(".hg-alles"); A.wait_for_timeout(1000)
+        check([x["zustand"] for x in A.evaluate("() => window.__fake.ec")] == ["umgebaut", "original", "original"], "„Alles einrichten“ lässt die abgewählte in Ruhe")
+        check("Hubschrauber neu laden" in e.inner_text(), "EC135: Hubschrauber neu laden")
+        A.evaluate("() => { window.__fake.xplane = null; }"); A.locator("button:text-is('Neu prüfen')").click(); A.wait_for_timeout(900); check("Hubschrauber neu laden" not in e.inner_text(), "X-Plane zu: EC135 ist bereit")
+        T.locator("button:text-is('Entfernen')").click(); A.wait_for_timeout(900); menue(A); check(hinw(A) == [], f"Tablet absichtlich entfernt: kein Hinweis ({hinw(A)})"); A.context.close()
+
+        # Einbauen geht nie: abwählen stellt den Hinweis ab
+        A = seite({"efb": None, "efbFehler": "Zugriff verweigert"}); hangar(A); T = R(A, "Tablet „LeitWerk“ für alle Hubschrauber").first
+        T.locator(".hg-det").click(); A.wait_for_timeout(300); T.locator("button:text-is('Nicht einbauen')").click(); A.wait_for_timeout(700); menue(A); check(hinw(A) == [], "„Nicht einbauen“: Hinweis ist weg"); A.context.close()
+
+        # Neuer Spieler als Pilot: verbindet sich von selbst; Trennen und wieder verbinden; gestörte Verbindung im Hangar
+        A = seite({"msfs": jetzt - 3600_000}); PILOT(A)
+        check(len(rufe(A, "msfs_starten")) == 1, f"neuer Spieler: Verbindung startet von selbst, einmal ({len(rufe(A, 'msfs_starten'))})")
+        A.evaluate("() => window.__sende('msfs-status', { zustand: 'wartet', text: 'Warte', dll: null, weg: null })"); A.wait_for_timeout(1300); A.locator(".pv-hinweis button").click(); A.wait_for_timeout(1500)
+        v = R(A, "Verbindung zu MSFS"); check("Nicht verbunden" in v.inner_text() and v.locator("button:text-is('Neu verbinden')").count() == 1 and "Alles bereit" not in A.locator(".hg-kopf").inner_text(), "MSFS läuft ohne Verbindung: Hangar sagt es und hat „Neu verbinden“"); bild(A, "hangar-nicht-verbunden")
+        A.evaluate("() => window.__pilot.flugsimTrennen()"); A.wait_for_timeout(300); A.locator("button:text-is('Neu prüfen')").click(); A.wait_for_timeout(900); check("Getrennt" in v.inner_text(), "getrennt: steht im Hangar")
+        n = len(rufe(A, "msfs_starten")); v.locator("button:text-is('Verbinden')").click(); A.wait_for_timeout(900); check(len(rufe(A, "msfs_starten")) == n + 1 and "Getrennt" not in v.inner_text(), "„Verbinden“ verbindet wieder"); A.context.close()
 
         # ---------------- 7) Mac: MSFS gibt es dort nicht, kein Hinweis, kein Umschalter
         A = seite(ua="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"); hangar(A)
