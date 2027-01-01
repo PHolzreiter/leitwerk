@@ -36,7 +36,7 @@
     const so = (id, t) => ({ t, d: `data-sprung="${id}"`, aus: !da(id), an: offen && !!m.it && m.sub === id });
     const erste = { t: m.basis ? "ÜBERSICHT" : "BEREIT", d: 'data-sprung="einsatz"', an: offen && !A.liste && (!m.it || m.sub === "einsatz") };
     const liste = { t: "ALLE EINSÄTZE", l: "Alle Einsätze", d: 'data-sprung="liste"', aus: !m.L.length, an: offen && !!A.liste };
-    return gs ? [erste, so("gs", "GROSSEINSATZ"), so("einheiten", "EINHEITEN"), so("verlauf", "VERLAUF"), liste] : [erste, so("einheiten", "EINHEITEN"), so("abfrage", "ABFRAGE"), so("verlauf", "VERLAUF"), liste];
+    return gs ? [erste, { ...so("gs", "GROSSEINSATZ"), c: m.neu("gs") }, so("einheiten", "EINHEITEN"), so("verlauf", "VERLAUF"), liste] : [erste, so("einheiten", "EINHEITEN"), so("abfrage", "ABFRAGE"), so("verlauf", "VERLAUF"), liste];
   }
   const leer6 = [0, 0, 0, 0, 0, 0];
   K.dazu({
@@ -54,20 +54,21 @@
     zeichnen: (m, A) => {
       const x = m.it, ein = (m.live && m.t.ein) || {}, zu = !!K.P.klein, tab = A.tab, ei = tab === "einsatz" && x, li = tab === "einsatz" && !x && (A.liste || m.akt), sub = ei ? m.sub : "";
       let s = "";
-      if (tab === "status") s = sp2(teil("Status geben", T.tasten(m, 2)), teil("Sprechfunk", T.funk(m)));
+      if (tab === "status") s = sp2(teil("Status geben", T.tasten(m, 2)), teil("Sprechfunk", T.funk(m)) + (m.hoch && m.wetter ? teil("Wetter", `<p>${e(m.wetter)}</p>`) : ""));
       else if (tab === "einst") s = teil("Einstellungen", T.einst(m));
       else if (li) s = teil("Alle Einsätze", T.liste(m));
-      else if (tab === "einsatz" && !x) { const w = wetter(m) + (m.wetter ? `<p class="mittig">${e(m.wetter)}</p>` : ""); s = `<p class="frei">${m.leer[0]}</p><p class="leise mittig">${m.leer[1]}</p>${w ? teil("Wetter", w) : ""}`; }
+      else if (tab === "einsatz" && !x) { const w = wetter(m) + (m.wetter ? `<p class="mittig">${e(m.wetter)}</p>` : ""); s = `<p class="frei">${m.leer[0]}</p><p class="leise mittig">${m.leer[1]}</p>${m.unter ? `<p class="leise mittig">${e(m.unter)}</p>` : ""}${w ? teil("Wetter", w) : ""}`; }
       else if (ei && sub !== "monitor") s = S[sub](m);
       const mel = [m.alarm ? ["r", "Alarm, bitte quittieren"] : 0, m.gs && m.gs.abruf ? ["g", "Abruf durch die Einsatzleitung"] : 0, m.phase === 3 && !m.plan && m.ent && sub !== "patient" && sub !== "einsatz" ? ["g", "Zielort noch offen"] : 0, m.bereit && sub !== "einsatz" && sub !== "patient" ? ["g", "Patient transportbereit in " + m.bereit] : 0, m.flug && m.flug.c && m.flug.c !== "ok" ? ["g", m.flug.t] : 0].filter(Boolean);
+      const cas = (l) => (l.length ? `<div class="cas">${jede(l, (q) => `<p class="${q[0]}">${e(q[1])}</p>`)}</div>` : "");
       const hat = (id) => m.subs.some((q) => q[0] === id), pat = hat("patient"), mo = hat("monitor");
       return {
         oben: `<span class="n">${e(m.heli)}</span><span id="st">${e(m.st.n)} ${e(m.st.t)}</span>${m.n.gruppe ? `<span class="c${m.grWarn ? " warn" : ""}">${e(m.n.gruppe)}</span>` : ""}${m.flug ? `<span class="${m.flug.c === "ok" ? "" : e(m.flug.c || "gelb")}">${e(m.flug.t)}</span>` : ""}${m.wetter ? `<span class="n nq">${e(m.wetter)}</span>` : ""}<time>${e(m.uhr)}</time>`,
-        kopf: ei ? `<button class="ak${zu ? " zu" : ""}" data-pref="klein:${zu ? 0 : 1}" aria-expanded="${!zu}" aria-label="Alarmierung ${zu ? "aufklappen" : "klein klappen"}"><div>${code(x.code, x.stufe)}<h2>${e(x.sw)}</h2><svg viewBox="0 0 16 16"><path d="M3 6l5 5 5-5"/></svg></div>${!zu && ein.zi ? `<p>${e(ein.zi)}</p>` : ""}${zu ? "" : `<p class="stu">${x.stufe ? `<b>${e(x.stufe)}</b>, ` : ""}${m.live ? "seit" : "Beginn"} ${e(x.zeit)}</p>`}</button>` : "",
+        kopf: ei ? `<button class="ak${zu ? " zu" : ""}" data-pref="klein:${zu ? 0 : 1}" aria-expanded="${!zu}" aria-label="Alarmierung ${zu ? "aufklappen" : "klein klappen"}"><div>${code(x.code, x.stufe)}<h2>${e(x.sw)}</h2><svg viewBox="0 0 16 16"><path d="M3 6l5 5 5-5"/></svg></div>${!zu && ein.zi ? `<p>${e(ein.zi)}</p>` : ""}${zu ? "" : `<p class="stu">${x.stufe ? `<b>${e(x.stufe)}</b>, ` : ""}${m.live ? "seit" : "Beginn"} ${e(x.zeit)}${m.live && m.unter ? ", " + e(m.unter) : ""}</p>`}</button>` : "",
         seite: sub === "monitor" ? '<div class="mop" data-monitor="1"></div>' : `<div class="roll${sub === "einsatz" && (!m.live || K.mitKarte()) ? " fest" : ""}" data-roll="${tab}${sub}${li ? "l" : ""}">${s}</div>`,
-        melder: mel.length ? `<div class="cas">${jede(mel, (q) => `<p class="${q[0]}">${e(q[1])}</p>`)}</div>` : "",
-        rechts: karte(m),
-        ko: reihe(0, [{ t: "EINSATZ", d: 'data-sprung="einsatz"', an: tab === "einsatz" && sub !== "patient" && sub !== "monitor" }, pat ? { t: "PATIENT", d: 'data-sprung="patient"', an: sub === "patient", c: m.neu("patient") } : null, mo ? { t: "MONITOR", d: 'data-sprung="monitor"', an: sub === "monitor", c: m.neu("monitor") } : null, { t: "KARTE", d: 'data-tab="karte"', an: tab === "karte" }, { t: "STATUS", l: "Status und Funk", d: 'data-tab="status"', an: tab === "status" }, { t: "EINST", l: "Einstellungen", d: 'data-tab="einst"', an: tab === "einst" }]),
+        melder: cas(mel),
+        rechts: karte(m) + (tab === "karte" ? cas(mel.filter((q) => !/^Patient transportbereit/.test(q[1]))) : ""),
+        ko: reihe(0, [{ t: "EINSATZ", d: 'data-sprung="jetzt"', an: tab === "einsatz" && sub !== "patient" && sub !== "monitor" }, pat ? { t: "PATIENT", d: 'data-sprung="patient"', an: sub === "patient", c: m.neu("patient") } : null, mo ? { t: "MONITOR", d: 'data-sprung="monitor"', an: sub === "monitor", c: m.neu("monitor") } : null, { t: "KARTE", d: 'data-tab="karte"', an: tab === "karte" }, { t: "STATUS", l: "Status und Funk", d: 'data-tab="status"', an: tab === "status" }, { t: "EINST", l: "Einstellungen", d: 'data-tab="einst"', an: tab === "einst" }]),
         ku: reihe(180, unten(m, A)), kl: reihe(-90, leer6), kr: reihe(90, leer6),
       };
     },

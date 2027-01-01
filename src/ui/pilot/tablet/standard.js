@@ -43,7 +43,7 @@
     geruest: '<div id="kopf"></div><div id="ablauf"></div><div id="mitte"><nav id="rail"></nav><main id="inhalt"></main></div>',
     zeichnen: (m, A) => ({
       kopf: `<div class="wer"><b>${e(m.heli)}</b><span>${e(m.unter)}</span></div>${m.wetter || m.flug ? `<div class="wx"><b>${e(m.wetter)}</b>${m.flug ? `<small class="${e(m.flug.c)}">${e(m.flug.t)}</small>` : ""}</div>` : ""}${m.n.gruppe ? `<span class="gr${m.grWarn ? " warn" : ""}">${e(m.n.gruppe)}</span>` : ""}<span class="uhr">${e(m.uhr)}</span><button class="stp" id="st" data-tab="status" aria-label="Status ${e(m.st.n)}, ${e(m.st.t)}. Status geben"><span class="fx"><b style="background:${e(m.st.f)}">${e(m.st.n)}</b>${m.hoch ? "" : `<span class="w"><small>Status</small>${e(m.st.t)}</span>`}${pfeil(1)}</span></button>`,
-      ablauf: `<ol>${jede(m.phasen, (p, i) => `<li class="${i < m.phase ? "war" : i === m.phase ? "jetzt" : ""}${p.length > 16 && !m.hoch ? " lang" : ""}">${m.hoch ? kurzP(p) : p}</li>`)}</ol>`,
+      ablauf: `<ol>${jede(m.phasen, (p, i) => `<li class="${i < m.phase ? "war" : i === m.phase ? "jetzt" : ""}${p.length > 16 && !m.hoch ? " lang" : ""}">${m.hoch ? kurzP(p) : p}</li>`)}</ol>${m.gs && m.gs.abruf ? '<button class="abz" data-sprung="gs"><b>Abruf durch die Einsatzleitung</b> <span>Ansehen</span></button>' : ""}`,
       rail: jede(Object.keys(I), (k) => `<button data-tab="${k}" class="${A.tab === k ? "an" : ""}${k === "einsatz" && A.tab !== k && m.neuDa ? " neu" : ""}"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="${I[k][1]}"/></svg>${I[k][0]}</button>`),
       inhalt: inhalt(m, A),
     }),

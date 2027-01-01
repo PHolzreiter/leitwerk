@@ -42,7 +42,7 @@ h1,h2,h3,h4,p,dl,dd,ol,ul{margin:0;padding:0}ol{list-style:none}[hidden]{display
 .bl-hinw{color:#a3acbd;font-size:.86em;text-align:center;padding:2px 0 6px}
 .patk{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;padding:11px 14px;border-left:6px solid #2f3440}
 .patk>*+*{margin-left:12px}.patk b{display:block;font-size:1.2em;line-height:1.25}.patk span{color:#a3acbd}.ampel{text-align:right}
-.pat{padding:5px 0}.pat i{font-style:normal;font-weight:700;border-radius:5px;padding:2px 8px;margin-right:8px}.pat p{color:#a3acbd;margin-top:4px}
+.pat{padding:5px 0}.pat i{font-style:normal;font-weight:700;border-radius:5px;padding:2px 8px;margin-right:8px}.pat p{color:#a3acbd;margin-top:4px}.pat .warnt{color:#ff6b70}
 button.adr{display:block;width:100%;padding:0;font-weight:600;font-size:1.07em}.koord{color:#a3acbd;margin-top:4px}.koord b{color:#f5f7fa;font-weight:600}
 .zielz{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:space-between;justify-content:space-between}
 .zielz>*+*{margin-left:14px}.zielz>div{-webkit-flex:1;flex:1;min-width:0}.zielz span{color:#a3acbd;display:block}.zielz b{font-size:1.14em}.zielz small b{font-size:1em}.zielz small{display:block;color:#a3acbd;font-size:.93em}.zielz .offen{color:#ffc72c}
@@ -70,7 +70,7 @@ button.adr{display:block;width:100%;padding:0;font-weight:600;font-size:1.07em}.
 .opt{display:block;width:100%;background:#1e2129;border:2px solid transparent;border-radius:9px;padding:10px 13px;margin-bottom:7px}.ox{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:space-between;justify-content:space-between}.ox>*+*{margin-left:12px}.opt b{display:block}.opt small{color:#a3acbd;font-size:.93em}.opt.an{border-color:#3b8bff}.merk{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-justify-content:flex-end;justify-content:flex-end}.merk i{margin:2px 0 3px 5px;font-style:normal;font-size:.88em;font-weight:600;background:#2b303b;border-radius:5px;padding:2px 8px}.merk .ok{background:#1f7a46;color:#fff}.merk .gelb{background:#ffc72c;color:#15181c}.merk .rot{background:#c5221f;color:#fff}
 .feld{display:block;width:100%;font:inherit;font-size:1.07em;padding:12px 14px;border-radius:9px;border:2px solid #2f3440;background:#1e2129;color:#f5f7fa;margin:0 0 10px;-webkit-user-select:text;user-select:text}
 #alarm.offen{z-index:30;background:rgba(5,8,14,.62);padding:18px}.al{width:100%;max-width:620px;background:#0e0f12;border-radius:10px;overflow:hidden}.al header{background:#c5221f;color:#fff;display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;-webkit-align-items:center;align-items:center;padding:12px 18px;-webkit-animation:puls 1.1s ease-in-out infinite alternate;animation:puls 1.1s ease-in-out infinite alternate}.al header b{font-size:1.4em}@-webkit-keyframes puls{from{background:#c5221f}to{background:#8f1512}}@keyframes puls{from{background:#c5221f}to{background:#8f1512}}.ali{padding:18px}.ali h2{font-size:1.7em;line-height:1.2;margin:10px 0 4px}.als{color:#a3acbd}.alz{background:#2b303b;border-radius:8px;padding:10px 12px;margin-top:12px}.al footer{display:-webkit-flex;display:flex;padding:0 18px 18px}.al footer>*+*{margin-left:10px}.stk{-webkit-flex:1;flex:1;color:#15181c;border-radius:9px;font-weight:600;padding:12px;text-align:center}.stk b{font-size:1.4em;margin-right:9px;vertical-align:-1px}
-.alk{position:absolute;z-index:30;left:50%;-webkit-transform:translateX(-50%);transform:translateX(-50%);top:54px;background:#c5221f;color:#fff;border-radius:22px;padding:9px 18px;white-space:nowrap}.alk span{margin:0 12px}.alk em{font-style:normal;text-decoration:underline}
+.alk{position:absolute;z-index:30;left:50%;-webkit-transform:translateX(-50%);transform:translateX(-50%);top:54px;background:#c5221f;color:#fff;border-radius:22px;padding:9px 18px;white-space:nowrap}.alk{max-width:84%;overflow:hidden;text-overflow:ellipsis}.alk span{margin:0 12px}.alk em{font-style:normal;text-decoration:underline}
 #verb{z-index:18}.vp{width:100%;max-width:460px;background:#0e0f12;border-radius:10px;padding:20px 22px}.vp h2{font-size:1.25em;line-height:1.25}.vp p{margin:8px 0 16px;color:#a3acbd;line-height:1.5}.vp button{margin-right:8px}
 #toast,#meld{position:absolute;z-index:40;left:50%;-webkit-transform:translateX(-50%);transform:translateX(-50%);top:110px;background:#15181c;color:#fff;border-radius:9px;padding:11px 18px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.4)}#meld{background:#ffc72c;color:#15181c;max-width:90%}
 #weg{position:absolute;left:0;right:0;top:0;bottom:0;z-index:50;background:#0e0f12;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center}.weg{max-width:600px;padding:20px 24px;line-height:1.5}.weg h1{font-size:2em;line-height:1.2;margin-bottom:8px}.weg h2{font-size:1.14em;margin:18px 0 10px}.weg ol{counter-reset:n;margin-bottom:8px}.weg li{counter-increment:n;position:relative;padding:0 0 12px 44px}.weg li:before{content:counter(n);position:absolute;left:0;top:-2px;width:28px;height:28px;border-radius:9px;background:#3b8bff;color:#07101f;font-weight:700;text-align:center;line-height:28px}.sucht{color:#a3acbd;margin:20px 0 26px}.sucht i{display:inline-block;margin-right:10px;width:10px;height:10px;border-radius:5px;background:#3b8bff;-webkit-animation:such 1s ease-in-out infinite alternate;animation:such 1s ease-in-out infinite alternate}@-webkit-keyframes such{from{opacity:1}to{opacity:.2}}@keyframes such{from{opacity:1}to{opacity:.2}}
@@ -106,7 +106,9 @@ button.adr{display:block;width:100%;padding:0;font-weight:600;font-size:1.07em}.
 .patz{background:#1e2129;border-radius:10px;overflow:hidden;margin-bottom:10px}.patz .zo{padding:10px 14px;background:#262b36}.patz .tx{padding:12px 14px}.quer .pz{display:-webkit-flex;display:flex}.quer .pz>div{-webkit-flex:1;flex:1;min-width:0}.quer .pz .zo{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center}.quer .zo .zielz{-webkit-flex:1;flex:1}.mop{position:absolute;left:12px;right:12px;top:10px;bottom:8px;overflow:hidden}
 .navz{position:absolute;z-index:2;left:8px;top:8px;background:#0e0f12;border-radius:7px;padding:5px 10px;font-weight:600}.navz b{font-weight:600;margin-right:9px}.navz span{color:#a3acbd;font-weight:400}.voll,.karto{position:absolute;left:0;right:0;top:0;bottom:0}
 .frei{padding:4px 2px 12px}.frei h1{font-size:26px;line-height:1.2}
-@media (prefers-reduced-motion:reduce){*{-webkit-animation:none !important;animation:none!important;-webkit-transition:none !important;transition:none!important}}</script>
+@media (prefers-reduced-motion:reduce){*{-webkit-animation:none !important;animation:none!important;-webkit-transition:none !important;transition:none!important}}
+.abz{display:block;width:100%;text-align:left;background:#ffc72c;color:#15181c;padding:9px 16px}.abz span{margin-left:10px;text-decoration:underline}
+.gross.hoch .reiter button{padding-left:5px;padding-right:5px;margin-right:2px}</script>
 <script type="text/x-css" id="css-avionik">*{box-sizing:border-box}
 body{background:#05070a;color:#f0f2ee;font:14px/1.4 LW,Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none}
 body.gross{font-size:16.5px}
@@ -128,7 +130,7 @@ h1,h2,h3,h4,p,dl,dd,ol,ul{margin:0;padding:0}ol{list-style:none}[hidden]{display
 .bl-hinw{color:#b4bbc0;font-size:.86em;text-align:center;padding:2px 0 6px}
 .patk{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;padding:11px 14px;border-left:6px solid #646a70}
 .patk>*+*{margin-left:12px}.patk b{display:block;font-size:1.2em;line-height:1.25}.patk span{color:#b4bbc0}.ampel{text-align:right}
-.pat{padding:5px 0}.pat i{font-style:normal;font-weight:700;border-radius:5px;padding:2px 8px;margin-right:8px}.pat p{color:#b4bbc0;margin-top:4px}
+.pat{padding:5px 0}.pat i{font-style:normal;font-weight:700;border-radius:5px;padding:2px 8px;margin-right:8px}.pat p{color:#b4bbc0;margin-top:4px}.pat .warnt{color:#ff4a3d}
 button.adr{display:block;width:100%;padding:0;font-weight:600;font-size:1.07em}.koord{color:#b4bbc0;margin-top:4px}.koord b{color:#f0f2ee;font-weight:600}
 .zielz{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:space-between;justify-content:space-between}
 .zielz>*+*{margin-left:14px}.zielz>div{-webkit-flex:1;flex:1;min-width:0}.zielz span{color:#b4bbc0;display:block}.zielz b{font-size:1.14em}.zielz small b{font-size:1em}.zielz small{display:block;color:#b4bbc0;font-size:.93em}.zielz .offen{color:#f5b51e}
@@ -156,7 +158,7 @@ button.adr{display:block;width:100%;padding:0;font-weight:600;font-size:1.07em}.
 .opt{display:block;width:100%;background:transparent;border:2px solid transparent;border-radius:2px;padding:10px 13px;margin-bottom:7px}.ox{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:space-between;justify-content:space-between}.ox>*+*{margin-left:12px}.opt b{display:block}.opt small{color:#b4bbc0;font-size:.93em}.opt.an{border-color:#e9ecee}.merk{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-justify-content:flex-end;justify-content:flex-end}.merk i{margin:2px 0 3px 5px;font-style:normal;font-size:.88em;font-weight:600;background:#23272c;border-radius:5px;padding:2px 8px}.merk .ok{background:#1f7a46;color:#fff}.merk .gelb{background:#ffc72c;color:#15181c}.merk .rot{background:#c5221f;color:#fff}
 .feld{display:block;width:100%;font:inherit;font-size:1.07em;padding:12px 14px;border-radius:2px;border:2px solid #646a70;background:#0c0f13;color:#f0f2ee;margin:0 0 10px;-webkit-user-select:text;user-select:text}
 #alarm.offen{z-index:30;background:rgba(5,8,14,.62);padding:18px}.al{width:100%;max-width:620px;background:#07090d;border-radius:0;overflow:hidden}.al header{background:#c5221f;color:#fff;display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;-webkit-align-items:center;align-items:center;padding:12px 18px;-webkit-animation:puls 1.1s ease-in-out infinite alternate;animation:puls 1.1s ease-in-out infinite alternate}.al header b{font-size:1.4em}@-webkit-keyframes puls{from{background:#c5221f}to{background:#8f1512}}@keyframes puls{from{background:#c5221f}to{background:#8f1512}}.ali{padding:18px}.ali h2{font-size:1.7em;line-height:1.2;margin:10px 0 4px}.als{color:#b4bbc0}.alz{background:#23272c;border-radius:8px;padding:10px 12px;margin-top:12px}.al footer{display:-webkit-flex;display:flex;padding:0 18px 18px}.al footer>*+*{margin-left:10px}.stk{-webkit-flex:1;flex:1;color:#15181c;border-radius:2px;font-weight:600;padding:12px;text-align:center}.stk b{font-size:1.4em;margin-right:9px;vertical-align:-1px}
-.alk{position:absolute;z-index:30;left:50%;-webkit-transform:translateX(-50%);transform:translateX(-50%);top:54px;background:#c5221f;color:#fff;border-radius:22px;padding:9px 18px;white-space:nowrap}.alk span{margin:0 12px}.alk em{font-style:normal;text-decoration:underline}
+.alk{position:absolute;z-index:30;left:50%;-webkit-transform:translateX(-50%);transform:translateX(-50%);top:54px;background:#c5221f;color:#fff;border-radius:22px;padding:9px 18px;white-space:nowrap}.alk{max-width:84%;overflow:hidden;text-overflow:ellipsis}.alk span{margin:0 12px}.alk em{font-style:normal;text-decoration:underline}
 #verb{z-index:18}.vp{width:100%;max-width:460px;background:#07090d;border-radius:0;padding:20px 22px}.vp h2{font-size:1.25em;line-height:1.25}.vp p{margin:8px 0 16px;color:#b4bbc0;line-height:1.5}.vp button{margin-right:8px}
 #toast,#meld{position:absolute;z-index:40;left:50%;-webkit-transform:translateX(-50%);transform:translateX(-50%);top:110px;background:#15181c;color:#fff;border-radius:9px;padding:11px 18px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.4)}#meld{background:#ffc72c;color:#15181c;max-width:90%}
 #weg{position:absolute;left:0;right:0;top:0;bottom:0;z-index:50;background:#05070a;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center}.weg{max-width:600px;padding:20px 24px;line-height:1.5}.weg h1{font-size:2em;line-height:1.2;margin-bottom:8px}.weg h2{font-size:1.14em;margin:18px 0 10px}.weg ol{counter-reset:n;margin-bottom:8px}.weg li{counter-increment:n;position:relative;padding:0 0 12px 44px}.weg li:before{content:counter(n);position:absolute;left:0;top:-2px;width:28px;height:28px;border-radius:2px;background:#e9ecee;color:#0a0c0f;font-weight:700;text-align:center;line-height:28px}.sucht{color:#b4bbc0;margin:20px 0 26px}.sucht i{display:inline-block;margin-right:10px;width:10px;height:10px;border-radius:5px;background:#e9ecee;-webkit-animation:such 1s ease-in-out infinite alternate;animation:such 1s ease-in-out infinite alternate}@-webkit-keyframes such{from{opacity:1}to{opacity:.2}}@keyframes such{from{opacity:1}to{opacity:.2}}
@@ -198,7 +200,7 @@ button.adr{font-weight:400;font-size:1.05em}.koord b{color:#1fe05a;font-weight:4
 .haupt{background:#eef1f2;color:#0a0c0f}.zweit{background:#4a5552;color:#fff;font-weight:400;padding:8px 13px}.zielz .haupt{padding:8px 13px}.wahl{padding:0;background:none}.wahl>*+*{margin-left:4px}.wahl button{border-radius:2px;background:#4a5552;color:#fff;font-weight:400}.einst em{color:#1fe05a;font-weight:400}.einst b{font-weight:400}.quer .einst>div{padding:7px 0}
 .tasten button{background:#23272c!important;color:#fff;border-top:6px solid #3a3f44;padding:12px 2px 14px}.tasten b{font-weight:400;font-size:1.5em}.tasten button.an{background:#0a0c0f!important;box-shadow:inset 0 0 0 2px #1fe05a;color:#1fe05a}.tasten button:disabled{background:none!important;box-shadow:inset 0 0 0 1px #3a3f44}
 .gruppe{background:#000;box-shadow:inset 0 0 0 1.5px #c9cdd0}.gruppe b{color:#1fe05a;font-weight:400}.ptt{padding:14px;background:#4a5552;color:#fff}.ptt b{font-weight:400}
-.opt{border:1.5px solid #6d7378;border-left:8px solid #6d7378}.opt.an{border-color:#1fe05a}.opt b{font-weight:400}.merk i{border-radius:0;font-weight:400}.vor{border:1.5px solid #c9cdd0}.vor dd{font-weight:400;color:#1fe05a}.bu,.al,.vp{border:2px solid #c9cdd0}.bu h2,.bi h3,.vp h2{font-weight:400}.al header{background:#d8210f;text-transform:uppercase}.al h2{font-weight:400}.stk{background:#4a5552!important;color:#fff;font-weight:400;border-top:6px solid #4a5552}.alz{background:none;color:#f0e63c;padding:0;border-radius:0}.alk{border-radius:0;top:64px;background:#d8210f}#toast,#meld{border-radius:0;border:1.5px solid #c9cdd0}#meld{background:#0a0c0f;color:#f5b51e;border-color:#f5b51e}
+.opt{border:1.5px solid #6d7378;border-left:8px solid #6d7378}.opt.an{border-color:#1fe05a}.opt b{font-weight:400}.merk i{border-radius:0;font-weight:400}.vor{border:1.5px solid #c9cdd0}.vor dd{font-weight:400;color:#1fe05a}.bu,.al,.vp{border:2px solid #c9cdd0}.bu h2,.bi h3,.vp h2{font-weight:400}.al header{background:#d8210f;text-transform:uppercase}.al h2{font-weight:400}.stk{background:#4a5552!important;color:#fff;font-weight:400;border-top:6px solid #4a5552}.alz{background:none;color:#f0e63c;padding:0;border-radius:0}.alk{border-radius:0;top:94px;padding:6px 14px;background:#d8210f}.rahmen .alk{top:106px}#toast,#meld{border-radius:0;border:1.5px solid #c9cdd0}#meld{background:#0a0c0f;color:#f5b51e;border-color:#f5b51e}
 #buchen:not(:empty),#verb:not(:empty),#alarm.offen{background:rgba(0,0,0,.6);padding:20px 60px}.hoch #buchen:not(:empty),.hoch #alarm.offen{padding:20px 36px}
 .sp2{display:-webkit-flex;display:flex}
 .sp2>*+*{margin-left:14px}.sp2>div{-webkit-flex:1;flex:1;min-width:0}.hoch .sp2{display:block}.hoch .sp2>*+*{margin-left:0px}.mop{position:absolute;left:8px;right:8px;top:8px;bottom:6px;overflow:hidden}
@@ -206,7 +208,7 @@ button.adr{font-weight:400;font-size:1.05em}.koord b{color:#1fe05a;font-weight:4
 .pz>*+*{margin-left:14px}.pz>div{-webkit-flex:1;flex:1;min-width:0}.pz .patk{padding:2px 0 2px 10px;margin:0}.pz .zielz{border-left:1.5px solid #c9cdd0;padding-left:14px}.hoch .pz{display:block}.hoch .pz>*+*{margin-left:0px}.hoch .pz .zielz{border:0;padding:8px 0 0}
 .blt button{background:#4a5552}.zkn button{box-shadow:0 0 0 1px #8f9a97;background:rgba(10,13,17,.9)}
 .karte{background:#1a1e23}.quelle{background:rgba(0,0,0,.6);color:#cfd4d7;font-size:9px}.m-linie{border-top-width:4px;margin-top:-2px;box-shadow:0 0 0 2px #05070a}.m-lbl{z-index:3;background:rgba(5,7,10,.82);padding:0 5px;border-radius:2px;font-weight:400;font-size:12.5px}.m-lbl.z{color:#1fe05a}.m-ziel{background:none;border:3px solid #1fe05a;color:#1fe05a;border-radius:0;-webkit-transform:rotate(45deg);transform:rotate(45deg);width:20px;height:20px;margin:-10px}.m-ziel.kh{background:#000;border-radius:0;-webkit-transform:none;transform:none;font-size:13px;line-height:15px;font-family:B612}.m-basis{background:none;border:2.5px solid #1fb6ea;border-radius:8px}.m-fz.ein{border-radius:0;-webkit-transform:rotate(45deg);transform:rotate(45deg);width:13px;height:13px;margin:-7px;border-width:2px}.m-ich path,.m-ich circle{stroke:#000;stroke-width:1}.bogen{position:absolute;z-index:0;overflow:visible}
-.voll{position:absolute;left:0;right:0;top:0;bottom:0}.navb{position:absolute;z-index:2;left:8px;top:8px;background:rgba(6,14,34,.92);min-width:150px;font-size:15px;line-height:1.35}.navb p{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;padding:0 9px}.navb p>*+*{margin-left:14px}.navb p:last-child{padding-bottom:5px}.navb .zu{background:#0b3a63;padding:3px 9px 4px;margin-bottom:3px;-webkit-justify-content:flex-start;justify-content:flex-start}.navb .zu>*+*{margin-left:9px}.navb .zu b{color:#1fe05a;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
+.voll{position:absolute;left:0;right:0;top:0;bottom:0}#rechts .cas{position:absolute;z-index:3;left:8px;bottom:22px;margin:0;background:#05070a}.navb{position:absolute;z-index:2;left:8px;top:8px;background:rgba(6,14,34,.92);min-width:150px;font-size:15px;line-height:1.35}.navb p{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;padding:0 9px}.navb p>*+*{margin-left:14px}.navb p:last-child{padding-bottom:5px}.navb .zu{background:#0b3a63;padding:3px 9px 4px;margin-bottom:3px;-webkit-justify-content:flex-start;justify-content:flex-start}.navb .zu>*+*{margin-left:9px}.navb .zu b{color:#1fe05a;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
 .uhren text{fill:#fff;font-family:B612;text-anchor:middle}.uhren{display:-webkit-flex;display:flex;margin:2px 0 4px}.uhren svg{-webkit-flex:1;flex:1;min-width:0;height:104px}.frei{text-align:center;font-size:1.25em;padding:10px 0 2px}.mittig{text-align:center}.gcsz{float:right;width:112px;height:78px;margin:0 0 4px 8px}
 .hoch #fenster{-webkit-flex-direction:column-reverse;flex-direction:column-reverse}.hoch.halb #links{-webkit-flex:1 1 56%;flex:1 1 56%;border:0;border-top:1.5px solid #c9cdd0;min-height:0}.hoch #rechts{-webkit-flex:1 1 38%;flex:1 1 38%}.gross.hoch.halb #rechts{-webkit-flex-basis:32%;flex-basis:32%}.gross.hoch.halb #links{-webkit-flex-basis:62%;flex-basis:62%}.hoch .nq{display:none}
 .kz .neu{-webkit-animation:none;animation:none}@-webkit-keyframes neuk{0%,100%{background:#4a5552}50%{background:#0b7a35}}@keyframes neuk{0%,100%{background:#4a5552}50%{background:#0b7a35}}.kz .neu b{-webkit-animation:neuk 1.8s ease-in-out infinite;animation:neuk 1.8s ease-in-out infinite}
@@ -234,7 +236,7 @@ var __assign = (this && this.__assign) || function () {
 var K = (function () {
     var A = { tab: "einsatz", sub: "einsatz", liste: "", was: "", sel: "", adr: "", neu: {}, buchen: false, bs: "v", kh: "", seite: "", seiteAb: 0, auf: {}, alarmKlein: "", alarmWeg: 0 };
     var AUSSEHEN = {};
-    var S = {}, online = false, daten = false, fehl = 9, D = null, letzt = "", warB = false, warP = 0;
+    var S = {}, online = false, daten = false, fehl = 9, D = null, letzt = "", warB = false, warA = false, warP = 0;
     var tabv = null, verbSpaeter = false;
     var P = {};
     try {
@@ -318,7 +320,7 @@ var K = (function () {
         m.bLive = !!m.basis && m.basis === akt;
         m.it = A.liste ? null : m.basis;
         m.live = !!m.it && m.bLive;
-        m.subs = !m.basis ? [] : [["einsatz", "Einsatz"], m.bLive && m.gs ? ["gs", "Großeinsatz"] : null, !m.bLive || m.bl || n.kt || (m.phase >= 3 && !m.gs) ? ["patient", "Patient"] : null, m.bLive && m.bl && m.bl.w ? ["monitor", "Monitor"] : null, fzVon(m).some(function (f) { return !f.ich; }) ? ["einheiten", "Einheiten"] : null, m.bLive && (t.abf || []).length ? ["abfrage", "Abfrage"] : null, ["verlauf", "Verlauf"]].filter(Boolean);
+        m.subs = !m.basis ? [] : [["einsatz", "Einsatz"], m.bLive && m.gs ? ["gs", "Großeinsatz"] : null, !m.bLive || m.bl || n.kt || (m.phase >= 3 && (!m.gs || (n.pats || []).length)) ? ["patient", "Patient"] : null, m.bLive && m.bl && m.bl.w ? ["monitor", "Monitor"] : null, fzVon(m).some(function (f) { return !f.ich; }) ? ["einheiten", "Einheiten"] : null, m.bLive && ((t.abf || []).length || m.basis.meldebild) ? ["abfrage", "Abfrage"] : null, ["verlauf", "Verlauf"]].filter(Boolean);
         if (m.basis && !m.subs.some(function (s) { return s[0] === A.sub; }))
             A.sub = "einsatz";
         m.sub = m.it ? A.sub : "einsatz";
@@ -478,7 +480,13 @@ var K = (function () {
     var zoomKnoepfe = function () { return "<div class=\"zkn\"><button data-zoom=\"1\" aria-label=\"Karte vergr\u00F6\u00DFern\"><svg viewBox=\"0 0 20 20\"><path d=\"M3 10h14M10 3v14\"/></svg></button><button data-zoom=\"-1\" aria-label=\"Karte verkleinern\"><svg viewBox=\"0 0 20 20\"><path d=\"M3 10h14\"/></svg></button></div>"; };
     var kartenKnoepfe = function (m) { var al = !!(m.karte && m.karte.alle); return zoomKnoepfe() + "<div class=\"kkn\"><button data-passend=\"1\">Ganze Route</button><button data-folgen=\"1\" aria-pressed=\"false\">Mitfliegen</button><button data-cmd=\"ka:alle:".concat(al ? 0 : 1, "\" aria-pressed=\"").concat(al, "\">Alle Fahrzeuge</button></div>"); };
     var teil = function (t, inhalt, cls) { return "<section class=\"teil ".concat(cls || "", "\">").concat(t ? "<h3>".concat(t, "</h3>") : "").concat(inhalt, "</section>"); };
-    var kurz = function (p) { var x = /^(.*?) (?:ins?|nach) (.+?)(?: \(|$)/.exec(p || ""); return x ? { ort: x[2], art: x[1] } : { ort: String(p || "").replace(/ \(.*$/, ""), art: "" }; };
+    var kurz = function (p) {
+        var s = String(p || "").replace(", NAH fliegt leer nach", ""), rtw = / – RTW bucht selbst$/;
+        if (rtw.test(s))
+            return { ort: "RTW sucht aus", art: s.replace(rtw, "") };
+        var x = /^(.*?) (?:in die|ins?|nach) (.+?)(?: \(|$)/.exec(s);
+        return x ? { ort: x[2], art: x[1] } : { ort: s.replace(/ \(.*$/, ""), art: "" };
+    };
     var mitKarte = function () { return P.kb !== 0; };
     var weg2 = function (m) { var n = m.nav, z = m.karte && m.karte.ziel, w = function (t, x) { return (x ? "<div><dt>".concat(t, "</dt><dd>").concat(e(x), "</dd></div>") : ""); }; return "<div class=\"wegz\">".concat(n ? "<dl>".concat(w("Nach", z ? z.t : "Ziel")).concat(w("Kurs", kursT(n))).concat(w("Entfernung", n.km)).concat(w("Flugzeit", n.min)).concat(w("Ankunft", n.an), "</dl>") : '<p class="leise">Gerade kein Ziel.</p>', "<button class=\"zweit\" data-tab=\"karte\">Karte \u00F6ffnen</button></div>"); };
     var zielDa = function (m) { return !m.live || !!(m.plan || m.ent || m.bereit || m.n.kt || m.phase >= 3); };
@@ -539,7 +547,7 @@ var K = (function () {
         }), "</div>"); },
         zeiten: function (m) { return "<ol class=\"zeiten\">".concat(jede((m.live ? m.n.zeiten : m.it && m.it.zeiten) || [], function (z) { return "<li class=\"".concat(z.leer ? "leer" : "", "\"><span>").concat(e(z.t), "</span><time>").concat(z.leer ? "" : e(z.z), "</time></li>"); }), "</ol>"); },
         verlauf: function (m) { return "<ol class=\"verlauf\">".concat(jede((m.live ? m.n.verlauf : m.it && m.it.verlauf) || [], function (x) { return "<li><time>".concat(e(x.z), "</time><span>").concat(x.abf ? jede(x.abf, function (a) { return "<span class=\"az\">".concat(e(a.t), "</span>"); }) : (x.von ? "<b>".concat(e(x.von), "</b> ") : "") + e(x.t), "</span></li>"); }), "</ol>"); },
-        abfrage: function (m) { return "<dl class=\"abfrage\">".concat(jede(m.live ? m.t.abf : [], function (a) { return "<div><dt>".concat(e(a.f), "</dt><dd>").concat(e(a.a), "</dd></div>"); }), "</dl>"); },
+        abfrage: function (m) { var l = (m.live && m.t.abf) || [], b = m.it && m.it.meldebild, z = function (f, a) { return "<div><dt>".concat(e(f), "</dt><dd>").concat(e(a), "</dd></div>"); }; return "<dl class=\"abfrage\">".concat(b && !l.some(function (a) { return a.a === b; }) ? z(m.n.kt && m.live ? "Grund und Lage" : "Meldebild", b) : "").concat(jede(l, function (a) { return z(a.f, a.a); }), "</dl>"); },
         befund: function (b, ohneGcs, ohneTitel) {
             var h = function (t) { return (ohneTitel ? "" : "<h4>".concat(t, "</h4>")); };
             return [(b.achtung ? "<div class=\"bef achtung\"><h4>Achtung</h4><p>".concat(e(b.achtung), "</p></div>") : "") + (b.ana ? "<div class=\"bef\">".concat(h("Anamnese"), "<p>").concat(e(b.ana), "</p></div>") : ""),
@@ -547,12 +555,12 @@ var K = (function () {
         },
         hinweis: '<p class="bl-hinw">LeitWerk ist ein Spiel. Fälle, Werte und EKGs können medizinisch ungenau sein.</p>',
         patKopf: function (b) { return "<div class=\"patk\" style=\"border-color:".concat(e(b.farbe), "\"><div><b>").concat(e(b.verdacht || b.wer), "</b><span>").concat(b.verdacht ? e(b.wer) : "", "</span></div><div class=\"ampel\"><b style=\"color:").concat(e(b.farbe), "\">").concat(e(b.ampel), "</b><span>").concat(e(b.stufe), "</span></div></div>"); },
-        pats: function (m) { var l = m.live ? m.n.pats || [] : [], x = m.it || {}, zu = m.live ? m.t.patZu || m.n.patZu : [x.patient ? "Patient " + x.patient : "", x.patText || ""].filter(Boolean).join(", "); return (zu ? "<p class=\"leise\">".concat(e(zu), "</p>") : "") + jede(l, function (p) { return "<div class=\"pat\"><i style=\"background:".concat(e(p.sf), ";color:").concat(e(p.sc), "\">").concat(e(p.s), "</i><b>").concat(e(p.t), "</b><p>").concat(e(p.l), "</p></div>"); }) || '<p class="leise">Noch keine Angaben.</p>'; },
-        ort: function (m) { var n = (m.live ? m.n.nav || [] : []).filter(function (x) { return !/^Landeplatz/.test(x.t); }), ein = (m.live && m.t.ein) || {}, zus = ein.zusatz || (!m.live && m.it && m.it.zusatz); return "<button class=\"adr".concat(A.adr ? " lang" : "", "\" data-zustand=\"adr:").concat(A.adr ? "" : 1, "\">").concat(e(ein.adr || (m.it && m.it.adr)), "</button>").concat(zus ? "<p class=\"leise zusatz".concat(A.adr ? " lang" : "", "\">").concat(e(zus), "</p>") : "").concat(jede(n, function (x) { return "<p class=\"koord\"><span>".concat(e(x.t), "</span> <b>").concat(e(koord(x)), "</b></p>"); })); },
+        pats: function (m) { var l = m.live ? m.n.pats || [] : [], x = m.it || {}, zu = m.live ? m.t.patZu || m.n.patZu : [x.patient ? "Patient " + x.patient : "", x.patText || ""].filter(Boolean).join(", "), ver = (m.live && m.n.patVerlauf) || []; return (!m.live && x.meldebild ? "<p>".concat(e(x.meldebild), "</p>") : "") + (zu ? "<p class=\"leise\">".concat(e(zu), "</p>") : "") + jede(l, function (p) { return "<div class=\"pat\"><i style=\"background:".concat(e(p.sf), ";color:").concat(e(p.sc), "\">").concat(e(p.s), "</i><b>").concat(e(p.t), "</b>").concat(p.l ? "<p>".concat(e(p.l), "</p>") : "").concat(jede(p.v, function (v) { return "<p class=\"".concat(v.c === "w" ? "warnt" : "", "\">").concat(e(v.t), "</p>"); }), "</div>"); }) + (ver.length ? "<ol class=\"verlauf\">".concat(jede(ver, function (v) { return "<li><time>".concat(e(v.z), "</time><span>").concat(e(v.t), "</span></li>"); }), "</ol>") : "") || '<p class="leise">Noch keine Angaben.</p>'; },
+        ort: function (m) { var n = (m.live ? m.n.nav || [] : []).filter(function (x) { return !/^Landeplatz/.test(x.t); }), ein = (m.live && m.t.ein) || {}, zus = ein.zusatz || (!m.live && m.it && m.it.zusatz); return "".concat(ein.gs && !m.gs ? "<p class=\"warnt\">".concat(e(ein.gs), "</p>") : "", "<button class=\"adr").concat(A.adr ? " lang" : "", "\" data-zustand=\"adr:").concat(A.adr ? "" : 1, "\">").concat(e(ein.adr || (m.it && m.it.adr)), "</button>").concat(zus ? "<p class=\"leise zusatz".concat(A.adr ? " lang" : "", "\">").concat(e(zus), "</p>") : "").concat(jede(n, function (x) { return "<p class=\"koord\"><span>".concat(e(x.t), "</span> <b>").concat(e(koord(x)), "</b></p>"); })); },
         ziel: function (m) {
-            var lp = m.live && (m.n.nav || []).filter(function (x) { return /^Landeplatz/.test(x.t); })[0], w = m.live ? m.plan || (m.n.kt ? m.it.ziel : "") : (m.it && m.it.ziel) || "Kein Zielort";
+            var lp = m.live && (m.n.nav || []).filter(function (x) { return /^Landeplatz/.test(x.t); })[0], w = m.live ? m.plan || (m.n.kt ? m.it.ziel : "") : (m.it && m.it.ziel) || "Kein Zielort", k = m.live && m.plan ? kurz(m.plan) : { ort: w, art: "" };
             var h = !m.live ? (m.it && m.it.offen ? "RTW noch unterwegs. " : "") + e((m.it && m.it.zielArt) || "") : m.bereit ? "Patient transportbereit in <b>".concat(m.bereit, "</b>") : m.ent || m.plan ? "" : e(m.t.buchenText || m.n.amOrtText || "Buchen geht am Einsatzort (Status 3).");
-            return "<div class=\"zielz\"><div><span>Zielort</span><b class=\"".concat(w ? "" : "offen", "\">").concat(e(kurz(w).ort || "Noch offen"), "</b>").concat(kurz(w).art ? "<small>".concat(e(kurz(w).art), "</small>") : "").concat(h ? "<small>".concat(h, "</small>") : "").concat(lp ? "<small class=\"koord\">Landeplatz <b>".concat(e(koord(lp)), "</b></small>") : "", "</div>").concat(m.live && m.ent ? "<button class=\"".concat(m.plan ? "zweit" : "haupt", "\" data-buchen=\"1\">").concat(m.plan ? "Ändern" : "Zielort buchen", "</button>") : "", "</div>");
+            return "<div class=\"zielz\"><div><span>Zielort</span><b class=\"".concat(w ? "" : "offen", "\">").concat(e(k.ort || "Noch offen"), "</b>").concat(k.art ? "<small>".concat(e(k.art), "</small>") : "").concat(h ? "<small>".concat(h, "</small>") : "").concat(lp ? "<small class=\"koord\">Landeplatz <b>".concat(e(koord(lp)), "</b></small>") : "", "</div>").concat(m.live && m.ent ? "<button class=\"".concat(m.plan ? "zweit" : "haupt", "\" data-buchen=\"1\">").concat(m.plan ? "Ändern" : "Zielort buchen", "</button>") : "", "</div>");
         },
         gs: function (m) { var g = m.gs; if (!g)
             return ""; return "<ol class=\"gsweg\">".concat(jede(["Alarm", "Bereit&shy;stellungs&shy;raum", "Abruf", "Einsatzort", "Patient"], function (t, i) { return "<li class=\"".concat(i < g.schritt ? "war" : i === g.schritt ? "jetzt" : "", "\">").concat(t, "</li>"); }), "</ol><p class=\"auftrag\">").concat(e(g.auftrag), "</p>").concat(g.abruf ? "<p class=\"abruf\"><b>Abruf durch die Einsatzleitung</b> ".concat(e((m.n.gs && m.n.gs.abruf && m.n.gs.abruf.t) || ""), "</p>") : "").concat(g.zahlen ? "<div class=\"zahlen\">".concat(jede(g.zahlen, function (z) { return "<div style=\"border-color:".concat(e(z.f), "\"><b>").concat(e(z.n), "</b><span>").concat(e(z.t), "</span></div>"); }), "</div>") : "", "<dl class=\"werte\">").concat(jede(g.werte, function (w) { return "<div><dt>".concat(e(w.l), "</dt><dd>").concat(e(w.v), "</dd></div>"); }), "</dl>").concat(g.liste ? "<h4>Reihenfolge im Bereitstellungsraum</h4><ol class=\"brl\">".concat(jede(g.liste, function (x) { return "<li class=\"".concat(e(x.c), "\"><b>").concat(e(x.nr), "</b><span>").concat(e(x.t), "</span><small>").concat(e(x.z), "</small></li>"); }), "</ol>") : "").concat((g.meld || []).length ? "<h4>Lagemeldungen</h4><ol class=\"verlauf\">".concat(jede(g.meld, function (x) { return "<li><time>".concat(e(x.z), "</time><span>").concat(e(x.t), "</span></li>"); }), "</ol>") : ""); },
@@ -571,7 +579,7 @@ var K = (function () {
                 z("LeitWerk am PC", "Funk, Tasten, Alarmtöne und Flugsimulator stellst du dort im Piloten-Interface ein", '<em class="ok">Verbunden</em>') + "</div>";
         },
     };
-    var weg = function () { return A.was ? "<div class=\"weg\"><h1>Was ist LeitWerk?</h1><p>LeitWerk ist ein kostenloser Leitstellensimulator f\u00FCr Nieder\u00F6sterreich. Eine Leitstelle nimmt Notrufe an und schickt Fahrzeuge los. Du fliegst den Notarzthubschrauber in deinem Flugsimulator: Alarm, Einsatzort, Patient und Krankenhaus siehst du auf diesem Tablet.</p><h2>So bekommst du es</h2><ol><li><b>Herunterladen.</b> \u00D6ffne auf deinem PC leitwerk.org und lade LeitWerk f\u00FCr Windows oder Mac.</li><li><b>Installieren.</b> \u00D6ffne die geladene Datei und folge den Schritten.</li><li><b>Starten.</b> W\u00E4hle im Hauptmen\u00FC \u201EAls Pilot beitreten\u201C und dann deinen Hubschrauber.</li><li><b>Fertig.</b> Das Tablet verbindet sich von selbst.</li></ol><button class=\"zweit\" data-zustand=\"was:\">Zur\u00FCck</button></div>" : online ? "<div class=\"weg\"><h1>LeitWerk l\u00E4uft</h1><p>W\u00E4hle am PC im Hauptmen\u00FC \u201EAls Pilot beitreten\u201C und dann deinen Hubschrauber. Danach geht es hier von selbst weiter.</p><p class=\"sucht\"><i></i>Warte auf deinen Hubschrauber</p></div>" : "<div class=\"weg\"><h1>LeitWerk ist nicht gestartet</h1><p>Starte LeitWerk auf diesem PC und w\u00E4hle im Hauptmen\u00FC \u201EAls Pilot beitreten\u201C. Das Tablet verbindet sich dann von selbst.</p><p class=\"sucht\"><i></i>Suche LeitWerk</p><button class=\"zweit\" data-zustand=\"was:1\">Was ist LeitWerk?</button></div>"; };
+    var weg = function () { return A.was ? "<div class=\"weg\"><h1>Was ist LeitWerk?</h1><p>LeitWerk ist ein Leitstellensimulator f\u00FCr Nieder\u00F6sterreich. Eine Leitstelle nimmt Notrufe an und schickt Fahrzeuge los. Du fliegst den Notarzthubschrauber in deinem Flugsimulator: Alarm, Einsatzort, Patient und Krankenhaus siehst du auf diesem Tablet.</p><h2>So bekommst du es</h2><ol><li><b>Herunterladen.</b> \u00D6ffne auf deinem PC leitwerk.org und lade LeitWerk f\u00FCr Windows oder Mac.</li><li><b>Installieren.</b> \u00D6ffne die geladene Datei und folge den Schritten.</li><li><b>Starten.</b> W\u00E4hle im Hauptmen\u00FC \u201EAls Pilot beitreten\u201C und dann deinen Hubschrauber.</li><li><b>Fertig.</b> Das Tablet verbindet sich von selbst.</li></ol><button class=\"zweit\" data-zustand=\"was:\">Zur\u00FCck</button></div>" : online ? "<div class=\"weg\"><h1>LeitWerk l\u00E4uft</h1><p>W\u00E4hle am PC im Hauptmen\u00FC \u201EAls Pilot beitreten\u201C und dann deinen Hubschrauber. Danach geht es hier von selbst weiter.</p><p class=\"sucht\"><i></i>Warte auf deinen Hubschrauber</p></div>" : "<div class=\"weg\"><h1>LeitWerk ist nicht gestartet</h1><p>Starte LeitWerk auf diesem PC und w\u00E4hle im Hauptmen\u00FC \u201EAls Pilot beitreten\u201C. Das Tablet verbindet sich dann von selbst.</p><p class=\"sucht\"><i></i>Suche LeitWerk</p><button class=\"zweit\" data-zustand=\"was:1\">Was ist LeitWerk?</button></div>"; };
     var folge = function () { var s = ((S.neu || {}).ent || {}).seite || "nah"; return s === "kein" ? ["art", "kein"] : s === "rtw" || s === "naMit" ? ["art", "wer", "alter", "symptom", "dring", "vorschlag"] : ["art", "alter", "symptom", "dring", "vorschlag"]; };
     var opt = function (t, d, an, attr, zus, f) { return "<button class=\"opt".concat(an ? " an" : "", "\" ").concat(attr).concat(f && !an ? " style=\"".concat(D.name === "avionik" ? "border-left-color" : "border-color", ":").concat(f, "\"") : "", "><span class=\"ox\"><span><b>").concat(e(t), "</b>").concat(d ? "<small>".concat(e(d), "</small>") : "", "</span>").concat(zus || "", "</span></button>"); };
     var khOpt = function (x, an, E) { return opt(x.n, x.km + (x.min || "").replace(" · ", ", "), an, "data-b=\"kh|".concat(e(x.id), "\""), "<span class=\"merk\">".concat(E.gebuchtId === x.id ? '<i class="ok">gebucht</i>' : "").concat(jede(x.merk, function (k) { return "<i class=\"".concat(e(k.c), "\">").concat(e(k.t), "</i>"); })).concat(x.frei ? "<i class=\"".concat(/rot/.test(x.freiCls) ? "rot" : /gelb/.test(x.freiCls) ? "gelb" : "ok", "\">").concat(e(x.frei), "</i>") : "", "</span>")); };
@@ -583,7 +591,7 @@ var K = (function () {
             A.buchen = false;
             return "";
         }
-        if (A.seite && A.seite !== E.seite && Date.now() > A.seiteAb && !/^(art|v|vAlle)$/.test(A.bs)) {
+        if (A.seite && A.seite !== E.seite && Date.now() > A.seiteAb && !/^(art|v)$/.test(A.bs)) {
             A.bs = "art";
             A.seite = "";
             A.kh = "";
@@ -652,6 +660,8 @@ var K = (function () {
     function buchenTun(a, w) {
         if (wartet)
             return;
+        if (a !== "kh")
+            clearTimeout(ft);
         var E = (S.neu || {}).ent || {}, dann = function (c, neu) { wartet = true; senden(c, function (ok) { wartet = false; if (A.buchen && ok) {
             for (var k in neu)
                 A[k] = neu[k];
@@ -665,8 +675,11 @@ var K = (function () {
             A.buchen = false;
         if (a === "geh")
             A.bs = w;
-        if (a === "alle")
+        if (a === "alle") {
+            A.seite = E.seite;
+            A.seiteAb = Date.now() + 2500;
             return dann("bu:alle", { bs: "vAlle", kh: "", vor: A.bs });
+        }
         if (a === "selbst")
             return dann("bu:selbst", { bs: "art", kh: "" });
         if (a === "seite") {
@@ -709,13 +722,23 @@ var K = (function () {
     feld.className = "feld";
     feld.setAttribute("autocomplete", "off");
     feld.oninput = function () { clearTimeout(ft); ft = setTimeout(function () { return senden("bu:".concat(feldArt, ":").concat(feld.value)); }, 250); };
-    feld.onkeydown = function (v) { if (v.keyCode === 13 && feldArt === "q") {
-        var x = (((S.neu || {}).ent || {}).symW || [])[0];
-        if (x) {
+    feld.onkeydown = function (v) {
+        if (v.keyCode !== 13 || feldArt !== "q" || wartet)
+            return;
+        var text = function () { return feld.value.slice(0, 60).trim(); }, q = text(), ent = function () { return (S.neu || {}).ent || {}; }, passt = function () { return (ent().symQ || "").trim() === q; };
+        if (!q)
+            return;
+        var nimm = function () { var x = (ent().symW || [])[0]; if (x && A.buchen && A.bs === "symptom" && text() === q && passt()) {
             feld.blur();
             buchenTun("sym", x.id);
-        }
-    } };
+        } };
+        clearTimeout(ft);
+        if (passt())
+            nimm();
+        else
+            senden("bu:q:" + feld.value, function (ok) { if (ok)
+                nimm(); });
+    };
     var mon = null, ekgL = "";
     function monitor(m) {
         var p = $("[data-monitor]"), b = m.bl;
@@ -770,7 +793,12 @@ var K = (function () {
         id$("blt").removeAttribute("data-h");
         id$("app").innerHTML = D.geruest;
     }
+    var druck = 0, spaeter = false;
+    var drueckt = function () { druck = Date.now(); }, los$ = function () { if (druck)
+        setTimeout(function () { druck = 0; if (spaeter)
+            zeichnen(); }, 40); };
     function zeichnen() {
+        spaeter = false;
         var m = M(), id = m.akt ? m.akt.id : "";
         if (id !== alterAkt) {
             alterAkt = id;
@@ -778,7 +806,7 @@ var K = (function () {
             A.liste = "";
             A.adr = "";
             A.sub = "einsatz";
-            warB = false;
+            warB = warA = false;
             A.neu = {};
             A.buchen = false;
             alleKarten().forEach(function (k) { k.modus = "passend"; });
@@ -786,16 +814,24 @@ var K = (function () {
                 A.tab = "einsatz";
             return zeichnen();
         }
-        if (m.akt && m.phase === 3 && m.bl && !warB) {
+        if (m.akt && m.phase === 3 && (m.bl || (m.n.pats || []).length) && !warB) {
             warB = true;
-            A.neu = { patient: 1, monitor: 1 };
+            A.neu.patient = A.neu.monitor = 1;
         }
+        var ab = !!(m.akt && m.gs && m.gs.abruf);
+        if (ab && !warA)
+            A.neu.gs = 1;
+        warA = ab;
+        if (!ab)
+            delete A.neu.gs;
         if (m.live && A.tab === "einsatz")
             delete A.neu[m.sub];
-        if (!m.akt || m.phase !== 3)
-            A.neu = {};
+        if (!m.akt || m.phase !== 3) {
+            delete A.neu.patient;
+            delete A.neu.monitor;
+        }
         m.neu = function (s) { return (m.bLive && A.neu[s] && m.subs.some(function (x) { return x[0] === s; }) ? " neu" : ""); };
-        m.neuDa = m.neu("patient") || m.neu("monitor");
+        m.neuDa = m.neu("patient") || m.neu("monitor") || m.neu("gs");
         if (m.live && m.phase === 4 && warP === 3 && A.sub === "patient") {
             warP = 4;
             A.sub = "einsatz";
@@ -833,6 +869,8 @@ var K = (function () {
                 if (fokus)
                     feld.focus();
             }
+            else if (k === "buchen")
+                feldArt = "";
         };
         for (var k in teile) {
             _loop_2(k);
@@ -969,7 +1007,10 @@ var K = (function () {
         var fertig = false;
         var ende = function (ok) { if (fertig)
             return; fertig = true; if (!ok) {
-            A.alarmWeg = 0;
+            if (A.alarmWeg) {
+                A.alarmWeg = 0;
+                zeichnen();
+            }
             if (!/^funk_/.test(c))
                 toast("Nicht gesendet, LeitWerk antwortet nicht");
         } setTimeout(function () { return holen(function () { if (f)
@@ -1010,18 +1051,30 @@ var K = (function () {
             letzt = t;
             S = neu;
             daten = !!S.neu;
-            if (!gleich || (A.alarmWeg && Date.now() > A.alarmWeg)) {
+            if (!gleich || spaeter || (A.alarmWeg && Date.now() > A.alarmWeg)) {
                 if (Date.now() > A.alarmWeg)
                     A.alarmWeg = 0;
-                zeichnen();
+                if (druck && !ptt && Date.now() - druck < 1500)
+                    spaeter = true;
+                else
+                    zeichnen();
             }
             if (f)
                 f();
         });
     }
     var ptt = null;
-    var pttAn = function (v) { var b = darueber(v.target, "[data-ptt]"); if (!b || ptt)
-        return; v.preventDefault(); b.className = "ptt an"; senden("funk_an"); ptt = setInterval(function () { return senden("funk_halt"); }, 1000); };
+    var pttAn = function (v) {
+        var b = darueber(v.target, "[data-ptt]");
+        if (!b || ptt)
+            return;
+        v.preventDefault();
+        b.className = "ptt an";
+        senden("funk_an");
+        if (v.type === "touchstart")
+            ["touchend", "touchcancel"].forEach(function (n) { return v.target.addEventListener(n, pttAus); });
+        ptt = setInterval(function () { return senden("funk_halt"); }, 1000);
+    };
     var pttAus = function () { if (!ptt)
         return; clearInterval(ptt); ptt = null; $$("[data-ptt]").forEach(function (b) { b.className = "ptt"; }); senden("funk_aus"); };
     function klick(v) {
@@ -1056,7 +1109,11 @@ var K = (function () {
         }
         if ((x = d("sub")))
             A.sub = x;
-        if ((x = d("sprung"))) {
+        if ((x = d("sprung")) === "jetzt") {
+            A.sel = "";
+            x = "einsatz";
+        }
+        if (x && d("sprung")) {
             A.tab = "einsatz";
             A.liste = x === "liste" ? "1" : "";
             if (x !== "liste")
@@ -1119,7 +1176,10 @@ var K = (function () {
             zieht.k.ziehen(zieht, v); });
         window.addEventListener("mouseup", function () { zieht = null; pttAus(); });
         window.addEventListener("touchend", pttAus);
+        window.addEventListener("touchcancel", pttAus);
         window.addEventListener("blur", pttAus);
+        ["mousedown", "touchstart"].forEach(function (n) { return window.addEventListener(n, drueckt, true); });
+        ["mouseup", "touchend", "touchcancel", "blur"].forEach(function (n) { return window.addEventListener(n, los$, true); });
         window.addEventListener("wheel", rad, { passive: false });
         document.addEventListener("scroll", function (v) { if (v.target.getAttribute && v.target.getAttribute("data-roll"))
             blaettern("hand"); }, true);
@@ -1198,7 +1258,7 @@ var K = (function () {
         geruest: '<div id="kopf"></div><div id="ablauf"></div><div id="mitte"><nav id="rail"></nav><main id="inhalt"></main></div>',
         zeichnen: function (m, A) { return ({
             kopf: "<div class=\"wer\"><b>".concat(e(m.heli), "</b><span>").concat(e(m.unter), "</span></div>").concat(m.wetter || m.flug ? "<div class=\"wx\"><b>".concat(e(m.wetter), "</b>").concat(m.flug ? "<small class=\"".concat(e(m.flug.c), "\">").concat(e(m.flug.t), "</small>") : "", "</div>") : "").concat(m.n.gruppe ? "<span class=\"gr".concat(m.grWarn ? " warn" : "", "\">").concat(e(m.n.gruppe), "</span>") : "", "<span class=\"uhr\">").concat(e(m.uhr), "</span><button class=\"stp\" id=\"st\" data-tab=\"status\" aria-label=\"Status ").concat(e(m.st.n), ", ").concat(e(m.st.t), ". Status geben\"><span class=\"fx\"><b style=\"background:").concat(e(m.st.f), "\">").concat(e(m.st.n), "</b>").concat(m.hoch ? "" : "<span class=\"w\"><small>Status</small>".concat(e(m.st.t), "</span>")).concat(pfeil(1), "</span></button>"),
-            ablauf: "<ol>".concat(jede(m.phasen, function (p, i) { return "<li class=\"".concat(i < m.phase ? "war" : i === m.phase ? "jetzt" : "").concat(p.length > 16 && !m.hoch ? " lang" : "", "\">").concat(m.hoch ? kurzP(p) : p, "</li>"); }), "</ol>"),
+            ablauf: "<ol>".concat(jede(m.phasen, function (p, i) { return "<li class=\"".concat(i < m.phase ? "war" : i === m.phase ? "jetzt" : "").concat(p.length > 16 && !m.hoch ? " lang" : "", "\">").concat(m.hoch ? kurzP(p) : p, "</li>"); }), "</ol>").concat(m.gs && m.gs.abruf ? '<button class="abz" data-sprung="gs"><b>Abruf durch die Einsatzleitung</b> <span>Ansehen</span></button>' : ""),
             rail: jede(Object.keys(I), function (k) { return "<button data-tab=\"".concat(k, "\" class=\"").concat(A.tab === k ? "an" : "").concat(k === "einsatz" && A.tab !== k && m.neuDa ? " neu" : "", "\"><svg viewBox=\"0 0 24 24\"><path fill-rule=\"evenodd\" d=\"").concat(I[k][1], "\"/></svg>").concat(I[k][0], "</button>"); }),
             inhalt: inhalt(m, A),
         }); },
@@ -1243,7 +1303,7 @@ var K = (function () {
         var so = function (id, t) { return ({ t: t, d: "data-sprung=\"".concat(id, "\""), aus: !da(id), an: offen && !!m.it && m.sub === id }); };
         var erste = { t: m.basis ? "ÜBERSICHT" : "BEREIT", d: 'data-sprung="einsatz"', an: offen && !A.liste && (!m.it || m.sub === "einsatz") };
         var liste = { t: "ALLE EINSÄTZE", l: "Alle Einsätze", d: 'data-sprung="liste"', aus: !m.L.length, an: offen && !!A.liste };
-        return gs ? [erste, so("gs", "GROSSEINSATZ"), so("einheiten", "EINHEITEN"), so("verlauf", "VERLAUF"), liste] : [erste, so("einheiten", "EINHEITEN"), so("abfrage", "ABFRAGE"), so("verlauf", "VERLAUF"), liste];
+        return gs ? [erste, __assign(__assign({}, so("gs", "GROSSEINSATZ")), { c: m.neu("gs") }), so("einheiten", "EINHEITEN"), so("verlauf", "VERLAUF"), liste] : [erste, so("einheiten", "EINHEITEN"), so("abfrage", "ABFRAGE"), so("verlauf", "VERLAUF"), liste];
     }
     var leer6 = [0, 0, 0, 0, 0, 0];
     K.dazu({
@@ -1261,26 +1321,27 @@ var K = (function () {
             var x = m.it, ein = (m.live && m.t.ein) || {}, zu = !!K.P.klein, tab = A.tab, ei = tab === "einsatz" && x, li = tab === "einsatz" && !x && (A.liste || m.akt), sub = ei ? m.sub : "";
             var s = "";
             if (tab === "status")
-                s = sp2(teil("Status geben", T.tasten(m, 2)), teil("Sprechfunk", T.funk(m)));
+                s = sp2(teil("Status geben", T.tasten(m, 2)), teil("Sprechfunk", T.funk(m)) + (m.hoch && m.wetter ? teil("Wetter", "<p>".concat(e(m.wetter), "</p>")) : ""));
             else if (tab === "einst")
                 s = teil("Einstellungen", T.einst(m));
             else if (li)
                 s = teil("Alle Einsätze", T.liste(m));
             else if (tab === "einsatz" && !x) {
                 var w = wetter(m) + (m.wetter ? "<p class=\"mittig\">".concat(e(m.wetter), "</p>") : "");
-                s = "<p class=\"frei\">".concat(m.leer[0], "</p><p class=\"leise mittig\">").concat(m.leer[1], "</p>").concat(w ? teil("Wetter", w) : "");
+                s = "<p class=\"frei\">".concat(m.leer[0], "</p><p class=\"leise mittig\">").concat(m.leer[1], "</p>").concat(m.unter ? "<p class=\"leise mittig\">".concat(e(m.unter), "</p>") : "").concat(w ? teil("Wetter", w) : "");
             }
             else if (ei && sub !== "monitor")
                 s = S[sub](m);
             var mel = [m.alarm ? ["r", "Alarm, bitte quittieren"] : 0, m.gs && m.gs.abruf ? ["g", "Abruf durch die Einsatzleitung"] : 0, m.phase === 3 && !m.plan && m.ent && sub !== "patient" && sub !== "einsatz" ? ["g", "Zielort noch offen"] : 0, m.bereit && sub !== "einsatz" && sub !== "patient" ? ["g", "Patient transportbereit in " + m.bereit] : 0, m.flug && m.flug.c && m.flug.c !== "ok" ? ["g", m.flug.t] : 0].filter(Boolean);
+            var cas = function (l) { return (l.length ? "<div class=\"cas\">".concat(jede(l, function (q) { return "<p class=\"".concat(q[0], "\">").concat(e(q[1]), "</p>"); }), "</div>") : ""); };
             var hat = function (id) { return m.subs.some(function (q) { return q[0] === id; }); }, pat = hat("patient"), mo = hat("monitor");
             return {
                 oben: "<span class=\"n\">".concat(e(m.heli), "</span><span id=\"st\">").concat(e(m.st.n), " ").concat(e(m.st.t), "</span>").concat(m.n.gruppe ? "<span class=\"c".concat(m.grWarn ? " warn" : "", "\">").concat(e(m.n.gruppe), "</span>") : "").concat(m.flug ? "<span class=\"".concat(m.flug.c === "ok" ? "" : e(m.flug.c || "gelb"), "\">").concat(e(m.flug.t), "</span>") : "").concat(m.wetter ? "<span class=\"n nq\">".concat(e(m.wetter), "</span>") : "", "<time>").concat(e(m.uhr), "</time>"),
-                kopf: ei ? "<button class=\"ak".concat(zu ? " zu" : "", "\" data-pref=\"klein:").concat(zu ? 0 : 1, "\" aria-expanded=\"").concat(!zu, "\" aria-label=\"Alarmierung ").concat(zu ? "aufklappen" : "klein klappen", "\"><div>").concat(code(x.code, x.stufe), "<h2>").concat(e(x.sw), "</h2><svg viewBox=\"0 0 16 16\"><path d=\"M3 6l5 5 5-5\"/></svg></div>").concat(!zu && ein.zi ? "<p>".concat(e(ein.zi), "</p>") : "").concat(zu ? "" : "<p class=\"stu\">".concat(x.stufe ? "<b>".concat(e(x.stufe), "</b>, ") : "").concat(m.live ? "seit" : "Beginn", " ").concat(e(x.zeit), "</p>"), "</button>") : "",
+                kopf: ei ? "<button class=\"ak".concat(zu ? " zu" : "", "\" data-pref=\"klein:").concat(zu ? 0 : 1, "\" aria-expanded=\"").concat(!zu, "\" aria-label=\"Alarmierung ").concat(zu ? "aufklappen" : "klein klappen", "\"><div>").concat(code(x.code, x.stufe), "<h2>").concat(e(x.sw), "</h2><svg viewBox=\"0 0 16 16\"><path d=\"M3 6l5 5 5-5\"/></svg></div>").concat(!zu && ein.zi ? "<p>".concat(e(ein.zi), "</p>") : "").concat(zu ? "" : "<p class=\"stu\">".concat(x.stufe ? "<b>".concat(e(x.stufe), "</b>, ") : "").concat(m.live ? "seit" : "Beginn", " ").concat(e(x.zeit)).concat(m.live && m.unter ? ", " + e(m.unter) : "", "</p>"), "</button>") : "",
                 seite: sub === "monitor" ? '<div class="mop" data-monitor="1"></div>' : "<div class=\"roll".concat(sub === "einsatz" && (!m.live || K.mitKarte()) ? " fest" : "", "\" data-roll=\"").concat(tab).concat(sub).concat(li ? "l" : "", "\">").concat(s, "</div>"),
-                melder: mel.length ? "<div class=\"cas\">".concat(jede(mel, function (q) { return "<p class=\"".concat(q[0], "\">").concat(e(q[1]), "</p>"); }), "</div>") : "",
-                rechts: karte(m),
-                ko: reihe(0, [{ t: "EINSATZ", d: 'data-sprung="einsatz"', an: tab === "einsatz" && sub !== "patient" && sub !== "monitor" }, pat ? { t: "PATIENT", d: 'data-sprung="patient"', an: sub === "patient", c: m.neu("patient") } : null, mo ? { t: "MONITOR", d: 'data-sprung="monitor"', an: sub === "monitor", c: m.neu("monitor") } : null, { t: "KARTE", d: 'data-tab="karte"', an: tab === "karte" }, { t: "STATUS", l: "Status und Funk", d: 'data-tab="status"', an: tab === "status" }, { t: "EINST", l: "Einstellungen", d: 'data-tab="einst"', an: tab === "einst" }]),
+                melder: cas(mel),
+                rechts: karte(m) + (tab === "karte" ? cas(mel.filter(function (q) { return !/^Patient transportbereit/.test(q[1]); })) : ""),
+                ko: reihe(0, [{ t: "EINSATZ", d: 'data-sprung="jetzt"', an: tab === "einsatz" && sub !== "patient" && sub !== "monitor" }, pat ? { t: "PATIENT", d: 'data-sprung="patient"', an: sub === "patient", c: m.neu("patient") } : null, mo ? { t: "MONITOR", d: 'data-sprung="monitor"', an: sub === "monitor", c: m.neu("monitor") } : null, { t: "KARTE", d: 'data-tab="karte"', an: tab === "karte" }, { t: "STATUS", l: "Status und Funk", d: 'data-tab="status"', an: tab === "status" }, { t: "EINST", l: "Einstellungen", d: 'data-tab="einst"', an: tab === "einst" }]),
                 ku: reihe(180, unten(m, A)), kl: reihe(-90, leer6), kr: reihe(90, leer6),
             };
         },

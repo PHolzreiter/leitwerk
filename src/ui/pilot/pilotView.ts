@@ -2517,7 +2517,12 @@ function tabletWetter(D: Record<string, unknown>): { wetter: string; flug: { t: 
 function tabletNav(fz: SimFahrzeug, ziel: { lat: number; lon: number }): Record<string, string> | null {
   const m = distanceM(fz, ziel);
   if (m <= 150) return null;
-  const ank = sim.pilotAnkunft(fz);
+  // Flugzeit zu genau diesem Ziel: läuft ein Übungsflug dorthin, dessen Rest, sonst Entfernung durch Geschwindigkeit
+  const ende = fz.fahrt?.coords[fz.fahrt.coords.length - 1];
+  const dorthin = fz.fahrt && ende && distanceM({ lat: ende[1], lon: ende[0] }, ziel) < 300;
+  const s = fz.pilot?.sim;
+  const echt = s && datenFrisch() && s.kts > 25 ? s.kts * 1.852 : sim.settings.nahGeschwindigkeit;
+  const sek = dorthin && fz.fahrt ? Math.max(0, (fz.fahrt.start + fz.fahrt.dauer * 1000 - sim.state.zeit) / 1000) : m / (echt / 3.6);
   const rw = peilung(fz, ziel);
   const grad = (g: number) => String(Math.round((g + 360) % 360) || 360).padStart(3, "0");
   // missweisend wie am Kompass: Unterschied der beiden Steuerkurse aus dem Flugsimulator; ohne ihn keine Angabe
@@ -2527,8 +2532,8 @@ function tabletNav(fz: SimFahrzeug, ziel: { lat: number; lon: number }): Record<
     kurs: String(Math.round(rw)).padStart(3, "0"),
     mag,
     km: km1(m),
-    min: minuten(ank ? ank.min * 60 : flugSek(m)),
-    an: ank ? new Date(sim.state.zeit + ank.min * 60000).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }) : "",
+    min: minuten(sek),
+    an: new Date(sim.state.zeit + sek * 1000).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }),
   };
 }
 

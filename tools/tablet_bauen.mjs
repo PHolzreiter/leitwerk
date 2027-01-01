@@ -34,11 +34,13 @@ function css(name) {
     else if (WEBKIT.test(d.prop)) d.before({ prop: "-webkit-" + d.prop, value: d.value.replace(/\btransform\b/g, "-webkit-transform"), important: d.important });
   });
   const aus = w.toString().replace(/\s*\n\s*/g, "\n").trim();
-  for (const verboten of [/var\(/, /calc\(/, /:has\(/, /:is\(/, /:where\(/, /[;{]\s*(gap|inset|aspect-ratio|abstand)\s*:/, /display\s*:\s*(grid|contents)/, /-webkit-line-clamp/, /(min|max|clamp)\(/]) {
+  for (const verboten of [/var\(/, /calc\(/, /:has\(/, /:is\(/, /:where\(/, /[;{]\s*((?:row-|column-)?gap|inset|place-[a-z]+|aspect-ratio|abstand)\s*:/, /display\s*:\s*(inline-grid|grid|contents)/, /(fit|min|max)-content/, /-webkit-line-clamp/, /(min|max|clamp)\(/]) {
     const m = aus.match(verboten); if (m) throw new Error(`${name}: ${m[0]} kann der Browser im Simulator nicht`);
   }
-  w.walkRules((r) => { // eine Taste selbst kann im alten Browser kein flex
-    if (r.selectors.some((s) => /(^|[\s>+])button[^\s>+]*$/.test(s)) && r.some((d) => d.prop === "display" && /flex/.test(d.value))) throw new Error(`${name}: ${r.selector} ist flex`);
+  // eine Taste selbst kann im alten Browser kein flex: weder über „button“ noch über eine ihrer Klassen
+  const tasten = {}; for (const f of ["kern.js", name + ".js"]) for (const t of lies(f).matchAll(/<button [^>]*?class="([^"$]*)/g)) for (const k of t[1].split(/\s+/)) if (k.length > 1) tasten[k] = 1;
+  w.walkRules((r) => {
+    if (r.selectors.some((s) => { const l = s.split(/[\s>+]+/).pop() || ""; return !/:(before|after)/.test(l) && (/^button/.test(l) || (!/^[a-z]/.test(l) && (l.match(/\.[\w-]+/g) || []).some((k) => tasten[k.slice(1)]))); }) && r.some((d) => d.prop === "display" && /flex/.test(d.value))) throw new Error(`${name}: ${r.selector} ist flex`);
   });
   return aus;
 }
@@ -49,7 +51,7 @@ function js() {
   const f = (r.diagnostics || []).filter((d) => d.category === ts.DiagnosticCategory.Error);
   if (f.length) throw new Error(ts.flattenDiagnosticMessageText(f[0].messageText, "\n"));
   const aus = r.outputText.replace(/<\/(script)/gi, "<\\/$1");
-  const m = aus.match(/=>|\blet |\bconst |`|\b(fetch|Promise|Symbol|Map|Set|URLSearchParams)\s*\(|\.(append|prepend|replaceWith|closest|includes|padStart|findIndex|find|flat|flatMap|remove)\(|Object\.(values|entries)|Number\.is/);
+  const m = aus.match(/=>|\blet |\bconst |`|\b(fetch|Promise|Symbol|Map|Set|URLSearchParams)\s*\(|\.(append|prepend|replaceWith|closest|includes|padStart|padEnd|replaceAll|findIndex|find|flat|flatMap|remove)\(|Object\.(values|entries)|Number\.is|Array\.from|\bPromise\b|PointerEvent|pointer(down|up|move)|querySelectorAll\([^)]*\)\.forEach/);
   if (m) throw new Error(`JavaScript: „${m[0]}“ kann der Browser im Simulator nicht`);
   return aus.trim();
 }

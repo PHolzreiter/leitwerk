@@ -9,7 +9,7 @@ def ist_avionik(seite): return seite.locator("#ko").count() == 1
 
 def reiter(seite, was):
     """Reiter öffnen: einsatz, karte, status, einst"""
-    if was == "einsatz" and ist_avionik(seite): seite.click('#ko [data-sprung="einsatz"]')
+    if was == "einsatz" and ist_avionik(seite): seite.click('#ko [data-sprung="jetzt"]')
     elif was != "einsatz" or not seite.locator('#rail .an[data-tab="einsatz"]').count(): seite.click(f'#rail [data-tab="{was}"], #ko [data-tab="{was}"]')
     seite.wait_for_timeout(400)
 

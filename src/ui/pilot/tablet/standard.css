@@ -19,3 +19,5 @@
 .navz{position:absolute;z-index:2;left:8px;top:8px;background:#0e0f12;border-radius:7px;padding:5px 10px;font-weight:600}.navz b{font-weight:600;margin-right:9px}.navz span{color:var(--t2);font-weight:400}.voll,.karto{position:absolute;inset:0}
 .frei{padding:4px 2px 12px}.frei h1{font-size:26px;line-height:1.2}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.abz{display:block;width:100%;text-align:left;background:#ffc72c;color:#15181c;padding:9px 16px}.abz span{margin-left:10px;text-decoration:underline}
+.gross.hoch .reiter button{padding-left:5px;padding-right:5px;margin-right:2px}

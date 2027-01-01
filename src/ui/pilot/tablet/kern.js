@@ -6,7 +6,7 @@ const K = (() => {
   // Ansicht (nur hier): Reiter, offener Einsatz, Buchen-Schritt …
   const A = { tab: "einsatz", sub: "einsatz", liste: "", was: "", sel: "", adr: "", neu: {}, buchen: false, bs: "v", kh: "", seite: "", seiteAb: 0, auf: {}, alarmKlein: "", alarmWeg: 0 };
   const AUSSEHEN = {};
-  let S = {}, online = false, daten = false, fehl = 9, D = null, letzt = "", warB = false, warP = 0;
+  let S = {}, online = false, daten = false, fehl = 9, D = null, letzt = "", warB = false, warA = false, warP = 0;
   let tabv = null, verbSpaeter = false; // H145: { laeuft, andere }
   let P = {};
   try { P = JSON.parse(localStorage.getItem("lw-efb") || "{}") || {}; } catch (x) { P = {}; }
@@ -52,7 +52,7 @@ const K = (() => {
     // basis: der Einsatz, um den es geht; it: was gerade offen ist (nichts, solange die Liste offen ist)
     m.basis = m.sel || akt; m.bLive = !!m.basis && m.basis === akt;
     m.it = A.liste ? null : m.basis; m.live = !!m.it && m.bLive;
-    m.subs = !m.basis ? [] : [["einsatz", "Einsatz"], m.bLive && m.gs ? ["gs", "Großeinsatz"] : null, !m.bLive || m.bl || n.kt || (m.phase >= 3 && !m.gs) ? ["patient", "Patient"] : null, m.bLive && m.bl && m.bl.w ? ["monitor", "Monitor"] : null, fzVon(m).some((f) => !f.ich) ? ["einheiten", "Einheiten"] : null, m.bLive && (t.abf || []).length ? ["abfrage", "Abfrage"] : null, ["verlauf", "Verlauf"]].filter(Boolean);
+    m.subs = !m.basis ? [] : [["einsatz", "Einsatz"], m.bLive && m.gs ? ["gs", "Großeinsatz"] : null, !m.bLive || m.bl || n.kt || (m.phase >= 3 && (!m.gs || (n.pats || []).length)) ? ["patient", "Patient"] : null, m.bLive && m.bl && m.bl.w ? ["monitor", "Monitor"] : null, fzVon(m).some((f) => !f.ich) ? ["einheiten", "Einheiten"] : null, m.bLive && ((t.abf || []).length || m.basis.meldebild) ? ["abfrage", "Abfrage"] : null, ["verlauf", "Verlauf"]].filter(Boolean);
     if (m.basis && !m.subs.some((s) => s[0] === A.sub)) A.sub = "einsatz"; // gibt es den Reiter nicht mehr, bleibt es bei „Einsatz“
     m.sub = m.it ? A.sub : "einsatz";
     m.keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((nr) => { const k = nr === "7" ? null : (n.alleSt || []).filter((x) => x.nummer === nr)[0]; return { nr, da: !!k, f: k ? k.farbe : "", kurz: k ? k.kurz : "", lang: LANG[nr] || "", an: !!k && (k.aktiv || st.n === nr), cmd: k ? k.aktion : "" }; });
@@ -143,7 +143,10 @@ const K = (() => {
 
   // ---------------------------------------------------------------- Bausteine (gleiche Inhalte, jedes Aussehen gestaltet sie selbst)
   const teil = (t, inhalt, cls) => `<section class="teil ${cls || ""}">${t ? `<h3>${t}</h3>` : ""}${inhalt}</section>`;
-  const kurz = (p) => { const x = /^(.*?) (?:ins?|nach) (.+?)(?: \(|$)/.exec(p || ""); return x ? { ort: x[2], art: x[1] } : { ort: String(p || "").replace(/ \(.*$/, ""), art: "" }; };
+  const kurz = (p) => {
+    const s = String(p || "").replace(", NAH fliegt leer nach", ""), rtw = / – RTW bucht selbst$/; if (rtw.test(s)) return { ort: "RTW sucht aus", art: s.replace(rtw, "") };
+    const x = /^(.*?) (?:in die|ins?|nach) (.+?)(?: \(|$)/.exec(s); return x ? { ort: x[2], art: x[1] } : { ort: s.replace(/ \(.*$/, ""), art: "" };
+  };
   const mitKarte = () => P.kb !== 0;
   // Ohne Karte steht der Weg als Text da, mit einer Taste zur großen Karte
   const weg2 = (m) => { const n = m.nav, z = m.karte && m.karte.ziel, w = (t, x) => (x ? `<div><dt>${t}</dt><dd>${e(x)}</dd></div>` : ""); return `<div class="wegz">${n ? `<dl>${w("Nach", z ? z.t : "Ziel")}${w("Kurs", kursT(n))}${w("Entfernung", n.km)}${w("Flugzeit", n.min)}${w("Ankunft", n.an)}</dl>` : '<p class="leise">Gerade kein Ziel.</p>'}<button class="zweit" data-tab="karte">Karte öffnen</button></div>`; };
@@ -184,7 +187,7 @@ const K = (() => {
     fzAlle: (m) => { const l = fzSort(fzVon(m).filter((f) => !f.ich)); return `<div class="fza">${jede(GRUPPEN, ([id, t]) => { const g = l.filter((x) => lage(x) === id); return g.length ? `<h4>${t} <b>${g.length}</b></h4><div class="fzv">${jede(g, (f) => `<div class="fzi"><b style="background:${e(f.f)}">${e(f.s)}</b><p><span>${e(f.ruf)}</span> <i>${e(f.typ)}</i><small>${e(wache(f) || f.txt)}</small></p><em>${e(f.eta)}</em></div>`)}</div>` : ""; })}</div>`; },
     zeiten: (m) => `<ol class="zeiten">${jede((m.live ? m.n.zeiten : m.it && m.it.zeiten) || [], (z) => `<li class="${z.leer ? "leer" : ""}"><span>${e(z.t)}</span><time>${z.leer ? "" : e(z.z)}</time></li>`)}</ol>`,
     verlauf: (m) => `<ol class="verlauf">${jede((m.live ? m.n.verlauf : m.it && m.it.verlauf) || [], (x) => `<li><time>${e(x.z)}</time><span>${x.abf ? jede(x.abf, (a) => `<span class="az">${e(a.t)}</span>`) : (x.von ? `<b>${e(x.von)}</b> ` : "") + e(x.t)}</span></li>`)}</ol>`,
-    abfrage: (m) => `<dl class="abfrage">${jede(m.live ? m.t.abf : [], (a) => `<div><dt>${e(a.f)}</dt><dd>${e(a.a)}</dd></div>`)}</dl>`,
+    abfrage: (m) => { const l = (m.live && m.t.abf) || [], b = m.it && m.it.meldebild, z = (f, a) => `<div><dt>${e(f)}</dt><dd>${e(a)}</dd></div>`; return `<dl class="abfrage">${b && !l.some((a) => a.a === b) ? z(m.n.kt && m.live ? "Grund und Lage" : "Meldebild", b) : ""}${jede(l, (a) => z(a.f, a.a))}</dl>`; },
     // links was passiert ist, rechts Befund und Vorgeschichte (einzeln, damit jedes Aussehen sie anordnen kann)
     befund: (b, ohneGcs, ohneTitel) => {
       const h = (t) => (ohneTitel ? "" : `<h4>${t}</h4>`);
@@ -193,12 +196,12 @@ const K = (() => {
     },
     hinweis: '<p class="bl-hinw">LeitWerk ist ein Spiel. Fälle, Werte und EKGs können medizinisch ungenau sein.</p>',
     patKopf: (b) => `<div class="patk" style="border-color:${e(b.farbe)}"><div><b>${e(b.verdacht || b.wer)}</b><span>${b.verdacht ? e(b.wer) : ""}</span></div><div class="ampel"><b style="color:${e(b.farbe)}">${e(b.ampel)}</b><span>${e(b.stufe)}</span></div></div>`,
-    pats: (m) => { const l = m.live ? m.n.pats || [] : [], x = m.it || {}, zu = m.live ? m.t.patZu || m.n.patZu : [x.patient ? "Patient " + x.patient : "", x.patText || ""].filter(Boolean).join(", "); return (zu ? `<p class="leise">${e(zu)}</p>` : "") + jede(l, (p) => `<div class="pat"><i style="background:${e(p.sf)};color:${e(p.sc)}">${e(p.s)}</i><b>${e(p.t)}</b><p>${e(p.l)}</p></div>`) || '<p class="leise">Noch keine Angaben.</p>'; },
-    ort: (m) => { const n = (m.live ? m.n.nav || [] : []).filter((x) => !/^Landeplatz/.test(x.t)), ein = (m.live && m.t.ein) || {}, zus = ein.zusatz || (!m.live && m.it && m.it.zusatz); return `<button class="adr${A.adr ? " lang" : ""}" data-zustand="adr:${A.adr ? "" : 1}">${e(ein.adr || (m.it && m.it.adr))}</button>${zus ? `<p class="leise zusatz${A.adr ? " lang" : ""}">${e(zus)}</p>` : ""}${jede(n, (x) => `<p class="koord"><span>${e(x.t)}</span> <b>${e(koord(x))}</b></p>`)}`; },
+    pats: (m) => { const l = m.live ? m.n.pats || [] : [], x = m.it || {}, zu = m.live ? m.t.patZu || m.n.patZu : [x.patient ? "Patient " + x.patient : "", x.patText || ""].filter(Boolean).join(", "), ver = (m.live && m.n.patVerlauf) || []; return (!m.live && x.meldebild ? `<p>${e(x.meldebild)}</p>` : "") + (zu ? `<p class="leise">${e(zu)}</p>` : "") + jede(l, (p) => `<div class="pat"><i style="background:${e(p.sf)};color:${e(p.sc)}">${e(p.s)}</i><b>${e(p.t)}</b>${p.l ? `<p>${e(p.l)}</p>` : ""}${jede(p.v, (v) => `<p class="${v.c === "w" ? "warnt" : ""}">${e(v.t)}</p>`)}</div>`) + (ver.length ? `<ol class="verlauf">${jede(ver, (v) => `<li><time>${e(v.z)}</time><span>${e(v.t)}</span></li>`)}</ol>` : "") || '<p class="leise">Noch keine Angaben.</p>'; },
+    ort: (m) => { const n = (m.live ? m.n.nav || [] : []).filter((x) => !/^Landeplatz/.test(x.t)), ein = (m.live && m.t.ein) || {}, zus = ein.zusatz || (!m.live && m.it && m.it.zusatz); return `${ein.gs && !m.gs ? `<p class="warnt">${e(ein.gs)}</p>` : ""}<button class="adr${A.adr ? " lang" : ""}" data-zustand="adr:${A.adr ? "" : 1}">${e(ein.adr || (m.it && m.it.adr))}</button>${zus ? `<p class="leise zusatz${A.adr ? " lang" : ""}">${e(zus)}</p>` : ""}${jede(n, (x) => `<p class="koord"><span>${e(x.t)}</span> <b>${e(koord(x))}</b></p>`)}`; },
     ziel: (m) => {
-      const lp = m.live && (m.n.nav || []).filter((x) => /^Landeplatz/.test(x.t))[0], w = m.live ? m.plan || (m.n.kt ? m.it.ziel : "") : (m.it && m.it.ziel) || "Kein Zielort";
+      const lp = m.live && (m.n.nav || []).filter((x) => /^Landeplatz/.test(x.t))[0], w = m.live ? m.plan || (m.n.kt ? m.it.ziel : "") : (m.it && m.it.ziel) || "Kein Zielort", k = m.live && m.plan ? kurz(m.plan) : { ort: w, art: "" };
       const h = !m.live ? (m.it && m.it.offen ? "RTW noch unterwegs. " : "") + e((m.it && m.it.zielArt) || "") : m.bereit ? `Patient transportbereit in <b>${m.bereit}</b>` : m.ent || m.plan ? "" : e(m.t.buchenText || m.n.amOrtText || "Buchen geht am Einsatzort (Status 3).");
-      return `<div class="zielz"><div><span>Zielort</span><b class="${w ? "" : "offen"}">${e(kurz(w).ort || "Noch offen")}</b>${kurz(w).art ? `<small>${e(kurz(w).art)}</small>` : ""}${h ? `<small>${h}</small>` : ""}${lp ? `<small class="koord">Landeplatz <b>${e(koord(lp))}</b></small>` : ""}</div>${m.live && m.ent ? `<button class="${m.plan ? "zweit" : "haupt"}" data-buchen="1">${m.plan ? "Ändern" : "Zielort buchen"}</button>` : ""}</div>`;
+      return `<div class="zielz"><div><span>Zielort</span><b class="${w ? "" : "offen"}">${e(k.ort || "Noch offen")}</b>${k.art ? `<small>${e(k.art)}</small>` : ""}${h ? `<small>${h}</small>` : ""}${lp ? `<small class="koord">Landeplatz <b>${e(koord(lp))}</b></small>` : ""}</div>${m.live && m.ent ? `<button class="${m.plan ? "zweit" : "haupt"}" data-buchen="1">${m.plan ? "Ändern" : "Zielort buchen"}</button>` : ""}</div>`;
     },
     gs: (m) => { const g = m.gs; if (!g) return ""; return `<ol class="gsweg">${jede(["Alarm", "Bereit&shy;stellungs&shy;raum", "Abruf", "Einsatzort", "Patient"], (t, i) => `<li class="${i < g.schritt ? "war" : i === g.schritt ? "jetzt" : ""}">${t}</li>`)}</ol><p class="auftrag">${e(g.auftrag)}</p>${g.abruf ? `<p class="abruf"><b>Abruf durch die Einsatzleitung</b> ${e((m.n.gs && m.n.gs.abruf && m.n.gs.abruf.t) || "")}</p>` : ""}${g.zahlen ? `<div class="zahlen">${jede(g.zahlen, (z) => `<div style="border-color:${e(z.f)}"><b>${e(z.n)}</b><span>${e(z.t)}</span></div>`)}</div>` : ""}<dl class="werte">${jede(g.werte, (w) => `<div><dt>${e(w.l)}</dt><dd>${e(w.v)}</dd></div>`)}</dl>${g.liste ? `<h4>Reihenfolge im Bereitstellungsraum</h4><ol class="brl">${jede(g.liste, (x) => `<li class="${e(x.c)}"><b>${e(x.nr)}</b><span>${e(x.t)}</span><small>${e(x.z)}</small></li>`)}</ol>` : ""}${(g.meld || []).length ? `<h4>Lagemeldungen</h4><ol class="verlauf">${jede(g.meld, (x) => `<li><time>${e(x.z)}</time><span>${e(x.t)}</span></li>`)}</ol>` : ""}`; },
     liste: (m) => (m.L.length ? `<div class="eliste">${jede(m.L, (x) => `<button data-einsatz="${e(x.id)}" class="${m.it && m.it.id === x.id && A.tab === "einsatz" ? "an" : ""}">${code(x.code, x.stufe)}<b>${e(x.sw)}</b><span>${e(x.ort)}</span><em class="${x.laeuft || x.offen ? "l" : ""}">${x.laeuft ? "läuft seit " + e(x.zeit) : x.offen ? "läuft noch, " + e(x.ziel || "übergeben") : e(x.zeit) + ", " + e(x.ziel || "beendet")}</em></button>`)}</div>` : '<p class="leise">Noch keine Einsätze in dieser Sitzung.</p>'),
@@ -218,7 +221,7 @@ const K = (() => {
     },
   };
   // LeitWerk antwortet nicht mehr (beendet) oder niemand ist als Pilot dabei
-  const weg = () => A.was ? `<div class="weg"><h1>Was ist LeitWerk?</h1><p>LeitWerk ist ein kostenloser Leitstellensimulator für Niederösterreich. Eine Leitstelle nimmt Notrufe an und schickt Fahrzeuge los. Du fliegst den Notarzthubschrauber in deinem Flugsimulator: Alarm, Einsatzort, Patient und Krankenhaus siehst du auf diesem Tablet.</p><h2>So bekommst du es</h2><ol><li><b>Herunterladen.</b> Öffne auf deinem PC leitwerk.org und lade LeitWerk für Windows oder Mac.</li><li><b>Installieren.</b> Öffne die geladene Datei und folge den Schritten.</li><li><b>Starten.</b> Wähle im Hauptmenü „Als Pilot beitreten“ und dann deinen Hubschrauber.</li><li><b>Fertig.</b> Das Tablet verbindet sich von selbst.</li></ol><button class="zweit" data-zustand="was:">Zurück</button></div>` : online ? `<div class="weg"><h1>LeitWerk läuft</h1><p>Wähle am PC im Hauptmenü „Als Pilot beitreten“ und dann deinen Hubschrauber. Danach geht es hier von selbst weiter.</p><p class="sucht"><i></i>Warte auf deinen Hubschrauber</p></div>` : `<div class="weg"><h1>LeitWerk ist nicht gestartet</h1><p>Starte LeitWerk auf diesem PC und wähle im Hauptmenü „Als Pilot beitreten“. Das Tablet verbindet sich dann von selbst.</p><p class="sucht"><i></i>Suche LeitWerk</p><button class="zweit" data-zustand="was:1">Was ist LeitWerk?</button></div>`;
+  const weg = () => A.was ? `<div class="weg"><h1>Was ist LeitWerk?</h1><p>LeitWerk ist ein Leitstellensimulator für Niederösterreich. Eine Leitstelle nimmt Notrufe an und schickt Fahrzeuge los. Du fliegst den Notarzthubschrauber in deinem Flugsimulator: Alarm, Einsatzort, Patient und Krankenhaus siehst du auf diesem Tablet.</p><h2>So bekommst du es</h2><ol><li><b>Herunterladen.</b> Öffne auf deinem PC leitwerk.org und lade LeitWerk für Windows oder Mac.</li><li><b>Installieren.</b> Öffne die geladene Datei und folge den Schritten.</li><li><b>Starten.</b> Wähle im Hauptmenü „Als Pilot beitreten“ und dann deinen Hubschrauber.</li><li><b>Fertig.</b> Das Tablet verbindet sich von selbst.</li></ol><button class="zweit" data-zustand="was:">Zurück</button></div>` : online ? `<div class="weg"><h1>LeitWerk läuft</h1><p>Wähle am PC im Hauptmenü „Als Pilot beitreten“ und dann deinen Hubschrauber. Danach geht es hier von selbst weiter.</p><p class="sucht"><i></i>Warte auf deinen Hubschrauber</p></div>` : `<div class="weg"><h1>LeitWerk ist nicht gestartet</h1><p>Starte LeitWerk auf diesem PC und wähle im Hauptmenü „Als Pilot beitreten“. Das Tablet verbindet sich dann von selbst.</p><p class="sucht"><i></i>Suche LeitWerk</p><button class="zweit" data-zustand="was:1">Was ist LeitWerk?</button></div>`;
 
   // ---------------------------------------------------------------- Zielort buchen (Befehle „bu:…“)
   const folge = () => { const s = ((S.neu || {}).ent || {}).seite || "nah"; return s === "kein" ? ["art", "kein"] : s === "rtw" || s === "naMit" ? ["art", "wer", "alter", "symptom", "dring", "vorschlag"] : ["art", "alter", "symptom", "dring", "vorschlag"]; };
@@ -229,7 +232,7 @@ const K = (() => {
   function buchenHtml(m) {
     const E = m.ent; if (!A.buchen || !E) { A.buchen = false; return ""; }
     // an einem anderen Gerät inzwischen anders entschieden: die Schritte passen nicht mehr, von vorne
-    if (A.seite && A.seite !== E.seite && Date.now() > A.seiteAb && !/^(art|v|vAlle)$/.test(A.bs)) { A.bs = "art"; A.seite = ""; A.kh = ""; toast("Auswahl wurde an einem anderen Gerät geändert"); }
+    if (A.seite && A.seite !== E.seite && Date.now() > A.seiteAb && !/^(art|v)$/.test(A.bs)) { A.bs = "art"; A.seite = ""; A.kh = ""; toast("Auswahl wurde an einem anderen Gerät geändert"); }
     const f = folge(), bs = A.bs, wahl = (x, leer) => (x ? (E.gebuchtId === x.id ? `<button class="haupt" disabled>${e(x.n)} ist gebucht</button>` : `<button class="haupt" data-b="fix|${e(x.id)}">${e(x.n)} buchen</button>`) : `<button class="haupt" disabled>${leer}</button>`);
     let h = "", fuss = "", schritt = "";
     if (bs === "v" || bs === "vAlle") {
@@ -259,10 +262,11 @@ const K = (() => {
   let wartet = false;
   function buchenTun(a, w) {
     if (wartet) return;
+    if (a !== "kh") clearTimeout(ft); // eine noch wartende Suche darf die nächste Seite nicht wieder füllen
     const E = (S.neu || {}).ent || {}, dann = (c, neu) => { wartet = true; senden(c, (ok) => { wartet = false; if (A.buchen && ok) { for (const k in neu) A[k] = neu[k]; zeichnen(); } }); }, fertig = (c, t) => { wartet = true; senden(c, (ok) => { wartet = false; if (ok) { A.buchen = false; toast(t); zeichnen(); } }); };
     if (a === "zu") A.buchen = false;
     if (a === "geh") A.bs = w;
-    if (a === "alle") return dann("bu:alle", { bs: "vAlle", kh: "", vor: A.bs });
+    if (a === "alle") { A.seite = E.seite; A.seiteAb = Date.now() + 2500; return dann("bu:alle", { bs: "vAlle", kh: "", vor: A.bs }); }
     if (a === "selbst") return dann("bu:selbst", { bs: "art", kh: "" });
     if (a === "seite") { A.seite = w; A.seiteAb = Date.now() + 2500; return dann("bu:seite:" + w, { bs: w === "kein" ? "kein" : w === "rtw" || w === "naMit" ? "wer" : "alter" }); }
     if (a === "alter") return dann("bu:alter:" + w, { bs: "symptom" });
@@ -278,7 +282,13 @@ const K = (() => {
   function buchenAuf() { senden("bu:auf"); const E = (S.neu || {}).ent || {}; A.buchen = true; A.bs = E.std === "v" && E.vor ? "v" : "art"; A.kh = ""; A.seite = ""; zeichnen(); }
   const feld = document.createElement("input"); let feldArt = "", ft = 0; feld.className = "feld"; feld.setAttribute("autocomplete", "off");
   feld.oninput = () => { clearTimeout(ft); ft = setTimeout(() => senden(`bu:${feldArt}:${feld.value}`), 250); };
-  feld.onkeydown = (v) => { if (v.keyCode === 13 && feldArt === "q") { const x = (((S.neu || {}).ent || {}).symW || [])[0]; if (x) { feld.blur(); buchenTun("sym", x.id); } } };
+  // Enter nimmt den ersten Treffer, aber erst, wenn die Treffer zum getippten Text gehören
+  feld.onkeydown = (v) => {
+    if (v.keyCode !== 13 || feldArt !== "q" || wartet) return;
+    const text = () => feld.value.slice(0, 60).trim(), q = text(), ent = () => (S.neu || {}).ent || {}, passt = () => (ent().symQ || "").trim() === q; if (!q) return;
+    const nimm = () => { const x = (ent().symW || [])[0]; if (x && A.buchen && A.bs === "symptom" && text() === q && passt()) { feld.blur(); buchenTun("sym", x.id); } };
+    clearTimeout(ft); if (passt()) nimm(); else senden("bu:q:" + feld.value, (ok) => { if (ok) nimm(); });
+  };
 
   // ---------------------------------------------------------------- Monitor: ein bleibendes Element, die EKG-Kurven haben eine eigene Adresse
   let mon = null, ekgL = "";
@@ -309,14 +319,19 @@ const K = (() => {
     alt = {}; ["buchen", "blt", "alarm", "verb", "weg"].forEach((i) => { id$(i).innerHTML = ""; }); id$("blt").removeAttribute("data-h");
     id$("app").innerHTML = D.geruest;
   }
+  // Solange eine Taste gedrückt ist, nicht neu zeichnen: sonst ist sie beim Loslassen schon ersetzt und der Druck geht verloren
+  let druck = 0, spaeter = false;
+  const drueckt = () => { druck = Date.now(); }, los$ = () => { if (druck) setTimeout(() => { druck = 0; if (spaeter) zeichnen(); }, 40); };
   function zeichnen() {
-    const m = M(), id = m.akt ? m.akt.id : "";
-    if (id !== alterAkt) { alterAkt = id; A.sel = ""; A.liste = ""; A.adr = ""; A.sub = "einsatz"; warB = false; A.neu = {}; A.buchen = false; alleKarten().forEach((k) => { k.modus = "passend"; }); if (id) A.tab = "einsatz"; return zeichnen(); }
+    spaeter = false; const m = M(), id = m.akt ? m.akt.id : "";
+    if (id !== alterAkt) { alterAkt = id; A.sel = ""; A.liste = ""; A.adr = ""; A.sub = "einsatz"; warB = warA = false; A.neu = {}; A.buchen = false; alleKarten().forEach((k) => { k.modus = "passend"; }); if (id) A.tab = "einsatz"; return zeichnen(); }
     // am Einsatzort kommen Patient und Monitor dazu und blinken, bis man sie das erste Mal öffnet
-    if (m.akt && m.phase === 3 && m.bl && !warB) { warB = true; A.neu = { patient: 1, monitor: 1 }; }
+    if (m.akt && m.phase === 3 && (m.bl || (m.n.pats || []).length) && !warB) { warB = true; A.neu.patient = A.neu.monitor = 1; }
+    // ebenso „Großeinsatz“, sobald die Einsatzleitung abruft
+    const ab = !!(m.akt && m.gs && m.gs.abruf); if (ab && !warA) A.neu.gs = 1; warA = ab; if (!ab) delete A.neu.gs;
     if (m.live && A.tab === "einsatz") delete A.neu[m.sub];
-    if (!m.akt || m.phase !== 3) A.neu = {};
-    m.neu = (s) => (m.bLive && A.neu[s] && m.subs.some((x) => x[0] === s) ? " neu" : ""); m.neuDa = m.neu("patient") || m.neu("monitor");
+    if (!m.akt || m.phase !== 3) { delete A.neu.patient; delete A.neu.monitor; }
+    m.neu = (s) => (m.bLive && A.neu[s] && m.subs.some((x) => x[0] === s) ? " neu" : ""); m.neuDa = m.neu("patient") || m.neu("monitor") || m.neu("gs");
     // beim Abflug zurück zum Einsatz mit der Karte
     if (m.live && m.phase === 4 && warP === 3 && A.sub === "patient") { warP = 4; A.sub = "einsatz"; return zeichnen(); }
     warP = m.phase;
@@ -330,6 +345,7 @@ const K = (() => {
       $$("[data-roll]", el).forEach((r) => { const s = roll[r.getAttribute("data-roll")] || 0; if (s) { r.style.paddingBottom = "3000px"; r.scrollTop = s; } });
       const s = $("[data-such]", el);
       if (s) { const art = s.getAttribute("data-such"); if (feldArt !== art) { const E = m.ent || {}; feldArt = art; feld.value = (art === "mq" ? E.andereQ : E.symQ) || ""; feld.placeholder = art === "mq" ? "Krankenhaus suchen, z. B. Tulln" : "Symptom eintippen, z. B. Atemnot"; feld.setAttribute("aria-label", feld.placeholder); } s.appendChild(feld); if (fokus) feld.focus(); }
+      else if (k === "buchen") feldArt = "";
     }
     if (!A.buchen) feldArt = "";
     id$("alarm").className = teile.alarm && !A.alarmKlein ? "offen" : "";
@@ -386,7 +402,7 @@ const K = (() => {
   // f(ok) erst, wenn der neue Stand da ist. Kommt der Befehl nicht an, bleibt alles stehen und es steht „Nicht gesendet“ da.
   function senden(c, f) {
     const x = new XMLHttpRequest(); let fertig = false;
-    const ende = (ok) => { if (fertig) return; fertig = true; if (!ok) { A.alarmWeg = 0; if (!/^funk_/.test(c)) toast("Nicht gesendet, LeitWerk antwortet nicht"); } setTimeout(() => holen(() => { if (f) f(ok); }), 250); };
+    const ende = (ok) => { if (fertig) return; fertig = true; if (!ok) { if (A.alarmWeg) { A.alarmWeg = 0; zeichnen(); } if (!/^funk_/.test(c)) toast("Nicht gesendet, LeitWerk antwortet nicht"); } setTimeout(() => holen(() => { if (f) f(ok); }), 250); };
     try { x.open("POST", "/befehl"); x.timeout = 2500; x.onreadystatechange = () => { if (x.readyState === 4) ende(x.status === 200); }; x.ontimeout = () => ende(false); x.send(c); } catch (q) { ende(false); }
   }
   function holen(f) {
@@ -395,12 +411,15 @@ const K = (() => {
       // einzelne Aussetzer übergehen, erst nach drei Versuchen gilt LeitWerk als beendet
       if (!neu) { if (++fehl >= 3 && (online || !alt.weg)) { online = daten = false; letzt = ""; zeichnen(); } if (f) f(); return; }
       const gleich = t === letzt && online; fehl = 0; online = true; letzt = t; S = neu; daten = !!S.neu;
-      if (!gleich || (A.alarmWeg && Date.now() > A.alarmWeg)) { if (Date.now() > A.alarmWeg) A.alarmWeg = 0; zeichnen(); }
+      if (!gleich || spaeter || (A.alarmWeg && Date.now() > A.alarmWeg)) { if (Date.now() > A.alarmWeg) A.alarmWeg = 0; if (druck && !ptt && Date.now() - druck < 1500) spaeter = true; else zeichnen(); }
       if (f) f();
     });
   }
   let ptt = null;
-  const pttAn = (v) => { const b = darueber(v.target, "[data-ptt]"); if (!b || ptt) return; v.preventDefault(); b.className = "ptt an"; senden("funk_an"); ptt = setInterval(() => senden("funk_halt"), 1000); };
+  const pttAn = (v) => { const b = darueber(v.target, "[data-ptt]"); if (!b || ptt) return; v.preventDefault(); b.className = "ptt an"; senden("funk_an");
+    // bei Berührung meldet sich das Loslassen nur am berührten Element, auch wenn es inzwischen ersetzt ist
+    if (v.type === "touchstart") ["touchend", "touchcancel"].forEach((n) => v.target.addEventListener(n, pttAus));
+    ptt = setInterval(() => senden("funk_halt"), 1000); };
   const pttAus = () => { if (!ptt) return; clearInterval(ptt); ptt = null; $$("[data-ptt]").forEach((b) => { b.className = "ptt"; }); senden("funk_aus"); };
   function klick(v) {
     const b = darueber(v.target, "button,[role=button]"); if (!b || b.disabled) return;
@@ -412,7 +431,8 @@ const K = (() => {
     const befehl = d("cmd"); // erst unten schicken, dann steht „alarmWeg“ schon
     if ((x = d("tab"))) { A.liste = x === "einsatz" && A.tab === "einsatz" && !A.liste ? "1" : ""; A.tab = x; A.sel = ""; }
     if ((x = d("sub"))) A.sub = x;
-    if ((x = d("sprung"))) { A.tab = "einsatz"; A.liste = x === "liste" ? "1" : ""; if (x !== "liste") A.sub = x; }
+    if ((x = d("sprung")) === "jetzt") { A.sel = ""; x = "einsatz"; } // oben „EINSATZ“: zurück zum laufenden
+    if (x && d("sprung")) { A.tab = "einsatz"; A.liste = x === "liste" ? "1" : ""; if (x !== "liste") A.sub = x; }
     if ((x = d("einsatz"))) { A.sel = x; A.tab = "einsatz"; A.liste = ""; A.sub = "einsatz"; }
     if ((x = d("alarm"))) { A.alarmKlein = x === "zu" ? "1" : ""; if (x === "fertig") { A.alarmWeg = Date.now() + 2500; A.tab = "einsatz"; A.liste = ""; } }
     if ((x = d("pref"))) { const [k, w] = x.split(":"); P[k] = isNaN(+w) ? w : +w; merken(); if (/^karte_/.test(k)) alleKarten().forEach((q) => q.leeren()); if (k === "design" && w !== D.name) aufbauen(w); }
@@ -435,7 +455,8 @@ const K = (() => {
     document.addEventListener("click", klick);
     window.addEventListener("mousedown", pttAn); window.addEventListener("touchstart", pttAn, { passive: false });
     window.addEventListener("mousemove", (v) => { if (zieht) zieht.k.ziehen(zieht, v); });
-    window.addEventListener("mouseup", () => { zieht = null; pttAus(); }); window.addEventListener("touchend", pttAus); window.addEventListener("blur", pttAus);
+    window.addEventListener("mouseup", () => { zieht = null; pttAus(); }); window.addEventListener("touchend", pttAus); window.addEventListener("touchcancel", pttAus); window.addEventListener("blur", pttAus);
+    ["mousedown", "touchstart"].forEach((n) => window.addEventListener(n, drueckt, true)); ["mouseup", "touchend", "touchcancel", "blur"].forEach((n) => window.addEventListener(n, los$, true));
     window.addEventListener("wheel", rad, { passive: false });
     document.addEventListener("scroll", (v) => { if (v.target.getAttribute && v.target.getAttribute("data-roll")) blaettern("hand"); }, true);
     window.addEventListener("resize", () => zeichnen());
