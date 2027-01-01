@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.0.7-beta – Neues Tablet fürs Cockpit · MSFS verbindet sich ohne Zusatzdatei · „Mein Hangar“ übersichtlicher
+- **Neues Tablet im Flugsimulator:** Das LeitWerk-Tablet im Cockpit ist ganz neu und hat zwei Aussehen: „Standard“ und „Avionik“, das wie ein Gerät im Hubschrauber aussieht. Umschalten geht am Tablet unter Einstellungen, hoch und quer. Im Großeinsatz siehst du alle Fahrzeuge und deinen zugeteilten Patienten. Kommt ein Befehl nicht an, steht „Nicht gesendet“ da.
+- **Verbindung zu MSFS ohne Zusatzdatei:** Du brauchst dafür kein MSFS-SDK und keine SimConnect.dll mehr. LeitWerk verbindet sich direkt und nimmt die Datei nur noch, wenn das nicht klappt. Umschalten kannst du unter „Mein Hangar“, ein (i) erklärt die beiden Wege. Das ist neu: Klappt es bei dir nicht, schreib uns bitte ein Ticket.
+- **Neue Piloten** werden von selbst verbunden, sobald LeitWerk einen Flugsimulator findet.
+- **„Mein Hangar“ übersichtlicher:** Jede Sache hat eine Zeile mit Stand und Knopf, die Einzelheiten stehen unter „Details“. „Alles einrichten“ baut alles Fehlende ein. Was du nicht willst, wählst du mit „Nicht einbauen“ ab. Neu dabei ist das PMS50 GTN750. Fehlt dir ein Hubschrauber, führt ein Knopf zur Seite des Herstellers.
+- **Hinweise, die bleiben:** Muss der Simulator neu starten, zum Beispiel nach einem Update der H145, hat das Einbauen nicht geklappt oder fehlt die Verbindung, steht das im Hauptmenü oder in der Pilotenansicht, bis es erledigt ist.
+- **H145:** Ist LeitWerk nicht gestartet, sagt das die App im Tablet und lädt von selbst, sobald es läuft.
+
 ## 1.0.6-beta – Über 200 Fehler aus dem großen Spielertest behoben · Seite „Begriffe“ · Handy meldet ehrlich, ob es gesendet hat
 - **Großer Spielertest, zweiter Teil:** Nach den schweren Fehlern sind jetzt auch die mittleren und kleinen behoben, zusammen über 200. Die wichtigsten stehen hier.
 - **Neu: Seite „Begriffe“:** Einstellungen › Mein Platz › Begriffe erklärt 30 Abkürzungen und Wörter kurz und einfach, zum Beispiel BO, ZO oder NFS.

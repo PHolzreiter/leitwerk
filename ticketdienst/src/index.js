@@ -59,9 +59,9 @@ const START_HILFE = [
  * Liste Entwicklungsfortschritt: [id, titel, text, stand („arbeit“ | „geplant“ | „fertig“), prozent].
  * Wird einmal je FORTSCHRITT_STAND in den Dienst geschrieben (ersetzt dann die Liste) – danach gilt die Admin-Seite.
  */
-export const FORTSCHRITT_STAND = "2026-12-31-2";
+export const FORTSCHRITT_STAND = "2027-01-01-1";
 export const START_FORTSCHRITT = [
-  ["nah-pilot", "Notarzthubschrauber selbst fliegen", "Als Pilot mitspielen, mit oder ohne Flugsimulator, am PC, Handy und Tablet. Noch offen: weitere Hubschrauber und Verbesserungen am Tablet im Cockpit", "arbeit", 90],
+  ["nah-pilot", "Notarzthubschrauber selbst fliegen", "Als Pilot mitspielen, mit oder ohne Flugsimulator, am PC, Handy und Tablet. Das Tablet im Cockpit ist neu, MSFS verbindet sich ohne Zusatzdatei. Noch offen: weitere Hubschrauber", "arbeit", 90],
   ["grossschaden", "Großschadensfall", "Sieben große Unglücke mit Bereitstellungsraum, Einsatzleitung und Fahrzeugen je Patient. Noch offen: weitere Gebiete und Einsatzarten wie Betreuung und Suche", "arbeit", 85],
   ["telefon", "Bessere Telefongespräche", "Anrufer mit Gefühlen, die Anleitungen und Verbote befolgen. Daran wird laufend gefeilt", "arbeit", 90],
   ["funk", "Überarbeitung des Funksystems", "Besatzungen verstehen mehr: Standort, Verlegen, Treffpunkte, Voranmeldung und Rückfragen. Die Erkennung wird laufend besser", "arbeit", 85],
@@ -69,17 +69,17 @@ export const START_FORTSCHRITT = [
   ["fahrzeuge-noe", "Fahrzeuge und Dienstzeiten in ganz Niederösterreich", "Alle sechs Gebiete sind spielbar. Rufnamen, Wachen und Dienstzeiten werden mit eurer Hilfe weiter geprüft", "arbeit", 80],
   ["kh-zeiten", "Krankenhäuser und Aufnahmezeiten", "Welche Abteilung an welchem Tag und in der Nacht aufnimmt, soll noch genauer stimmen", "arbeit", 80],
   ["feinschliff", "Feinschliff nach dem großen Spielertest", "Alle gefundenen Fehler sind behoben, zusammen über 200. Jetzt kommt, was euch beim Spielen noch auffällt", "arbeit", 90],
+  ["hubschrauber-zusaetze", "Passende Zusätze für deinen Hubschrauber", "Das Navi GTN750 zeigt „Mein Hangar“ schon an, samt Seite des Herstellers. Noch offen: weitere Zusätze", "arbeit", 30],
   ["xplane", "X-Plane 12 für Piloten", "Erste Teile sind da, zum Beispiel Verbindung und Tablet im Cockpit. Der große Ausbau kommt später", "geplant", 10],
   ["mayday", "Mayday-Prozedere", "Gerät eine Besatzung selbst in Gefahr, setzt sie über Funk einen Mayday-Ruf ab, mit eigenem Ablauf für die Leitstelle", "geplant", 0],
   ["feuerwehr-nachforderung", "Einsätze, die die Feuerwehr nachfordert", "Feuerwehr, Berg- oder Wasserrettung finden vor Ort jemanden und fordern den Rettungsdienst nach", "geplant", 0],
   ["karte-flugrichtung", "Pilotenkarte in Flugrichtung", "Die Karte dreht sich auf Wunsch mit, sodass die Flugrichtung immer oben ist", "geplant", 0],
-  ["hubschrauber-zusaetze", "Passende Zusätze für deinen Hubschrauber", "LeitWerk zeigt, welche Zusätze zu deinem Hubschrauber passen und ob sie schon installiert sind", "geplant", 0],
   ["kt-ziele", "Neue Ziele für Krankentransporte", "Privatkliniken und Reha-Zentren als Ziele", "geplant", 0],
   ["tablet", "Zweitbildschirm am Tablet", "Karte, Fahrzeuge und Krankenhäuser zusätzlich am Tablet im WLAN anzeigen", "geplant", 0],
   ["patientenblatt", "Patientenblatt mit Monitor und EKG", "Dringlichkeit, Anamnese, Untersuchung und laufende Kurven auf einem Blatt, das EKG zum Ausdrucken", "fertig", 100],
   ["zielort", "Zielort mit oder ohne Vorschlag buchen", "Als Pilot lässt du dir helfen oder entscheidest ganz allein", "fertig", 100],
   ["nah-verlegung", "Verlegungsflüge mit dem Hubschrauber", "Überstellungen zwischen Krankenhäusern als Auftrag für den Piloten", "fertig", 100],
-  ["hangar", "Mein Hangar", "LeitWerk sucht deine Hubschrauber und baut die passenden Teile ein", "fertig", 100],
+  ["hangar", "Mein Hangar", "LeitWerk sucht deine Hubschrauber, baut die passenden Teile ein und sagt, was noch fehlt", "fertig", 100],
   ["msfs-wetter", "Wetter und Uhrzeit im MSFS", "Der Simulator übernimmt beides aus LeitWerk, Wetterwechsel laufen langsam ab", "fertig", 100],
   ["konto", "Mein Konto mit Discord", "Freiwillig: Dienstgrade, Abzeichen, Erfolge und deine Tickets an einem Ort", "fertig", 100],
   ["statistik", "Meine Statistik", "Spielzeit, Einsätze und wie sie ausgingen: heute, diese Woche, je Monat und gesamt", "fertig", 100],

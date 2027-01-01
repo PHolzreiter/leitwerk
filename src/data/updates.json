@@ -1,5 +1,40 @@
 [
  {
+  "version": "1.0.7-beta",
+  "datum": "2027-01-01",
+  "titel": "Neues Tablet fürs Cockpit · MSFS verbindet sich ohne Zusatzdatei · „Mein Hangar“ übersichtlicher",
+  "punkte": [
+   "Neues Tablet im Cockpit mit zwei Aussehen: „Standard“ und „Avionik“, hoch und quer",
+   "Tablet im Großeinsatz: alle Fahrzeuge und dein zugeteilter Patient",
+   "MSFS verbindet sich ohne SDK und ohne SimConnect.dll; umschalten unter „Mein Hangar“",
+   "Neue Piloten werden von selbst mit dem Flugsimulator verbunden",
+   "„Mein Hangar“: eine Zeile je Sache, „Alles einrichten“ und „Nicht einbauen“",
+   "Neu im Hangar: PMS50 GTN750 und Knöpfe zu den Seiten der Hersteller",
+   "Hinweise bleiben stehen, bis der Simulator neu gestartet oder die Verbindung da ist",
+   "H145: Die App im Tablet sagt, wenn LeitWerk nicht gestartet ist"
+  ],
+  "discord": {
+   "kurz": "Das Tablet im Cockpit ist ganz neu, und MSFS verbindet sich jetzt ohne SDK und ohne Zusatzdatei. „Mein Hangar“ zeigt auf einen Blick, was bereit ist und was fehlt.",
+   "neu": [
+    "Neues Tablet im Cockpit mit zwei Aussehen: „Standard“ und „Avionik“",
+    "Verbindung zu MSFS ohne SDK. Klappt es bei dir nicht, schreib bitte ein Ticket",
+    "PMS50 GTN750 im Hangar und Knöpfe zu den Seiten der Hersteller",
+    "Hinweise bleiben stehen, bis der Simulator neu gestartet oder die Verbindung da ist",
+    "Tablet im Großeinsatz: alle Fahrzeuge und dein zugeteilter Patient"
+   ],
+   "geaendert": [
+    "„Mein Hangar“ hat eine Zeile je Sache, Einzelheiten stehen unter „Details“",
+    "Neue Piloten werden von selbst mit dem Flugsimulator verbunden",
+    "Was du nicht willst, wählst du im Hangar mit „Nicht einbauen“ ab"
+   ],
+   "behoben": [
+    "Nach einem Update der H145 merkst du jetzt, dass MSFS neu starten muss",
+    "Die App in der H145 sagt, wenn LeitWerk nicht gestartet ist, und lädt danach von selbst"
+   ],
+   "entfernt": []
+  }
+ },
+ {
   "version": "1.0.6-beta",
   "datum": "2026-12-31",
   "titel": "Über 200 Fehler aus dem großen Spielertest behoben · Seite „Begriffe“ · Handy meldet ehrlich, ob es gesendet hat",

@@ -170,7 +170,7 @@ export interface FortschrittPunkt {
 
 /** Ersatzliste, falls der Dienst nicht erreichbar ist (wird bei jedem Update angepasst) */
 export const START_FORTSCHRITT: FortschrittPunkt[] = [
-  { id: "nah-pilot", titel: "Notarzthubschrauber selbst fliegen", text: "Als Pilot mitspielen, mit oder ohne Flugsimulator, am PC, Handy und Tablet. Noch offen: weitere Hubschrauber und Verbesserungen am Tablet im Cockpit", stand: "arbeit", prozent: 90 },
+  { id: "nah-pilot", titel: "Notarzthubschrauber selbst fliegen", text: "Als Pilot mitspielen, mit oder ohne Flugsimulator, am PC, Handy und Tablet. Das Tablet im Cockpit ist neu, MSFS verbindet sich ohne Zusatzdatei. Noch offen: weitere Hubschrauber", stand: "arbeit", prozent: 90 },
   { id: "grossschaden", titel: "Großschadensfall", text: "Sieben große Unglücke mit Bereitstellungsraum, Einsatzleitung und Fahrzeugen je Patient. Noch offen: weitere Gebiete und Einsatzarten wie Betreuung und Suche", stand: "arbeit", prozent: 85 },
   { id: "telefon", titel: "Bessere Telefongespräche", text: "Anrufer mit Gefühlen, die Anleitungen und Verbote befolgen. Daran wird laufend gefeilt", stand: "arbeit", prozent: 90 },
   { id: "funk", titel: "Überarbeitung des Funksystems", text: "Besatzungen verstehen mehr: Standort, Verlegen, Treffpunkte, Voranmeldung und Rückfragen. Die Erkennung wird laufend besser", stand: "arbeit", prozent: 85 },
@@ -178,17 +178,17 @@ export const START_FORTSCHRITT: FortschrittPunkt[] = [
   { id: "fahrzeuge-noe", titel: "Fahrzeuge und Dienstzeiten in ganz Niederösterreich", text: "Alle sechs Gebiete sind spielbar. Rufnamen, Wachen und Dienstzeiten werden mit eurer Hilfe weiter geprüft", stand: "arbeit", prozent: 80 },
   { id: "kh-zeiten", titel: "Krankenhäuser und Aufnahmezeiten", text: "Welche Abteilung an welchem Tag und in der Nacht aufnimmt, soll noch genauer stimmen", stand: "arbeit", prozent: 80 },
   { id: "feinschliff", titel: "Feinschliff nach dem großen Spielertest", text: "Alle gefundenen Fehler sind behoben, zusammen über 200. Jetzt kommt, was euch beim Spielen noch auffällt", stand: "arbeit", prozent: 90 },
+  { id: "hubschrauber-zusaetze", titel: "Passende Zusätze für deinen Hubschrauber", text: "Das Navi GTN750 zeigt „Mein Hangar“ schon an, samt Seite des Herstellers. Noch offen: weitere Zusätze", stand: "arbeit", prozent: 30 },
   { id: "xplane", titel: "X-Plane 12 für Piloten", text: "Erste Teile sind da, zum Beispiel Verbindung und Tablet im Cockpit. Der große Ausbau kommt später", stand: "geplant", prozent: 10 },
   { id: "mayday", titel: "Mayday-Prozedere", text: "Gerät eine Besatzung selbst in Gefahr, setzt sie über Funk einen Mayday-Ruf ab, mit eigenem Ablauf für die Leitstelle", stand: "geplant", prozent: 0 },
   { id: "feuerwehr-nachforderung", titel: "Einsätze, die die Feuerwehr nachfordert", text: "Feuerwehr, Berg- oder Wasserrettung finden vor Ort jemanden und fordern den Rettungsdienst nach", stand: "geplant", prozent: 0 },
   { id: "karte-flugrichtung", titel: "Pilotenkarte in Flugrichtung", text: "Die Karte dreht sich auf Wunsch mit, sodass die Flugrichtung immer oben ist", stand: "geplant", prozent: 0 },
-  { id: "hubschrauber-zusaetze", titel: "Passende Zusätze für deinen Hubschrauber", text: "LeitWerk zeigt, welche Zusätze zu deinem Hubschrauber passen und ob sie schon installiert sind", stand: "geplant", prozent: 0 },
   { id: "kt-ziele", titel: "Neue Ziele für Krankentransporte", text: "Privatkliniken und Reha-Zentren als Ziele", stand: "geplant", prozent: 0 },
   { id: "tablet", titel: "Zweitbildschirm am Tablet", text: "Karte, Fahrzeuge und Krankenhäuser zusätzlich am Tablet im WLAN anzeigen", stand: "geplant", prozent: 0 },
   { id: "patientenblatt", titel: "Patientenblatt mit Monitor und EKG", text: "Dringlichkeit, Anamnese, Untersuchung und laufende Kurven auf einem Blatt, das EKG zum Ausdrucken", stand: "fertig", prozent: 100 },
   { id: "zielort", titel: "Zielort mit oder ohne Vorschlag buchen", text: "Als Pilot lässt du dir helfen oder entscheidest ganz allein", stand: "fertig", prozent: 100 },
   { id: "nah-verlegung", titel: "Verlegungsflüge mit dem Hubschrauber", text: "Überstellungen zwischen Krankenhäusern als Auftrag für den Piloten", stand: "fertig", prozent: 100 },
-  { id: "hangar", titel: "Mein Hangar", text: "LeitWerk sucht deine Hubschrauber und baut die passenden Teile ein", stand: "fertig", prozent: 100 },
+  { id: "hangar", titel: "Mein Hangar", text: "LeitWerk sucht deine Hubschrauber, baut die passenden Teile ein und sagt, was noch fehlt", stand: "fertig", prozent: 100 },
   { id: "msfs-wetter", titel: "Wetter und Uhrzeit im MSFS", text: "Der Simulator übernimmt beides aus LeitWerk, Wetterwechsel laufen langsam ab", stand: "fertig", prozent: 100 },
   { id: "konto", titel: "Mein Konto mit Discord", text: "Freiwillig: Dienstgrade, Abzeichen, Erfolge und deine Tickets an einem Ort", stand: "fertig", prozent: 100 },
   { id: "statistik", titel: "Meine Statistik", text: "Spielzeit, Einsätze und wie sie ausgingen: heute, diese Woche, je Monat und gesamt", stand: "fertig", prozent: 100 },
