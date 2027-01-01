@@ -45,9 +45,12 @@ pub trait Draht {
     fn weg(&self) -> Weg;
     /// Wert (immer FLOAT64) in eine Definition aufnehmen
     fn wert(&mut self, def: u32, name: &str, einheit: &str);
-    fn anfordern(&mut self, req: u32, def: u32, periode: Periode, nur_aenderung: bool);
+    /// `objekt`: 0 = der Hubschrauber des Spielers
+    fn anfordern(&mut self, req: u32, def: u32, objekt: u32, periode: Periode, nur_aenderung: bool);
     fn schreiben(&mut self, def: u32, objekt: u32, werte: &[f64]);
     fn ereignis(&mut self, id: u32, name: &str);
+    /// Meldung vom Simulator bestellen (z. B. „ObjectRemoved“)
+    fn abonnieren(&mut self, id: u32, name: &str);
     /// false = geht auf diesem Weg nicht
     fn ausloesen(&mut self, id: u32, wert: u32) -> bool;
     fn setzen(&mut self, titel: &str, lat: f64, lon: f64, kurs: f64, req: u32) -> Result<(), String>;
@@ -61,9 +64,11 @@ pub trait Draht {
 pub enum Periode {
     Bild,
     Sekunde,
+    /// nicht mehr schicken
+    Nie,
 }
 
-const OBJEKT_SPIELER: u32 = 0;
+pub const OBJEKT_SPIELER: u32 = 0;
 const GRUPPE_HOECHSTE: u32 = 1;
 const SIMOBJECT_TYPE_ALL: u32 = 1;
 
@@ -190,13 +195,14 @@ impl Draht for Direkt {
     fn wert(&mut self, def: u32, name: &str, einheit: &str) {
         let _ = self.senden(|s| async move { s.add_to_data_definition(def, name, Some(einheit), DataType::Float64, 0.0, -1).await });
     }
-    fn anfordern(&mut self, req: u32, def: u32, periode: Periode, nur_aenderung: bool) {
+    fn anfordern(&mut self, req: u32, def: u32, objekt: u32, periode: Periode, nur_aenderung: bool) {
         let p = match periode {
             Periode::Bild => Period::VisualFrame,
             Periode::Sekunde => Period::Second,
+            Periode::Nie => Period::Never,
         };
         let f = if nur_aenderung { DataRequestFlags::CHANGED } else { DataRequestFlags::DEFAULT };
-        let _ = self.senden(|s| async move { s.request_data_on_sim_object(req, def, OBJEKT_SPIELER, p, f, 0, 0, 0).await });
+        let _ = self.senden(|s| async move { s.request_data_on_sim_object(req, def, objekt, p, f, 0, 0, 0).await });
     }
     fn schreiben(&mut self, def: u32, objekt: u32, werte: &[f64]) {
         let b: Vec<u8> = werte.iter().flat_map(|w| w.to_le_bytes()).collect();
@@ -204,6 +210,9 @@ impl Draht for Direkt {
     }
     fn ereignis(&mut self, id: u32, name: &str) {
         let _ = self.senden(|s| async move { s.map_client_event_to_sim_event(id, name).await });
+    }
+    fn abonnieren(&mut self, id: u32, name: &str) {
+        let _ = self.senden(|s| async move { s.subscribe_to_system_event(id, name).await });
     }
     fn ausloesen(&mut self, id: u32, wert: u32) -> bool {
         let _ = self.senden(|s| async move { s.transmit_client_event(OBJEKT_SPIELER, id, wert as i32, GRUPPE_HOECHSTE, EventFlags::GROUP_ID_IS_PRIORITY).await });
@@ -291,6 +300,7 @@ struct InitPos {
 
 const DATATYPE_FLOAT64: u32 = 4;
 const UNUSED: u32 = 0xFFFF_FFFF;
+const PERIOD_NEVER: u32 = 0;
 const PERIOD_VISUAL_FRAME: u32 = 2;
 const PERIOD_SECOND: u32 = 4;
 const FLAG_CHANGED: u32 = 1;
@@ -307,6 +317,7 @@ pub struct Api {
     dispatch: FnDispatch,
     set: Option<FnSetData>,
     map_event: Option<FnMapEvent>,
+    subscribe: Option<FnMapEvent>,
     transmit: Option<FnTransmit>,
     create: Option<FnCreate>,
     create_ex1: Option<FnCreateEx1>,
@@ -331,12 +342,13 @@ pub fn laden(p: &Path) -> Result<Api, String> {
         let set = lib.get::<FnSetData>(b"SimConnect_SetDataOnSimObject\0").ok().map(|f| *f);
         // Uhrzeit und Fahrzeuge: optional (ältere SimConnect.dll ohne _EX1 bzw. ohne Liste der Objekte)
         let map_event = lib.get::<FnMapEvent>(b"SimConnect_MapClientEventToSimEvent\0").ok().map(|f| *f);
+        let subscribe = lib.get::<FnMapEvent>(b"SimConnect_SubscribeToSystemEvent\0").ok().map(|f| *f);
         let transmit = lib.get::<FnTransmit>(b"SimConnect_TransmitClientEvent\0").ok().map(|f| *f);
         let create = lib.get::<FnCreate>(b"SimConnect_AICreateSimulatedObject\0").ok().map(|f| *f);
         let create_ex1 = lib.get::<FnCreateEx1>(b"SimConnect_AICreateSimulatedObject_EX1\0").ok().map(|f| *f);
         let remove = lib.get::<FnRemove>(b"SimConnect_AIRemoveObject\0").ok().map(|f| *f);
         let enumerate = lib.get::<FnEnumerate>(b"SimConnect_EnumerateSimObjectsAndLiveries\0").ok().map(|f| *f);
-        Ok(Api { _lib: lib, open, close, add, request, dispatch, set, map_event, transmit, create, create_ex1, remove, enumerate })
+        Ok(Api { _lib: lib, open, close, add, request, dispatch, set, map_event, subscribe, transmit, create, create_ex1, remove, enumerate })
     }
 }
 
@@ -367,12 +379,13 @@ impl Draht for Datei<'_> {
         let (v, e) = (c(name), c(einheit));
         unsafe { (self.api.add)(self.h, def, v.as_ptr(), e.as_ptr(), DATATYPE_FLOAT64, 0.0, UNUSED) };
     }
-    fn anfordern(&mut self, req: u32, def: u32, periode: Periode, nur_aenderung: bool) {
+    fn anfordern(&mut self, req: u32, def: u32, objekt: u32, periode: Periode, nur_aenderung: bool) {
         let p = match periode {
             Periode::Bild => PERIOD_VISUAL_FRAME,
             Periode::Sekunde => PERIOD_SECOND,
+            Periode::Nie => PERIOD_NEVER,
         };
-        unsafe { (self.api.request)(self.h, req, def, OBJEKT_SPIELER, p, if nur_aenderung { FLAG_CHANGED } else { 0 }, 0, 0, 0) };
+        unsafe { (self.api.request)(self.h, req, def, objekt, p, if nur_aenderung { FLAG_CHANGED } else { 0 }, 0, 0, 0) };
     }
     fn schreiben(&mut self, def: u32, objekt: u32, werte: &[f64]) {
         let Some(set) = self.api.set else { return };
@@ -383,6 +396,12 @@ impl Draht for Datei<'_> {
         if let Some(map) = self.api.map_event {
             let n = c(name);
             unsafe { map(self.h, id, n.as_ptr()) };
+        }
+    }
+    fn abonnieren(&mut self, id: u32, name: &str) {
+        if let Some(f) = self.api.subscribe {
+            let n = c(name);
+            unsafe { f(self.h, id, n.as_ptr()) };
         }
     }
     fn ausloesen(&mut self, id: u32, wert: u32) -> bool {

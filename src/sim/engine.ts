@@ -5,7 +5,7 @@
  * vom Host an die Mitspieler übertragen werden kann. Alle Eingriffe des Spielers
  * laufen über die öffentlichen Methoden (alarmieren, Adresse setzen, …).
  */
-import { falscheAdresseZiehen } from "./falscheAdresse";
+import { adresseReicht, falscheAdresseZiehen } from "./falscheAdresse";
 import { ohneKopf, absichtErkennen, fragtObBenoetigt, istQuittung, sagtEintreffzeit } from "./funkAbsicht";
 import { funkSprechform, zahlenAlsZiffern } from "./funkErkennung";
 import { fahrzeugAmAnfang, fahrzeugUngefaehr, fahrzeugZuName, kurzeRufnamen, ortAusDienststelle, redetUeber, rufnamen, rufnameUnklar } from "./funkname";
@@ -2974,7 +2974,7 @@ export class Simulation extends GsKern {
         // Stimmt die Adresse (Anrufer hat sie richtig genannt) und liegt der Patient nur ein Stück weiter (Hinterhaus,
         // großes Gelände, Nachbarhaus), findet die Besatzung ihn nach kurzer Suche – „bitte Adresse prüfen“ nur, wenn
         // die Adresse wirklich falsch ist (Paul 12.11.2026: kam viel zu oft)
-        const nahGenug = d <= this.settings.verortungRadius || (!e.meldung?.adresseFalsch && d <= Math.max(600, this.settings.verortungRadius * 2.4));
+        const nahGenug = adresseReicht(d, this.settings.verortungRadius, !!e.meldung?.adresseFalsch);
         if (nahGenug && d > this.settings.verortungRadius && (!e.wahr.fehleinsatz || e.gs || e.gsKind)) {
           this.log(e, `${fz.funkrufname}: Patient nach kurzer Suche gefunden (ca. ${Math.round(d / 10) * 10} m entfernt)`);
           if (this.settings.funkVielfalt !== false && Math.random() < 0.25)

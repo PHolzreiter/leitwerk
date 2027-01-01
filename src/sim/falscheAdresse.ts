@@ -12,6 +12,14 @@ export function falscheAdresseSperre(prozent: number): number {
   return Math.max(0, Math.min(3, Math.floor((1 - p) / p) - 1));
 }
 
+/**
+ * Findet die Besatzung den Patienten, obwohl er `m` Meter neben der Adresse ist? Ein Stück weiter (Hinterhaus, großes Gelände,
+ * Nachbarhaus) ja, außer der Anrufer hat die Adresse falsch genannt.
+ */
+export function adresseReicht(m: number, radius: number, falschGenannt: boolean): boolean {
+  return m <= radius || (!falschGenannt && m <= Math.max(600, radius * 2.4));
+}
+
 /** Chance je Einsatz, nachdem die Sperre vorbei ist */
 export function falscheAdresseChance(prozent: number): number {
   const p = Math.min(1, Math.max(0, prozent / 100));

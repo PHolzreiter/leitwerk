@@ -7,6 +7,7 @@ mod handy;
 mod hpg;
 mod msfs;
 mod msfs_draht;
+mod msfs_fahrt;
 mod ki;
 mod packs;
 mod routing;
@@ -382,6 +383,14 @@ async fn route(geo: State<'_, GeoState>, from: [f64; 2], to: [f64; 2]) -> Result
         .ok_or_else(|| "Keine Route gefunden".to_string())
 }
 
+/// Straßen rund um einen Einsatzort (Fahrzeuge im MSFS aufstellen)
+#[tauri::command]
+async fn strassen_nahe(geo: State<'_, GeoState>, lat: f64, lon: f64, radius: f64) -> Result<routing::StrassenNahe, String> {
+    let g = graph(&geo)?;
+    let r = radius.clamp(50.0, 2000.0);
+    tauri::async_runtime::spawn_blocking(move || g.nahe(lat, lon, r)).await.map_err(|e| e.to_string())
+}
+
 /// Fahrzeiten (Sekunden, ohne Sondersignal) von vielen Punkten zu einem Ziel.
 #[tauri::command]
 async fn travel_times(
@@ -655,6 +664,7 @@ pub fn run() {
             region_setzen,
             erreichbar,
             route,
+            strassen_nahe,
             travel_times,
             address_search,
             address_random,
@@ -725,6 +735,7 @@ pub fn run() {
             msfs::msfs_zeit_setzen,
             msfs::msfs_prop_setzen,
             msfs::msfs_prop_weg,
+            msfs::msfs_prop_fahren,
             msfs::msfs_props_suchen,
             msfs::msfs_props_ordner,
             msfs::link_oeffnen,

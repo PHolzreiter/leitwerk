@@ -49,7 +49,11 @@ import { efbStarten, handyAktionen, handyBuchung, handyDialog, handyEkg, handyLa
 import { carlsStand, hpg, hpgAktualisieren, hpgCarlsTest, hpgEinrichten, hpgMissionFuer, hpgStarten, hpgTestNachricht } from "./hpg";
 import { letzterCarls } from "./eingabe";
 import { carlsAn, carlsUmschalten, communityWaehlen, gtn, gtnAn, gtnBereitlegen, gtnSuchen, gtnUmschalten } from "./flugsim";
-import { msfsExtraTick, msfsProps, propsSoll, msfsZeit, msfsZeitStand, PROP_PAKETE, paketSeite, propsAn, propsSuchen, propsTest, propsUmschalten, propTitel } from "./msfsExtra";
+import { msfsExtraTick, msfsLage, msfsProps, msfsZeit, msfsZeitStand, PROP_PAKETE, paketSeite, propsAn, propsSuchen, propsTest, propsUebersicht, propsUmschalten, umfeld, type PropsStand } from "./msfsExtra";
+import { ART_NAME, modellFuer, trageModell } from "./einsatzort/modelle";
+import { Aufsteller } from "./einsatzort/aufstellen";
+import { Lage } from "./einsatzort/lage";
+import { strassenTest } from "./einsatzort/strassen";
 import { autoVerbinden, datenEmpfangen, datenFrisch, flugplanSpeichern, flugsim, flugsimAnbinden, flugsimBeenden, flugsimTrennen, flugsimVerbinden, koordText, vorgabe, wetterDialog, msfsWetter, msfsWetterStand, wetterUebergang, xpAbgleich, xplaneFlugplanBereitlegen, xpPlugin, xpPluginDa, xpZeitUmschalten } from "./flugsim";
 import { IC, wetterHtml, wetterKurz, wetterSchluessel, type WetterReiter } from "../ws/kopfleisteInhalt";
 import { mb, onUpdate, updateImHintergrund, updateInfo, updateStand, updateStandZuruecksetzen } from "../updateDienst";
@@ -546,10 +550,18 @@ export function pilotOeffnen(): void {
         // Beta 66: welche Fahrzeuge im MSFS stehen sollen (mit vorgegebenen Modell-Titeln)
         propsSoll: (titel: string[]) => {
           msfsProps.titel = titel;
-          const f = meinFz();
-          const e = einsatzVon(f);
-          return { soll: propsSoll(f, e, f ? mitFahrzeuge(f, e) : [], gsVon(e)?.gs?.br ?? null), rtw: propTitel("rtw"), nef: propTitel("nef"), trage: propTitel("patient") };
+          const u = umfeld(propsStand(meinFz(), einsatzVon(meinFz())));
+          // ohne MSFS: Der Hubschrauber gilt als 6 km entfernt, also ohne Zufahren
+          if (u) u.heli ??= { lat: u.bo.lat - 0.054, lon: u.bo.lon, amBoden: false };
+          msfsLage.takt(u);
+          return {
+            soll: [...msfsLage.stand].filter(([, x]) => x.z !== "faehrt").map(([id, x]) => ({ id, titel: x.titel, lat: x.lat, lon: x.lon, kurs: x.kurs })),
+            rtw: modellFuer("rtw", titel)?.titel ?? null,
+            nef: modellFuer("nef", titel)?.titel ?? null,
+            trage: trageModell(titel),
+          };
         },
+        einsatzort: { Aufsteller, Lage, modellFuer, strassenTest, ART_NAME, umfeld: () => umfeld(propsStand(meinFz(), einsatzVon(meinFz()))) },
         // Handy im Test: Stand wie für das Handy, Befehle wie vom Handy
         handy: () => {
           const f = meinFz();
@@ -838,6 +850,14 @@ export function pilotSchliessen(): void {
 
 // ------------------------------------------------------------------ Zeichnen
 
+/** Wer am Einsatzort ist und wo der Hubschrauber im MSFS steht (Fahrzeuge am Einsatzort) */
+function propsStand(fz: SimFahrzeug | undefined, e: Einsatz | undefined): PropsStand {
+  const gs = gsVon(e), id = (gs ?? e)?.id;
+  const d = datenFrisch() ? flugsim.daten : null;
+  const ids = new Set(gs ? [id, ...sim.state.einsaetze.filter((x) => x.gsKind?.parent === id).map((x) => x.id)] : [id]);
+  return { fz, e, gs, mit: fz ? mitFahrzeuge(fz, e) : [], partner: e ? (sim.state.partnerFz ?? []).filter((u) => ids.has(u.einsatzId)) : [], heli: d ? { lat: d.lat, lon: d.lon, amBoden: d.am_boden } : null };
+}
+
 /** Was sonst bei jedem Takt passiert (Töne, Handy, GTN, Tablet, Karte) – dann die Ansicht neu zeichnen */
 function zeichneAlles(): void {
   if (!root) return;
@@ -854,7 +874,7 @@ function zeichneAlles(): void {
   gtnZiel(fz, e);
   hpgAktualisieren(fz, e);
   // MSFS (SimConnect): Uhrzeit und Fahrzeuge am Einsatzort (Beta 66)
-  msfsExtraTick({ verbunden: flugsim.ms.zustand === "verbunden", zeitAn: vorgabe().xpZeit !== false, fz, e, mit: fz ? mitFahrzeuge(fz, e) : [], br: gsVon(e)?.gs?.br ?? null, zeichnen: () => planen() });
+  msfsExtraTick({ verbunden: flugsim.ms.zustand === "verbunden", zeitAn: vorgabe().xpZeit !== false, ...propsStand(fz, e), zeichnen: () => planen() });
   fenster?.zeichnen();
 }
 
@@ -1154,32 +1174,30 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
         .join(" "),
       knoepfe: [{ t: "Wetter einstellen …", klick: () => wetterDialog() }],
     });
-    // Fahrzeuge am Einsatzort (Paul 18.11.2026): Modelle aus Standard- und kostenlosen Paketen, mit Blaulicht
+    // Fahrzeuge am Einsatzort (Paul 18.11.2026, neu 01.01.2027): am Straßenrand, mit Zufahren und Wegfahren
     const an = propsAn();
-    const wahl = [
-      ["RTW", propTitel("rtw")],
-      ["NEF", propTitel("nef")],
-      ["Trage", propTitel("patient")],
-    ].filter((x) => x[1]);
+    const ue = propsUebersicht();
+    const keine = !ue.modelle.length;
+    const dort = [ue.stehen && `${ue.stehen} ${ue.stehen === 1 ? "steht" : "stehen"} dort`, ue.fahren && `${ue.fahren} ${ue.fahren === 1 ? "fährt" : "fahren"}`].filter(Boolean).join(", ");
     out.push({
       k: "msfsprops",
       t: "Fahrzeuge am Einsatzort",
-      z: !an ? "aus" : !msfsProps.titel.length ? "Modelle fehlen" : msfsProps.aktiv.size ? `${msfsProps.aktiv.size} stehen dort` : "bereit",
-      f: !an ? PUNKT.aus : !msfsProps.titel.length ? PUNKT.warn : PUNKT.ok,
+      z: !an ? "aus" : keine ? "Modelle fehlen" : dort || "bereit",
+      f: !an ? PUNKT.aus : keine ? PUNKT.warn : PUNKT.ok,
       d: [
-        !msfsProps.titel.length
-          ? "Keine Einsatzfahrzeug-Modelle gefunden. Kostenlos auf flightsim.to (Knöpfe unten): in den Community-Ordner entpacken, MSFS neu starten, dann „Modelle suchen“."
-          : `Modelle: ${wahl.map((x) => `${x[0]} „${x[1]}“`).join(", ")}. RTW und NEF stehen mit Blaulicht dort, wo sie im Spiel stehen (sobald sie am Einsatzort sind), die Trage ab Alarm beim Patienten; Großeinsatz: wenige im Bereitstellungsraum, die meisten am Einsatzort. Fährt ein Fahrzeug ab, ist es weg – sonst am Einsatzende.`,
+        keine
+          ? "Es sind noch keine Fahrzeug-Modelle installiert. So geht es: unten ein kostenloses Paket laden, in den Community-Ordner entpacken, MSFS neu starten, dann „Modelle suchen“."
+          : `Modelle: ${ue.modelle.map((x) => `${x.art} „${x.titel}“`).join(", ")}.${ue.fehlt.length ? ` Kein Modell für: ${ue.fehlt.join(", ")}.` : ""} Bist du näher als 5 km, fahren sie sichtbar zu und wieder weg, im Zeitraffer stehen sie gleich da.`,
         msfsProps.quelleText,
         msfsProps.meldung,
       ]
         .filter(Boolean)
         .join(" "),
       sch: { an, t: "Fahrzeuge am Einsatzort zeigen", klick: () => propsUmschalten(!an) },
-      hinw: "Fahrende Fahrzeuge gibt es noch nicht, sie stehen am Einsatzort.",
+      hinw: "Sie kommen, sobald du im Flug und näher als 12 km bist. Im MSFS kann die Straße ein paar Meter neben unserer Karte liegen.",
       knoepfe: [
         { t: "Modelle suchen", klick: () => void propsSuchen(vorgabe().community) },
-        { t: "Test: Fahrzeug vor mir", klick: () => {
+        { t: "Test: Fahrzeug fährt vor", klick: () => {
           const d = flugsim.daten;
           fenster?.k.toast(propsTest(d && datenFrisch() ? { lat: d.lat, lon: d.lon, kurs: d.kurs } : null));
         } },

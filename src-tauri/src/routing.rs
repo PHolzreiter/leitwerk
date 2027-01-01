@@ -42,6 +42,15 @@ pub struct RouteResult {
     pub distance: f64,
 }
 
+/// Straßen rund um einen Punkt (für die Fahrzeuge am Einsatzort im MSFS)
+#[derive(Serialize)]
+pub struct StrassenNahe {
+    /// [Breitengrad, Längengrad]
+    pub punkte: Vec<[f64; 2]>,
+    /// (von, nach, km/h) in Fahrtrichtung, Einbahnen nur einmal
+    pub kanten: Vec<(u32, u32, f64)>,
+}
+
 fn read_u32s(r: &mut impl Read, n: usize) -> std::io::Result<Vec<u32>> {
     let mut buf = vec![0u8; n * 4];
     r.read_exact(&mut buf)?;
@@ -286,6 +295,36 @@ impl Graph {
             let (a, b) = self.coord(u);
             haversine(lat, lon, a, b) <= max_m
         })
+    }
+
+    /// Alle Kanten, die im Umkreis beginnen (nur das zusammenhängende Netz)
+    pub fn nahe(&self, lat: f64, lon: f64, radius: f64) -> StrassenNahe {
+        let dla = (radius / 111_320.0 * 1e6) as i32;
+        let dlo = (radius / (111_320.0 * lat.to_radians().cos()) * 1e6) as i32;
+        let (la, lo) = ((lat * 1e6) as i32, (lon * 1e6) as i32);
+        let mut nr: HashMap<u32, u32> = HashMap::new();
+        let mut aus = StrassenNahe { punkte: Vec::new(), kanten: Vec::new() };
+        for cy in (la - dla).div_euclid(CELL)..=(la + dla).div_euclid(CELL) {
+            for cx in (lo - dlo).div_euclid(CELL)..=(lo + dlo).div_euclid(CELL) {
+                for &u in self.grid.get(&(cy, cx)).into_iter().flatten() {
+                    if (self.lat[u as usize] - la).abs() > dla || (self.lon[u as usize] - lo).abs() > dlo {
+                        continue;
+                    }
+                    for e in self.first[u as usize] as usize..self.first[u as usize + 1] as usize {
+                        let mut id = |k: u32| {
+                            *nr.entry(k).or_insert_with(|| {
+                                let (a, b) = self.coord(k);
+                                aus.punkte.push([a, b]);
+                                aus.punkte.len() as u32 - 1
+                            })
+                        };
+                        let (a, b) = (id(u), id(self.target[e]));
+                        aus.kanten.push((a, b, self.dist[e] as f64 / (self.time[e].max(1)) as f64 * 36.0));
+                    }
+                }
+            }
+        }
+        aus
     }
 
     pub fn node_count(&self) -> usize {
@@ -533,5 +572,27 @@ impl Graph {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strassen_nahe_kennt_einbahnen_und_den_umkreis() {
+        // 0 ↔ 1 → 2 → 0 (je rund 111 m), 3 liegt 2 km weiter und hängt über 2 ↔ 3 daran
+        let lat = vec![48_200_000, 48_201_000, 48_201_000, 48_220_000];
+        let lon = vec![15_600_000, 15_600_000, 15_601_500, 15_601_500];
+        let first = vec![0, 1, 3, 5, 6];
+        let target = vec![1, 0, 2, 0, 3, 2];
+        let g = Graph::aus_teilen(lat, lon, first, target, vec![80, 80, 80, 80, 800, 800], vec![111, 111, 111, 157, 2113, 2113]);
+        let n = g.nahe(48.2005, 15.6005, 300.0);
+        let kennt = |a: [f64; 2], b: [f64; 2]| n.kanten.iter().any(|k| n.punkte[k.0 as usize] == a && n.punkte[k.1 as usize] == b);
+        let (p0, p1, p2, p3) = ([48.2, 15.6], [48.201, 15.6], [48.201, 15.6015], [48.22, 15.6015]);
+        assert!(kennt(p0, p1) && kennt(p1, p0) && kennt(p1, p2) && !kennt(p2, p1));
+        // die Straße hinaus ist dabei, der Rückweg beginnt außerhalb
+        assert!(kennt(p2, p3) && !kennt(p3, p2));
+        assert!((n.kanten[0].2 - 49.95).abs() < 0.1, "{}", n.kanten[0].2);
     }
 }

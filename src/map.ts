@@ -68,6 +68,14 @@ class DevMapSource implements Source {
   }
 }
 
+const archive = new Map<string, PMTiles>();
+/** Kartendatei zum Nachlesen einzelner Kacheln, ohne Kartenfenster */
+export function kartenArchiv(name: string): PMTiles {
+  let a = archive.get(name);
+  if (!a) archive.set(name, (a = new PMTiles(inTauri() ? new TauriMapSource(name) : new DevMapSource(name))));
+  return a;
+}
+
 export async function availableMaps(): Promise<string[]> {
   if (!inTauri()) return [...VECTOR_MAPS, "terrain"];
   return invoke<string[]>("map_files");

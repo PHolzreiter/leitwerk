@@ -8,7 +8,8 @@
 //! Zum Testen ohne Windows: LEITWERK_SIMCONNECT auf eine Attrappe der SimConnect.dll setzen bzw.
 //! LEITWERK_SIMCONNECT_TCP auf den Port eines Nachbaus (wie in den Tests unten).
 
-use crate::msfs_draht::{direkt_moeglich, laden, Datei, Direkt, Draht, Empfang, Periode, Weg};
+use crate::msfs_draht::{direkt_moeglich, laden, Datei, Direkt, Draht, Empfang, Periode, Weg, OBJEKT_SPIELER};
+use crate::msfs_fahrt::{Lenker, Schritt};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -20,6 +21,9 @@ const OBJECT_ID_USER: u32 = 0;
 const RECV_EXCEPTION: u32 = 1;
 const RECV_OPEN: u32 = 2;
 const RECV_QUIT: u32 = 3;
+/// Objekt dazugekommen oder entfernt: Kopf, Gruppe, Ereignis, Objekt, Art
+const RECV_OBJEKT_WEG: u32 = 5;
+const EV_OBJEKT_WEG: u32 = 14;
 const RECV_SIMOBJECT_DATA: u32 = 8;
 /// Beginn der Werte in SIMCONNECT_RECV_SIMOBJECT_DATA (Kopf 12 Byte + 7 DWORD)
 const DATEN_AB: usize = 40;
@@ -48,13 +52,33 @@ const EV_MINUTE: u32 = 13;
 /// Fahrzeuge am Einsatzort: Blaulicht an, danach anhalten (Bodenfahrzeuge fahren sonst los)
 const DEF_PROP_LICHT: u32 = 8;
 const DEF_PROP_HALT: u32 = 9;
+/// Fahrzeuge bewegen: Position lesen, Tempo (rechts, vorne) und Richtung setzen, Position und Richtung setzen
+const DEF_PROP_ORT: u32 = 11;
+const DEF_PROP_TEMPO: u32 = 12;
+const DEF_PROP_SETZEN: u32 = 13;
+/// Modelle von 68ponyGT: Blaulicht am Gashebel-Wert, Besatzung am Wert der Störklappe; im Takt blinken sie nur, wenn jemand die zwei
+/// gemeinsamen Werte setzt. In der H145 macht das der Hubschrauber, sonst LeitWerk.
+const DEF_PROP_GAS: u32 = 14;
+/// Eigene Definition: Nimmt MSFS diesen Wert nicht an, geht das Blaulicht trotzdem
+const DEF_PROP_LEUTE: u32 = 16;
+const DEF_BLITZ: u32 = 15;
+const REQ_BLITZ: u32 = 15;
+const BLITZ_WERTE: [&str; 2] = ["L:AMBO_LIGHTS_FLASH_STATE", "L:FIRETRUCK_LIGHTS_EMISSION"];
+const BLITZ_TAKT: Duration = Duration::from_millis(350);
+/// So lange zusehen, ob der Hubschrauber die Werte selbst umschaltet, bevor LeitWerk blinkt
+const BLITZ_ZUSEHEN: Duration = Duration::from_secs(3);
+/// Ohne Antwort so lange warten (MSFS lädt manchmal lange)
+const SETZEN_WARTET: Duration = Duration::from_secs(15);
+const REQ_FAHRT_AB: u32 = 2_000_000;
+const FUSS_JE_METER: f64 = 3.28084;
 const REQ_ENUM: u32 = 20;
 const REQ_PROP_AB: u32 = 1000;
 const RECV_ASSIGNED_OBJECT_ID: u32 = 12;
 /// Suchwörter für Einsatzfahrzeuge, Trage und Unfallobjekte (Titel der SimObjects)
-const PROP_WOERTER: [&str; 34] = [
+const PROP_WOERTER: [&str; 43] = [
     "ambulan", "rettung", "rtw", "ktw", "notarzt", "nef", "doctor", "emergency", "police", "polizei", "fire", "feuerwehr", "rescue", "drk", "asb", "krankenwagen",
     "gurney", "trage", "stretcher", "spine", "patient", "crash", "wreck", "unfall", "medic", "ems", "samarit", "johanniter", "malteser", "blaulicht", "hems", "flare", "brk", "srk",
+    "30west ambu", "mx ", "bergrettung", "streifenwagen", "löschfahrzeug", "loeschfahrzeug", "kommandowagen", "kdow", "krankentransport",
 ];
 
 /// CARLS-Funkgerät verbinden (abschaltbar im Piloten-Interface)
@@ -63,10 +87,56 @@ static CARLS_AN: AtomicBool = AtomicBool::new(true);
 /// Aufträge an die laufende Verbindung: Uhrzeit setzen, Fahrzeuge am Einsatzort setzen/entfernen, Modelle suchen
 enum Auftrag {
     Zeit(f64),
-    Setzen { id: String, titel: String, lat: f64, lon: f64, kurs: f64 },
+    Setzen(Box<Prop>),
+    /// Strecke abfahren, dann verschwinden
+    Fahren { id: String, pfad: Vec<[f64; 2]>, blau: bool },
     Weg(String),
     Suchen,
 }
+/// Fahrzeug am Einsatzort: wo es steht (oder am Ende der Strecke stehen soll)
+#[derive(Clone, Default)]
+struct Prop {
+    id: String,
+    titel: String,
+    lat: f64,
+    lon: f64,
+    kurs: f64,
+    /// Blaulicht über den Gashebel-Wert statt über das Warnlicht
+    gas: bool,
+    blau: bool,
+    /// Anfahrt; leer = steht gleich am Platz
+    pfad: Vec<[f64; 2]>,
+}
+
+/// gesetztes Fahrzeug im Simulator
+struct Gesetzt {
+    objekt: u32,
+    prop: Prop,
+    fahrt: Option<Fahrt>,
+}
+struct Fahrt {
+    req: u32,
+    lenker: Lenker,
+    zuletzt: Instant,
+    /// fährt weg und verschwindet am Ende
+    hinaus: bool,
+}
+
+/// Meter zwischen zwei nahen Punkten
+fn meter(a: (f64, f64), b: (f64, f64)) -> f64 {
+    ((a.0 - b.0) * 111_320.0).hypot((a.1 - b.1) * 111_320.0 * a.0.to_radians().cos())
+}
+
+fn licht(d: &mut dyn Draht, p: &Prop, objekt: u32) {
+    let an = if p.blau { 1.0 } else { 0.0 };
+    if p.gas {
+        d.schreiben(DEF_PROP_GAS, objekt, &[an]);
+        d.schreiben(DEF_PROP_LEUTE, objekt, &[2.0]);
+    } else {
+        d.schreiben(DEF_PROP_LICHT, objekt, &[an]);
+    }
+}
+
 static AUFTRAEGE: Mutex<Vec<Auftrag>> = Mutex::new(Vec::new());
 
 fn auftrag(a: Auftrag) {
@@ -84,6 +154,13 @@ pub struct MsfsZeit {
     tag: f64,
     jahr: f64,
     abs: f64,
+}
+
+/// Ende einer Fahrt: da | weg | gestellt (ließ sich nicht fahren und steht deshalb direkt am Platz)
+#[derive(Serialize, Clone)]
+pub struct FahrtMeldung {
+    id: String,
+    art: &'static str,
 }
 
 /// Rückmeldung zu einem Fahrzeug am Einsatzort
@@ -303,14 +380,14 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
     for (var, einheit) in WERTE {
         d.wert(DEF, var, einheit);
     }
-    d.anfordern(REQ, DEF, Periode::Sekunde, false);
+    d.anfordern(REQ, DEF, OBJEKT_SPIELER, Periode::Sekunde, false);
     // HPG H145: zuletzt gedrückte Taste am CARLS-Funkgerät (andere Hubschrauber liefern hier einfach 0)
     d.wert(DEF_CARLS, "L:CARLS_RT_BUTTON", "number");
-    d.anfordern(REQ_CARLS, DEF_CARLS, Periode::Bild, true);
+    d.anfordern(REQ_CARLS, DEF_CARLS, OBJEKT_SPIELER, Periode::Bild, true);
     for var in HPG_WERTE {
         d.wert(DEF_HPG, var, "number");
     }
-    d.anfordern(REQ_HPG, DEF_HPG, Periode::Sekunde, false);
+    d.anfordern(REQ_HPG, DEF_HPG, OBJEKT_SPIELER, Periode::Sekunde, false);
     d.wert(DEF_TX_DIENST, "L:SERVICE_CONNECTED", "number");
     for var in ["L:INHIBVAR", "L:LIVERY_RESCUETRACK_ID"] {
         d.wert(DEF_TX_SETUP, var, "number");
@@ -320,17 +397,37 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
     for (var, einheit) in ZEIT_WERTE {
         d.wert(DEF_ZEIT, var, einheit);
     }
-    d.anfordern(REQ_ZEIT, DEF_ZEIT, Periode::Sekunde, false);
+    d.anfordern(REQ_ZEIT, DEF_ZEIT, OBJEKT_SPIELER, Periode::Sekunde, false);
     for (id, name) in [(EV_JAHR, "ZULU_YEAR_SET"), (EV_TAG, "ZULU_DAY_SET"), (EV_STUNDE, "ZULU_HOURS_SET"), (EV_MINUTE, "ZULU_MINUTES_SET")] {
         d.ereignis(id, name);
     }
     // Fahrzeuge am Einsatzort: Blaulicht (Beacon) und Anhalten (eigene Simulation aus)
     d.wert(DEF_PROP_LICHT, "LIGHT BEACON", "Bool");
     d.wert(DEF_PROP_HALT, "SIM DISABLED", "Bool");
+    for (var, einheit) in [("PLANE LATITUDE", "degrees"), ("PLANE LONGITUDE", "degrees")] {
+        d.wert(DEF_PROP_ORT, var, einheit);
+        d.wert(DEF_PROP_SETZEN, var, einheit);
+    }
+    for (var, einheit) in [("VELOCITY BODY X", "feet per second"), ("VELOCITY BODY Z", "feet per second")] {
+        d.wert(DEF_PROP_TEMPO, var, einheit);
+    }
+    for def in [DEF_PROP_TEMPO, DEF_PROP_SETZEN] {
+        d.wert(def, "PLANE HEADING DEGREES TRUE", "degrees");
+    }
+    d.wert(DEF_PROP_GAS, "GENERAL ENG THROTTLE LEVER POSITION:1", "percent");
+    d.wert(DEF_PROP_LEUTE, "SPOILERS LEFT POSITION", "percent");
+    d.abonnieren(EV_OBJEKT_WEG, "ObjectRemoved");
+    for var in BLITZ_WERTE {
+        d.wert(DEF_BLITZ, var, "number");
+    }
+    d.anfordern(REQ_BLITZ, DEF_BLITZ, OBJEKT_SPIELER, Periode::Bild, true);
     // gesetzte Fahrzeuge: Kennung → Objekt im Simulator; offene Anfragen; später anhalten
-    let mut props: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
-    let mut offen: std::collections::HashMap<u32, (String, Instant, String)> = std::collections::HashMap::new();
-    let mut weg_offen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut props: std::collections::HashMap<String, Gesetzt> = std::collections::HashMap::new();
+    let mut offen: Offen = Offen::new();
+    let mut naechste_fahrt = REQ_FAHRT_AB;
+    // Blinktakt: Schaltet jemand anderer um (die H145), lässt LeitWerk es sein
+    let mut zusehen = Zusehen::neu();
+    let mut blitz: Option<(Instant, bool)> = None;
     let mut halt: Vec<(Instant, u32)> = Vec::new();
     let mut naechste_req = REQ_PROP_AB;
     let mut liste: Vec<String> = Vec::new();
@@ -343,8 +440,11 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
     let mut carls_verbunden = false;
     let mut carls_warte = 0u32;
     let mut carls_gemeldet: Option<CarlsStatus> = None;
-    status(app, "verbunden", "Mit dem Flugsimulator verbunden", dll, weg);
+    let verbunden = || status(app, "verbunden", "Mit dem Flugsimulator verbunden", dll, weg);
+    verbunden();
+    let mut wartet = false;
     let mut letzte = Instant::now();
+    let mut daten_um = Instant::now();
     let seit = Instant::now();
     let mut flugdaten = false;
     let mut ergebnis = Ende::Normal;
@@ -365,24 +465,40 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
                     }
                     melde(app, "msfs-zeit-gesetzt", format!("{j}-{tag:03} {std:02}:{min:02} UTC"));
                 }
-                Auftrag::Setzen { id, titel, lat, lon, kurs } => {
-                    if let Some(alt) = props.remove(&id) {
-                        d.entfernen(alt);
+                Auftrag::Setzen(p) => {
+                    if let Some(alt) = props.remove(&p.id) {
+                        wegnehmen(d, &alt, &mut halt);
                     }
-                    weg_offen.remove(&id);
-                    let req = naechste_req;
-                    naechste_req = if naechste_req > 900_000 { REQ_PROP_AB } else { naechste_req + 1 };
-                    if let Err(e) = d.setzen(&titel, lat, lon, kurs, req) {
-                        melde(app, "msfs-prop", PropMeldung { id, ok: false, text: format!("„{titel}“ ließ sich nicht setzen ({e})") });
-                    } else {
-                        offen.insert(req, (id, Instant::now(), titel));
+                    // eine ältere Anfrage für dasselbe Fahrzeug gilt nicht mehr
+                    verwerfen(&mut offen, &p.id);
+                    setzen(d, app, *p, &mut offen, &mut naechste_req);
+                }
+                Auftrag::Fahren { id, pfad, blau } => {
+                    let Some(g) = props.get_mut(&id) else {
+                        if verwerfen(&mut offen, &id) {
+                            melde(app, "msfs-prop-fahrt", FahrtMeldung { id, art: "weg" });
+                        }
+                        continue;
+                    };
+                    if let Some(f) = g.fahrt.take() {
+                        d.anfordern(f.req, DEF_PROP_ORT, g.objekt, Periode::Nie, false);
+                    }
+                    g.prop.blau = blau;
+                    if let Some(lenker) = Lenker::neu(&pfad, false) {
+                        halt.retain(|(_, o)| *o != g.objekt);
+                        d.schreiben(DEF_PROP_HALT, g.objekt, &[0.0]);
+                        licht(d, &g.prop, g.objekt);
+                        losfahren(d, g, lenker, true, &mut naechste_fahrt);
+                    } else if let Some(g) = props.remove(&id) {
+                        wegnehmen(d, &g, &mut halt);
+                        melde(app, "msfs-prop-fahrt", FahrtMeldung { id, art: "weg" });
                     }
                 }
                 Auftrag::Weg(id) => {
-                    if let Some(o) = props.remove(&id) {
-                        d.entfernen(o);
-                    } else if offen.values().any(|(i, _, _)| *i == id) {
-                        weg_offen.insert(id);
+                    if let Some(g) = props.remove(&id) {
+                        wegnehmen(d, &g, &mut halt);
+                    } else {
+                        verwerfen(&mut offen, &id);
                     }
                 }
                 Auftrag::Suchen => {
@@ -404,14 +520,29 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
                 false
             });
         }
-        // keine Antwort auf das Setzen: Titel gibt es wohl nicht
-        let alt: Vec<u32> = offen.iter().filter(|(_, (_, seit, _))| seit.elapsed() > Duration::from_secs(8)).map(|(r, _)| *r).collect();
-        for r in alt {
-            if let Some((id, _, titel)) = offen.remove(&r) {
-                weg_offen.remove(&id);
-                melde(app, "msfs-prop", PropMeldung { id, ok: false, text: format!("MSFS hat „{titel}“ nicht gesetzt – Modell nicht installiert?") });
+        // Blaulicht im Takt für Modelle, die es nicht selbst können
+        let braucht = zusehen.frei() && props.values().any(|g| g.prop.gas && g.prop.blau);
+        match blitz {
+            _ if !braucht => {
+                if blitz.take().is_some() {
+                    d.schreiben(DEF_BLITZ, OBJEKT_SPIELER, &[0.0, 0.0]);
+                    zusehen = Zusehen::neu();
+                }
+            }
+            Some((seit, _)) if seit.elapsed() < BLITZ_TAKT => {}
+            _ => {
+                let an = !blitz.is_some_and(|(_, an)| an);
+                d.schreiben(DEF_BLITZ, OBJEKT_SPIELER, &[if an { 1.0 } else { 0.0 }, 1.0]);
+                blitz = Some((Instant::now(), an));
             }
         }
+        // keine Antwort auf das Setzen: Titel gibt es wohl nicht
+        // (die Anfrage bleibt vorgemerkt: Kommt das Fahrzeug doch noch, wird es gleich wieder entfernt)
+        for o in offen.values_mut().filter(|o| !o.verworfen && o.seit.elapsed() > SETZEN_WARTET) {
+            o.verworfen = true;
+            melde(app, "msfs-prop", PropMeldung { id: o.prop.id.clone(), ok: false, text: format!("MSFS hat „{}“ nicht gesetzt – Modell nicht installiert?", o.prop.titel) });
+        }
+        offen.retain(|_, o| o.seit.elapsed() < Duration::from_secs(900));
         let empfang = d.empfangen();
         if let Empfang::Weg(e) = empfang {
             // gleich wieder abgerissen, ohne dass je etwas ankam: wie „stumm“, der andere Weg ist dran
@@ -447,15 +578,71 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
                 RECV_ASSIGNED_OBJECT_ID if b.len() >= 20 => {
                     let req = u32_bei(b, 12);
                     let obj = u32_bei(b, 16);
-                    if let Some((id, _, titel)) = offen.remove(&req) {
-                        if weg_offen.remove(&id) {
+                    if let Some(Anfrage { prop, verworfen, .. }) = offen.remove(&req) {
+                        if verworfen {
                             d.entfernen(obj);
+                            // kam nur zu spät: das Modell gibt es also
+                            melde(app, "msfs-prop-spaet", prop.titel);
                             continue;
                         }
-                        d.schreiben(DEF_PROP_LICHT, obj, &[1.0]);
-                        halt.push((Instant::now() + Duration::from_secs(4), obj));
-                        props.insert(id.clone(), obj);
+                        licht(d, &prop, obj);
+                        let (id, titel) = (prop.id.clone(), prop.titel.clone());
+                        let mut g = Gesetzt { objekt: obj, prop, fahrt: None };
+                        if let Some(lenker) = Lenker::neu(&g.prop.pfad, true) {
+                            losfahren(d, &mut g, lenker, false, &mut naechste_fahrt);
+                        } else {
+                            halt.push((Instant::now() + Duration::from_secs(4), obj));
+                        }
+                        props.insert(id.clone(), g);
                         melde(app, "msfs-prop", PropMeldung { id, ok: true, text: titel });
+                    }
+                }
+                // ein Fahrzeug ist unterwegs: je Bild Tempo und Richtung
+                RECV_SIMOBJECT_DATA if b.len() >= DATEN_AB + 16 && u32_bei(b, 12) >= REQ_FAHRT_AB => {
+                    let req = u32_bei(b, 12);
+                    let Some((id, g)) = props.iter_mut().find(|(_, g)| g.fahrt.as_ref().is_some_and(|f| f.req == req)) else { continue };
+                    let Some(f) = g.fahrt.as_mut() else { continue };
+                    let hier = (f64_bei(b, DATEN_AB), f64_bei(b, DATEN_AB + 8));
+                    let dt = f.zuletzt.elapsed().as_secs_f64();
+                    f.zuletzt = Instant::now();
+                    let schritt = f.lenker.schritt(hier.0, hier.1, dt);
+                    let hinaus = f.hinaus;
+                    match schritt {
+                        Schritt::Tempo { v, kurs } => d.schreiben(DEF_PROP_TEMPO, g.objekt, &[0.0, v * FUSS_JE_METER, kurs]),
+                        Schritt::Ort { lat, lon, kurs } => d.schreiben(DEF_PROP_SETZEN, g.objekt, &[lat, lon, kurs]),
+                        Schritt::Da | Schritt::Hakt => {
+                            let id = id.clone();
+                            d.anfordern(req, DEF_PROP_ORT, g.objekt, Periode::Nie, false);
+                            g.fahrt = None;
+                            d.schreiben(DEF_PROP_TEMPO, g.objekt, &[0.0, 0.0, g.prop.kurs]);
+                            let gut = schritt == Schritt::Da && meter(hier, (g.prop.lat, g.prop.lon)) < 3.0;
+                            if gut && !hinaus {
+                                halt.push((Instant::now() + Duration::from_millis(1500), g.objekt));
+                                melde(app, "msfs-prop-fahrt", FahrtMeldung { id, art: "da" });
+                            } else if let Some(g) = props.remove(&id) {
+                                wegnehmen(d, &g, &mut halt);
+                                if !hinaus {
+                                    setzen(d, app, Prop { pfad: Vec::new(), ..g.prop }, &mut offen, &mut naechste_req);
+                                }
+                                melde(app, "msfs-prop-fahrt", FahrtMeldung { id, art: if hinaus { "weg" } else { "gestellt" } });
+                            }
+                        }
+                    }
+                }
+                RECV_SIMOBJECT_DATA if b.len() >= DATEN_AB + 16 && u32_bei(b, 12) == REQ_BLITZ => {
+                    // solange LeitWerk selbst blinkt, sagen die Werte nichts aus
+                    if blitz.is_none() {
+                        zusehen.gelesen(f64_bei(b, DATEN_AB));
+                    }
+                }
+                // MSFS hat ein Fahrzeug selbst entfernt (neuer Flug): Die Oberfläche setzt es wieder hin
+                RECV_OBJEKT_WEG if b.len() >= 24 && u32_bei(b, 16) == EV_OBJEKT_WEG => {
+                    let obj = u32_bei(b, 20);
+                    halt.retain(|(_, o)| *o != obj);
+                    let id = props.iter().find(|(_, g)| g.objekt == obj).map(|(id, _)| id.clone());
+                    if let Some(id) = id {
+                        props.remove(&id);
+                        melde(app, "msfs-prop-fahrt", FahrtMeldung { id, art: "verloren" });
                     }
                 }
                 RECV_SIMOBJECT_DATA if b.len() >= DATEN_AB + 8 * ZEIT_WERTE.len() && u32_bei(b, 12) == REQ_ZEIT => {
@@ -498,6 +685,18 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
                     }
                 }
                 RECV_SIMOBJECT_DATA if b.len() >= DATEN_AB + 8 * WERTE.len() && u32_bei(b, 12) == REQ => {
+                    // nach einer Lücke kann es ein anderer Hubschrauber sein: neu zusehen, wer blinkt
+                    if daten_um.elapsed() > Duration::from_secs(5) {
+                        if blitz.take().is_some() {
+                            d.schreiben(DEF_BLITZ, OBJEKT_SPIELER, &[0.0, 0.0]);
+                        }
+                        zusehen = Zusehen::neu();
+                    }
+                    daten_um = Instant::now();
+                    // nach dem Laden oder dem Menü geht es weiter
+                    if std::mem::take(&mut wartet) {
+                        verbunden();
+                    }
                     letzte = Instant::now();
                     flugdaten = true;
                     let w = |k: usize| f64_bei(b, DATEN_AB + 8 * k);
@@ -515,15 +714,93 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
         // keine Daten mehr seit 15 s (z. B. Hauptmenü): Hinweis, Verbindung bleibt
         if letzte.elapsed() > Duration::from_secs(15) {
             status(app, "wartet", "Verbunden, aber keine Flugdaten – bist du im Flug (nicht im Menü)?", dll, weg);
+            wartet = true;
             letzte = Instant::now();
         }
         if !flugdaten && stumm_nach.is_some_and(|s| seit.elapsed() > s) {
             ergebnis = Ende::Stumm;
             break;
         }
-        std::thread::sleep(Duration::from_millis(100));
+        std::thread::sleep(Duration::from_millis(if props.values().any(|g| g.fahrt.is_some()) { 5 } else { 100 }));
+    }
+    // aufräumen, solange die Leitung noch steht: nichts bleibt stehen, das Blinken bleibt nicht hängen
+    if stop.load(Ordering::SeqCst) {
+        if blitz.is_some() {
+            d.schreiben(DEF_BLITZ, OBJEKT_SPIELER, &[0.0, 0.0]);
+        }
+        for g in props.values() {
+            d.entfernen(g.objekt);
+        }
     }
     ergebnis
+}
+
+/// Offene Anfrage „Fahrzeug setzen“. Verworfen: Kommt es doch noch, wird es gleich wieder entfernt.
+struct Anfrage {
+    prop: Prop,
+    seit: Instant,
+    verworfen: bool,
+}
+type Offen = std::collections::HashMap<u32, Anfrage>;
+
+/// Alle offenen Anfragen für dieses Fahrzeug verwerfen; true = es gab eine
+fn verwerfen(offen: &mut Offen, id: &str) -> bool {
+    let mut gab = false;
+    for o in offen.values_mut().filter(|o| !o.verworfen && o.prop.id == id) {
+        o.verworfen = true;
+        gab = true;
+    }
+    gab
+}
+
+/// Schaltet jemand anderer das gemeinsame Blinken? Entscheidend ist der Wechsel, nicht der Wert: Ein stehen gebliebener
+/// Wert (LeitWerk abgestürzt, anderer Hubschrauber) zählt nicht.
+struct Zusehen {
+    seit: Instant,
+    wert: Option<f64>,
+    wechsel: u32,
+}
+impl Zusehen {
+    fn neu() -> Self {
+        Zusehen { seit: Instant::now(), wert: None, wechsel: 0 }
+    }
+    fn gelesen(&mut self, w: f64) {
+        // die erste Sekunde können noch eigene Werte nachkommen
+        if self.wert.is_some_and(|alt| alt != w) && self.seit.elapsed() > Duration::from_secs(1) {
+            self.wechsel += 1;
+        }
+        self.wert = Some(w);
+    }
+    fn frei(&self) -> bool {
+        self.wechsel < 2 && self.seit.elapsed() > BLITZ_ZUSEHEN
+    }
+}
+
+/// Fahrzeug in den Simulator setzen: am Platz oder am Anfang seiner Anfahrt
+fn setzen(d: &mut dyn Draht, app: &dyn Melder, p: Prop, offen: &mut Offen, naechste_req: &mut u32) {
+    let req = *naechste_req;
+    *naechste_req = if req > 900_000 { REQ_PROP_AB } else { req + 1 };
+    let (lat, lon, kurs) = Lenker::neu(&p.pfad, true).map_or((p.lat, p.lon, p.kurs), |l| (p.pfad[0][0], p.pfad[0][1], l.kurs()));
+    if let Err(e) = d.setzen(&p.titel, lat, lon, kurs, req) {
+        melde(app, "msfs-prop", PropMeldung { id: p.id, ok: false, text: format!("„{}“ ließ sich nicht setzen ({e})", p.titel) });
+    } else {
+        offen.insert(req, Anfrage { prop: p, seit: Instant::now(), verworfen: false });
+    }
+}
+
+fn losfahren(d: &mut dyn Draht, g: &mut Gesetzt, lenker: Lenker, hinaus: bool, naechste: &mut u32) {
+    let req = *naechste;
+    *naechste = if req > REQ_FAHRT_AB + 900_000 { REQ_FAHRT_AB } else { req + 1 };
+    d.anfordern(req, DEF_PROP_ORT, g.objekt, Periode::Bild, false);
+    g.fahrt = Some(Fahrt { req, lenker, zuletzt: Instant::now(), hinaus });
+}
+
+fn wegnehmen(d: &mut dyn Draht, g: &Gesetzt, halt: &mut Vec<(Instant, u32)>) {
+    if let Some(f) = &g.fahrt {
+        d.anfordern(f.req, DEF_PROP_ORT, g.objekt, Periode::Nie, false);
+    }
+    halt.retain(|(_, o)| *o != g.objekt);
+    d.entfernen(g.objekt);
 }
 
 /// Welche Wege in welcher Reihenfolge? `stumm`: Direkt war verbunden, brachte aber keine Flugdaten.
@@ -654,10 +931,18 @@ pub fn msfs_zeit_setzen(ms: f64) {
     auftrag(Auftrag::Zeit(ms));
 }
 
-/// Fahrzeug (oder Trage, Unfallobjekt) am Einsatzort setzen: Titel des SimObjects, Position, Richtung (Grad)
+/// Fahrzeug (oder Trage) am Einsatzort setzen: Titel des SimObjects, Platz, Richtung (Grad). Mit `pfad` ([Breite, Länge]) fährt es zu.
 #[tauri::command]
-pub fn msfs_prop_setzen(id: String, titel: String, lat: f64, lon: f64, kurs: f64) {
-    auftrag(Auftrag::Setzen { id, titel, lat, lon, kurs });
+#[allow(clippy::too_many_arguments)]
+pub fn msfs_prop_setzen(id: String, titel: String, lat: f64, lon: f64, kurs: f64, licht: Option<String>, blau: Option<bool>, pfad: Option<Vec<[f64; 2]>>) {
+    let gas = licht.as_deref() == Some("gas");
+    auftrag(Auftrag::Setzen(Box::new(Prop { id, titel, lat, lon, kurs, gas, blau: blau.unwrap_or(true), pfad: pfad.unwrap_or_default() })));
+}
+
+/// Fahrzeug fährt die Strecke ab und verschwindet am Ende
+#[tauri::command]
+pub fn msfs_prop_fahren(id: String, pfad: Vec<[f64; 2]>, blau: bool) {
+    auftrag(Auftrag::Fahren { id, pfad, blau });
 }
 
 #[tauri::command]
@@ -678,6 +963,8 @@ pub fn msfs_props_ordner(community: Option<String>) -> Vec<String> {
         Some(c) => vec![PathBuf::from(c)],
         None => crate::gtn::communities(),
     };
+    // MSFS 2024 hat daneben einen zweiten Ordner
+    let ordner = ordner.into_iter().flat_map(|c| [c.with_file_name("Community2024"), c]);
     let mut l: Vec<String> = Vec::new();
     for c in ordner {
         let Ok(pakete) = std::fs::read_dir(&c) else { continue };
@@ -691,7 +978,11 @@ pub fn msfs_props_ordner(community: Option<String>) -> Vec<String> {
                         let Ok(t) = std::fs::read_to_string(ob.path().join(datei)) else { continue };
                         for z in t.lines() {
                             let z = z.trim();
-                            let Some(rest) = z.strip_prefix("title").map(|r| r.trim_start()) else { continue };
+                            // „title“ oder „Title“, je nach Paket
+                            if !z.get(..5).is_some_and(|w| w.eq_ignore_ascii_case("title")) {
+                                continue;
+                            }
+                            let rest = z[5..].trim_start();
                             let Some(wert) = rest.strip_prefix('=') else { continue };
                             let titel = wert.split(';').next().unwrap_or("").trim().trim_matches('"').trim().to_string();
                             let klein = titel.to_lowercase();
@@ -837,6 +1128,8 @@ mod tests {
         Normal,
         /// nimmt die Verbindung an, schickt aber nie Flugdaten
         Stumm,
+        /// nach der ersten Sekunde 17 s lang keine Flugdaten (Menü, Laden), dann wieder
+        Luecke,
         /// legt gleich nach dem Öffnen wieder auf
         LegtAuf,
     }
@@ -876,13 +1169,14 @@ mod tests {
                         let mut aus = s.try_clone().unwrap();
                         let (an, b3) = (Arc::new(AtomicBool::new(true)), beenden.clone());
                         let an2 = an.clone();
+                        let ab = Instant::now();
                         std::thread::spawn(move || {
                             while an2.load(Ordering::SeqCst) {
                                 if b3.load(Ordering::SeqCst) {
                                     let _ = aus.write_all(&PacketWriter::new_inbound(RECV_QUIT, 4).finish_inbound());
                                     return;
                                 }
-                                if art == Art::Normal {
+                                if art == Art::Normal || (art == Art::Luecke && !(1.0..18.0).contains(&ab.elapsed().as_secs_f64())) {
                                     let mut w = PacketWriter::new_inbound(RECV_SIMOBJECT_DATA, 4);
                                     w.u32(REQ).u32(OBJECT_ID_USER).u32(DEF).u32(0).u32(1).u32(1).u32(WERTE.len() as u32);
                                     for k in 0..WERTE.len() {
@@ -896,12 +1190,43 @@ mod tests {
                             }
                         });
                         let mut antwort = s.try_clone().unwrap();
+                        let (mut wagen, mut wann) = ((0.0, 0.0, 0u32), Instant::now());
                         while let Some((id, inhalt)) = paket_lesen(&mut s) {
                             // Fahrzeug setzen (mit und ohne Bemalung): die Anfrage steht ganz hinten
-                            if inhalt.len() == 256 + 56 + 4 || inhalt.len() == 512 + 56 + 4 {
+                            if inhalt.starts_with(b"Spaet") {
+                                let (req, mut aus) = (u32_bei(&inhalt, inhalt.len() - 4), s.try_clone().unwrap());
+                                std::thread::spawn(move || {
+                                    std::thread::sleep(Duration::from_millis(900));
+                                    let mut w = PacketWriter::new_inbound(RECV_ASSIGNED_OBJECT_ID, 4);
+                                    w.u32(req).u32(req);
+                                    let _ = aus.write_all(&w.finish_inbound());
+                                });
+                            } else if inhalt.len() == 256 + 56 + 4 || inhalt.len() == 512 + 56 + 4 {
                                 let mut w = PacketWriter::new_inbound(RECV_ASSIGNED_OBJECT_ID, 4);
                                 w.u32(u32_bei(&inhalt, inhalt.len() - 4)).u32(777);
                                 antwort.write_all(&w.finish_inbound()).unwrap();
+                            }
+                            // Fahrzeug fahren: Position schicken, auf jedes Tempo hin ein Stück weiter
+                            let ort = |w: &(f64, f64, u32), aus: &mut TcpStream| {
+                                let mut p = PacketWriter::new_inbound(RECV_SIMOBJECT_DATA, 4);
+                                p.u32(w.2).u32(777).u32(DEF_PROP_ORT).u32(0).u32(1).u32(1).u32(2).f64(w.0).f64(w.1);
+                                let _ = aus.write_all(&p.finish_inbound());
+                            };
+                            if inhalt.len() == 512 + 56 + 4 {
+                                (wagen.0, wagen.1) = (f64_bei(&inhalt, 512), f64_bei(&inhalt, 520));
+                            } else if inhalt.len() >= 16 && u32_bei(&inhalt, 0) >= REQ_FAHRT_AB && u32_bei(&inhalt, 8) == 777 {
+                                wagen.2 = if u32_bei(&inhalt, 12) == 0 { 0 } else { u32_bei(&inhalt, 0) };
+                                if wagen.2 > 0 {
+                                    ort(&wagen, &mut antwort);
+                                }
+                            } else if inhalt.len() == 20 + 24 && u32_bei(&inhalt, 0) == DEF_PROP_TEMPO && wagen.2 > 0 {
+                                std::thread::sleep(Duration::from_millis(10));
+                                let (v, k) = (f64_bei(&inhalt, 28) / FUSS_JE_METER, f64_bei(&inhalt, 36).to_radians());
+                                let dt = wann.elapsed().as_secs_f64().min(0.25);
+                                wann = Instant::now();
+                                wagen.0 += k.cos() * v * dt / 111_320.0;
+                                wagen.1 += k.sin() * v * dt / (111_320.0 * wagen.0.to_radians().cos());
+                                ort(&wagen, &mut antwort);
                             }
                             pakete.lock().unwrap().push((id, inhalt));
                         }
@@ -926,9 +1251,10 @@ mod tests {
             Weg::Datei
         }
         fn wert(&mut self, _: u32, _: &str, _: &str) {}
-        fn anfordern(&mut self, _: u32, _: u32, _: Periode, _: bool) {}
+        fn anfordern(&mut self, _: u32, _: u32, _: u32, _: Periode, _: bool) {}
         fn schreiben(&mut self, _: u32, _: u32, _: &[f64]) {}
         fn ereignis(&mut self, _: u32, _: &str) {}
+        fn abonnieren(&mut self, _: u32, _: &str) {}
         fn ausloesen(&mut self, _: u32, _: u32) -> bool {
             true
         }
@@ -996,7 +1322,7 @@ mod tests {
             m.warte(5, "msfs-daten", |w| w["lat"] == 40.0 && w["lon"] == 41.0 && w["kts"] == 45.0);
             AUFTRAEGE.lock().unwrap().extend([
                 Auftrag::Zeit(1_794_992_700_000.0),
-                Auftrag::Setzen { id: "a".into(), titel: "Löschwagen".into(), lat: 48.5, lon: 15.5, kurs: 90.0 },
+                Auftrag::Setzen(Box::new(Prop { id: "a".into(), titel: "Löschwagen".into(), lat: 48.5, lon: 15.5, kurs: 90.0, blau: true, ..Prop::default() })),
             ]);
             m.warte(5, "msfs-zeit-gesetzt", |w| w == "2026-322 09:05 UTC");
             m.warte(5, "msfs-prop", |w| w["ok"] == true);
@@ -1016,6 +1342,80 @@ mod tests {
             assert!(!m.hat("msfs-status", ueber("datei")));
         });
         assert_eq!(offen.1.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn fahrzeug_faehrt_zu_haelt_und_faehrt_wieder_weg() {
+        let n = nachbau("SunRise", Art::Normal, Arc::default());
+        let _allein = AUFTRAG_TEST.write().unwrap_or_else(|e| e.into_inner());
+        mit_lauf("direkt", n.port, false, &Arc::default(), |m| {
+            m.warte(5, "msfs-status", ueber("direkt"));
+            let m_la = 1.0 / 111_320.0;
+            let ziel = (48.5 + 40.0 * m_la, 15.5);
+            auftrag(Auftrag::Setzen(Box::new(Prop { id: "b".into(), titel: "RTW".into(), lat: ziel.0, lon: ziel.1, gas: true, blau: true, pfad: vec![[48.5, 15.5], [ziel.0, ziel.1]], ..Prop::default() })));
+            m.warte(20, "msfs-prop-fahrt", |w| w["id"] == "b" && w["art"] == "da");
+            {
+                let p = n.pakete.lock().unwrap();
+                let (_, auto) = p.iter().find(|(_, i)| i.len() == 512 + 56 + 4).unwrap();
+                assert_eq!(f64_bei(auto, 512), 48.5, "beginnt am Anfang der Strecke");
+                // Blaulicht über den Gashebel-Wert, Warnlicht bleibt unberührt
+                assert!(p.iter().any(|(_, i)| i.len() == 28 && u32_bei(i, 0) == DEF_PROP_GAS && u32_bei(i, 4) == 777 && f64_bei(i, 20) == 1.0));
+                assert!(!p.iter().any(|(_, i)| i.len() == 28 && u32_bei(i, 0) == DEF_PROP_LICHT));
+                // zuletzt steht es
+                let tempo = p.iter().rfind(|(_, i)| i.len() == 44 && u32_bei(i, 0) == DEF_PROP_TEMPO).unwrap();
+                assert_eq!(f64_bei(&tempo.1, 28), 0.0);
+            }
+            auftrag(Auftrag::Fahren { id: "b".into(), pfad: vec![[ziel.0, ziel.1], [ziel.0 + 40.0 * m_la, ziel.1]], blau: false });
+            m.warte(20, "msfs-prop-fahrt", |w| w["id"] == "b" && w["art"] == "weg");
+        });
+    }
+
+    /// Objektnummer = Nummer der Anfrage; entfernt wird mit genau zwei Werten (Objekt, Anfrage 0)
+    #[test]
+    fn schnell_weg_und_wieder_hin_laesst_genau_eines_stehen() {
+        let n = nachbau("SunRise", Art::Normal, Arc::default());
+        let _allein = AUFTRAG_TEST.write().unwrap_or_else(|e| e.into_inner());
+        mit_lauf("direkt", n.port, false, &Arc::default(), |m| {
+            m.warte(5, "msfs-status", ueber("direkt"));
+            let hin = || Auftrag::Setzen(Box::new(Prop { id: "c".into(), titel: "Spaet RTW".into(), lat: 48.5, lon: 15.5, ..Prop::default() }));
+            AUFTRAEGE.lock().unwrap().extend([hin(), Auftrag::Weg("c".into()), hin(), hin()]);
+            m.warte(5, "msfs-prop", |w| w["id"] == "c" && w["ok"] == true);
+            std::thread::sleep(Duration::from_millis(500));
+            let weg = |k: u32| n.pakete.lock().unwrap().iter().any(|(_, i)| i.len() == 8 && u32_bei(i, 0) == REQ_PROP_AB + k && u32_bei(i, 4) == 0);
+            assert_eq!([weg(0), weg(1), weg(2)], [true, true, false]);
+            // Wegfahren, solange die Anfrage offen ist: gleich als weg gemeldet und später entfernt
+            AUFTRAEGE.lock().unwrap().push(Auftrag::Setzen(Box::new(Prop { id: "d".into(), titel: "Spaet NEF".into(), ..Prop::default() })));
+            std::thread::sleep(Duration::from_millis(300));
+            auftrag(Auftrag::Fahren { id: "d".into(), pfad: vec![], blau: false });
+            m.warte(2, "msfs-prop-fahrt", |w| w["id"] == "d" && w["art"] == "weg");
+            std::thread::sleep(Duration::from_millis(1200));
+            assert!(weg(3) && !m.hat("msfs-prop", |w| w["id"] == "d"));
+        });
+    }
+
+    #[test]
+    fn nach_dem_laden_gilt_wieder_verbunden() {
+        let _mit = AUFTRAG_TEST.read().unwrap_or_else(|e| e.into_inner());
+        let n = nachbau("SunRise", Art::Luecke, Arc::default());
+        mit_lauf("direkt", n.port, false, &Arc::default(), |m| {
+            m.warte(25, "msfs-status", |w| w["zustand"] == "wartet");
+            m.0.lock().unwrap().clear();
+            m.warte(10, "msfs-status", ueber("direkt"));
+        });
+    }
+
+    #[test]
+    fn blinken_nur_wenn_es_sonst_niemand_tut() {
+        let frueher = |z: &mut Zusehen| z.seit = Instant::now() - Duration::from_secs(4);
+        let mut z = Zusehen::neu();
+        assert!(!z.frei(), "erst zusehen");
+        z.gelesen(1.0);
+        frueher(&mut z);
+        assert!(z.frei(), "ein stehen gebliebener Wert ist kein Blinken");
+        for w in [0.0, 1.0, 0.0] {
+            z.gelesen(w);
+        }
+        assert!(!z.frei(), "die H145 blinkt selbst");
     }
 
     #[test]
