@@ -255,6 +255,8 @@ pub fn hpg_tablet_link(community: Option<String>, port: u16) -> Result<Option<bo
 // ---------------------------------------------------------------- LeitWerk-App im Tablet der H145
 
 const APP_JS: &str = "html_ui/HPG-H145/js/leitwerk-app.js";
+/// Symbol der App, dieselbe Datei wie in der EFB-App (eine Zeile, ohne einfache Anführungszeichen)
+const APP_ICON: &str = include_str!("../../tools/efb-app/PackageSources/LeitWerkPilot/Assets/app-icon.svg");
 const TABLET_HTML: &str = "html_ui/HPG-H145/tablet.html";
 const APP_SCRIPT: &str = r#"<script src="/HPG-H145/js/leitwerk-app.js"></script>"#;
 const TABLET_BUNDLE: &str = r#"<script src="/HPG-H145/js/tablet.bundle.js">"#;
@@ -333,7 +335,7 @@ fn layout_entfernen(paket: &Path, rel: &str) -> Result<(), String> {
 
 /// Inhalt unserer App-Datei (Seite von LeitWerk auf diesem Rechner)
 fn app_js(port: u16) -> String {
-    include_str!("leitwerk-app.js").replace("__URL__", &format!("http://127.0.0.1:{port}/efb")).replace("__MISSION__", &format!("localhost:{PORT}"))
+    include_str!("leitwerk-app.js").replace("__ICON__", APP_ICON.trim()).replace("__URL__", &format!("http://127.0.0.1:{port}/efb")).replace("__MISSION__", &format!("localhost:{PORT}"))
 }
 
 /// Baut die App „LeitWerk“ in das Tablet der H145 ein (an) bzw. wieder aus. Nur eigene Datei + eine Zeile in
@@ -426,6 +428,7 @@ mod tests {
         assert!(c2.find("leitwerk-carls.js").unwrap() < c2.find("carls.bundle.js").unwrap());
         assert_eq!(html_mit_zeile(&c2, false, CARLS_SCRIPT, CARLS_BUNDLE).unwrap().unwrap(), carls);
         assert!(app_js(47900).contains("http://127.0.0.1:47900/efb") && !app_js(47900).contains("__URL__") && app_js(47900).contains("localhost:40510"));
+        assert!(app_js(47900).contains("encodeURIComponent('<svg ") && !app_js(47900).contains("__ICON__") && !APP_ICON.trim().contains(['\'', '\n']));
     }
     #[test]
     fn link_eintragen() {
