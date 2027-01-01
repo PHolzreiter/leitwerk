@@ -1,5 +1,45 @@
 [
  {
+  "version": "1.0.9-beta",
+  "datum": "2027-01-01",
+  "titel": "Fahrzeuge beim Ort rufen · Ruhigere, gleich laute Töne · Mehrere Sprechtasten",
+  "punkte": [
+   "Fahrzeuge beim Ort rufen, zum Beispiel „RTW Langenlois“, wenn es dort nur einen gibt",
+   "Anfunken klappt öfter, auch bei Namen wie „Gföhl“. Ist es unklar, wird nachgefragt",
+   "Ein Fahrzeug antwortet auch, wenn du es im Gespräch noch einmal rufst",
+   "Die Telefontaste geht beim Telefonieren nie mehr in den Funk",
+   "Mehrere Sprechtasten: je Gerät eine, alle gelten gleichzeitig",
+   "Mitspieler am Funk sind ungefähr gleich laut",
+   "Anrufer mit Gemini: Die Stimme soll am Satzanfang nicht mehr hacken",
+   "Hintergrund am Telefon leiser, ohne Schreien, Weinen und Husten",
+   "Klingeln deutlich lauter, leises Anklopfen beim Telefonieren"
+  ],
+  "discord": {
+   "kurz": "Am Funk rufst du Fahrzeuge jetzt auch beim Ort, zum Beispiel „RTW Langenlois“, und sie fragen nach, wenn etwas unklar war. Dazu sind Stimmen und Geräusche besser abgestimmt, und du kannst mehrere Sprechtasten belegen.",
+   "neu": [
+    "Fahrzeuge beim Ort rufen, wenn es dort nur eines dieser Art gibt",
+    "Ist ein Ruf unklar, wird nachgefragt",
+    "Mehrere Sprechtasten: je Gerät eine, alle gelten gleichzeitig",
+    "Hinweis, wenn dein Mikrofon viel zu laut ist"
+   ],
+   "geaendert": [
+    "Hintergrund am Telefon leiser, ohne Schreien, Weinen und Husten",
+    "Klingeln deutlich lauter, leises Anklopfen beim Telefonieren",
+    "Mitspieler am Funk sind ungefähr gleich laut"
+   ],
+   "behoben": [
+    "Namen wie „Gföhl“ wurden am Funk nicht verstanden",
+    "Ein zweiter Ruf im offenen Gespräch blieb ohne Antwort",
+    "Die Telefontaste landete beim Telefonieren manchmal im Funk",
+    "„LEO, Ende“ kam oft nur halb an",
+    "Die Stimme der Anrufer mit Gemini hackte am Satzanfang"
+   ],
+   "entfernt": [
+    "Melderton „TETRA-Alarm“, dafür kommt „Melder RD Prio 1“"
+   ]
+  }
+ },
+ {
   "version": "1.0.8-beta",
   "datum": "2027-01-01",
   "titel": "Tablet passt in jedes Cockpit · Aufgeräumtes Cockpit-Menü · RTW sagt dir, ob du gebraucht wirst",

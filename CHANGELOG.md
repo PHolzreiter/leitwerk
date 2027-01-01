@@ -1,5 +1,17 @@
 # Änderungen
 
+## 1.0.9-beta – Fahrzeuge beim Ort rufen · Ruhigere, gleich laute Töne · Mehrere Sprechtasten
+- **Fahrzeuge beim Ort rufen:** „RTW Langenlois von LEO, kommen“ funktioniert jetzt, wenn es dort nur einen RTW gibt. Das Fahrzeug meldet sich auch so. Die Nummer geht weiterhin.
+- **Anfunken klappt öfter:** LeitWerk vergleicht, wie ein Name klingt. So wird auch „RTW Gföhl“ verstanden, und Fahrzeuge im Einsatz haben Vorrang. Ist nicht klar, wen du meinst, wird nachgefragt, statt dass das falsche Fahrzeug antwortet.
+- **Im Gespräch am Funk:** Rufst du ein Fahrzeug noch einmal, antwortet es wieder. „LEO, Ende“ geht seltener verloren.
+- **Telefontaste:** Während du telefonierst, geht sie nie mehr in den Funk, egal welche Taste du gewählt hast. Spricht der Anrufer noch, bekommst du einen Hinweis.
+- **Mehrere Sprechtasten:** Du kannst je Gerät eine Taste belegen, zum Beispiel eine auf der Tastatur und eine am Joystick. Alle gelten gleichzeitig, für Telefon, Funk und Pilot.
+- **Gleich laute Stimmen:** Mitspieler sind am Funk ungefähr gleich laut zu hören. Ist dein Mikrofon viel zu laut eingestellt, sagt LeitWerk es dir.
+- **Anrufer mit Gemini:** Die Stimme läuft jetzt durchgehend und soll am Satzanfang nicht mehr hacken.
+- **Hintergrund am Telefon:** Geräusche sind leiser und aufeinander abgestimmt. Schreien, Weinen, Husten und Ähnliches kommt nicht mehr vor.
+- **Klingeln:** Es ist deutlich lauter. Ruft jemand an, während du telefonierst, klopft es leise an.
+- **Melder:** Der Ton „TETRA-Alarm“ ist weg. Wer ihn gewählt hatte, hört „Melder RD Prio 1“.
+
 ## 1.0.8-beta – Tablet passt in jedes Cockpit · Aufgeräumtes Cockpit-Menü · RTW sagt dir, ob du gebraucht wirst
 - **Tablet im Cockpit:** Auf kleinen Tablets, zum Beispiel in der EC135 T1, sieht LeitWerk jetzt genauso aus wie auf großen. Die Schrift hat überall dieselbe Größe im Verhältnis zum Bild, die Seiten Status und Einstellungen passen ohne Blättern, und „Mit dir im Einsatz“ zeigt wieder die Fahrzeuge.
 - **Cockpit-Menü neu geordnet:** Zuerst steht der Simulator, dann, was LeitWerk dort einstellt, dann deine Geräte. Die einzelnen Hubschrauber findest du gesammelt unter „Hubschrauber“. Uhrzeit, Fahrzeuge am Einsatzort und das Navi GTN750 schaltest du direkt in der Zeile ein und aus.
