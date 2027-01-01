@@ -11,6 +11,7 @@ import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "../../platform";
 import { sim, type Einsatz, type SimFahrzeug } from "../../sim/engine";
 import { distanceM } from "../../sim/geo";
+import { msfsWetterStand } from "./flugsim";
 
 /** Download-Seiten der kostenlosen Fahrzeug-Pakete (jeder installiert selbst) */
 export const PROP_PAKETE = [
@@ -41,12 +42,14 @@ export const msfsZeit = {
   ist: null as { zulu: number; tag: number; jahr: number; abs: number; um: number } | null,
   gesetzt: 0,
   versuche: 0,
+  /** seit wann die Uhrzeit abweicht */
+  abSeit: 0,
   text: "",
   ausnahmen: [] as number[],
 };
 
 const hhmm = (sek: number): string => {
-  const s = ((Math.round(sek) % 86400) + 86400) % 86400;
+  const s = ((Math.floor(sek) % 86400) + 86400) % 86400;
   return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
 };
 
@@ -59,8 +62,12 @@ function abweichungMin(ist: number, soll: number): number {
 function zeitAbgleich(an: boolean, verbunden: boolean): void {
   if (!an || !verbunden) {
     msfsZeit.versuche = 0;
+    msfsZeit.abSeit = 0;
+    msfsZeit.text = "";
     return;
   }
+  // Pause: Die Spielzeit steht, MSFS läuft weiter. Nicht ständig zurückstellen.
+  if (!sim.wirksamesTempo()) return;
   const z = msfsZeit.ist;
   if (!z || Date.now() - z.um > 5000) return;
   const soll = sim.state.zeit / 1000;
@@ -72,8 +79,13 @@ function zeitAbgleich(an: boolean, verbunden: boolean): void {
     if (msfsZeit.versuche) msfsZeit.text = `Uhrzeit von LeitWerk übernommen – MSFS ${hhmm(z.zulu)} UTC.`;
     else if (!msfsZeit.text) msfsZeit.text = `Uhrzeit stimmt – MSFS ${hhmm(z.zulu)} UTC.`;
     msfsZeit.versuche = 0;
+    msfsZeit.abSeit = 0;
     return;
   }
+  // Die App im EFB-Tablet stellt die Uhrzeit zuverlässiger. Dieser zweite Weg (in MSFS 2024 sind Fehler damit gemeldet)
+  // kommt nur, wenn die App sich nicht meldet oder die Uhrzeit trotz App länger nicht stimmt.
+  msfsZeit.abSeit ||= Date.now();
+  if (msfsWetterStand.da && Date.now() - msfsZeit.abSeit < 90_000) return;
   // nicht öfter als alle 20 s; nach drei erfolglosen Versuchen nur noch alle 5 Minuten
   const pause = msfsZeit.versuche >= 3 ? 300_000 : 20_000;
   if (Date.now() - msfsZeit.gesetzt < pause) return;
@@ -82,6 +94,15 @@ function zeitAbgleich(an: boolean, verbunden: boolean): void {
   msfsZeit.versuche++;
   msfsZeit.gesetzt = Date.now();
   void invoke("msfs_zeit_setzen", { ms: sim.state.zeit }).catch(() => undefined);
+}
+
+/** Uhrzeit im MSFS und im Spiel, für die Anzeige (Ortszeit). null = MSFS hat noch keine gemeldet. */
+export function msfsZeitStand(): { msfs: string; spiel: string; stimmt: boolean } | null {
+  const z = msfsZeit.ist;
+  if (!z || Date.now() - z.um > 5000) return null;
+  const versatz = -new Date(sim.state.zeit).getTimezoneOffset() * 60;
+  const soll = (sim.state.zeit / 1000) % 86400;
+  return { msfs: hhmm(z.zulu + versatz), spiel: hhmm(Math.floor(soll / 60) * 60 + versatz), stimmt: abweichungMin(z.zulu, soll) <= 2 && !(z.jahr > 0 && z.jahr !== new Date(sim.state.zeit).getUTCFullYear()) };
 }
 
 // ------------------------------------------------------------------ Fahrzeuge am Einsatzort

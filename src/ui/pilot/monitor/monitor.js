@@ -427,7 +427,7 @@
         if (k === "Escape" || k === "Esc") zu(); else if (k === "+") zoom(zi + 1); else if (k === "-") zoom(zi - 1); else if (k !== "0") return; else zoom(0);
         ev.preventDefault(); ev.stopPropagation();
       }
-      function bew(ev) { if (zieh) { bl.scrollLeft = zieh[2] + zieh[0] - ev.clientX; bl.scrollTop = zieh[3] + zieh[1] - ev.clientY; } }
+      function bew(ev) { if (zieh) { var m = bl.getBoundingClientRect().width / bl.offsetWidth || 1; bl.scrollLeft = zieh[2] + (zieh[0] - ev.clientX) / m; bl.scrollTop = zieh[3] + (zieh[1] - ev.clientY) / m; } }
       function los() { zieh = null; }
       function neu() { zoom(zi); }
       knoepfe[0].onclick = function () { zoom(zi - 1); }; knoepfe[1].onclick = function () { zoom(zi + 1); }; knoepfe[2].onclick = function () { zoom(0); }; knoepfe[3].onclick = zu;

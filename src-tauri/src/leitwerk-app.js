@@ -117,6 +117,26 @@
     return true;
   }
 
+  // Symbol nie größer als die anderen: Wie groß sie sind, bestimmt das Tablet. Gemessen wird am Nachbarn.
+  function symbolAnpassen() {
+    try {
+      var ich = document.querySelector("#leitwerk_icon img"), alle = document.querySelectorAll(".dock_item .icon");
+      if (!ich) return;
+      for (var i = 0; i < alle.length; i++) {
+        var n = Math.min(alle[i].offsetWidth, alle[i].offsetHeight);
+        if (alle[i].contains(ich) || !n) continue;
+        if (!ich.offsetWidth || ich.offsetWidth > n * 1.1 || ich.offsetHeight > n * 1.1) {
+          var s = document.createElement("style");
+          s.textContent = "#leitwerk_icon img{width:" + n + "px!important;height:" + n + "px!important}";
+          document.head.appendChild(s);
+        }
+        clearInterval(symbolUhr);
+        return;
+      }
+    } catch (e) { clearInterval(symbolUhr); }
+  }
+  var symbolUhr = setInterval(symbolAnpassen, 1000);
+
   function einbauen(cfg) {
     try {
       if (!cfg || !cfg.apps || !cfg.dockIcons || cfg.__leitwerk) return;

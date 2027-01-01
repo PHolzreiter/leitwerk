@@ -873,6 +873,8 @@ select.l-select.dd-auf{border-color:#3B8BFF}
   .hm-wurzel .l-sneu{gap:20px}
   .hm-wurzel .l-smid .l-seg{padding:7px 5px;font-size:13px}
 }
+/* Unten ist kein Platz für vier Angaben: Die Version steht schon links bei „NEU“ */
+@media (max-width:1280px){.hm-wurzel .l-fver{display:none!important}}
 @media (max-width:1100px){
   .hm-wurzel .l-root{--rand:32px;--gx:32px}
   .hm-wurzel .l-upd{width:190px}

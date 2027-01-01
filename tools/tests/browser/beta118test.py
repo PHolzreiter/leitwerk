@@ -5,7 +5,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from playwright.sync_api import sync_playwright
 S = sys.argv[1]; HIER = os.path.dirname(os.path.abspath(__file__)); WURZEL = os.path.join(HIER, "..", "..", "..")
 lies = lambda *p: open(os.path.join(WURZEL, *p), encoding="utf-8").read()
-SYMBOL = lies("tools", "efb-app", "PackageSources", "LeitWerkPilot", "Assets", "app-icon.svg").strip()
+SYMBOL = lies("tools", "efb-app", "PackageSources", "LeitWerkPilot", "Assets", "app-icon.svg").strip().replace(' width="256" height="256"', "", 1)  # wie in hpg.rs
 LW, TAB = 9060, 9061
 APP = lies("src-tauri", "src", "leitwerk-app.js").replace("__ICON__", SYMBOL).replace("__URL__", f"http://127.0.0.1:{LW}/efb").replace("__MISSION__", "localhost:40510")
 EFB = lies("src-tauri", "src", "efb.html")
@@ -15,7 +15,7 @@ def check(ok, w):
     print(("OK    " if ok else "FEHLER"), w, flush=True); fails += 0 if ok else 1
 
 # Bauarten: Adresse wird beobachtet oder nur beim Verbinden gelesen · Rahmen direkt oder im Schatten-DOM · absolut mit Leiste oder im Fluss
-TABLET = """<!DOCTYPE html><html><body style="margin:0;background:#333"><div id="dock"></div><div id="platz"></div><div id="leiste" onclick="window.tipps = (window.tipps || 0) + 1" style="position:absolute;left:30px;top:46px;width:900px;height:46px;background:#a33">Leiste</div><script>
+TABLET = """<!DOCTYPE html><html><body style="margin:0;background:#333"><style>.dock_item .icon{display:inline-block}</style><div class="dock_item"><div class="icon"><div style="width:80px;height:80px"></div></div></div><div id="dock"></div><div id="platz"></div><div id="leiste" onclick="window.tipps = (window.tipps || 0) + 1" style="position:absolute;left:30px;top:46px;width:900px;height:46px;background:#a33">Leiste</div><script>
 const P = new URLSearchParams(location.search), SEHEN = P.get('sehen') === '1', SCHATTEN = P.get('schatten') === '1', STIL = P.get('fluss') === '1' ? 'display:block;margin:46px 0 0 30px;width:900px;height:600px;border:0' : 'position:absolute;left:30px;top:46px;width:900px;height:600px;border:0';
 class Web extends HTMLElement {
   static get observedAttributes() { return SEHEN ? ['url'] : []; }
@@ -86,7 +86,8 @@ with sync_playwright() as p:
     g.evaluate("() => { APP.Connected(); APP.Connected(); }"); g.wait_for_timeout(1200); check(g.evaluate(HIN)["n"] == 1, "App mehrmals geöffnet: ein Hinweis, nicht mehrere")
     g.evaluate("() => { window.PINGS = 0; const o = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (m, u) { if (/ping/.test(u)) PINGS++; return o.apply(this, arguments); }; APP.remove(); }"); g.wait_for_timeout(3000); g.evaluate("() => { PINGS = 0; }"); g.wait_for_timeout(3500)
     check(g.evaluate("() => PINGS") == 0, "App geschlossen: sie sucht nicht weiter nach LeitWerk")
+    gr = g.evaluate("() => { const r = document.querySelector('#leitwerk_icon img').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }"); check(gr == [80, 80], f"Symbol ist so groß wie die anderen ({gr})")
     d = g.evaluate("() => { const i = document.querySelector('#leitwerk_icon img'); return [i.complete, i.naturalWidth, decodeURIComponent(i.src).split(',').slice(1).join(',')]; }")
-    check(d[0] and d[1] == 256 and d[2] == SYMBOL, "Symbol auf dem Startbildschirm wird gezeichnet und ist dasselbe wie in der EFB-App")
+    check(d[0] and d[1] > 0 and d[2] == SYMBOL, "Symbol auf dem Startbildschirm wird gezeichnet und ist dasselbe wie in der EFB-App")
     check(not fehler, f"keine Fehler im Tablet ({fehler[:2]})"); b.close()
 print("FERTIG FEHLER:", fails); sys.exit(1 if fails else 0)

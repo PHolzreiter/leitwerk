@@ -224,8 +224,21 @@
 .ap .pv-sb:active{transform:scale(.98)}
 .ap .pv-hint{font-size:11.5px;color:var(--dim);line-height:1.4}
 /* Cockpit */
-.ap .pv-ck{all:unset;box-sizing:border-box;display:grid;grid-template-columns:10px minmax(0,1fr) auto 14px;align-items:center;gap:9px;width:100%;padding:8px 2px;border-top:1px solid var(--trenner);cursor:pointer;font-size:13px}
-.ap .pv-ck:first-child{border-top:0}
+.ap .pv-ck{all:unset;box-sizing:border-box;display:grid;grid-template-columns:10px minmax(0,1fr) auto 14px;align-items:center;gap:9px;flex:1;min-width:0;padding:8px 2px;cursor:pointer;font-size:13px}
+.ap .pv-ck:focus-visible,.ap .pv-cks:focus-visible{outline:2px solid var(--blue);outline-offset:1px;border-radius:6px}
+.ap .pv-ckr{display:flex;align-items:center;gap:10px;border-top:1px solid var(--trenner)}
+.ap .pv-ckr.erste,.ap .pv-ckr:first-child{border-top:0}
+.ap .pv-ckg{padding:12px 2px 2px;border-top:1px solid var(--trenner);font-size:11.5px;color:var(--dim)}
+.ap .pv-ckg:first-child{border-top:0;padding-top:2px}
+.ap .pv-cks{all:unset;box-sizing:border-box;position:relative;flex:none;width:32px;height:18px;border-radius:9px;background:var(--flaeche-2);box-shadow:inset 0 0 0 1px var(--linie);cursor:pointer;transition:background .2s}
+.ap .pv-cks::after{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--dim);transition:transform .2s}
+.ap .pv-cks.an{background:var(--blue);box-shadow:none}
+.ap .pv-cks.an::after{transform:translateX(14px);background:#fff}
+.ap .pv-ckt{display:flex;flex-direction:column;gap:10px}
+.ap .pv-ckt>div{display:flex;flex-direction:column;gap:5px}
+.ap .pv-ckt b{display:flex;align-items:center;gap:8px;color:var(--text);font-weight:600}
+.ap .pv-ckt b i{width:7px;height:7px;border-radius:50%;flex:none}
+.ap .pv-ckt b em{margin-left:auto;font-style:normal;font-weight:400;font-size:11.5px;color:var(--dim)}
 .ap .pv-ck i{width:8px;height:8px;border-radius:50%}
 .ap .pv-ck em{font-style:normal;font-size:11.5px;color:var(--dim)}
 .ap .pv-ck .ic{color:var(--dim);transition:transform .2s}

@@ -1,5 +1,43 @@
 [
  {
+  "version": "1.0.8-beta",
+  "datum": "2027-01-01",
+  "titel": "Tablet passt in jedes Cockpit · Aufgeräumtes Cockpit-Menü · RTW sagt dir, ob du gebraucht wirst",
+  "punkte": [
+   "Tablet im Cockpit: sieht auf kleinen Tablets genauso aus wie auf großen, ohne Blättern",
+   "Cockpit-Menü neu geordnet, einzelne Hubschrauber stehen gesammelt unter „Hubschrauber“",
+   "Uhrzeit im MSFS und im Spiel nebeneinander, in der Pause bleibt die Uhr in Ruhe",
+   "H145: Symbol am Tablet wieder in der richtigen Größe",
+   "„Werden wir benötigt?“: Der RTW sagt Ja, Nein oder noch nicht abschätzbar",
+   "Testmodus für Piloten: Niemand ruft mehr an oder funkt dazwischen",
+   "Fehler melden: Ein Haken entscheidet, ob Funk-Aufnahmen mitgehen",
+   "Einführung „Mit Freunden“ und „Einführung wiederholen“ in den drei Menüs",
+   "Hauptmenü: In schmalen Fenstern liegt nichts mehr übereinander"
+  ],
+  "discord": {
+   "kurz": "Das Tablet im Cockpit sieht jetzt in jedem Hubschrauber gleich aus, und das Cockpit-Menü ist aufgeräumt. Fragst du als Pilot den RTW, ob du gebraucht wirst, bekommst du eine ehrliche Antwort.",
+   "neu": [
+    "„Werden wir benötigt?“: Der RTW sagt Ja, Nein oder noch nicht abschätzbar",
+    "Haken beim Fehlermelden: Du entscheidest, ob Funk-Aufnahmen mitgehen",
+    "Einführung „Mit Freunden“ für Multiplayer und Beitreten",
+    "„Einführung wiederholen“ in den drei Menüs"
+   ],
+   "geaendert": [
+    "Cockpit-Menü neu geordnet, mit Schaltern direkt in der Zeile",
+    "Einzelne Hubschrauber stehen gesammelt unter „Hubschrauber“",
+    "Uhrzeit im MSFS und im Spiel stehen nebeneinander",
+    "Im Testmodus für Piloten ruft und funkt niemand mehr dazwischen"
+   ],
+   "behoben": [
+    "Kleine Tablets, zum Beispiel in der EC135 T1: kein Blättern mehr, alles sichtbar",
+    "H145: Das Symbol am Tablet war viel zu groß",
+    "In der Pause stellte LeitWerk die Uhr im MSFS immer wieder zurück",
+    "Hauptmenü: In schmalen Fenstern lag unten Text übereinander"
+   ],
+   "entfernt": []
+  }
+ },
+ {
   "version": "1.0.7-beta",
   "datum": "2027-01-01",
   "titel": "Neues Tablet fürs Cockpit · MSFS verbindet sich ohne Zusatzdatei · „Mein Hangar“ übersichtlicher",

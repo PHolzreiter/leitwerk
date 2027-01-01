@@ -18,6 +18,21 @@ const K = (() => {
   const weg$ = (el) => { if (el.parentNode) el.parentNode.removeChild(el); };
   const darueber = (el, sel) => { for (; el && el.nodeType === 1; el = el.parentNode) if ((el.matches || el.webkitMatchesSelector).call(el, sel)) return el; return null; };
   const hoch = () => innerWidth < innerHeight;
+  // Jedes Tablet hat eine andere Auflösung (EC135 T1 nur rund 480 x 720). Die Seite wird immer mindestens in der Größe
+  // aufgebaut, für die sie gestaltet ist, und dann als Ganzes verkleinert: überall gleiche Schrift, nichts muss geblättert werden.
+  let mass = 1;
+  const rand = (x) => { const b = x.getBoundingClientRect(); return { top: b.top / mass, bottom: b.bottom / mass, left: b.left / mass, width: b.width / mass, height: b.height / mass }; };
+  function anpassen() {
+    const W = innerWidth, H = innerHeight, b = document.body, s = b.style; if (!W || !H) return;
+    // Das Tablet der H145 (nur es antwortet, siehe unten) bleibt, wie es ist
+    const f = tabv ? 1 : Math.max(0.55, Math.min(1, W / (hoch() ? 700 : 1000), H / (hoch() ? 1000 : 640)));
+    const neu = f < 1 ? [f, W, H, D.name].join() : ""; if (neu === b.getAttribute("data-mass")) return; b.setAttribute("data-mass", neu); mass = f;
+    s.position = f < 1 ? "absolute" : ""; s.width = f < 1 ? W / f + "px" : ""; s.height = f < 1 ? H / f + "px" : "";
+    s.webkitTransformOrigin = s.transformOrigin = "0 0"; s.webkitTransform = s.transform = f < 1 ? `scale(${f})` : "";
+    // die Leisten des Simulators werden nicht mit verkleinert
+    const o = 46 / f, u = 62 / f, av = D.name === "avionik";
+    id$("leisten").textContent = f < 1 ? `#app,#buchen:not(:empty),#verb:not(:empty),#alarm.offen{top:${o}px;bottom:${u}px}.alk{top:${o + (av ? 48 : 8)}px}#toast,#meld{top:${o + (av ? 100 : 64)}px}` : "";
+  }
   const merken = () => { try { localStorage.setItem("lw-efb", JSON.stringify(P)); } catch (x) {} };
 
   // ---------------------------------------------------------------- Einsatzcode: Farbe und Muster (Kopie von src/ui/fenster/pilot/marke.js)
@@ -85,7 +100,7 @@ const K = (() => {
       this.el.onwheel = (v) => { v.preventDefault(); this.zoom(v.deltaY < 0 ? 1 : -1); };
     }
     ziehen(z, v) {
-      const dx = v.clientX - z.x, dy = v.clientY - z.y;
+      const dx = (v.clientX - z.x) / mass, dy = (v.clientY - z.y) / mass;
       if (!z.los && Math.abs(dx) + Math.abs(dy) < 6) return;
       if (!z.los) { z.los = true; this.modus = "frei"; knoepfe(); }
       const l = this.ll(z.p.x - dx, z.p.y - dy); this.lat = l.lat; this.lon = l.lon; this.zeichnen();
@@ -323,7 +338,7 @@ const K = (() => {
   let druck = 0, spaeter = false;
   const drueckt = () => { druck = Date.now(); }, los$ = () => { if (druck) setTimeout(() => { druck = 0; if (spaeter) zeichnen(); }, 40); };
   function zeichnen() {
-    spaeter = false; const m = M(), id = m.akt ? m.akt.id : "";
+    spaeter = false; anpassen(); const m = M(), id = m.akt ? m.akt.id : "";
     if (id !== alterAkt) { alterAkt = id; A.sel = ""; A.liste = ""; A.adr = ""; A.sub = "einsatz"; warB = warA = false; A.neu = {}; A.buchen = false; alleKarten().forEach((k) => { k.modus = "passend"; }); if (id) A.tab = "einsatz"; return zeichnen(); }
     // am Einsatzort kommen Patient und Monitor dazu und blinken, bis man sie das erste Mal öffnet
     if (m.akt && m.phase === 3 && (m.bl || (m.n.pats || []).length) && !warB) { warB = true; A.neu.patient = A.neu.monitor = 1; }
@@ -357,8 +372,8 @@ const K = (() => {
   // Seiten enden immer zwischen zwei Zeilen; was darunter angeschnitten wäre, deckt die Leiste ab.
   let blaetter = [];
   function seitenVon(x, H) {
-    const o = x.getBoundingClientRect().top - x.scrollTop, z = [], a = [0]; let ende = 0;
-    $$("*", x).forEach((q) => { const b = q.getBoundingClientRect(); if (b.height > 3 && b.height <= 76) { const r = [b.top - o, b.bottom - o + (/^H[34]$/.test(q.tagName) ? 34 : 0)]; z.push(r); ende = Math.max(ende, r[1]); } });
+    const o = rand(x).top - x.scrollTop, z = [], a = [0]; let ende = 0;
+    $$("*", x).forEach((q) => { const b = rand(q); if (b.height > 3 && b.height <= 76) { const r = [b.top - o, b.bottom - o + (/^H[34]$/.test(q.tagName) ? 34 : 0)]; z.push(r); ende = Math.max(ende, r[1]); } });
     for (let p = 0; p + H < ende && a.length < 40; ) {
       let y = p + H;
       for (let i = 0; i < 40; i++) { let q = null; z.forEach((c) => { if (c[0] < y - 3 && c[1] > y + 3 && (!q || c[0] < q[0])) q = c; }); if (!q) break; y = q[0]; }
@@ -380,7 +395,7 @@ const K = (() => {
       const fehlt = a[n - 1] + H - x.scrollHeight; if (fehlt > 0) x.style.paddingBottom = parseFloat(getComputedStyle(x).paddingBottom) + fehlt + "px";
       x.scrollTop = s; let i = 0; while (i < n - 1 && Math.abs(a[i + 1] - s) <= Math.abs(a[i] - s)) i++;
       if (von !== "hand") x.scrollTop = a[i];
-      const b = x.getBoundingClientRect(), voll = i < n - 1 ? a[i + 1] - x.scrollTop : H, auf = b.top + Math.max(0, Math.min(H, voll)), nr = blaetter.length;
+      const b = rand(x), voll = i < n - 1 ? a[i + 1] - x.scrollTop : H, auf = b.top + Math.max(0, Math.min(H, voll)), nr = blaetter.length;
       h += `<div class="blt" style="left:${b.left}px;top:${auf}px;width:${b.width}px;height:${b.bottom + 48 - auf}px;background:${grund(x)}"><button data-blatt="${nr}:-1" ${i ? "" : "disabled"} aria-label="Seite zurück"><svg viewBox="0 0 16 16"><path d="M3 11l5-5 5 5"/></svg></button><span>Seite ${i + 1} von ${n}</span><button data-blatt="${nr}:1" ${i < n - 1 ? "" : "disabled"} aria-label="Seite weiter"><svg viewBox="0 0 16 16"><path d="M3 5l5 5 5-5"/></svg></button></div>`; blaetter.push([x, a, i]);
     });
     if (box.getAttribute("data-h") !== h) { box.setAttribute("data-h", h); box.innerHTML = h; }

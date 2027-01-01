@@ -28,17 +28,19 @@
       <div class="pv-pop re{{ppZu}}" style="width: 420px;" role="dialog">
     <section class="pv-ckab kl-z"><div class="pv-kk"><span class="lbl">Cockpit</span><button class="kn sm leise" onClick="{{einstKlick}}">Einstellungen …</button></div><div class="pv-ki" style="gap: 0;">
       <sc-for list="{{cockpit}}" as="c">
-        <button class="{{c.cls}}" onClick="{{c.klick}}" aria-expanded="{{c.exp}}"><i style="background: {{c.f}};"></i><span>{{c.t}}</span><em>{{c.z}}</em><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button>
+        <sc-if value="{{c.gruppe}}"><div class="pv-ckg">{{c.gruppe}}</div></sc-if>
+        <div class="{{c.reihe}}"><button class="{{c.cls}}" onClick="{{c.klick}}" aria-expanded="{{c.exp}}"><i style="background: {{c.f}};"></i><span>{{c.t}}</span><em>{{c.z}}</em><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button><sc-if value="{{c.sch}}"><button class="{{c.sch.cls}}" role="switch" aria-checked="{{c.sch.aria}}" aria-label="{{c.sch.t}}" title="{{c.sch.t}}" onClick="{{c.sch.klick}}"></button></sc-if></div>
         <sc-if value="{{c.auf}}"><div class="pv-cd">
           <sc-if value="{{c.werte}}"><div class="pv-werte"><div><span>Höhe</span><b>{{c.werte.hoehe}}</b></div><div><span>über Grund</span><b>{{c.werte.agl}}</b></div><div><span>Kurs</span><b>{{c.werte.kurs}}</b></div><div><span>Geschwindigkeit</span><b>{{c.werte.kt}}</b></div></div></sc-if>
           <span>{{c.d}}</span>
+          <sc-if value="{{c.teile}}"><div class="pv-ckt"><sc-for list="{{c.teile}}" as="x"><div><b><i style="background: {{x.f}};"></i><span>{{x.t}}</span><em>{{x.z}}</em></b><span>{{x.d}}</span><sc-if value="{{x.knoepfe}}"><span class="pv-ckk"><sc-for list="{{x.knoepfe}}" as="k"><button class="{{k.cls}}" onClick="{{k.klick}}">{{k.t}}</button></sc-for></span></sc-if></div></sc-for></div></sc-if>
           <sc-if value="{{c.hinw}}"><span class="pv-hint">{{c.hinw}}</span></sc-if>
           <sc-if value="{{c.knoepfe}}"><span class="pv-ckk"><sc-for list="{{c.knoepfe}}" as="k"><button class="{{k.cls}}" onClick="{{k.klick}}">{{k.t}}</button></sc-for></span></sc-if>
         </div></sc-if>
       </sc-for>
     </div></section>
-    <section class="pv-ckab kl-z"><div class="pv-kk"><span class="lbl">Übungsflug ohne Simulator</span></div><div class="pv-ki">
-      <span class="pv-hint">{{ueb.text}}</span>
+    <section class="pv-ckab kl-z"><div class="pv-kk"><span class="lbl">{{ueb.titel}}</span></div><div class="pv-ki">
+      <sc-if value="{{ueb.text}}"><span class="pv-hint">{{ueb.text}}</span></sc-if>
       <sc-if value="{{ueb.flug}}"><div class="pv-fljetzt"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16l20-6-20-6 4 6z"></path></svg><span><b>{{ueb.flug.ziel}}</b> · noch {{ueb.flug.rest}}</span></div></sc-if>
       <sc-if value="{{ueb.knoepfe}}"><div class="pv-ckk"><sc-for list="{{ueb.knoepfe}}" as="k"><button class="{{k.cls}}" onClick="{{k.klick}}">{{k.t}}</button></sc-for></div></sc-if>
       <span class="pv-hint">{{zeitraffer}}</span>

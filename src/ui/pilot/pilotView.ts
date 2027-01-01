@@ -44,12 +44,12 @@ import { dateiLoeschen } from "../sounds";
 import { ablageZeigen } from "../../net/ablage";
 import { flugEingeschraenkt, flugverbot, lageVon, type WetterLage } from "../../sim/weather";
 import { einrichtungAuto, einrichtungBeobachten, einrichtungHinweise } from "./einrichtung";
-import { hangarStand } from "./hangar";
+import { hangarSims, hangarStand } from "./hangar";
 import { efbStarten, handyAktionen, handyBuchung, handyDialog, handyEkg, handyLaeuft, handyStand, handyStandBauen } from "./handy";
 import { carlsStand, hpg, hpgAktualisieren, hpgCarlsTest, hpgEinrichten, hpgMissionFuer, hpgStarten, hpgTestNachricht } from "./hpg";
 import { letzterCarls } from "./eingabe";
 import { carlsAn, carlsUmschalten, communityWaehlen, gtn, gtnAn, gtnBereitlegen, gtnSuchen, gtnUmschalten } from "./flugsim";
-import { msfsExtraTick, msfsProps, propsSoll, msfsZeit, PROP_PAKETE, paketSeite, propsAn, propsSuchen, propsTest, propsUmschalten, propTitel } from "./msfsExtra";
+import { msfsExtraTick, msfsProps, propsSoll, msfsZeit, msfsZeitStand, PROP_PAKETE, paketSeite, propsAn, propsSuchen, propsTest, propsUmschalten, propTitel } from "./msfsExtra";
 import { autoVerbinden, datenEmpfangen, datenFrisch, flugplanSpeichern, flugsim, flugsimAnbinden, flugsimBeenden, flugsimTrennen, flugsimVerbinden, koordText, vorgabe, wetterDialog, msfsWetter, msfsWetterStand, wetterUebergang, xpAbgleich, xplaneFlugplanBereitlegen, xpPlugin, xpPluginDa, xpZeitUmschalten } from "./flugsim";
 import { IC, wetterHtml, wetterKurz, wetterSchluessel, type WetterReiter } from "../ws/kopfleisteInhalt";
 import { mb, onUpdate, updateImHintergrund, updateInfo, updateStand, updateStandZuruecksetzen } from "../updateDienst";
@@ -1011,14 +1011,18 @@ interface Knopf {
   aus?: boolean;
 }
 
-/** Cockpit: MSFS, H145-Tablet, H145-Funkgerät, GTN750, Handy – je Zeile aufklappbar */
+/**
+ * Cockpit-Menü (neu geordnet, Paul 01.01.2027): Simulator, was LeitWerk dort einstellt, Geräte. Jede Zeile lässt sich aufklappen.
+ * Einzelne Hubschrauber stehen nicht in der Liste, sondern unter „Hubschrauber“. „Einrichtung“ kommt nur, wenn etwas offen ist.
+ * gruppe = Überschrift vor der Zeile, sch = Schalter in der Zeile, teile = Unterpunkte im Aufgeklappten.
+ */
 function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
   const d = flugsim.daten;
   const frisch = datenFrisch();
   const z = flugsim.zustand;
   const out: Record<string, unknown>[] = [];
   const ew = hangarStand();
-  out.push({
+  if (!ew.geprueft || ew.laeuft || ew.offen) out.push({
     k: "einrichtung",
     t: "Einrichtung",
     z: !ew.geprueft ? "prüfe …" : ew.laeuft ? "läuft …" : ew.offen ? `${ew.offen} offen` : "alles eingerichtet",
@@ -1026,7 +1030,7 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
     d: !ew.geprueft
       ? "LeitWerk sieht nach, was in MSFS und X-Plane eingebaut ist …"
       : ew.offen
-        ? `${ew.offen} ${ew.offen === 1 ? "Punkt ist" : "Punkte sind"} noch offen (EFB-App, Plugin, H145, EC135 …) – „Einrichten …“ zeigt was und baut es mit einem Klick ein.`
+        ? `${ew.offen} ${ew.offen === 1 ? "Punkt ist" : "Punkte sind"} noch offen – „Einrichten …“ zeigt was und baut es mit einem Klick ein.`
         : `EFB-App, X-Plane-Plugin und gewählte Hubschrauber sind auf dem Stand dieser Version.${ew.neustart ? " Manches wirkt erst nach dem nächsten Start des Simulators." : ""}`,
     knoepfe: [{ t: "Einrichten …", prim: ew.offen > 0, klick: () => einstellungenSeite("hangar") }],
   });
@@ -1069,7 +1073,8 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
     const wetterLw = (vorgabe().wetter ?? "leitwerk") === "leitwerk";
     out.push({
       k: "xpabgleich",
-      t: "X-Plane: Uhrzeit, Wetter, Flugplan",
+      gruppe: "LeitWerk stellt ein",
+      t: "Uhrzeit, Wetter, Flugplan",
       z: xpAbgleich.fehler ? "Fehler" : "läuft",
       f: xpAbgleich.fehler ? PUNKT.fehl : PUNKT.ok,
       d: [
@@ -1092,7 +1097,8 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
     const pm = xpPluginDa() ? xpPlugin.meldung : null;
     out.push({
       k: "xptablet",
-      t: "X-Plane: Tablet (Plugin)",
+      gruppe: "Geräte",
+      t: "LeitWerk am Tablet",
       z: pm ? (pm.vr ? "in VR" : "läuft") : pl?.aktuell ? (pl.neustart ? "neu starten" : "eingebaut") : "fehlt",
       f: pm ? PUNKT.ok : pl?.aktuell ? PUNKT.warn : PUNKT.aus,
       d: pm
@@ -1113,22 +1119,40 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
   }
   if (flugsim.quelle === "msfs" || flugsim.ms.zustand === "verbunden") {
     const zeitAn = vorgabe().xpZeit !== false;
+    const zs = flugsim.ms.zustand === "verbunden" ? msfsZeitStand() : null;
+    out.push({
+      k: "msfszeit",
+      gruppe: "LeitWerk stellt im MSFS ein",
+      t: "Uhrzeit",
+      z: !zeitAn ? "stellst du selbst" : !zs ? "wartet auf MSFS" : zs.stimmt ? `stimmt, ${zs.msfs} Uhr` : "weicht ab",
+      f: !zeitAn || !zs ? PUNKT.aus : zs.stimmt ? PUNKT.ok : PUNKT.warn,
+      d: [
+        zs ? `MSFS: ${zs.msfs} Uhr. Spiel: ${zs.spiel} Uhr.` : "MSFS hat noch keine Uhrzeit gemeldet.",
+        !zeitAn ? "LeitWerk lässt die Uhrzeit im MSFS, wie sie ist." : zs && !zs.stimmt ? (msfsZeit.versuche >= 3 && Date.now() - msfsZeit.gesetzt > 10_000 ? "MSFS übernimmt die Uhrzeit nicht. Schalte dort die Live-Zeit und das Live-Wetter aus. LeitWerk versucht es alle 5 Minuten wieder." : sim.wirksamesTempo() ? "LeitWerk stellt sie gerade um." : "Im Spiel ist Pause, danach stellt LeitWerk sie um.") : "LeitWerk hält beide gleich.",
+      ].join(" "),
+      sch: { an: zeitAn, t: "Uhrzeit von LeitWerk übernehmen", klick: () => xpZeitUmschalten(!zeitAn) },
+      knoepfe: [],
+    });
+    const wLw = (vorgabe().wetter ?? "leitwerk") === "leitwerk";
+    const wFehl = wLw && /^fehler/i.test(msfsWetterStand.text);
     out.push({
       k: "msfswetter",
-      t: "MSFS: Wetter und Uhrzeit (Test)",
-      z: msfsWetterStand.text ? "Rückmeldung" : "wartet",
-      f: /fehl|nicht|kein/i.test(msfsWetterStand.text) ? PUNKT.fehl : msfsWetterStand.text ? PUNKT.ok : PUNKT.aus,
+      t: "Wetter",
+      z: !wLw ? "stellst du selbst" : wFehl ? "Fehler" : msfsWetterStand.da ? "von LeitWerk" : "wartet auf das Tablet",
+      f: !wLw ? PUNKT.aus : wFehl ? PUNKT.fehl : msfsWetterStand.da ? PUNKT.ok : PUNKT.aus,
       d: [
-        msfsWetterStand.text || "Die LeitWerk-App im EFB-Tablet stellt Wetter und Uhrzeit von LeitWerk in MSFS ein (Test) – noch keine Rückmeldung von der App.",
-        zeitAn ? msfsZeit.text || (flugsim.ms.zustand === "verbunden" ? "Uhrzeit: LeitWerk prüft die Uhrzeit im MSFS …" : "") : "",
+        !wLw
+          ? "LeitWerk lässt das Wetter im MSFS, wie es ist."
+          : wFehl
+            ? msfsWetterStand.text
+            : msfsWetterStand.da
+              ? "Im MSFS gilt das Wetter aus dem Spiel. Ein Wechsel kommt langsam, damit er dich im Flug nicht überrascht."
+              : "Das Wetter stellt die App „LeitWerk“ im Tablet des MSFS ein. Sie meldet sich, sobald dein Flug geladen ist.",
         msfsWetterStand.dateiFehler,
       ]
         .filter(Boolean)
         .join(" "),
-      knoepfe: [
-        { t: zeitAn ? "Uhrzeit: von LeitWerk" : "Uhrzeit: selbst", an: zeitAn, klick: () => xpZeitUmschalten(!zeitAn) },
-        { t: "Wetter …", klick: () => wetterDialog() },
-      ],
+      knoepfe: [{ t: "Wetter einstellen …", klick: () => wetterDialog() }],
     });
     // Fahrzeuge am Einsatzort (Paul 18.11.2026): Modelle aus Standard- und kostenlosen Paketen, mit Blaulicht
     const an = propsAn();
@@ -1139,8 +1163,8 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
     ].filter((x) => x[1]);
     out.push({
       k: "msfsprops",
-      t: "MSFS: Fahrzeuge am Einsatzort",
-      z: !an ? "aus" : !msfsProps.titel.length ? "keine Modelle" : `${[...msfsProps.aktiv.keys()].length} im Simulator`,
+      t: "Fahrzeuge am Einsatzort",
+      z: !an ? "aus" : !msfsProps.titel.length ? "Modelle fehlen" : msfsProps.aktiv.size ? `${msfsProps.aktiv.size} stehen dort` : "bereit",
       f: !an ? PUNKT.aus : !msfsProps.titel.length ? PUNKT.warn : PUNKT.ok,
       d: [
         !msfsProps.titel.length
@@ -1151,9 +1175,9 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
       ]
         .filter(Boolean)
         .join(" "),
-      hinw: "Fahrende Fahrzeuge gibt es (noch) nicht – sie stehen am Einsatzort.",
+      sch: { an, t: "Fahrzeuge am Einsatzort zeigen", klick: () => propsUmschalten(!an) },
+      hinw: "Fahrende Fahrzeuge gibt es noch nicht, sie stehen am Einsatzort.",
       knoepfe: [
-        { t: an ? "An" : "Aus", an, klick: () => propsUmschalten(!an) },
         { t: "Modelle suchen", klick: () => void propsSuchen(vorgabe().community) },
         { t: "Test: Fahrzeug vor mir", klick: () => {
           const d = flugsim.daten;
@@ -1168,13 +1192,29 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
 
 function cockpitRest(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
   const out: Record<string, unknown>[] = [];
+  const msfs = hangarSims().find((x) => x.id === "msfs");
+  // Tablet des MSFS: die App meldet sich, sobald ein Flug geladen ist
+  const app = msfs?.reihen.flatMap((r) => r.teile).find((x) => x.id === "efb");
+  if (flugsim.quelle !== "xplane" && (app || msfsWetterStand.da)) {
+    const da = msfsWetterStand.da;
+    const offen = !!app && ["fehlt", "update", "fehler"].includes(app.zustand);
+    out.push({
+      k: "efb",
+      gruppe: "Geräte",
+      t: "LeitWerk am Tablet",
+      z: offen ? "einrichten" : da ? "verbunden" : app?.zustand === "ok" ? "bereit" : app?.zustand === "neustart" ? "MSFS neu starten" : app?.zustand === "pruefe" ? "prüfe …" : "nicht eingebaut",
+      f: offen ? PUNKT.warn : da ? PUNKT.ok : PUNKT.aus,
+      d: "Im Tablet des MSFS auf das Symbol „LeitWerk“ tippen. Dort siehst du Einsatz, Karte und Patient und gibst Status. Das geht in jedem Hubschrauber mit diesem Tablet.",
+      knoepfe: offen || !da ? [{ t: "Mein Hangar …", klick: () => einstellungenSeite("hangar") }] : [],
+    });
+  }
+  const teile: Record<string, unknown>[] = [];
   if (hpg.geprueft && (hpg.paket || hpg.zustand === "verbunden")) {
     const v = hpg.zustand === "verbunden";
-    out.push({
-      k: "tablet",
-      t: "H145-Tablet",
-      z: v ? "verbunden" : hpg.zustand === "fehler" ? "Fehler" : "wartet",
-      f: v ? PUNKT.ok : hpg.zustand === "fehler" ? PUNKT.fehl : PUNKT.warn,
+    teile.push({
+      t: "H145: Tablet",
+      z: v ? "verbunden" : hpg.zustand === "fehler" ? "Fehler" : "nicht verbunden",
+      f: v ? PUNKT.ok : hpg.zustand === "fehler" ? PUNKT.fehl : PUNKT.aus,
       d: v ? "Mission „LeitWerk Leitstelle“ läuft · Einsatz, Patient und Krankenhauswahl auch am Tablet." : hpg.mission ? "Im Tablet: Missions › Library › „LeitWerk Leitstelle“ wählen (nach dem Einrichten einmal REFRESH)." : hpg.text || "Einmal einrichten, dann im Tablet die Mission wählen.",
       knoepfe: !hpg.mission ? [{ t: "Mein Hangar …", klick: () => einstellungenSeite("hangar") }] : !v ? [{ t: "Missions-Index neu bauen", klick: () => void hpgEinrichten() }] : [],
     });
@@ -1183,11 +1223,10 @@ function cockpitRest(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
   if (hpg.paket || hpg.zustand === "verbunden") {
     const an = carlsAn();
     const ok = hpg.zustand === "verbunden";
-    out.push({
-      k: "carls",
-      t: "H145-Funkgerät",
-      z: !an ? "aus" : ok ? "verbunden" : "wartet",
-      f: !an ? PUNKT.aus : ok ? PUNKT.ok : PUNKT.warn,
+    teile.push({
+      t: "H145: Funkgerät",
+      z: !an ? "aus" : ok ? "verbunden" : "nicht verbunden",
+      f: !an ? PUNKT.aus : ok ? PUNKT.ok : PUNKT.aus,
       d: !an
         ? "Die Status-Tasten am Funkgerät sind aus."
         : ok
@@ -1196,21 +1235,33 @@ function cockpitRest(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
       knoepfe: [{ t: an ? "Ausschalten" : "Einschalten", klick: () => carlsUmschalten(!an) }],
     });
   }
+  const heliV = hpg.zustand === "verbunden";
+  out.push({
+    k: "helis",
+    ...(out.length || flugsim.quelle === "xplane" ? {} : { gruppe: "Geräte" }),
+    t: "Hubschrauber",
+    z: heliV ? "verbunden" : hpg.zustand === "fehler" ? "Fehler" : "",
+    f: heliV ? PUNKT.ok : hpg.zustand === "fehler" ? PUNKT.fehl : PUNKT.aus,
+    d: teile.length ? "Die H145 hat eigene Geräte. Sie verbinden sich, wenn du sie fliegst. Alle anderen Hubschrauber nutzen „LeitWerk am Tablet“." : "Hubschrauber mit eigenen Geräten, zum Beispiel die H145, stehen hier, sobald LeitWerk sie findet. Was es für einzelne Hubschrauber gibt, steht in „Mein Hangar“.",
+    teile,
+    knoepfe: [{ t: "Mein Hangar …", klick: () => einstellungenSeite("hangar") }],
+  });
   if (gtn.geprueft) {
     out.push(
       gtn.paket
         ? {
             k: "gtn",
-            t: "GTN750",
+            t: "Navi GTN750",
             z: !gtnAn() ? "aus" : gtn.fehler ? "Fehler" : gtn.ziel ? "Flugplan bereit" : "bereit",
             f: !gtnAn() ? PUNKT.aus : gtn.fehler ? PUNKT.fehl : PUNKT.ok,
             d: gtn.fehler ? gtn.fehler : gtn.ziel ? "Im GTN: Flight Plan › Menu › Import. Wegpunkte LWBO (Einsatzort), LWKH (Krankenhaus), LWBAS (Stützpunkt)." : "Bei Alarm und nach der Zielwahl liegt der Flugplan im GTN bereit.",
-            knoepfe: [{ t: gtnAn() ? "Automatisch: an" : "Automatisch: aus", an: gtnAn(), klick: () => gtnUmschalten(!gtnAn()) }],
+            sch: { an: gtnAn(), t: "Flugplan von selbst ins GTN750", klick: () => gtnUmschalten(!gtnAn()) },
+            knoepfe: [],
           }
         : {
             k: "gtn",
-            t: "GTN750",
-            z: "nicht gefunden",
+            t: "Navi GTN750",
+            z: "nicht installiert",
             f: PUNKT.aus,
             d: `PMS50 GTN750 nicht gefunden${gtn.community ? "" : " (Community-Ordner unbekannt)"}.`,
             knoepfe: [{ t: "Community-Ordner wählen …", klick: () => void communityWaehlen() }],
@@ -1729,8 +1780,9 @@ function ansichtDaten(): Record<string, unknown> {
   const f = fz?.fahrt;
   const rest = f ? Math.max(0, f.start / 1000 + f.dauer - t / 1000) : 0;
   const ueb = frisch
-    ? { text: "Aus – die Position kommt aus dem Flugsimulator.", flug: null, knoepfe: [] }
+    ? { titel: "Zeit und Testen", text: "", flug: null, knoepfe: [] }
     : {
+        titel: "Übungsflug ohne Simulator",
         text: `Ohne Simulator fliegt der Hubschrauber hier eine gerade Linie mit ${sim.settings.nahGeschwindigkeit} km/h.`,
         flug: f && fz ? { ziel: fz.pilot?.flugZiel ?? "Flug", rest: minuten(rest) } : null,
         knoepfe: fz

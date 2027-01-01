@@ -335,7 +335,7 @@ fn layout_entfernen(paket: &Path, rel: &str) -> Result<(), String> {
 
 /// Inhalt unserer App-Datei (Seite von LeitWerk auf diesem Rechner)
 fn app_js(port: u16) -> String {
-    include_str!("leitwerk-app.js").replace("__ICON__", APP_ICON.trim()).replace("__URL__", &format!("http://127.0.0.1:{port}/efb")).replace("__MISSION__", &format!("localhost:{PORT}"))
+    include_str!("leitwerk-app.js").replace("__ICON__", &APP_ICON.trim().replacen(" width=\"256\" height=\"256\"", "", 1)).replace("__URL__", &format!("http://127.0.0.1:{port}/efb")).replace("__MISSION__", &format!("localhost:{PORT}"))
 }
 
 /// Baut die App „LeitWerk“ in das Tablet der H145 ein (an) bzw. wieder aus. Nur eigene Datei + eine Zeile in
@@ -428,7 +428,7 @@ mod tests {
         assert!(c2.find("leitwerk-carls.js").unwrap() < c2.find("carls.bundle.js").unwrap());
         assert_eq!(html_mit_zeile(&c2, false, CARLS_SCRIPT, CARLS_BUNDLE).unwrap().unwrap(), carls);
         assert!(app_js(47900).contains("http://127.0.0.1:47900/efb") && !app_js(47900).contains("__URL__") && app_js(47900).contains("localhost:40510"));
-        assert!(app_js(47900).contains("encodeURIComponent('<svg ") && !app_js(47900).contains("__ICON__") && !APP_ICON.trim().contains(['\'', '\n']));
+        assert!(app_js(47900).contains("encodeURIComponent('<svg ") && !app_js(47900).contains("__ICON__") && app_js(47900).contains("viewBox=\"0 0 256 256\"><rect") && !APP_ICON.trim().contains(['\'', '\n']));
     }
     #[test]
     fn link_eintragen() {

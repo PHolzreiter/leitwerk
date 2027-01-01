@@ -227,10 +227,12 @@ export class PilotLogik extends DCLogic {
     const phasen = PHT.map((t, i) => ({ t: (B < 1500 && G) || B < 1300 ? PHK[i] : t, tip: t, i: i < pj ? "✓" : String(i + 1), cls: "pv-ph" + (i < pj ? " fertig" : i === pj ? " jetzt" : "") }));
 
     // ---- Cockpit (je Zeile aufklappbar)
-    const ckOffen = S.ck !== undefined ? S.ck : (D.cockpit[0] ? D.cockpit[0].k : "");
+    const ckOffen = S.ck !== undefined ? S.ck : (D.cockpit[0] && D.cockpit[0].f !== "#4CC38A" ? D.cockpit[0].k : "");
+    const ckKnoepfe = (l) => (l && l.length ? l.map((k) => ({ t: k.t, cls: "kn sm" + (k.prim ? " prim" : "") + (k.an ? " an" : ""), klick: k.klick })) : null);
     const cockpit = D.cockpit.map((c) => ({
       ...c, auf: ckOffen === c.k, exp: ckOffen === c.k ? "true" : "false", cls: "pv-ck" + (ckOffen === c.k ? " auf" : ""),
-      knoepfe: (c.knoepfe || []).map((k) => ({ t: k.t, cls: "kn sm" + (k.prim ? " prim" : "") + (k.an ? " an" : ""), klick: k.klick })),
+      knoepfe: ckKnoepfe(c.knoepfe), teile: c.teile && c.teile.length ? c.teile.map((x) => ({ ...x, knoepfe: ckKnoepfe(x.knoepfe) })) : null,
+      reihe: "pv-ckr" + (c.gruppe ? " erste" : ""), sch: c.sch ? { ...c.sch, cls: "pv-cks" + (c.sch.an ? " an" : ""), aria: c.sch.an ? "true" : "false" } : null,
       klick: () => this.setState({ ck: ckOffen === c.k ? "" : c.k }),
     }));
 

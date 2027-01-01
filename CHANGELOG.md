@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.0.8-beta – Tablet passt in jedes Cockpit · Aufgeräumtes Cockpit-Menü · RTW sagt dir, ob du gebraucht wirst
+- **Tablet im Cockpit:** Auf kleinen Tablets, zum Beispiel in der EC135 T1, sieht LeitWerk jetzt genauso aus wie auf großen. Die Schrift hat überall dieselbe Größe im Verhältnis zum Bild, die Seiten Status und Einstellungen passen ohne Blättern, und „Mit dir im Einsatz“ zeigt wieder die Fahrzeuge.
+- **Cockpit-Menü neu geordnet:** Zuerst steht der Simulator, dann, was LeitWerk dort einstellt, dann deine Geräte. Die einzelnen Hubschrauber findest du gesammelt unter „Hubschrauber“. Uhrzeit, Fahrzeuge am Einsatzort und das Navi GTN750 schaltest du direkt in der Zeile ein und aus.
+- **Uhrzeit im MSFS:** Das Menü zeigt die Uhrzeit im Simulator und im Spiel nebeneinander. In der Pause stellt LeitWerk die Uhr nicht mehr zurück.
+- **H145:** Das Symbol von LeitWerk am Tablet ist wieder so groß wie die anderen.
+- **„Werden wir benötigt?“:** Fragst du als Pilot den RTW, antwortet er mit Ja, Nein oder dass er es noch nicht abschätzen kann, je nachdem, wie es dem Patienten geht.
+- **Testmodus:** Im Testmodus für Piloten ruft niemand mehr bei der Leitstelle an oder funkt dazwischen.
+- **Fehler melden:** Beim Melden entscheidest du mit einem Haken, ob deine Funk-Aufnahmen mitgeschickt werden, als Disponent und als Pilot.
+- **Einführung „Mit Freunden“:** Sie kommt, sobald du Multiplayer wählst oder beitrittst, bei neuen Spielern gleich nach der ersten Einführung. In jedem der drei Menüs gibt es „Einführung wiederholen“.
+- **Hauptmenü:** In schmalen Fenstern, zum Beispiel auf einem hochkant gestellten Bildschirm, liegt unten nichts mehr übereinander. Der Endgrund eines Einsatzes steht jetzt klein und unauffällig da.
+
 ## 1.0.7-beta – Neues Tablet fürs Cockpit · MSFS verbindet sich ohne Zusatzdatei · „Mein Hangar“ übersichtlicher
 - **Neues Tablet im Flugsimulator:** Das LeitWerk-Tablet im Cockpit ist ganz neu und hat zwei Aussehen: „Standard“ und „Avionik“, das wie ein Gerät im Hubschrauber aussieht. Umschalten geht am Tablet unter Einstellungen, hoch und quer. Im Großeinsatz siehst du alle Fahrzeuge und deinen zugeteilten Patienten. Kommt ein Befehl nicht an, steht „Nicht gesendet“ da.
 - **Verbindung zu MSFS ohne Zusatzdatei:** Du brauchst dafür kein MSFS-SDK und keine SimConnect.dll mehr. LeitWerk verbindet sich direkt und nimmt die Datei nur noch, wenn das nicht klappt. Umschalten kannst du unter „Mein Hangar“, ein (i) erklärt die beiden Wege. Das ist neu: Klappt es bei dir nicht, schreib uns bitte ein Ticket.

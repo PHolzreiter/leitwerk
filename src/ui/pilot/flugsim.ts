@@ -146,6 +146,8 @@ async function zuhoeren(): Promise<void> {
   await listen<{ zustand: SimZustand; text: string; dll: string | null; weg?: "direkt" | "datei" | null }>("msfs-status", (ev) => {
     const vorher = flugsim.ms.weg;
     const neu = vorher !== (ev.payload.weg ?? null) || flugsim.ms.zustand !== ev.payload.zustand;
+    // MSFS zu (nicht von Hand getrennt): auch die App im Tablet ist weg
+    if (flugsim.gesucht && flugsim.ms.zustand === "verbunden" && ev.payload.zustand !== "verbunden") Object.assign(msfsWetterStand, { da: false, text: "" });
     flugsim.ms = { zustand: ev.payload.zustand, text: ev.payload.text, weg: ev.payload.zustand === "getrennt" ? null : (ev.payload.weg ?? null) };
     if (vorher && !flugsim.ms.weg) flugsim.msWegUm = Date.now();
     flugsim.dll = ev.payload.dll;
@@ -878,10 +880,11 @@ export function msfsWetter(): Record<string, unknown> | null {
 }
 
 /** Rückmeldungen der EFB-App zum Wetter (Test): werden angezeigt und in msfs-wetter-test.json gespeichert */
-export const msfsWetterStand = { text: "", meldungen: [] as { t: string; zeit: string }[], dateiFehler: "" };
+export const msfsWetterStand = { /** die App hat sich in diesem Lauf des MSFS gemeldet */ da: false, text: "", meldungen: [] as { t: string; zeit: string }[], dateiFehler: "" };
 
 export async function msfsWetterMeldung(roh: string): Promise<void> {
   const t = roh.replace(/^wx:/, "");
+  msfsWetterStand.da = true;
   msfsWetterStand.meldungen.push({ t, zeit: new Date().toISOString() });
   if (msfsWetterStand.meldungen.length > 200) msfsWetterStand.meldungen.splice(0, 50);
   const kurz = t.split("|")[0];
