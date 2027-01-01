@@ -9,7 +9,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../../platform";
 import { toast } from "../dom";
-import { communityWaehlen, dllWaehlen, ec135, ec135Cockpit, flugsim, gtn, gtnSuchen, msfsWegSetzen, vorgabe, vorgabeSetzen, xplanePluginEntfernen, xplanePluginPruefen, xpPlugin, type Ec135Flugzeug } from "./flugsim";
+import { beiVerbindung, communityWaehlen, dllWaehlen, ec135, ec135Cockpit, flugsim, gtn, gtnSuchen, msfsWegSetzen, vorgabe, vorgabeSetzen, xplanePluginEntfernen, xplanePluginPruefen, xpPlugin, type Ec135Flugzeug } from "./flugsim";
 import { efbPort, efbStarten, tabletApp, tabletAppSetzen, tabletLinkPruefen } from "./handy";
 import { hpgEinrichten } from "./hpg";
 import { neustartListe, neustartMerken, neustartOffen, neustartPruefen, neustartVergessen, prozesse } from "./neustart";
@@ -76,6 +76,8 @@ export function melden(): void {
     }
   }
 }
+
+beiVerbindung(() => melden());
 
 export const einrichtungStand = (): { geprueft: boolean; laeuft: boolean; h145: boolean } => ({ h145: !!st.h145?.h145, geprueft: st.geprueft, laeuft: st.laeuft || ec135.laeuft });
 
@@ -144,15 +146,17 @@ function takten(): void {
 const verbindungFehlt = (): boolean => flugsim.gesucht && flugsim.ms.zustand !== "aus" && !flugsim.ms.weg;
 /**
  * MSFS läuft, die Verbindung kommt aber nicht zustande. MSFS braucht zum Laden ein paar Minuten, und beim Beenden
- * läuft es nach dem Abreißen noch kurz weiter – beides ist kein Fehler.
+ * läuft es nach dem Abreißen noch kurz weiter – beides ist kein Fehler. Nach „Neu verbinden“ dauert es auch einen Moment.
  */
 export const verbindungKaputt = (): boolean => verbindungFehlt() && typeof prozesse.msfs === "number" && Date.now() - prozesse.msfs > 180_000 && Date.now() - flugsim.msWegUm > 45_000;
 
 /** Das hält LeitWerk selbst aktuell. Ist es nach einem Versuch noch offen, hat es nicht geklappt */
 const vonSelbst = (e: Eintrag): boolean => OFFEN.includes(e.zustand) && (["efb", "h145mission", "h145link", "h145app", "xpplugin"].includes(e.id) || (!!e.unter && !!e.wahl?.an && e.zustand === "update"));
-/** Nach einem Versuch merken, was noch offen ist (für die bleibenden Hinweise) */
-export function gescheitertSetzen(): void {
-  st.gescheitert = new Set(einrichtungGruppen().flatMap((g) => (g.da ? g.eintraege.filter(vonSelbst).map((e) => e.id) : [])));
+/** Nach einem Versuch merken, was noch offen ist (für die bleibenden Hinweise). Ohne Angabe wurde alles versucht */
+export function gescheitertSetzen(versucht?: ReadonlySet<string>): void {
+  const offen = einrichtungGruppen().flatMap((g) => (g.da ? g.eintraege.filter(vonSelbst).map((e) => e.id) : []));
+  const alt = versucht ? [...st.gescheitert].filter((id) => !versucht.has(id)) : [];
+  st.gescheitert = new Set([...alt, ...offen.filter((id) => !versucht || versucht.has(id))]);
 }
 
 /** Ist dieser Hubschrauber für LeitWerk gewählt? (ohne eigene Wahl: die drei vorgeschlagenen) */
@@ -325,7 +329,7 @@ function xplaneGruppe(): Gruppe {
     e.push({
       id: "xpplugin",
       titel: "Plugin „LeitWerk“ (Tablet, Cockpit, Wetter)",
-      zustand: pl.fehler ? "fehler" : !pl.mitgeliefert ? "unnoetig" : pl.aktuell ? (neustartOffen("xpplugin") ? "neustart" : "ok") : aus ? "optional" : pl.version ? "update" : "fehlt",
+      zustand: pl.fehler ? "fehler" : !pl.mitgeliefert ? "unnoetig" : pl.aktuell ? (neustartOffen("xpplugin") ? "neustart" : "ok") : aus ? "optional" : pl.vorhanden ? "update" : "fehlt",
       text: pl.fehler
         ? pl.fehler
         : !pl.mitgeliefert
@@ -339,7 +343,7 @@ function xplaneGruppe(): Gruppe {
         ? []
         : [
             ...(!pl.aktuell ? [{ t: "Einbauen", prim: true, klick: async () => (vorgabeSetzen({ xpPlugin: true }), await xplanePluginPruefen(true, true)) }] : []),
-            ...(!pl.aktuell && !pl.version && !aus ? [{ t: "Nicht einbauen", nein: true, klick: () => vorgabeSetzen({ xpPlugin: false }) }] : []),
+            ...(!pl.aktuell && !aus ? [{ t: "Nicht einbauen", nein: true, klick: () => vorgabeSetzen({ xpPlugin: false }) }] : []),
             ...(pl.aktuell ? [{ t: "Entfernen", nein: true, klick: () => xplanePluginEntfernen() }] : []),
           ],
     });
@@ -371,7 +375,7 @@ function xplaneGruppe(): Gruppe {
               ? "Seit dem Einbau geändert (Update des Hubschraubers?) – wird neu umgebaut."
               : !f.aktuell
                 ? "Eingebaut, aber nicht auf dem Stand dieser LeitWerk-Version."
-                : `Eingebaut: ${f.teile.join(", ") || "–"}.${neu ? " Wirkt beim nächsten Laden." : ""}`
+                : `Eingebaut: ${f.teile.join(", ") || "–"}.${neu ? " Wirkt, sobald du den Hubschrauber neu lädst. Dieser Hinweis verschwindet, wenn X-Plane beendet wird." : ""}`
           : drin
             ? "Nicht gewählt, aber eingebaut – „Entfernen“ stellt das Original wieder her."
             : "Nicht gewählt.",
@@ -391,7 +395,7 @@ function xplaneGruppe(): Gruppe {
         },
         aktionen:
           an && drin && !f.aktuell
-            ? [{ t: "Aktualisieren", prim: true, klick: async () => (await ec135Cockpit("aktualisieren", f.ordner), merken()) }]
+            ? [{ t: "Aktualisieren", prim: true, klick: async () => (await ec135Cockpit("aktualisieren", f.ordner), merken()) }, { t: "Entfernen", nein: true, klick: async () => (ec135Wahl(f, false), await ec135Cockpit("entfernen", f.ordner), weg()) }]
             : !an && drin
               ? [{ t: "Entfernen", nein: true, klick: async () => (await ec135Cockpit("entfernen", f.ordner), weg()) }]
               : an && !drin

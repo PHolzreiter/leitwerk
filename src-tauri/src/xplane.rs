@@ -549,6 +549,8 @@ pub struct PluginStand {
     /// In LeitWerk mitgeliefert (sonst kann es nicht eingebaut werden)
     mitgeliefert: bool,
     version: String,
+    /// irgendeine Fassung liegt in X-Plane (auch eine alte)
+    vorhanden: bool,
     fehler: Option<String>,
 }
 
@@ -571,6 +573,7 @@ pub fn xplane_plugin(einbauen: bool, entfernen: Option<bool>) -> PluginStand {
         return st;
     }
     let vorhanden = std::fs::read(&xpl).ok();
+    st.vorhanden = vorhanden.is_some();
     st.aktuell = !PLUGIN.is_empty() && vorhanden.as_deref() == Some(PLUGIN);
     if !einbauen || st.aktuell || PLUGIN.is_empty() {
         return st;
@@ -606,6 +609,7 @@ pub fn xplane_plugin(einbauen: bool, entfernen: Option<bool>) -> PluginStand {
     match schreiben() {
         Ok(belegt) => {
             st.aktuell = true;
+            st.vorhanden = true;
             st.neu = true;
             st.neustart = belegt;
         }

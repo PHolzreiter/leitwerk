@@ -166,7 +166,7 @@ function verbindungReihe(alle: Map<string, Eintrag>, simDa: boolean): HangarReih
         ? ["optional", GETRENNT, "Du hast die Verbindung getrennt. Die Leitstelle sieht deinen Flug im Simulator nicht."]
         : datei?.zustand === "fehlt"
           ? ["fehlt", "Fehlt noch", "Die SimConnect-Datei wurde nicht gefunden"]
-          : flugsim.gesucht && ms.zustand === "fehler"
+          : ms.zustand === "fehler" && (verbindungKaputt() || vorgabe().weg === "datei")
             ? ["fehler", "Nicht verbunden", ms.text]
             : verbindungKaputt()
               ? ["fehler", "Nicht verbunden", "MSFS läuft, antwortet LeitWerk aber nicht. Hilft „Neu verbinden“ nicht, starte MSFS neu oder nimm unter „Details“ den anderen Weg."]
@@ -235,7 +235,7 @@ async function einbauen(teile: Eintrag[]): Promise<string> {
       if (a) await a.klick();
     }
     await einrichtungPruefen();
-    gescheitertSetzen();
+    gescheitertSetzen(fertig);
     // nur zählen, was gerade dran war
     o = new Set(hangarSims().flatMap((s) => s.reihen.flatMap((r) => r.teile)).filter((t) => fertig.has(t.id) && OFFEN.includes(t.zustand)).map((t) => t.id)).size;
   } finally {

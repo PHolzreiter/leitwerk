@@ -88,7 +88,7 @@ export const flugsim = {
   xp: { zustand: "aus" as SimZustand, text: "", version: null as string | null },
   /** LeitWerk sucht die Simulatoren (bis zum Trennen oder Schließen der Pilotenansicht) */
   gesucht: false,
-  /** wann die Verbindung zu MSFS zuletzt abgerissen ist (beim Beenden von MSFS normal) */
+  /** wann zuletzt neu gesucht wurde oder die Verbindung zu MSFS abgerissen ist (danach ist „nicht verbunden“ kurz normal) */
   msWegUm: 0,
 };
 
@@ -130,6 +130,9 @@ let hoertZu = false;
 let fzVon: () => SimFahrzeug | undefined = () => undefined;
 let geaendert: () => void = () => {};
 let letztesSenden = 0;
+let verbindungNeu: () => void = () => {};
+/** Wer neu zeichnet, wenn sich die Verbindung zu MSFS ändert („Mein Hangar“ und die Hinweise) */
+export const beiVerbindung = (f: () => void): void => void (verbindungNeu = f);
 
 /** Wer die Daten bekommt (Piloten-Interface) */
 export function flugsimAnbinden(fz: () => SimFahrzeug | undefined, aenderung: () => void): void {
@@ -142,11 +145,13 @@ async function zuhoeren(): Promise<void> {
   hoertZu = true;
   await listen<{ zustand: SimZustand; text: string; dll: string | null; weg?: "direkt" | "datei" | null }>("msfs-status", (ev) => {
     const vorher = flugsim.ms.weg;
+    const neu = vorher !== (ev.payload.weg ?? null) || flugsim.ms.zustand !== ev.payload.zustand;
     flugsim.ms = { zustand: ev.payload.zustand, text: ev.payload.text, weg: ev.payload.zustand === "getrennt" ? null : (ev.payload.weg ?? null) };
     if (vorher && !flugsim.ms.weg) flugsim.msWegUm = Date.now();
     flugsim.dll = ev.payload.dll;
     zusammenfassen();
     geaendert();
+    if (neu) verbindungNeu();
   });
   await listen<SimDaten>("msfs-daten", (ev) => datenEmpfangen(ev.payload, "msfs"));
   await listen<{ zustand: SimZustand; text: string; version: string | null }>("xplane-status", (ev) => {
@@ -209,6 +214,7 @@ export async function flugsimVerbinden(dll?: string): Promise<void> {
     return;
   }
   flugsim.gesucht = true;
+  flugsim.msWegUm = Date.now();
   await zuhoeren();
   try {
     // CARLS läuft über die Tablet-Mission (hpg.ts) – das Lebenszeichen über SimConnect bleibt aus
@@ -697,6 +703,7 @@ interface PluginStand {
   neustart: boolean;
   mitgeliefert: boolean;
   version: string;
+  vorhanden?: boolean;
   fehler: string | null;
 }
 
