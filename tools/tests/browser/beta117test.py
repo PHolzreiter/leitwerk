@@ -101,6 +101,10 @@ try:
         def zappeln(d): n[0] += 1; d["flug"] = "Starten " + str(n[0])
         netz["mod"] = zappeln; x = q.locator('[data-pref="gross:1"]').bounding_box(); q.mouse.move(x["x"] + 10, x["y"] + 10); q.mouse.down(); q.wait_for_timeout(1200); q.mouse.up(); q.wait_for_timeout(400)
         check("gross" in q.evaluate("() => document.body.className"), "langer Druck während neuer Daten geht nicht verloren"); q.click('[data-pref="gross:0"]')
+        # dasselbe, wenn vorher eine andere Taste den Fokus hatte
+        g = AV[("avionik", "quer")]; T.reiter(g, "karte"); g.click('#ku [data-folgen]'); g.wait_for_timeout(300); z0 = g.evaluate("() => K.karten.a.z")
+        def naeher(d): n[0] += 1; d["neu"]["tab"]["karte"]["nav"] = {"kurs": "090", "mag": "", "km": f"{n[0]},0 km", "min": "3 min", "an": "10:09"}
+        netz["mod"] = naeher; x = g.locator('[data-zoom="-1"]').bounding_box(); g.mouse.move(x["x"] + 8, x["y"] + 8); g.mouse.down(); g.wait_for_timeout(1200); g.mouse.up(); g.wait_for_timeout(300); z1 = g.evaluate("() => K.karten.a.z"); check(z1 < z0, f"langer Druck auf „−“ der Karte zählt ({z0} → {z1})")
         # Zielort nach „Notarzt fährt mit“: nur das Ziel, nicht der ganze Satz
         for satz, soll in (("NA fährt im RTW mit, NAH fliegt leer nach – RTW bucht selbst", "RTW sucht aus"), ("NA fährt im RTW mit ins Testhaus, NAH fliegt leer nach (Chirurgie)", "Testhaus"), ("NAH transportiert in die Klinik Test", "Klinik Test"), ("NAH transportiert nach Teststadt (Interne)", "Teststadt")):
             netz["mod"] = lambda d: d["neu"].update(planT=satz + " · danach Status 6"); T.ansicht(q, "einsatz"); q.wait_for_timeout(1500); t = q.locator(".zielz b").first.inner_text(); check(t == soll, f"Zielort „{t}“ aus „{satz[:44]}…“")
@@ -137,6 +141,10 @@ try:
             for g in G.values(): T.reiter(g, was)
             ruhe(1500); x = {"/".join(k): g.evaluate("() => [...document.querySelectorAll('.abz, .cas')].filter((x) => x.getBoundingClientRect().height > 10 && /Abruf durch/i.test(x.innerText)).length") for k, g in G.items()}; check(all(x.values()), f"Abruf zu sehen bei {was} ({x})")
         for (d, f), g in G.items(): T.reiter(g, "karte"); g.screenshot(path=f"{S}/b117_abruf_{d}_{f}.png")
+        for d, f in (("standard", "quer"), ("avionik", "hoch")):
+            g = G[(d, f)]; T.liste(g); g.locator("[data-einsatz]").last.click(); g.wait_for_timeout(400); alt = g.evaluate("() => K.A.sel"); g.click('.abz' if d == "standard" else '#ko [data-sprung="jetzt"]'); g.wait_for_timeout(500)
+            if d == "avionik": g.click('#ku [data-sprung="gs"]'); g.wait_for_timeout(400)
+            check(bool(alt) and g.locator(".gsweg").is_visible(), f"{d}: aus einem früheren Einsatz zum Abruf")
         def patient(d): abruf(d); d["neu"]["tab"]["gs"].update(abruf=None, schritt=4); d["neu"]["pats"] = [{"s": "ROT", "sf": "#d32f2f", "sc": "#fff", "t": "P-03", "l": "", "v": [{"t": "Bewusstsein: bewusstlos", "c": "w"}, {"t": "Atmung: Schnappatmung", "c": "w"}], "blatt": None}]
         netz["mod"] = patient; ruhe(1800)
         for k, g in G.items(): T.ansicht(g, "patient"); t = g.inner_text("body"); check("bewusstlos" in t and "Schnappatmung" in t, f"Großeinsatz, {k}: zugeteilter Patient mit Bewusstsein und Atmung")

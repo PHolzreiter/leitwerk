@@ -20,7 +20,7 @@
 
   var APP_NAME = 'LeitWerk';
   var INTERNAL_NAME = 'LeitWerkPilot';
-  var VERSION = '0.4.0';
+  var VERSION = '0.4.1';
   var PORTS = [47900, 47901, 47902, 47903, 47904, 47905];
   var SUCHEN_MS = 2500;
 
@@ -73,7 +73,7 @@
         var root = this.rootRef.instance;
         if (!root) return;
         this.msgEl = root.querySelector('.lw-msg');
-        this.meldung('Suche LeitWerk …', 'LeitWerk starten und das Piloten-Interface öffnen.');
+        this.meldung('Suche LeitWerk …', 'Einen Moment bitte.');
         this.suchen();
       }
 
@@ -111,7 +111,7 @@
       }
 
       spaeter() {
-        this.meldung('LeitWerk nicht gefunden', 'LeitWerk auf diesem Rechner starten und das Piloten-Interface öffnen – die App verbindet sich dann von selbst.');
+        this.meldung('LeitWerk ist nicht gestartet', 'Starte LeitWerk auf diesem PC und wähle im Hauptmenü „Als Pilot beitreten“. Das Tablet verbindet sich dann von selbst.<br><br>Du hast LeitWerk noch nicht? Lade es auf deinem PC von leitwerk.org herunter und installiere es.');
         var self = this;
         this.stop();
         this.timer = window.setTimeout(function () { self.timer = null; self.suchen(); }, SUCHEN_MS);
