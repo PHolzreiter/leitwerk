@@ -56,6 +56,9 @@ const r = await esbuild.build({
   define: { "import.meta.env.DEV": "false" },
 });
 let html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+// Sprachausgabe des Betriebssystems stumm: Sie spricht sonst bei jedem Test laut mit (die Töne der Seite sind schon stumm). Ablauf und
+// Ereignisse bleiben gleich, nur die Lautstärke ist 0. Mit LW_TON=1 gebaut ist sie zu hören.
+if (!process.env.LW_TON) html = html.replace("<head>", "<head><script>(() => { const s = window.speechSynthesis; if (!s) return; const sprich = s.speak.bind(s); s.speak = (u) => { u.volume = 0; sprich(u); }; })()</script>");
 html = html.replace(/<script type="module" src="\/src\/main.ts"><\/script>/, '<link rel="stylesheet" href="/assets/index.css"><script type="module" src="/assets/index.js"></script>');
 fs.writeFileSync(path.join(out, "index.html"), html);
 if (fs.existsSync(path.join(root, "public"))) fs.cpSync(path.join(root, "public"), out, { recursive: true });

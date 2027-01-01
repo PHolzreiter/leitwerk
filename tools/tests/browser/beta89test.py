@@ -135,7 +135,8 @@ try:
             check(not z["zu"] and "Alles bereit" in z["text"], "danach ist „Weiter“ frei"); bild(A, "pilot-hangar-fertig")
             for n in range(6): z = weiter(A); bild(A, f"pilot-{n + 5}")
             check(z["titel"].startswith("Fertig") and "alles eingebaut" in z["text"], "Pilot: Übersicht mit Hangar")
-            A.click(".ez-weiter"); A.wait_for_timeout(500)
+            check("Mit Freunden" in A.inner_text(".ez-weiter"), "der Knopf sagt, was als Nächstes kommt"); bild(A, "pilot-ende")
+            A.click(".ez-weiter"); A.wait_for_timeout(700); check("freunden" in A.inner_text(".ez-art").lower(), "gleich danach: „Mit Freunden spielen“ (01.01.2027)"); A.keyboard.press("Escape"); A.wait_for_timeout(500)
             # Anrufer-KI im Programm: lokales Modell empfohlen, nicht Pflicht
             A.evaluate("() => window.__lw.setzePers({ einfDispo: false })"); A.locator("button.l-nav").nth(0).click(); A.wait_for_timeout(900); weiter(A); weiter(A); weiter(A); z = weiter(A); A.wait_for_timeout(600); z = A.evaluate(Z)
             check(z["zu"] and z["trotzdem"] == "Ohne lokale KI weiter", f"lokale KI: Hinweis, aber keine Pflicht ({z['fehlt']})"); bild(A, "dispo-ki-lokal")

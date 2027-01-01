@@ -216,6 +216,7 @@ npx tauri build --config src-tauri/tauri.beta.conf.json    # LeitWerk Beta bauen
 ```bash
 node_modules/.bin/tsc --noEmit -p .                        # Typcheck
 LW_PRIVAT=<Ordner mit Abfrageschema> tools/tests/bau.sh    # Testbuild
+LW_PRIVAT=… LW_ARBEIT=… tools/tests/geaendert.sh           # nur, was zu den geänderten Dateien passt
 LW_ARBEIT=<Arbeitsordner> tools/tests/alle.sh              # ganze Testreihe (endet mit ALLESFERTIG)
 (cd src-tauri && cargo test --lib)                         # Rust-Tests
 ```

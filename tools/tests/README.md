@@ -10,10 +10,19 @@ Playwright-Tests (Python) gegen einen Web-Testbuild. Sie laufen nur lokal bzw. i
 ## Ablauf
 ```bash
 LW_PRIVAT=~/leitwerk-privat tools/tests/bau.sh      # baut tools/tests/web
-tools/tests/alle.sh                                  # aktuelle Testreihe
+tools/tests/geaendert.sh                             # nur, was zu den geänderten Dateien passt (samt Testbau)
+tools/tests/alle.sh                                  # ganze Testreihe, vor jedem Release
 python3 tools/tests/browser/v104test.py tools/tests/arbeit tools/tests/web   # einzelner Test
 npx tsc --noEmit -p tools/tests/tsconfig.check.json  # Typprüfung
 ```
+
+## Nur Passendes testen
+`geaendert.sh` sieht nach, welche Dateien geändert sind, und wählt die Tests nach Themen (Funk, Abfrage, Pilot, Menü …). Die Zuordnung steht in `themen.py`.
+- Ohne Angabe zählt alles, was noch nicht committet ist. `seit <commit>` nimmt alles seit diesem Commit, `thema funk pilot` startet ganze Themen, `liste` zeigt sie, `--zeigen` davor startet nichts.
+- Ein kleiner Kern läuft bei jeder Änderung am Programm mit: Gespräch und neue Simulation, Einsatz bis zum Endgrund, Spielstand, Versionen.
+- Gehört eine Datei zu keiner Regel, zum Beispiel `src/sim/engine.ts`, läuft alles.
+- Neuer Test: in `alle.sh` eintragen und in `themen.py` einem Thema zuordnen. Ohne Thema läuft er immer mit.
+- Die Sprachausgabe des Betriebssystems ist im Testbau stumm. Zum Mithören mit `LW_TON=1` bauen.
 
 ## Hinweise
 - `alle.sh` ist die aktuelle Reihe (Stand Beta 53, grün). Trotz festem Zufall hängen einige Abläufe an echter Zeit (Funk, Großschaden): `beta52test` verfehlt unter Last gelegentlich einen Punkt (z. B. „Fahrt BR → BO“, wenn gerade kein Fahrzeug diese Fahrt macht) – dann einzeln wiederholen. Neue Tests heißen `beta<nr>test.py`; Themen-Tests z. B. `funkpilottest`, `kompetenztest`, `faelletest`.
