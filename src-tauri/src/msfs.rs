@@ -170,7 +170,7 @@ pub struct CarlsStatus {
 }
 
 /// Was gelesen wird (Reihenfolge = Reihenfolge der Werte)
-const WERTE: [(&str, &str); 8] = [
+const WERTE: [(&str, &str); 9] = [
     ("PLANE LATITUDE", "degrees"),
     ("PLANE LONGITUDE", "degrees"),
     ("PLANE ALTITUDE", "feet"),
@@ -179,6 +179,7 @@ const WERTE: [(&str, &str); 8] = [
     ("GROUND VELOCITY", "knots"),
     ("SIM ON GROUND", "Bool"),
     ("GENERAL ENG COMBUSTION:1", "Bool"),
+    ("PLANE HEADING DEGREES MAGNETIC", "degrees"),
 ];
 
 #[derive(Serialize, Clone)]
@@ -193,6 +194,8 @@ pub struct MsfsDaten {
     kts: f64,
     am_boden: bool,
     motor: bool,
+    /// Steuerkurs missweisend (für die Kursangabe am Tablet)
+    kurs_mag: f64,
 }
 
 #[derive(Serialize, Clone)]
@@ -582,7 +585,7 @@ fn sitzung(api: &Api, app: &AppHandle, stop: &AtomicBool, dll: &Path) -> Result<
                     let w = |k: usize| f64_bei(b, DATEN_AB + 8 * k);
                     let _ = app.emit(
                         "msfs-daten",
-                        MsfsDaten { lat: w(0), lon: w(1), hoehe: w(2), agl: w(3), kurs: w(4), kts: w(5), am_boden: w(6) > 0.5, motor: w(7) > 0.5 },
+                        MsfsDaten { lat: w(0), lon: w(1), hoehe: w(2), agl: w(3), kurs: w(4), kts: w(5), am_boden: w(6) > 0.5, motor: w(7) > 0.5, kurs_mag: w(8) },
                     );
                 }
                 RECV_OPEN => {}

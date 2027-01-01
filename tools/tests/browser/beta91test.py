@@ -4,6 +4,7 @@
 # Aufruf: python3 beta91test.py <arbeitsordner> <web-build>
 import json, os, subprocess, sys, time
 from playwright.sync_api import sync_playwright
+import tablet as T
 S = sys.argv[1]; DIST = sys.argv[2]
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 lies = lambda *p: open(os.path.join(REPO, *p), encoding="utf-8").read()
@@ -96,8 +97,7 @@ try:
 
         # 3) Pop-up am Handy und im Tablet
         for name, datei, url, gr, auf, kasten, innen, zu, seite, buch in [
-            ("Handy", "handy.html", "http://geraet.test/?t=x", (390, 664), "#buchen-auf", ".bp", "#bp-inhalt", "#bp-zu", "#inhalt", "#v-buchen"),
-            ("EFB", "efb.html", "http://geraet.test/efb", (1024, 700), "#buchenAuf", ".bp", "#bpInh", "#bpZu", "#inh", "#vBuchen")]:
+            ("Handy", "handy.html", "http://geraet.test/?t=x", (390, 664), "#buchen-auf", ".bp", "#bp-inhalt", "#bp-zu", "#inhalt", "#v-buchen")]:
             ctx, g = geraet(b, A, datei, url, *gr); vor = A.evaluate(PLAN)
             g.evaluate("([s, a]) => { document.querySelector(a).scrollIntoView({ block: 'center' }); }", [seite, auf]); g.wait_for_timeout(1500)
             y0 = g.evaluate("(s) => document.querySelector(s).scrollTop", seite)
@@ -117,9 +117,22 @@ try:
             check(not g.locator(kasten).is_visible() and A.evaluate(PLAN) == vor and abs(g.evaluate("(s) => document.querySelector(s).scrollTop", seite) - y0) < 2, f"{name}: Schließen bucht nichts, der Einsatz steht noch an derselben Stelle")
             g.click(auf); g.wait_for_timeout(900)
             check(g.locator("#vSelbst").count() == 1, f"{name}: neu geöffnet beginnt es wieder mit dem Vorschlag")
-            g.click("#manuell"); g.wait_for_timeout(900); g.locator("[data-kh]").nth(3 if name == "Handy" else 6).click(); g.wait_for_timeout(200); g.click(buch); g.wait_for_timeout(1500)
+            g.click("#manuell"); g.wait_for_timeout(900); g.locator("[data-kh]").nth(3).click(); g.wait_for_timeout(200); g.click(buch); g.wait_for_timeout(1500)
             check(A.evaluate(PLAN) != vor and not g.locator(kasten).is_visible(), f"{name}: gebucht, Pop-up verschwindet ({A.evaluate(PLAN)[:60]})")
             g.screenshot(path=f"{S}/b91_{name}.png"); ctx.close()
+        # Tablet: Fenster bleibt über alle Schritte gleich groß, geblättert statt gescrollt
+        ctx, g = geraet(b, A, "efb.html", "http://geraet.test/efb", 1024, 700); vor = A.evaluate(PLAN)
+        r = lambda: g.evaluate("() => { const x = document.querySelector('.bu').getBoundingClientRect(); return [x.left, x.top, x.width, x.height].map(Math.round).join(); }")
+        T.buchen(g); m = [r()]; g.click('[data-b="selbst|"]'); g.wait_for_timeout(900); m.append(r())
+        for art, nr in (("seite", 0), ("alter", 2)): T.schritt(g, art, nr); m.append(r())
+        g.fill(".feld", "brust"); g.wait_for_timeout(1500); T.schritt(g, "sym"); m.append(r()); T.schritt(g, "dring"); m.append(r())
+        check(len(set(m)) == 1, f"Tablet: alle Schritte im gleich großen Fenster ({set(m)})")
+        T.schritt(g, "alle"); g.locator('#blt [data-blatt$=":1"]').click(); g.wait_for_timeout(500); y1 = g.evaluate("() => document.querySelector('.bi').scrollTop")
+        i = g.evaluate("() => { const u = document.querySelector('.bi').getBoundingClientRect(); return [...document.querySelectorAll('[data-b^=\"kh|\"]')].findIndex((e) => e.getBoundingClientRect().top > u.top + 60); }")
+        T.schritt(g, "kh", i); y2 = g.evaluate("() => document.querySelector('.bi').scrollTop"); check(y1 > 100 and abs(y2 - y1) < 2, f"Tablet: Krankenhaus auf Seite 2 antippen springt nicht nach oben ({y1}, {y2})")
+        g.click('[data-b="zu|"]'); g.wait_for_timeout(600); check(not g.locator(".bu").count() and A.evaluate(PLAN) == vor, "Tablet: Schließen bucht nichts")
+        T.buchen(g); check(g.locator('[data-b="selbst|"]').count() == 1, "Tablet: neu geöffnet beginnt es wieder mit dem Vorschlag")
+        T.schritt(g, "alle"); T.schritt(g, "kh", 6); T.schritt(g, "fix"); g.wait_for_timeout(600); check(A.evaluate(PLAN) != vor and not g.locator(".bu").count(), f"Tablet: gebucht, Fenster verschwindet ({A.evaluate(PLAN)[:60]})"); ctx.close()
         b.close()
     for l in logs: print("   ", l)
     check(not logs, f"keine Seitenfehler ({len(logs)})")

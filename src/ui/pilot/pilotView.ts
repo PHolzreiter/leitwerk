@@ -2506,6 +2506,38 @@ function abfrageFragen(e: Einsatz): { f: string; a: string }[] {
   return out;
 }
 
+/** Wetter in einem Satz und ob geflogen werden darf (dieselben Angaben wie in der Kopfzeile am PC) */
+function tabletWetter(D: Record<string, unknown>): { wetter: string; flug: { t: string; c: string } | null } {
+  const w = D.wx as { lang: string; flug: "ok" | "gelb" | "rot" } | undefined;
+  if (!w || !sim.settings.wetterAktiv) return { wetter: "", flug: null };
+  return { wetter: w.lang.replace(" · ", ", "), flug: { c: w.flug, t: { ok: "Flug möglich", gelb: "Flug eingeschränkt", rot: "Kein Flug" }[w.flug] } };
+}
+
+/** Kurs, Entfernung, Flugzeit und Ankunft zum Ziel (null, wenn er praktisch dort ist) */
+function tabletNav(fz: SimFahrzeug, ziel: { lat: number; lon: number }): Record<string, string> | null {
+  const m = distanceM(fz, ziel);
+  if (m <= 150) return null;
+  const ank = sim.pilotAnkunft(fz);
+  const rw = peilung(fz, ziel);
+  const grad = (g: number) => String(Math.round((g + 360) % 360) || 360).padStart(3, "0");
+  // missweisend wie am Kompass: Unterschied der beiden Steuerkurse aus dem Flugsimulator; ohne ihn keine Angabe
+  const d = flugsim.daten && datenFrisch() ? flugsim.daten : null;
+  const mag = d && typeof d.kurs_mag === "number" && Number.isFinite(d.kurs_mag) ? grad(rw + d.kurs_mag - d.kurs + 360) : "";
+  return {
+    kurs: String(Math.round(rw)).padStart(3, "0"),
+    mag,
+    km: km1(m),
+    min: minuten(ank ? ank.min * 60 : flugSek(m)),
+    an: ank ? new Date(sim.state.zeit + ank.min * 60000).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }) : "",
+  };
+}
+
+/** Auf dem Heimweg (Status 6): der Stützpunkt als Ziel. Eigenes Feld, das X-Plane-Plugin kennt es nicht. */
+function tabletHeimweg(fz: SimFahrzeug): Record<string, unknown> | null {
+  if (fz.status !== "freiFunk" || distanceM(fz, fz.heim) <= 300) return null;
+  return { ziel: { lat: fz.heim.lat, lon: fz.heim.lon, t: "Stützpunkt", kh: false, heim: true }, nav: tabletNav(fz, fz.heim) };
+}
+
 /**
  * Stand für die Einsatz-App im Tablet (EFB von MSFS und H145-Tablet, Seite efb.html): Kopf, Alarm, Einsatz,
  * Karte mit Route und Fahrzeugen, alarmierte Fahrzeuge, Abfrage, Patient. Entwurf „Einsatz-Interface“ (Paul 10.11.2026).
@@ -2518,7 +2550,7 @@ function tabletDaten(fz: SimFahrzeug | undefined, e: Einsatz | undefined, D: Rec
   // Sprechgruppe, in der er spricht – 09/10 ohne Großeinsatz als Warnung
   const sg = sprechGruppe();
   const gr = { n: (gruppenName(sg) || "RD-NOE-03").replace(/^RD-NOE-/, ""), warn: sg !== null && !sim.gsGruppeAktiv(sg) };
-  const kopf = { uhr, heli: fz.kurzname || fz.funkrufname, st: { n: st.nummer, t: stName(st), f: ZEILE_FARBE[st.nummer] ?? st.farbe }, gr, meldung: meldungJetzt(), bereitIn: Math.round(sim.pilotVersorgtIn(fz) / 1000) };
+  const kopf = { uhr, heli: fz.kurzname || fz.funkrufname, st: { n: st.nummer, t: stName(st), f: ZEILE_FARBE[st.nummer] ?? st.farbe }, gr, meldung: meldungJetzt(), bereitIn: Math.round(sim.pilotVersorgtIn(fz) / 1000), ...tabletWetter(D), heim: { lat: fz.heim.lat, lon: fz.heim.lon } };
   if (!e) {
     const kt = sim.pilotKt(fz);
     if (!kt) {
@@ -2527,14 +2559,13 @@ function tabletDaten(fz: SimFahrzeug | undefined, e: Einsatz | undefined, D: Rec
         ...kopf,
         unter: `${fz.funkrufname} · ${fz.stationName}`,
         ein: null,
-        karte: { ich: { lat: +fz.lat.toFixed(5), lon: +fz.lon.toFixed(5), kurs: kurs0 === null ? null : Math.round(kurs0), f: ZEILE_FARBE[st.nummer] ?? "#DCC23A" }, ziel: null, fz: tabletFz(fz, []), alle: tabletKarteAlle, nav: null, text: "" },
+        karte: { ich: { lat: +fz.lat.toFixed(5), lon: +fz.lon.toFixed(5), kurs: kurs0 === null ? null : Math.round(kurs0), f: ZEILE_FARBE[st.nummer] ?? "#DCC23A" }, ziel: null, fz: tabletFz(fz, []), alle: tabletKarteAlle, nav: null, text: "", heimweg: tabletHeimweg(fz) },
       };
     }
     // Überstellung (KT/SEK): Einsatz-Seite mit Abholort und Ziel, ohne Buchen
     const k = kt.k;
     const d = k.d;
     const De = (D.ein ?? {}) as Record<string, string>;
-    const m = distanceM(fz, kt.ziel);
     const ank = sim.pilotAnkunft(fz);
     const kurs = flugsim.daten && datenFrisch() ? flugsim.daten.kurs : null;
     const zielPunkt = fz.status === "amBO" || fz.status === "amZO" ? null : { lat: kt.ziel.lat, lon: kt.ziel.lon, t: kt.ziel.label, kh: kt.art === "an" };
@@ -2567,7 +2598,7 @@ function tabletDaten(fz: SimFahrzeug | undefined, e: Einsatz | undefined, D: Rec
         ziel: zielPunkt,
         fz: tabletFz(fz, []),
         alle: tabletKarteAlle,
-        nav: zielPunkt && m > 150 ? { kurs: String(Math.round(peilung(fz, zielPunkt))).padStart(3, "0"), km: km1(m), min: minuten(flugSek(m)), an: ank ? new Date(t + ank.min * 60000).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }) : "" } : null,
+        nav: zielPunkt ? tabletNav(fz, zielPunkt) : null,
         text: fz.status === "amBO" ? "am Abholort" : fz.status === "amZO" ? "am Ziel" : "",
       },
       buchenDa: false,
@@ -2606,7 +2637,7 @@ function tabletDaten(fz: SimFahrzeug | undefined, e: Einsatz | undefined, D: Rec
   const fzl = [...new Set(alle)]
     .map((x) => einheitZeile(x, x === fz, restSek(x)))
     .sort((a, b) => a.r - b.r)
-    .slice(0, gs ? 8 : 20);
+    .map(({ r, ...x }) => x);
   // Karte: eigener Hubschrauber, Ziel, Fahrzeuge (eigener Einsatz + andere NAH; auf Wunsch alle)
   const ziel = sim.pilotBo(fz);
   const kh = e.kh ? store.get("hospitals", e.kh.hospitalId) : undefined;
@@ -2614,14 +2645,12 @@ function tabletDaten(fz: SimFahrzeug | undefined, e: Einsatz | undefined, D: Rec
   const zielPunkt = fz.status === "zumZO" && landung ? { lat: landung.lat, lon: landung.lon, t: kh!.kurzname || kh!.name, kh: true } : ziel && ["alarmWache", "alarmFunk", "alarmiert", "zumBO", "amBO"].includes(fz.status) ? { lat: ziel.lat, lon: ziel.lon, t: ziel.label, kh: false } : null;
   const kurs = flugsim.daten && datenFrisch() ? flugsim.daten.kurs : null;
   const fahrzeuge = tabletFz(fz, mitFahrzeuge(fz, e));
-  const m = zielPunkt ? distanceM(fz, zielPunkt) : 0;
-  const ank = sim.pilotAnkunft(fz);
   const karte = {
     ich: { lat: +fz.lat.toFixed(5), lon: +fz.lon.toFixed(5), kurs: kurs === null ? null : Math.round(kurs), f: ZEILE_FARBE[st.nummer] ?? "#DCC23A" },
     ziel: zielPunkt,
     fz: fahrzeuge,
     alle: tabletKarteAlle,
-    nav: zielPunkt && m > 150 ? { kurs: String(Math.round(peilung(fz, zielPunkt))).padStart(3, "0"), km: km1(m), min: minuten(flugSek(m)), an: ank ? new Date(t + ank.min * 60000).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }) : "" } : null,
+    nav: zielPunkt ? tabletNav(fz, zielPunkt) : null,
     text: fz.status === "amBO" ? "am Einsatzort" : fz.status === "amZO" ? "am Krankenhaus" : "",
   };
   const alarmOffen = ["alarmWache", "alarmFunk", "alarmiert"].includes(fz.status);
@@ -2677,7 +2706,9 @@ function tabletDaten(fz: SimFahrzeug | undefined, e: Einsatz | undefined, D: Rec
     unter: `Einsatz ${e.nummer}`,
     alarm: alarmOffen ? { zeit: uhrzeit(e.protokoll.find((x) => /alarm/i.test(x.text))?.zeit ?? t), quitt: fz.status === "alarmiert" } : null,
     ein,
-    fz: fzl.map(({ r: _r, ...x }) => x),
+    // das X-Plane-Plugin zeigt „fz“ als lange Liste: im Großeinsatz dort höchstens acht, die übrigen nur für die Tablet-Seite
+    fz: fzl.slice(0, gs ? 8 : 20),
+    fzMehr: fzl.slice(gs ? 8 : 20),
     abf: gsT ? [] : abfrageFragen(e),
     gs: gsT,
     karte,

@@ -23,6 +23,8 @@ export interface SimDaten {
   kts: number;
   am_boden: boolean;
   motor: boolean;
+  /** Steuerkurs missweisend (nur mit Flugsimulator) */
+  kurs_mag?: number | null;
 }
 
 const SCHLUESSEL = "leitwerk.pilot.msfs";

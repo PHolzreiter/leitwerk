@@ -34,11 +34,14 @@ pub struct XpDaten {
     pub kts: f64,
     pub am_boden: bool,
     pub motor: bool,
+    /// Steuerkurs missweisend (None = X-Plane liefert keine Missweisung)
+    pub kurs_mag: Option<f64>,
 }
 
 /// Datarefs (X-Plane 12): Breite/Länge (Grad), Höhe MSL (m), Höhe über Grund (m), wahrer Kurs (Grad),
-/// Geschwindigkeit über Grund (m/s), am Boden (0/1), Triebwerke laufen (Feld 0/1)
-const NAMEN: [&str; 8] = [
+/// Geschwindigkeit über Grund (m/s), am Boden (0/1), Triebwerke laufen (Feld 0/1), Missweisung (Grad, West positiv;
+/// zuletzt, weil sie als Einzige fehlen darf)
+const NAMEN: [&str; 9] = [
     "sim/flightmodel/position/latitude",
     "sim/flightmodel/position/longitude",
     "sim/flightmodel/position/elevation",
@@ -47,7 +50,9 @@ const NAMEN: [&str; 8] = [
     "sim/flightmodel/position/groundspeed",
     "sim/flightmodel/failures/onground_any",
     "sim/flightmodel/engine/ENGN_running",
+    MISSWEISUNG,
 ];
+const MISSWEISUNG: &str = "sim/flightmodel/position/magnetic_variation";
 
 static LAEUFT: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
 
@@ -143,6 +148,7 @@ fn ids() -> Result<Option<Vec<u64>>, String> {
     for n in NAMEN {
         match liste.iter().find(|x| x["name"] == n).and_then(|x| x["id"].as_u64()) {
             Some(id) => out.push(id),
+            None if n == MISSWEISUNG => {}
             None => return Ok(None),
         }
     }
@@ -180,6 +186,7 @@ pub fn umrechnen(w: &[serde_json::Value]) -> Option<XpDaten> {
         kts: f(5).unwrap_or(0.0) * 1.943_844,
         am_boden: f(6).unwrap_or(0.0) > 0.5,
         motor,
+        kurs_mag: f(8).filter(|x| x.is_finite()).map(|x| (f(4).unwrap_or(0.0) + x).rem_euclid(360.0)),
     })
 }
 
@@ -499,7 +506,10 @@ mod tests {
         let w: Vec<serde_json::Value> = serde_json::from_str("[48.2, 16.3, 300.0, 10.0, -90.0, 10.0, 1, [0, 1]]").unwrap();
         let d = umrechnen(&w).unwrap();
         assert!((d.hoehe - 984.25).abs() < 0.1 && (d.kurs - 270.0).abs() < 1e-9 && (d.kts - 19.44).abs() < 0.01);
-        assert!(d.am_boden && d.motor);
+        assert!(d.am_boden && d.motor && d.kurs_mag.is_none());
+        // Missweisung in X-Plane: West positiv (rechtweisend 270 bei 4,5 Grad Ost = missweisend 265,5)
+        let w: Vec<serde_json::Value> = serde_json::from_str("[48.2, 16.3, 300.0, 10.0, -90.0, 10.0, 1, [0, 1], -4.5]").unwrap();
+        assert!((umrechnen(&w).unwrap().kurs_mag.unwrap() - 265.5).abs() < 1e-9);
         let leer: Vec<serde_json::Value> = serde_json::from_str("[0, 0, 0, 0, 0, 0, 0, [0]]").unwrap();
         assert!(umrechnen(&leer).is_none());
     }

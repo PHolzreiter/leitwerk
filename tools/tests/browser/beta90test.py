@@ -7,6 +7,7 @@ import json, os, re, subprocess, sys, time
 from playwright.sync_api import sync_playwright
 S = sys.argv[1]; DIST = sys.argv[2]
 HIER = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.abspath(os.path.join(HIER, "..", "..", ".."))
+import tablet as T
 HANDY = os.path.join(REPO, "src-tauri", "src", "handy.html"); EFB = os.path.join(REPO, "src-tauri", "src", "efb.html")
 MONITOR = os.path.join(REPO, "src", "ui", "pilot", "monitor", "monitor.js")
 srv = subprocess.Popen([sys.executable, "-m", "http.server", "8990", "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -104,7 +105,7 @@ try:
         check(dg in A.inner_text(".pvb-kopf"), "„Mit Vorschlag“: Verdachtsdiagnose steht im Kopf")
 
         # 3) Handy und Tablet (vor dem Verändern des Patienten)
-        for name, datei, url, gr, auf, buch in [("Handy", HANDY, "http://geraet.test/?t=x", (390, 844), "#buchen-auf", "#v-buchen"), ("EFB", EFB, "http://geraet.test/efb", (1024, 700), "#buchenAuf", "#vBuchen")]:
+        for name, datei, url, gr, auf, buch in [("Handy", HANDY, "http://geraet.test/?t=x", (390, 844), "#buchen-auf", "#v-buchen"), ("EFB", EFB, "http://geraet.test/efb", (1024, 700), "", "")]:
             html = open(datei, encoding="utf-8").read(); mon = open(MONITOR, encoding="utf-8").read()
             A.evaluate("() => window.__lw.setzePers({ buchenSelbst: true })")
             ctx = b.new_context(viewport={"width": gr[0], "height": gr[1]}); h = ctx.new_page(); h.set_default_timeout(8000); h.on("pageerror", lambda e, n=name: logs.append(f"{n} PAGEERROR {e}"))
@@ -117,13 +118,18 @@ try:
                 if "/befehl" in u: A.evaluate("(b) => window.__pilot.handyBefehl(b)", rq.request.post_data); return rq.fulfill(status=200, body="ok")
                 return rq.fulfill(status=200, content_type="text/html", body=html)
             h.add_init_script(MIT); h.route("**/*", route); h.goto(url); h.wait_for_timeout(3500)
+            if name == "EFB": T.ansicht(h, "monitor"); h.wait_for_timeout(1500)
             druck(h, name); h.wait_for_selector(".lwm-weg", timeout=20000); h.keyboard.press("Escape")
             A.evaluate("() => window.__lw.setzePers({ buchenSelbst: false })"); h.wait_for_timeout(1500)
             vor = A.evaluate(PLAN)
-            h.click(auf); h.wait_for_timeout(1500)
-            check(h.locator("#vSelbst").count() == 1, f"{name}: Buchen beginnt mit dem Vorschlag")
-            h.click("#manuell"); h.wait_for_timeout(1500); n = h.locator("[data-kh]").count()
-            h.locator("[data-kh]").nth(2 if name == "Handy" else 5).click(); h.wait_for_timeout(300); h.click(buch); h.wait_for_timeout(1800)
+            if name == "EFB":
+                T.buchen(h); check(h.locator('[data-b="selbst|"]').count() == 1, f"{name}: Buchen beginnt mit dem Vorschlag")
+                T.schritt(h, "alle"); n = h.locator('[data-b^="kh|"]').count(); T.schritt(h, "kh", 5); T.schritt(h, "fix"); h.wait_for_timeout(800)
+            else:
+                h.click(auf); h.wait_for_timeout(1500)
+                check(h.locator("#vSelbst").count() == 1, f"{name}: Buchen beginnt mit dem Vorschlag")
+                h.click("#manuell"); h.wait_for_timeout(1500); n = h.locator("[data-kh]").count()
+                h.locator("[data-kh]").nth(2).click(); h.wait_for_timeout(300); h.click(buch); h.wait_for_timeout(1800)
             nach = A.evaluate(PLAN)
             check(n > 10 and nach != vor, f"{name}: aus {n} Krankenhäusern gewählt und gebucht ({nach[:60]})")
             check(h.evaluate("() => document.documentElement.scrollWidth - innerWidth") <= 1, f"{name}: nichts läuft seitlich hinaus")

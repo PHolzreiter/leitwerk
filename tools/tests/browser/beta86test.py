@@ -7,6 +7,7 @@ import json, os, re, subprocess, sys, time
 from playwright.sync_api import sync_playwright
 S = sys.argv[1]; DIST = sys.argv[2]
 HIER = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.abspath(os.path.join(HIER, "..", "..", ".."))
+import tablet as T
 HANDY = os.path.join(REPO, "src-tauri", "src", "handy.html"); EFB = os.path.join(REPO, "src-tauri", "src", "efb.html")
 MONITOR = os.path.join(REPO, "src", "ui", "pilot", "monitor", "monitor.js")
 srv = subprocess.Popen([sys.executable, "-m", "http.server", "8987", "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -33,11 +34,11 @@ AMORT = f"async () => {{ const s = {SIM}; await s.call('pilotStatus', window.__h
 try:
     # 0) Tablet-Teil in ES5 (Coherent GT), kein Teambericht mehr
     efb = open(EFB, encoding="utf-8").read(); mon = open(MONITOR, encoding="utf-8").read(); hdy = open(HANDY, encoding="utf-8").read()
-    skript = "\n".join(re.findall(r"<script[^>]*>(.*?)</script>", efb, re.S))
+    skript = "\n".join(re.findall(r"<script>(.*?)</script>", efb, re.S))
     for name, t in (("Tablet", skript), ("Monitor", mon)):
         t = re.sub(r"/\*.*?\*/", "", t, flags=re.S); t = re.sub(r"(?m)(^|\s)//.*$", "", t)
         check("=>" not in t and not re.search(r"(?m)^\s*(let|const)\s", t), f"{name}: ohne neue JavaScript-Schreibweisen (ES5)")
-    check("blattHtml" in efb and "blattHtml" in hdy and "Dein Team berichtet" not in efb + hdy, "Handy und Tablet zeigen das Patientenblatt")
+    check("Anamnese" in efb and "Untersuchung" in efb and "blattHtml" in hdy and "Dein Team berichtet" not in efb + hdy, "Handy und Tablet zeigen das Patientenblatt")
 
     with sync_playwright() as p:
         b = p.chromium.launch(); A = b.new_page(viewport={"width": 1500, "height": 950}); A.on("pageerror", lambda e: logs.append(f"PAGEERROR {e}"))
@@ -98,9 +99,11 @@ try:
                 if "/befehl" in u: return rq.fulfill(status=200, body="ok")
                 return rq.fulfill(status=200, content_type="text/html", body=html)
             h.route("**/*", route); h.goto(url); h.wait_for_timeout(3500)
+            if name == "EFB": T.ansicht(h, "patient")
             t = h.evaluate("() => document.body.innerText")
             check(bl["ana"][:30] in t and bl["unt"][:30] in t, f"{name}: Anamnese und Untersuchung sichtbar")
             if h.locator("#mon-auf").count(): h.click("#mon-auf"); h.wait_for_timeout(1500)
+            if name == "EFB": T.ansicht(h, "monitor"); h.wait_for_timeout(1500)
             check(h.locator(".lwm-f").count() >= 5, f"{name}: Monitor mit Messwerten ({h.locator('.lwm-f').count()} Felder)")
             breit = h.evaluate("() => document.documentElement.scrollWidth - innerWidth")
             check(breit <= 1, f"{name}: nichts läuft seitlich hinaus ({breit})")

@@ -7,6 +7,7 @@ import json, os, re, subprocess, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from playwright.sync_api import sync_playwright
+import tablet as T
 S = sys.argv[1]; DIST = sys.argv[2]
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 lies = lambda *p: open(os.path.join(REPO, *p), encoding="utf-8").read()
@@ -127,17 +128,17 @@ try:
         else: check(False, "kein Monitor im Patientenblatt")
 
         # 4) Handy und Tablet buchen zugleich
-        T = geraet(b, A, "/efb", 1024, 700, aus)
-        t = T.inner_text("#st"); pc = A.evaluate("() => document.querySelector('[data-panel=pilot]')?.innerText ?? document.body.innerText"); check("Am Berufungsort" in t and "Am Berufungsort" in pc, f"Status heißt am Tablet wie am PC ({t!r})")
+        TB = geraet(b, A, "/efb", 1024, 700, aus)
+        t = TB.inner_text("#st"); pc = A.evaluate("() => document.querySelector('[data-panel=pilot]')?.innerText ?? document.body.innerText"); check("Am Berufungsort" in t and "Am Berufungsort" in pc, f"Status heißt am Tablet wie am PC ({t!r})")
         check("am Einsatzort (Status 3)" in lies("src", "ui", "pilot", "pilotView.ts") and "Buchen geht am Berufungsort" not in lies("src", "ui", "pilot", "pilotView.ts"), "Tablet: „Buchen geht am Einsatzort“ wie am Handy")
         H.click('#tabs [data-tab="einsaetze"]'); H.wait_for_timeout(300)
         if not H.locator("#buchen-auf").count(): H.locator("[data-e]").first.click()
         wahl = lambda g, n: g.locator("[data-seite]").filter(has_text=n).first.click()
         H.click("#buchen-auf"); H.wait_for_selector("[data-seite]"); ids = H.evaluate("() => [...document.querySelectorAll('[data-seite]')].map((x) => x.dataset.seite)"); print("    ", ids)
         H.click('[data-seite="rtw"]'); H.wait_for_function("() => /Schritt 2/.test(document.getElementById('bp-schritt').textContent)")
-        T.click("#buchenAuf"); T.click('[data-seite="nah"]'); T.wait_for_timeout(300); H.wait_for_timeout(1500); t = H.inner_text("#bp-schritt")
+        T.buchen(TB, True); TB.click('[data-b="seite|nah"]'); TB.wait_for_timeout(300); H.wait_for_timeout(1500); t = H.inner_text("#bp-schritt")
         check(t.startswith("Schritt 1 ") and "anderen Gerät" in H.evaluate("() => document.querySelector('#toast span').textContent") and H.locator("[data-seite]").count() > 1, f"Tablet entscheidet anders: Handy fängt vorne an ({t})"); H.screenshot(path=f"{S}/b110_zwei.png")
-        H.click('[data-seite="rtw"]'); H.wait_for_timeout(1500); T.wait_for_timeout(2700); t = T.inner_text("#bpSchritt"); check(t.startswith("Schritt 1 "), f"… und umgekehrt das Tablet ({t})"); T.click("#bpZu")
+        H.click('[data-seite="rtw"]'); H.wait_for_timeout(1500); TB.wait_for_timeout(2700); t = TB.inner_text(".bu header span"); check(t.startswith("Schritt 1 ") and "anderen Gerät" in TB.locator("#toast").text_content(), f"… und umgekehrt das Tablet ({t})"); TB.click('[data-b="zu|"]')
 
         # 5) Buchen am Handy: erst mit Bestätigung; das eigene Haus steht danach nicht auf „voll“
         H.click("#bp-zur"); H.wait_for_timeout(300); H.click('[data-seite="nah"]'); H.click('[data-alter="erwachsener"]'); H.fill(".feld", "brust"); H.wait_for_selector("[data-sym]"); H.wait_for_timeout(500); H.click("[data-sym] >> nth=0")

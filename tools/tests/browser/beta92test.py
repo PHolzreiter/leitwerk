@@ -4,6 +4,7 @@
 # Aufruf: python3 beta92test.py <arbeitsordner> <web-build>
 import json, os, subprocess, sys, time
 from playwright.sync_api import sync_playwright
+import tablet as T
 S = sys.argv[1]; DIST = sys.argv[2]
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 lies = lambda *p: open(os.path.join(REPO, *p), encoding="utf-8").read()
@@ -103,7 +104,7 @@ try:
         g.screenshot(path=f"{S}/b92_handy_auf.png"); check(HINW in g.inner_text(".bl-hinw"), "Handy: Hinweis zur Medizin")
         g.click("#mon-auf"); g.wait_for_timeout(400); check(g.locator(".lwm").count() == 0, "Handy: wieder zugeklappt"); ctx.close()
         ctx, g = geraet(b, A, "efb.html", "http://geraet.test/efb", 1024, 700)
-        check(g.locator(".lwm").count() == 1 and HINW in g.inner_text(".bl-hinw"), "Tablet: Monitor offen wie bisher, Hinweis da"); aufloesung(g, "Tablet", "efb"); ctx.close()
+        T.ansicht(g, "patient"); check(HINW in g.inner_text(".bl-hinw"), "Tablet: Hinweis zur Medizin"); T.ansicht(g, "monitor"); g.wait_for_timeout(1500); check(g.locator(".lwm").count() == 1, "Tablet: Monitor als eigener Reiter"); aufloesung(g, "Tablet", "efb"); ctx.close()
 
         # 1) RTW und „Kein Transport“
         a = A.evaluate(STAND); print("    ", a)

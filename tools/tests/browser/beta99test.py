@@ -4,6 +4,7 @@
 # Aufruf: python3 beta99test.py <arbeitsordner> <web-build>
 import json, os, subprocess, sys, time
 from playwright.sync_api import sync_playwright
+import tablet as T
 S = sys.argv[1]; DIST = sys.argv[2]
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 lies = lambda *p: open(os.path.join(REPO, *p), encoding="utf-8").read()
@@ -105,12 +106,16 @@ try:
         check(bool(unterwegs) and unterwegs["ziel"] not in ("", "Übergabe") and "Zielort" in unterwegs["art"], f"RTW fährt: Ziel und Status sichtbar ({unterwegs})")
         check(len(A.evaluate(KARTE)) > 0, "Karte: der RTW bleibt hervorgehoben"); A.wait_for_timeout(1200)
         check(A.locator(".pvn-einhk .pvn-eh").count() > 0 and "unterwegs" in A.inner_text(".pvn-ziel") and "LÄUFT NOCH" in A.inner_text(".pvn-mitte"), "PC: Einsatz zeigt Einheiten und Zielort"); A.screenshot(path=f"{S}/b99_pc.png")
-        for datei, url, w, h, name in (("handy.html", "http://geraet.test/?t=x", 390, 844, "Handy"), ("efb.html", "http://geraet.test/efb", 1024, 700, "Tablet")):
+        for datei, url, w, h, name in (("handy.html", "http://geraet.test/?t=x", 390, 844, "Handy"),):
             ctx, g = geraet(b, A, datei, url, w, h)
-            if not g.locator("[data-e]").count(): g.click("#zurL" if name == "Tablet" else ".zurueck")
+            if not g.locator("[data-e]").count(): g.click(".zurueck")
             g.wait_for_timeout(300); check("LÄUFT NOCH" in g.locator("[data-e]").first.inner_text(), f"{name}: Liste zeigt „LÄUFT NOCH“"); g.screenshot(path=f"{S}/b99_{name}_liste.png")
             g.locator("[data-e]").first.click(); g.wait_for_timeout(800); t = g.inner_text("body")
             check("LÄUFT NOCH" in t and "unterwegs" in t and unterwegs["fz"][0].rsplit(" ", 1)[0] in t, f"{name}: Einsatz zeigt Ziel und RTW"); g.screenshot(path=f"{S}/b99_{name}.png"); ctx.close()
+        ctx, g = geraet(b, A, "efb.html", "http://geraet.test/efb", 1024, 700); T.liste(g)
+        check("läuft noch" in g.locator("[data-einsatz]").first.inner_text(), "Tablet: Liste zeigt „läuft noch“"); g.screenshot(path=f"{S}/b99_Tablet_liste.png")
+        g.locator("[data-einsatz]").first.click(); g.wait_for_timeout(800); t = g.inner_text("body")
+        check("RTW noch unterwegs" in t and unterwegs["fz"][0].rsplit(" ", 1)[0] in t, "Tablet: Einsatz zeigt Ziel und RTW"); g.screenshot(path=f"{S}/b99_Tablet.png"); ctx.close()
         # neuer Einsatz dazwischen: der neue steht oben, der übergebene bleibt offen
         print("    ", A.evaluate(EINSATZ)); A.wait_for_timeout(1500); l = A.evaluate(LISTE)
         check(len(l) == 2 and l[0]["laeuft"] and l[1]["offen"], f"neuer Einsatz oben, übergebener bleibt offen ({l})")

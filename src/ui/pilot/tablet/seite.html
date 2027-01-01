@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeitWerk</title>
+<!--
+  GEBAUTE DATEI, nicht von Hand ändern. Quellen: src/ui/pilot/tablet/, bauen mit: node tools/tablet_bauen.mjs
+  Einsatz-App im Tablet des Hubschraubers: EFB von MSFS 2024 (iframe) und Tablet der HPG H145 (iframe).
+  Der Browser im Simulator (Coherent GT) ist alt: JavaScript in ES5, CSS ohne Variablen, Grid, gap und calc().
+  Zwei Aussehen: „Standard“ und „Avionik“, umschaltbar am Tablet unter „Einstellungen“.
+-->
+<style>
+@font-face{font-family:LW;src:url(/schrift/400.ttf);font-weight:400}
+@font-face{font-family:LW;src:url(/schrift/600.ttf);font-weight:600}
+@font-face{font-family:LW;src:url(/schrift/700.ttf);font-weight:700}
+@font-face{font-family:B612;src:url(/schrift/b612-400.ttf);font-weight:400}
+@font-face{font-family:B612;src:url(/schrift/b612-700.ttf);font-weight:600}
+@font-face{font-family:B612;src:url(/schrift/b612-700.ttf);font-weight:700}
+@font-face{font-family:B6M;src:url(/schrift/b612-mono.ttf)}
+html,body{margin:0;height:100%;overflow:hidden;background:#05070a}
+</style>
+<style id="stil"></style>
+<script type="text/x-css" id="css-standard">/*CSS-STANDARD*/</script>
+<script type="text/x-css" id="css-avionik">/*CSS-AVIONIK*/</script>
+<script src="/monitor.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<div id="buchen"></div><div id="blt"></div><div id="alarm"></div><div id="verb"></div>
+<div id="toast" role="status" hidden></div><div id="meld" role="alert" hidden></div><div id="weg" hidden></div>
+<script>
+/*JS*/
+</script>
+</body>
+</html>

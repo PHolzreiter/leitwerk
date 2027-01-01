@@ -23,6 +23,12 @@ const EFB_SEITE: &str = include_str!("efb.html");
 pub(crate) const SCHRIFT_400: &[u8] = include_bytes!("schrift/inter-400.ttf");
 pub(crate) const SCHRIFT_600: &[u8] = include_bytes!("schrift/inter-600.ttf");
 pub(crate) const SCHRIFT_700: &[u8] = include_bytes!("schrift/inter-700.ttf");
+// B612 (SIL Open Font License, src/assets/fonts/LICENSE-B612.txt): nur für das Aussehen „Avionik“ am Tablet
+const SCHRIFT_B612_400: &[u8] = include_bytes!("schrift/b612-400.ttf");
+const SCHRIFT_B612_700: &[u8] = include_bytes!("schrift/b612-700.ttf");
+const SCHRIFT_B612_MONO: &[u8] = include_bytes!("schrift/b612-mono.ttf");
+/// Lizenztext der Schrift B612 (muss mitgeliefert werden)
+const B612_LIZENZ: &str = include_str!("../../src/assets/fonts/LICENSE-B612.txt");
 // Patientenmonitor (1.0.5-beta): derselbe Baustein wie am PC, dazu Pumpe und Drucker als Geräusch
 const MONITOR_JS: &str = include_str!("../../src/ui/pilot/monitor/monitor.js");
 const TON_PUMPE: &[u8] = include_bytes!("../../public/klang/monitor_pumpe.wav");
@@ -177,6 +183,9 @@ fn bearbeiten(mut s: TcpStream, token: Option<&str>, app: &AppHandle) {
         "/schrift/400.ttf" => Some(SCHRIFT_400),
         "/schrift/600.ttf" => Some(SCHRIFT_600),
         "/schrift/700.ttf" => Some(SCHRIFT_700),
+        "/schrift/b612-400.ttf" => Some(SCHRIFT_B612_400),
+        "/schrift/b612-700.ttf" => Some(SCHRIFT_B612_700),
+        "/schrift/b612-mono.ttf" => Some(SCHRIFT_B612_MONO),
         _ => None,
     };
     if let Some(b) = schrift {
@@ -184,6 +193,7 @@ fn bearbeiten(mut s: TcpStream, token: Option<&str>, app: &AppHandle) {
     }
     match pfad {
         "/monitor.js" => return antwort(&mut s, "200 OK", "text/javascript; charset=utf-8", MONITOR_JS.as_bytes()),
+        "/schrift/b612-lizenz.txt" => return antwort(&mut s, "200 OK", "text/plain; charset=utf-8", B612_LIZENZ.as_bytes()),
         "/ton/pumpe.wav" => return antwort(&mut s, "200 OK", "audio/wav", TON_PUMPE),
         "/ton/drucker.wav" => return antwort(&mut s, "200 OK", "audio/wav", TON_DRUCKER),
         _ => {}

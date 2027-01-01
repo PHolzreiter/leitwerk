@@ -7,6 +7,7 @@ import subprocess, sys, time, json, os
 from playwright.sync_api import sync_playwright
 DIST = sys.argv[2]
 HIER = os.path.dirname(os.path.abspath(__file__))
+import tablet as T
 HANDY = sys.argv[3] if len(sys.argv) > 3 else os.path.join(HIER, "../../../src-tauri/src/handy.html")
 EFB = sys.argv[4] if len(sys.argv) > 4 else os.path.join(HIER, "../../../src-tauri/src/efb.html")
 srv = subprocess.Popen([sys.executable, "-m", "http.server", "8964", "-d", DIST], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -32,13 +33,13 @@ AMORT = f"async () => {{ const s = {S}; await s.call('pilotStatus', window.__hel
 FREI = f"async () => {{ const s = {S}; for (const k of ['amZO','freiFunk','freiWache']) try {{ await s.call('pilotStatus', window.__heli, k); }} catch (e) {{}} }}"
 STATUS = f"() => {S}.state.fahrzeuge[window.__heli].status"
 
-# Auswahl je Gerät (Handy und EFB haben dieselben data-Attribute, nur Reiter und Knöpfe heißen anders)
+# Auswahl je Gerät; das Tablet (beide Aussehen, quer und hoch) bedient tablet.py
 GERAET = {
     "Handy": {"datei": HANDY, "url": "http://geraet.test/?t=x", "groesse": (390, 844), "tab": '#tabs [data-tab="{}"]', "buchen": "#buchen-auf", "kh": "#kh-buchen", "senden": "#st-senden", "zur": "#k-zur"},
-    "EFB": {"datei": EFB, "url": "http://geraet.test/efb", "groesse": (1024, 700), "tab": '#rail [data-tab="{}"]', "buchen": "#buchenAuf", "kh": "#khBuchen", "senden": "#stSenden", "zur": "#zurL"},
+    "Standard": {"datei": EFB, "url": "http://geraet.test/efb", "groesse": (1024, 700)}, "Avionik": {"datei": EFB, "url": "http://geraet.test/efb", "groesse": (700, 1024)},
 }
 
-def geraet(b, g, name):
+def oeffnen(b, g, name):
     G = GERAET[name]; befehle = []
     html = open(G["datei"], encoding="utf-8").read()
     ctx = b.new_context(viewport={"width": G["groesse"][0], "height": G["groesse"][1]})
@@ -58,7 +59,58 @@ def geraet(b, g, name):
             return r.fulfill(status=200, body="ok")
         return r.fulfill(status=200, content_type="text/html", body=html)
     h.route("**/*", route)
+    if name != "Handy": T.aussehen(h, name.lower())
     h.goto(G["url"]); h.wait_for_timeout(1500)
+    return ctx, h, befehle
+
+KT = f"""async () => {{ const s = {S}; s.settings.ktAktiv = false; const k = await s.generiereSek('online'); await s.call('ktSetze', k.id, {{ sofort: true }}); await s.call('ktVormerken', k.id, window.__heli, 'neu', null); await s.call('ktSchicken', window.__heli); return s.ktAuftrag(k.id).d.code; }}"""
+
+def tablet(b, g, name):
+    ctx, h, befehle = oeffnen(b, g, name); av = name == "Avionik"
+    text = lambda: h.evaluate("() => document.body.innerText")
+    unten = lambda: h.evaluate("() => [...document.querySelectorAll('#ku button')].map((x) => x.innerText.trim()).join('|')")
+    check(T.ist_avionik(h) == av and "Kein Alarm" in text(), f"{name}: Aussehen stimmt, „Kein Alarm“")
+    leer = unten(); print("    Einsatz", g.evaluate(EINSATZ)); g.wait_for_timeout(6500); h.wait_for_timeout(1500)
+    check(h.locator("#alarm .al").is_visible(), f"{name}: Alarm über allem")
+    h.click('#alarm [data-cmd="s9"]'); h.wait_for_timeout(1200)
+    check(g.evaluate(STATUS) == "alarmiert" and not h.locator("#alarm .al").count(), f"{name}: 9 Quittieren sendet Status 9, Alarm weg ({g.evaluate(STATUS)})")
+    t = text(); check(h.locator(".ak").count() == 1 and "Mit dir im Einsatz" in t, f"{name}: laufender Einsatz geht von selbst auf")
+    check(not h.locator('[data-sub="patient"], [data-sprung="patient"]').count(), f"{name}: Patient erst am Einsatzort")
+    soll = "ÜBERSICHT|EINHEITEN|ABFRAGE|VERLAUF|ALLE EINSÄTZE"
+    g.evaluate(AMORT); g.wait_for_timeout(800); h.wait_for_timeout(1500)
+    check(h.locator("[data-buchen]").count() == 1 and h.locator(".neu").count() >= 1, f"{name}: am Einsatzort „Zielort buchen“, Patient und Monitor blinken")
+    if av:
+        check(leer == soll.replace("ÜBERSICHT", "BEREIT") and unten() == soll, f"{name}: untere Tasten ohne und mit Einsatz ({leer} / {unten()})")
+        for was in ("einst", "status"): T.reiter(h, was); check(unten() == soll, f"{name}: untere Tasten bleiben bei {was} ({unten()})")
+        for was in ("patient", "monitor", "verlauf"): T.ansicht(h, was); check(unten() == soll, f"{name}: untere Tasten bleiben bei {was}")
+        T.reiter(h, "einst"); h.click('#ku [data-sprung="abfrage"]'); h.wait_for_timeout(500); check(h.locator(".abfrage dt").count() >= 3, f"{name}: untere Taste springt aus den Einstellungen in die Abfrage")
+    T.buchen(h, True); T.schritt(h, "seite"); T.schritt(h, "alter", 2)
+    h.fill(".feld", "brust"); h.wait_for_timeout(1500); check(h.locator('[data-b^="sym|"]').count() >= 1, f"{name}: Symptome beim Tippen")
+    T.schritt(h, "sym"); n_dr = h.locator('[data-b^="dring|"]').count(); alle_dr = g.evaluate("() => window.__pilot.handy().neu.ent.drW.length")
+    check(n_dr >= 1 and n_dr == alle_dr, f"{name}: nur passende Dringlichkeiten ({n_dr})")
+    T.schritt(h, "dring"); check(h.locator('[data-b^="kh|"]').count() >= 1, f"{name}: Krankenhaus-Vorschläge")
+    T.schritt(h, "kh"); T.schritt(h, "fix"); h.wait_for_timeout(500); plan = g.evaluate("() => window.__pilot.daten().planT") or ""
+    check("transportiert" in plan and not h.locator(".bu").count(), f"{name}: Krankenhaus gebucht ({plan[:60]})")
+    T.reiter(h, "status"); check(h.locator('.tasten button:disabled').inner_text().split()[0] == "7", f"{name}: Status 7 sichtbar, gesperrt")
+    h.click('.tasten [data-st="4"]'); h.wait_for_timeout(1200); check(g.evaluate(STATUS) == "zumZO", f"{name}: Status 4 mit einem Druck ({g.evaluate(STATUS)})")
+    gr = lambda: g.evaluate("() => window.__pilot.handy().neu.gruppe")
+    vor = gr(); h.click('[data-cmd="gr:1"]'); h.wait_for_timeout(1300); nach = gr(); check(vor != nach, f"{name}: Sprechgruppe weiter ({vor} → {nach})"); h.click('[data-cmd="gr:-1"]'); h.wait_for_timeout(800)
+    box = h.locator("[data-ptt]").bounding_box(); h.mouse.move(box["x"] + 30, box["y"] + 20); h.mouse.down(); h.wait_for_timeout(1300); h.mouse.up(); h.wait_for_timeout(400)
+    check("funk_an" in befehle and "funk_halt" in befehle and befehle[-1] == "funk_aus", f"{name}: Sprechtaste (an, halten, aus)")
+    g.evaluate(FREI); g.wait_for_timeout(800); h.wait_for_timeout(1200); T.liste(h); check("läuft seit" not in text() and h.locator("[data-einsatz]").count() >= 1, f"{name}: vergangener Einsatz in der Liste")
+    h.locator("[data-einsatz]").first.click(); h.wait_for_timeout(600); t = text(); check(h.locator(".zielz b").first.inner_text() not in ("", "Kein Zielort"), f"{name}: vergangener Einsatz mit Ziel")
+    T_ver = '#ku [data-sprung="verlauf"]' if av else '.reiter [data-sub="verlauf"]'; h.click(T_ver); h.wait_for_timeout(500); check("Frei" in h.inner_text(".zeiten"), f"{name}: vergangener Einsatz mit Zeiten")
+    kt = g.evaluate(KT); g.wait_for_timeout(7000); h.wait_for_timeout(1500)
+    if h.locator("#alarm .al").count(): h.click('#alarm [data-cmd="s9"]'); h.wait_for_timeout(1500)
+    g.evaluate(f"async () => {{ await {S}.call('pilotStatus', window.__heli, 'zumBO'); }}"); h.wait_for_timeout(1500); t = text()
+    check("ABHOLORT UND ZIEL" in t.upper() and h.locator(".zielz b").first.inner_text() not in ("", "Noch offen") and not h.locator("[data-buchen]").count(), f"{name}: Überstellung {kt}, Ziel steht fest")
+    g.evaluate(f"async () => {{ const s = {S}; for (const k of ['amBO','zumZO','amZO','freiFunk','freiWache']) try {{ await s.call('pilotStatus', window.__heli, k); }} catch (e) {{}} }}"); g.wait_for_timeout(800); h.wait_for_timeout(1500)
+    T.liste(h); check(h.locator('[data-einsatz^="kt:"]').count() >= 1, f"{name}: vergangene Überstellung in der Liste")
+    T.reiter(h, "einst"); check("Verbunden" in text() and "Aussehen" in text(), f"{name}: Einstellungen mit Verbindung und Aussehen")
+    ctx.close()
+
+def geraet(b, g, name):
+    ctx, h, befehle = oeffnen(b, g, name); G = GERAET[name]
     tab = lambda t: h.click(G["tab"].format(t))
     text = lambda: h.evaluate("() => document.body.innerText")
     check("Kein Alarm" in text() or "Kein Hubschrauber" in text(), f"{name}: Liste leer – „Kein Alarm“")
@@ -95,11 +147,7 @@ def geraet(b, g, name):
     nach = g.evaluate("() => window.__pilot.handy().neu.gruppe")
     check(vor != nach, f"{name}: Sprechgruppe weiter ({vor} → {nach})")
     h.click('[data-gr="-1"]'); h.wait_for_timeout(800)
-    box = h.locator("#ptt").bounding_box() if h.locator("#ptt").count() else None
-    if box:
-        h.mouse.move(box["x"] + 30, box["y"] + 20); h.mouse.down(); h.wait_for_timeout(1300); h.mouse.up(); h.wait_for_timeout(400)
-    if name == "Handy": check(not box and not [x for x in befehle if x.startswith("funk_")], "Handy: keine Sprechtaste mehr")
-    else: check("funk_an" in befehle and "funk_halt" in befehle and "funk_aus" in befehle, f"{name}: Sprechtaste (an, halten, aus)")
+    check(not h.locator("#ptt").count() and not [x for x in befehle if x.startswith("funk_")], "Handy: keine Sprechtaste mehr")
     g.evaluate(FREI); g.wait_for_timeout(800)
     tab("einsaetze"); h.wait_for_timeout(1500)
     if h.locator(G["zur"]).count(): h.click(G["zur"]); h.wait_for_timeout(800)
@@ -146,9 +194,10 @@ try:
         g.click(".pvn-r >> nth=1"); g.wait_for_timeout(600)
         check(g.locator(".pvn-tasten").count() == 1 and g.locator(".pvn-funk").count() == 1, "PC: Reiter Status mit Haltetasten und Funk")
         g.click(".pvn-r >> nth=0"); g.evaluate(FREI); g.wait_for_timeout(1000)
-        # ---- Handy und EFB
+        # ---- Handy und Tablet
         geraet(b, g, "Handy")
-        geraet(b, g, "EFB")
+        tablet(b, g, "Standard")
+        tablet(b, g, "Avionik")
         print("    LOGS", json.dumps([l for l in logs if "PAGEERROR" in l][:6], ensure_ascii=False))
         check(not [l for l in logs if "PAGEERROR" in l], "keine Seitenfehler")
         b.close()
