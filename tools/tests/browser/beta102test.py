@@ -346,8 +346,9 @@ try:
                 bis = time.time() + 180
                 while time.time() < bis and "Ready on" not in open(logf).read(): time.sleep(1)
                 G = seite("Anna"); oeffnen(G); neue_simulation(G); a = G.evaluate(SPIEL, [2, True]); zum_menue(G)
+                # immer ein Montag: am Wochenende gibt es für den nächsten Tag zu wenige Daueraufträge
                 H = seite("Paul"); oeffnen(H); neue_simulation(H)
-                H.evaluate("async () => { const s = window.__lw.sim; s.pause(); const d = new Date(s.state.zeit); d.setHours(6, 0, 0, 0); await s.call('neuesSpiel', d.getTime()); }"); H.wait_for_function("() => window.__lw.sim.state.kt.filter((k) => k.quelle === 'dauer').length > 5"); H.wait_for_timeout(1500)
+                H.evaluate("async () => { const s = window.__lw.sim; s.pause(); const d = new Date(s.state.zeit); d.setDate(d.getDate() + (8 - d.getDay()) % 7); d.setHours(6, 0, 0, 0); await s.call('neuesSpiel', d.getTime()); }"); H.wait_for_function("() => window.__lw.sim.state.kt.filter((k) => k.quelle === 'dauer').length > 5"); H.wait_for_timeout(1500)
                 h = H.evaluate(SPIEL, [2, True]); code = H.evaluate("() => { window.__lw.sim.lobbySetzen(false); return window.__lw.mp.hosten('Paul'); }")
                 def bei():
                     G.evaluate("(c) => window.__lw.mp.beitreten(c, 'Anna')", code); G.wait_for_function("() => window.__lw.mp.status.standDa && window.__lw.sim.state.einsaetze.length > 1"); G.evaluate("() => window.__lw.hauptmenue.schliessen(true)"); G.wait_for_timeout(2600)
