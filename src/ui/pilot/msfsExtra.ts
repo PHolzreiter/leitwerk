@@ -13,7 +13,7 @@ import { adresseReicht } from "../../sim/falscheAdresse";
 import { distanceM, type LatLon } from "../../sim/geo";
 import type { FzArt } from "./einsatzort/aufstellen";
 import { einheiten, Lage, type Auftrag, type Umfeld } from "./einsatzort/lage";
-import { ART_NAME, modellFuer } from "./einsatzort/modelle";
+import { ART_NAME, modellFuer, titelFuer } from "./einsatzort/modelle";
 import { strassenLaden, strassenTest } from "./einsatzort/strassen";
 import { msfsWetterStand } from "./flugsim";
 
@@ -181,7 +181,7 @@ export function umfeld(o: PropsStand): Umfeld | null {
 /** Kurzfassung für das Cockpit-Menü: welches Modell wofür, was fehlt, wer gerade dort ist */
 export function propsUebersicht(): { modelle: { art: string; titel: string }[]; fehlt: string[]; stehen: number; fahren: number } {
   const arten: FzArt[] = ["rtw", "ktw", "nef", "polizei", "feuerwehr"];
-  const m = arten.map((a) => ({ a, t: modellFuer(a, msfsProps.titel, msfsLage.gesperrt)?.titel }));
+  const m = arten.map((a) => ({ a, t: titelFuer(a, msfsProps.titel, msfsLage.gesperrt).join("“, „") }));
   const st = [...msfsLage.stand].filter(([id]) => !id.startsWith("pat:")).map(([, s]) => s);
   return {
     modelle: m.flatMap((x) => (x.t ? [{ art: ART_NAME[x.a], titel: x.t }] : [])),

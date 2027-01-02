@@ -25,8 +25,8 @@ const MX_KDO = mx("Command Car");
 
 export const MODELLE: Record<FzArt, Modell[]> = {
   rtw: [...DE_RTW, ...W30_RTW, ...MX_RTW, HPG_RTW],
-  // kein Paket hat einen KTW: ein anderer Rettungswagen als beim RTW, damit man sie unterscheidet
-  ktw: [...W30_RTW, ...MX_RTW, DE_RTW[1], DE_RTW[0], HPG_RTW],
+  // kein Paket hat einen KTW: ein anderer Rettungswagen als beim RTW, damit man sie unterscheidet (der weiße, nicht der rote der Feuerwehr)
+  ktw: [W30_RTW[1], W30_RTW[0], ...MX_RTW, DE_RTW[1], DE_RTW[0], HPG_RTW],
   nef: [NEF, ...MX_KDO],
   bel: [...MX_KDO, NEF],
   polizei: [
@@ -43,6 +43,9 @@ export const MODELLE: Record<FzArt, Modell[]> = {
   berg: MX_KDO,
 };
 
+/** So viele Modelle vom Anfang der Liste wechseln sich ab, damit nicht jedes Auto gleich aussieht */
+const WECHSEL: Partial<Record<FzArt, number>> = { polizei: 3 };
+
 /** Unbekannte Pakete: nach klaren Wörtern, nie ein Luftfahrzeug, eine Person oder Zubehör */
 const NIE = /heli|hubschr|\bh ?1\d\d\b|\bec ?1\d\d|\bbk ?117|\baw ?1\d\d|\buh.?\d|airbus|aircraft|plane|pilot|patient|crew|paramedic|sanit|officer|policeman|firefighter|fireman|flare|smoke|rauch|effekt|gurney|stretcher|trage|spine|wreck|crash|unfall|interior|station\b(?! wagon)/i;
 const WORT: Record<FzArt, RegExp | null> = {
@@ -57,16 +60,40 @@ const WORT: Record<FzArt, RegExp | null> = {
 /** Länder, deren Fahrzeuge hier nicht hinpassen */
 const FREMD = /\b(us|uk|fr|nl|it|usa|french|italian|dutch)\b/i;
 
-export function modellFuer(art: FzArt, titel: string[], ohne: Set<string> = new Set()): Modell | null {
-  const da = new Map(titel.filter((t) => !ohne.has(t)).map((t) => [t.toLowerCase(), t]));
+/** Modelle, die sich bei dieser Fahrzeugart abwechseln und gerade verfügbar sind */
+function wechselnde(art: FzArt, da: Map<string, string>): Modell[] {
+  return MODELLE[art].slice(0, WECHSEL[art] ?? 0).flatMap((m) => {
+    const t = da.get(m.titel.toLowerCase());
+    return t ? [{ ...m, titel: t }] : [];
+  });
+}
+const vorhanden = (titel: string[], ohne: Set<string>): Map<string, string> => new Map(titel.filter((t) => !ohne.has(t)).map((t) => [t.toLowerCase(), t]));
+
+/** Alle Titel, die für diese Art in Frage kommen (meist einer, bei der Polizei mehrere) */
+export function titelFuer(art: FzArt, titel: string[], ohne: Set<string> = new Set()): string[] {
+  const w = wechselnde(art, vorhanden(titel, ohne));
+  const m = w.length ? null : modellFuer(art, titel, ohne);
+  return m ? [m.titel] : w.map((x) => x.titel);
+}
+
+/** `fuer`: welches Fahrzeug und welche Modelle schon dort sind. Dann wechseln sich die Modelle ab, ohne gilt das erste. */
+export function modellFuer(art: FzArt, titel: string[], ohne: Set<string> = new Set(), fuer?: { id: string; dort: string[] }): Modell | null {
+  const da = vorhanden(titel, ohne);
+  const w = fuer ? wechselnde(art, da) : [];
+  if (w.length > 1) {
+    // das seltenste zuerst; bei Gleichstand entscheidet die Kennung, damit dasselbe Auto gleich bleibt
+    const start = [...fuer!.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % w.length;
+    const zahl = (m: Modell): number => fuer!.dort.filter((t) => t === m.titel).length;
+    return w.map((_, i) => w[(start + i) % w.length]).reduce((a, b) => (zahl(b) < zahl(a) ? b : a));
+  }
   for (const m of MODELLE[art]) {
     const t = da.get(m.titel.toLowerCase());
     if (t) return { ...m, titel: t, aus: m.aus && (da.get(m.aus.toLowerCase()) ?? undefined) };
   }
-  const w = WORT[art];
-  if (!w) return null;
+  const wort = WORT[art];
+  if (!wort) return null;
   const punkte = (t: string): number => (/emergency lights|blaulicht|lights? on|einsatz|lights$/i.test(t) ? 3 : 0) - (/park|static|off\b|aus\b/i.test(t) ? 2 : 0) - (FREMD.test(t) ? 4 : 0);
-  const k = [...da.values()].filter((t) => w.test(t) && !NIE.test(t) && (art !== "rtw" || !/notarzt|doctor/i.test(t))).sort((a, b) => punkte(b) - punkte(a) || a.localeCompare(b))[0];
+  const k = [...da.values()].filter((t) => wort.test(t) && !NIE.test(t) && (art !== "rtw" || !/notarzt|doctor/i.test(t))).sort((a, b) => punkte(b) - punkte(a) || a.localeCompare(b))[0];
   return k ? { titel: k, licht: "beacon" } : null;
 }
 

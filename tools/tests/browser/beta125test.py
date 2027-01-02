@@ -100,6 +100,15 @@ try:
         check(ti("rtw", ["MX Helicopter Medical", "Airbus H145 DRF", "H145 Rescue Ambulance Helicopter", "MX Paramedic"]) is None, "Kein Hubschrauber und keine Person als RTW, auch wenn sonst nichts da ist")
         check([ti(a, TITEL) for a in ("rtw", "nef", "polizei", "feuerwehr")] == TITEL[:4], "RTW, NEF, Polizei, Feuerwehr: je das richtige Modell")
         k = m("ktw", TITEL); check(k["titel"] == "30West Ambu Berlin lights" and k["aus"] == "30West Ambu Berlin", "KTW: anderes Modell als der RTW, mit eigener Fassung ohne Blaulicht")
+        beide = ["30West Ambu Berlin lights", "30West Ambu Berlin", "30West Ambu Johanniter lights", "30West Ambu Johanniter"]
+        k = m("ktw", beide); check(k["titel"] == beide[2] and k["aus"] == beide[3], "KTW: der weiße Wagen vor dem roten der Feuerwehr")
+        POL = ["DE Police Car Sedan", "DE Police Van 1", "DE Police Car Station Wagon"]
+        fuer = lambda id, dort, tit=POL: g.evaluate("([t, id, dort]) => window.__pilot.einsatzort.modellFuer('polizei', t, new Set(), { id, dort }).titel", [tit, id, dort])
+        dort = []
+        for i in range(3): dort.append(fuer(f"pf:{i}", dort))
+        check(sorted(dort) == sorted(POL), "Drei Polizeiautos: drei verschiedene Modelle")
+        check(fuer("pf:7", []) == fuer("pf:7", []) and len({fuer(f"pf:{i}", []) for i in range(20)}) == 3, "Dasselbe Auto bleibt gleich, einzelne wechseln sich ab")
+        check(fuer("pf:1", [], ["DE Police Van 1", "MX Police Car Europe"]) == "DE Police Van 1", "Nur ein Modell da: dieses")
         check(ti("nef", ["DE Ambulance 1 DRK White"]) is None, "Kein NEF-Modell: nichts statt eines falschen")
         check(ti("rtw", ["MX Ambulance Europe Germany", "MX Ambulance Europe"]) == "MX Ambulance Europe", "MSFS Emergency: neutrale Fassung zuerst")
         check(ti("polizei", ["Streifenwagen VW Blaulicht", "US Police Car 1"]) == "Streifenwagen VW Blaulicht", "Unbekanntes Paket: nach klaren Wörtern, heimisches vor fremdem")

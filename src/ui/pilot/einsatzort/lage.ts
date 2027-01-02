@@ -177,7 +177,7 @@ export class Lage {
       const wo = x.br ? "br" : "bo";
       const a = wo === "br" ? br : bo;
       if (!a) continue;
-      const m = modellFuer(x.art, u.titel, this.gesperrt);
+      const m = modellFuer(x.art, u.titel, this.gesperrt, { id: x.id, dort: [...this.stand.values()].map((s) => s.titel) });
       if (!m) {
         this.fehlt.add(x.art);
         continue;
