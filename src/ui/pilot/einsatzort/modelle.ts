@@ -19,14 +19,15 @@ const W30_RTW: Modell[] = [
 /** MSFS Emergency: erst die neutrale Fassung, dann die deutsche */
 const mx = (name: string): Modell[] => ["", " Germany"].map((x) => ({ titel: `MX ${name} Europe${x}`, licht: "beacon" }));
 const MX_RTW = mx("Ambulance");
+/** bringt die H145 mit: kein Paket, nur als einzelnes Ersatzfahrzeug (siehe ersatzModell) */
 const HPG_RTW: Modell = { titel: "Airbus H145 Ambulance", licht: "gas" };
 const NEF: Modell = { titel: "DE Emergency Doctor 1", licht: "gas" };
 const MX_KDO = mx("Command Car");
 
 export const MODELLE: Record<FzArt, Modell[]> = {
-  rtw: [...DE_RTW, ...W30_RTW, ...MX_RTW, HPG_RTW],
+  rtw: [...DE_RTW, ...W30_RTW, ...MX_RTW],
   // kein Paket hat einen KTW: ein anderer Rettungswagen als beim RTW, damit man sie unterscheidet (der weiße, nicht der rote der Feuerwehr)
-  ktw: [W30_RTW[1], W30_RTW[0], ...MX_RTW, DE_RTW[1], DE_RTW[0], HPG_RTW],
+  ktw: [W30_RTW[1], W30_RTW[0], ...MX_RTW, DE_RTW[1], DE_RTW[0]],
   nef: [NEF, ...MX_KDO],
   bel: [...MX_KDO, NEF],
   polizei: [
@@ -57,6 +58,10 @@ const WORT: Record<FzArt, RegExp | null> = {
   feuerwehr: /feuerwehr|fire ?(truck|engine)|löschfahrzeug/i,
   berg: /bergrettung|mountain rescue/i,
 };
+/** Flughafenfahrzeuge, die der MSFS selbst mitbringt */
+const EIGEN = /^aso_/i;
+/** Ohne Paket soll nur das eine Ersatzfahrzeug da sein, also kein Löschfahrzeug vom Flughafen für die Feuerwehr. `kennt`: was der MSFS wirklich kennt */
+export const ohneEigene = (titel: string[], kennt: string[]): string[] => (modellFuer("rtw", kennt) ? titel : titel.filter((t) => !EIGEN.test(t)));
 /** Länder, deren Fahrzeuge hier nicht hinpassen */
 const FREMD = /\b(us|uk|fr|nl|it|usa|french|italian|dutch)\b/i;
 
@@ -93,8 +98,32 @@ export function modellFuer(art: FzArt, titel: string[], ohne: Set<string> = new 
   const wort = WORT[art];
   if (!wort) return null;
   const punkte = (t: string): number => (/emergency lights|blaulicht|lights? on|einsatz|lights$/i.test(t) ? 3 : 0) - (/park|static|off\b|aus\b/i.test(t) ? 2 : 0) - (FREMD.test(t) ? 4 : 0);
-  const k = [...da.values()].filter((t) => wort.test(t) && !NIE.test(t) && (art !== "rtw" || !/notarzt|doctor/i.test(t))).sort((a, b) => punkte(b) - punkte(a) || a.localeCompare(b))[0];
+  const k = [...da.values()].filter((t) => wort.test(t) && !NIE.test(t) && (art !== "rtw" || !/notarzt|doctor/i.test(t)) && (art === "feuerwehr" || !EIGEN.test(t))).sort((a, b) => punkte(b) - punkte(a) || a.localeCompare(b))[0];
   return k ? { titel: k, licht: "beacon" } : null;
+}
+
+/** Rettungsfahrzeuge, die der MSFS 2024 selbst mitbringt („Van … Medic“, „Car Bush Medic“) */
+const MEDIC = /^(microsoft_)?(van|car|truck|suv)[ _].*medic(?!in)|^aso_.*(ambulan|medic(?!in))/i;
+/** Löschfahrzeuge vom Flughafen: gibt es auch im MSFS 2020, der seine Modelle nicht auflisten kann */
+const LOESCH = ["ASO_Firetruck02", "ASO_Firetruck01"];
+const LOESCH_LISTE = [...LOESCH, "Microsoft_Truck_Fire_Medium_Red", "Truck Fire Airport Medium"];
+
+/**
+ * Ohne Zusatzpaket (Paul 02.01.2027): Ein einzelnes Fahrzeug aus dem MSFS zeigt dem Piloten, wo der Einsatzort ist.
+ * Zuerst der Rettungswagen, den die H145 mitbringt: Bei ihm kennt LeitWerk das Blaulicht.
+ * `abgelehnt`: Paketmodelle, die der MSFS bisher nie gesetzt hat. Bis eines klappt, bleibt der Ersatz stehen.
+ * null = nicht nötig (es gibt einen RTW) oder nichts da. `raten`: Der MSFS hat nichts gemeldet, dann die bekannten Titel versuchen.
+ */
+export function ersatzModell(titel: string[], ohne: Set<string>, raten: boolean, abgelehnt = ohne): Modell | null {
+  if (modellFuer("rtw", titel, abgelehnt)) return null;
+  const punkte = (t: string): number => (/eur/i.test(t) ? 4 : 0) + (/van[ _]/i.test(t) ? 2 : /car[ _]/i.test(t) ? 1 : 0) - (/vintage/i.test(t) ? 3 : 0);
+  const da = vorhanden(titel, ohne);
+  const hpg = da.get(HPG_RTW.titel.toLowerCase());
+  if (hpg) return { ...HPG_RTW, titel: hpg };
+  const medic = [...da.values()].filter((t) => MEDIC.test(t)).sort((a, b) => punkte(b) - punkte(a) || a.localeCompare(b))[0];
+  const loesch = LOESCH_LISTE.map((t) => da.get(t.toLowerCase())).find(Boolean);
+  const t = medic ?? loesch ?? (raten && !titel.some((t) => MEDIC.test(t) || LOESCH_LISTE.some((l) => l.toLowerCase() === t.toLowerCase())) ? (LOESCH.find((t) => !ohne.has(t)) ?? null) : null);
+  return t ? { titel: t, licht: "beacon" } : null;
 }
 
 export function trageModell(titel: string[], ohne: Set<string> = new Set()): string | null {

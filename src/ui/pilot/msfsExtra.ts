@@ -13,7 +13,7 @@ import { adresseReicht } from "../../sim/falscheAdresse";
 import { distanceM, type LatLon } from "../../sim/geo";
 import type { FzArt } from "./einsatzort/aufstellen";
 import { einheiten, fahrende, Lage, type Auftrag, type Umfeld, type Welt } from "./einsatzort/lage";
-import { ART_NAME, modellFuer, titelFuer } from "./einsatzort/modelle";
+import { ART_NAME, ersatzModell, modellFuer, ohneEigene, titelFuer, type Modell } from "./einsatzort/modelle";
 import { mp } from "../../net/mehrspieler";
 import { hostTempo } from "../../net/spiegel";
 import { strassenLaden, strassenTest } from "./einsatzort/strassen";
@@ -144,6 +144,8 @@ export const msfsProps = {
   meldung: "",
   gesucht: false,
   gesuchtUm: 0,
+  /** erste fertige Suche seit dem Verbinden */
+  erstesSuchen: 0,
   testBis: 0,
   testWeg: [] as [number, number][],
   testTitel: "",
@@ -177,8 +179,22 @@ export interface PropsStand {
 }
 
 export function umfeld(o: PropsStand): Umfeld | null {
-  return o.fz && o.e ? umfeldVon(o.e, o) : null;
+  const u = o.fz && o.e ? umfeldVon(o.e, o) : null;
+  return u && { ...u, ersatz: ersatz() };
 }
+
+/** Modell für das eine Fahrzeug ohne Zusatzpaket. Erst nach der Suche, sonst stünde es kurz neben den richtigen. */
+function ersatz(): (Modell & { geraten: boolean }) | null {
+  if (!msfsProps.simulator.length && !listeGewartet()) return null;
+  const m = ersatzModell(kennt(), msfsLage.gesperrt, listeGewartet(), msfsLage.abgelehnt);
+  return m && { ...m, geraten: !msfsProps.simulator.includes(m.titel) };
+}
+/** Was nur im Ordner liegt, hilft nicht, solange der MSFS es nicht kennt */
+const kennt = (): string[] => (msfsProps.simulator.length ? msfsProps.simulator : neustartOffen("fahrzeuge") ? [] : msfsProps.titel);
+/** Modelle für die Fahrzeuge des Spiels */
+const fuerFahrzeuge = (): string[] => ohneEigene(msfsProps.titel, kennt());
+/** Der MSFS hatte seit dem Verbinden genug Zeit, seine Modelle zu melden (2020 kann es nicht) */
+const listeGewartet = (): boolean => msfsProps.erstesSuchen > 0 && Date.now() - msfsProps.erstesSuchen > HINWEIS_NACH_MS;
 
 /** Wie schnell das Spiel gerade läuft, beim Mitspieler so, wie es der Host sagt. Ist der Host weg, steht das Spiel. */
 function spielTempo(): number {
@@ -193,7 +209,7 @@ const ANDERE_M = 9_000;
 export function welt(o: PropsStand): Welt | null {
   if (!o.fz) return null;
   const st = sim.state, heli = o.heli, eigen = (o.gs ?? o.e)?.id;
-  const b = { heli, tempo: spielTempo(), titel: msfsProps.titel, nach, zeit: st.zeit };
+  const b = { heli, tempo: spielTempo(), titel: fuerFahrzeuge(), nach, zeit: st.zeit };
   if (!heli) return { ...b, andere: [], fahrende: [] };
   const nah = (p: LatLon): boolean => Number.isFinite(p.lat) && distanceM(heli, p) < ANDERE_M;
   const fz = Object.values(st.fahrzeuge).filter((x) => x.id !== o.fz!.id && nah(x));
@@ -242,7 +258,7 @@ function umfeldVon(e: Einsatz, o: Pick<PropsStand, "gs" | "mit" | "partner" | "h
     einheiten: da,
     heli: o.heli,
     tempo: spielTempo(),
-    titel: msfsProps.titel,
+    titel: fuerFahrzeuge(),
     nach,
   };
 }
@@ -250,14 +266,16 @@ function umfeldVon(e: Einsatz, o: Pick<PropsStand, "gs" | "mit" | "partner" | "h
 const GRUND_ARTEN: FzArt[] = ["rtw", "ktw", "nef", "polizei", "feuerwehr"];
 /** Kurzfassung für das Cockpit-Menü: welches Modell wofür, was fehlt, wer gerade dort ist */
 /** abgelehnt: Es gibt ein Modell, der MSFS hat es aber gerade nicht gesetzt */
-export function propsUebersicht(): { modelle: { art: string; titel: string }[]; fehlt: string[]; abgelehnt: string[]; stehen: number; fahren: number } {
-  const m = GRUND_ARTEN.map((a) => ({ a, t: titelFuer(a, msfsProps.titel, msfsLage.gesperrt).join("“, „") }));
+export function propsUebersicht(): { modelle: { art: string; titel: string }[]; fehlt: string[]; abgelehnt: string[]; ersatz: string | null; stehen: number; fahren: number } {
+  const titel = fuerFahrzeuge();
+  const m = GRUND_ARTEN.map((a) => ({ a, t: titelFuer(a, titel, msfsLage.gesperrt).join("“, „") }));
   const ohne = [...new Set([...m.filter((x) => !x.t).map((x) => x.a), ...msfsLage.fehlt])];
   const st = [...msfsLage.stand].filter(([id]) => !id.startsWith("pat:")).map(([, s]) => s);
   return {
     modelle: m.flatMap((x) => (x.t ? [{ art: ART_NAME[x.a], titel: x.t }] : [])),
-    fehlt: ohne.filter((a) => !modellFuer(a, msfsProps.titel)).map((a) => ART_NAME[a]),
-    abgelehnt: ohne.filter((a) => modellFuer(a, msfsProps.titel)).map((a) => ART_NAME[a]),
+    fehlt: ohne.filter((a) => !modellFuer(a, titel)).map((a) => ART_NAME[a]),
+    abgelehnt: ohne.filter((a) => modellFuer(a, titel)).map((a) => ART_NAME[a]),
+    ersatz: ersatz()?.titel ?? null,
     stehen: st.filter((s) => s.z === "steht").length,
     fahren: st.filter((s) => s.z !== "steht").length,
   };
@@ -287,6 +305,8 @@ async function zuhoeren(): Promise<void> {
     titelNeu();
     // ab jetzt gilt, was der MSFS selbst kennt (siehe paketUnbekannt)
     if (l.length) neustartVergessen("fahrzeuge");
+    // fürs Protokoll: was der MSFS selbst an Rettungs- und Löschfahrzeugen mitbringt
+    protokoll("msfs-fahrzeug", { text: `MSFS bringt mit: ${l.filter((t) => /^(aso_|microsoft_|van |car |truck )/i.test(t)).slice(0, 40).join(", ") || "nichts Bekanntes"}` });
     msfsProps.quelleText = text || `MSFS meldet ${l.length} passende Modelle.`;
     neuZeichnen();
   });
@@ -317,6 +337,7 @@ async function zuhoeren(): Promise<void> {
     msfsLage.vergessen();
     msfsProps.testBis = 0;
     msfsProps.gesucht = false;
+    msfsProps.erstesSuchen = 0;
     msfsProps.simulator = [];
     titelNeu();
   });
@@ -358,7 +379,10 @@ export async function propsOrdner(): Promise<void> {
 let zuletzt: { ordner: string | null; um: number } | null = null;
 
 /** Für welche Fahrzeuge es gar kein Modell gibt */
-const ohneModell = (): string[] => GRUND_ARTEN.filter((a) => !modellFuer(a, msfsProps.titel)).map((a) => ART_NAME[a]);
+function ohneModell(): string[] {
+  const titel = fuerFahrzeuge();
+  return GRUND_ARTEN.filter((a) => !modellFuer(a, titel)).map((a) => ART_NAME[a]);
+}
 export const paketDa = (p: (typeof PROP_PAKETE)[number]): boolean => msfsProps.titel.some((t) => p.titel.test(t));
 
 /** Das Paket liegt im Ordner, der laufende MSFS (2024) meldet es aber nicht: noch nicht neu gestartet oder im Ordner der anderen Version */
@@ -366,6 +390,12 @@ const paketUnbekannt = (): boolean =>
   msfsProps.simulator.length > 0 && PROP_PAKETE.some((p) => msfsProps.ordner.some((t) => p.titel.test(t)) && !msfsProps.simulator.some((t) => p.titel.test(t)));
 
 export const NEUSTART_TEXT = "Ein Paket ist da, aber MSFS kennt es noch nicht. Starte MSFS einmal neu. Hilft das nicht, liegt es im Community-Ordner der anderen MSFS-Version (2020 oder 2024).";
+
+/** Ohne RTW-Modell steht ein Ersatzfahrzeug am Einsatzort (siehe ersatzModell). Leer, wenn der MSFS dafür keines hat. */
+export function ersatzText(): string {
+  const keines = flugsim.ms.zustand === "verbunden" && listeGewartet() && !ersatz();
+  return keines || !ohneModell().includes(ART_NAME.rtw) ? "" : "Ohne Zusatzpaket zeigt dir im MSFS nur ein einzelnes Fahrzeug, wo der Einsatzort ist.";
+}
 
 /** Ein Stand für Hangar, Cockpit-Menü und Hinweis, damit überall dasselbe steht */
 export function fahrzeugStand(): { stand: "aus" | "pruefe" | "fehlt" | "teil" | "neustart" | "ok"; wort: string; ohne: string[] } {
@@ -383,7 +413,7 @@ const HINWEIS_NACH_MS = 20_000;
 export function paketHinweis(): string | null {
   const da = flugsim.ms.zustand === "verbunden" && msfsProps.gesucht && Date.now() - msfsProps.gesuchtUm > HINWEIS_NACH_MS;
   if (!da || vorgabe().paketHinweis || !["fehlt", "teil"].includes(fahrzeugStand().stand)) return null;
-  return "Im MSFS fehlen noch Einsatzfahrzeuge. Mit einem kostenlosen Zusatzpaket siehst du RTW, Polizei und Feuerwehr fahren.";
+  return `${ersatzText() || "Im MSFS fehlen noch Einsatzfahrzeuge."} Mit einem kostenlosen Zusatzpaket siehst du RTW, Polizei und Feuerwehr fahren.`;
 }
 export const paketHinweisFertig = (): void => vorgabeSetzen({ paketHinweis: true });
 
@@ -399,6 +429,7 @@ async function suchen(): Promise<void> {
   await invoke("msfs_props_suchen").catch(() => undefined);
   msfsProps.gesucht = true;
   msfsProps.gesuchtUm = Date.now();
+  msfsProps.erstesSuchen ||= Date.now();
   neuZeichnen();
 }
 
@@ -413,7 +444,7 @@ export function propsUmschalten(an: boolean): void {
 
 /** Test: Ein Einsatzfahrzeug fährt von links vor den Hubschrauber, bleibt stehen und fährt nach einer Minute weiter */
 export function propsTest(pos: (LatLon & { kurs: number }) | null): string {
-  const m = (["rtw", "nef", "polizei", "feuerwehr"] as FzArt[]).map((a) => modellFuer(a, msfsProps.titel, msfsLage.gesperrt)).find(Boolean);
+  const m = (["rtw", "nef", "polizei", "feuerwehr"] as FzArt[]).map((a) => modellFuer(a, fuerFahrzeuge(), msfsLage.gesperrt)).find(Boolean) ?? ersatz();
   if (!m) return "Kein Modell gefunden. Erst ein Paket installieren, MSFS neu starten, dann „Neu prüfen“.";
   if (!pos) return "Keine Position vom Simulator. Bist du im Flug?";
   const p = versetzt(pos, pos.kurs, 40), quer = (pos.kurs + 90) % 360;

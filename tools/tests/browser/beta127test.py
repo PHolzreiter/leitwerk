@@ -64,7 +64,7 @@ try:
 
         # ---------------- 1) kein Paket: Zeile sagt es, zählt aber nicht als fehlendes Teil
         A = seite(vor=TAB); hangar(A); z = R(A, "Einsatzfahrzeuge"); t = z.inner_text(); bild(A, "paket-fehlt")
-        check("Paket fehlt" in t and "kostenloses Zusatzpaket" in t and all(x in t for x in ("RTW", "NEF", "Polizei", "Feuerwehr")), f"kein Paket: steht in der Zeile ({t!r})")
+        check("Paket fehlt" in t and "kostenlosen Zusatzpaket" in t and "nur ein einzelnes Fahrzeug" in t and all(x in t for x in ("RTW", "NEF", "Polizei", "Feuerwehr")), f"kein Paket: steht in der Zeile ({t!r})")
         check("Alles bereit" in kopf(A) and A.locator(".hg-alles").count() == 0, "LeitWerk selbst ist trotzdem bereit, kein „Alles einrichten“")
         z.locator("button:text-is('So geht’s')").click(); A.wait_for_timeout(300); t = z.inner_text(); bild(A, "paket-anleitung")
         check("1. Paket herunterladen" in t and "Community-Ordner" in t and "3. MSFS neu starten" in t and "C:/MSFS/Community" in t, "„So geht’s“: drei Schritte und der eigene Ordner")
@@ -109,7 +109,7 @@ try:
         # Cockpit-Menü sagt dasselbe wie Hangar und Hinweis, auch wenn nur die H145 einen RTW mitbringt
         COCKPIT = "() => window.__pilot.daten().cockpit.find(x => x.k === 'msfsprops')"
         A = fliegen({"modelle": ["Airbus H145 Ambulance"]}); A.evaluate(SPAETER); A.wait_for_timeout(1300); c = A.evaluate(COCKPIT)
-        check(len(P(A)) == 1 and c["z"] == "Paket fehlt" and "NEF, Polizei, Feuerwehr" in c["d"] and "1. Paket herunterladen" in c["d"], f"nur der RTW der H145: Hinweis und Cockpit-Menü gleich ({c['z']})"); A.context.close()
+        check(len(P(A)) == 1 and c["z"] == "Paket fehlt" and "Noch keine Fahrzeuge aus einem Paket" in c["d"] and "1. Paket herunterladen" in c["d"], f"nur der RTW der H145: Hinweis und Cockpit-Menü gleich ({c['z']})"); A.context.close()
         # verbunden, Community-Ordner unbekannt: die Anleitung ist trotzdem da
         A = fliegen({"ohneOrdner": True}); A.evaluate(SPAETER); A.wait_for_timeout(1300); A.locator(".pv-hinweis button:text-is('So geht’s')").click(); A.wait_for_timeout(1800); z = R(A, "Einsatzfahrzeuge")
         check(z.count() == 1 and "nicht gefunden" in z.inner_text() and z.locator("button:text-is('Community-Ordner wählen …')").count() == 1, "Ordner unbekannt: Anleitung und „Community-Ordner wählen“"); A.context.close()

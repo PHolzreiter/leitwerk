@@ -49,8 +49,8 @@ import { efbStarten, handyAktionen, handyBuchung, handyDialog, handyEkg, handyLa
 import { carlsStand, hpg, hpgAktualisieren, hpgCarlsTest, hpgEinrichten, hpgMissionFuer, hpgStarten, hpgTestNachricht } from "./hpg";
 import { letzterCarls } from "./eingabe";
 import { carlsAn, carlsUmschalten, communityWaehlen, gtn, gtnAn, gtnBereitlegen, gtnSuchen, gtnUmschalten } from "./flugsim";
-import { fahrzeugStand, msfsExtraTick, propsOrdner, msfsLage, msfsProps, msfsZeit, msfsZeitStand, NEUSTART_TEXT, PAKET_ANLEITUNG, PROP_PAKETE, paketHinweis, paketHinweisFertig, paketSeite, propsAn, propsSuchen, propsTest, propsUebersicht, propsUmschalten, umfeld, welt, type PropsStand } from "./msfsExtra";
-import { ART_NAME, modellFuer, trageModell } from "./einsatzort/modelle";
+import { ersatzText, fahrzeugStand, msfsExtraTick, propsOrdner, msfsLage, msfsProps, msfsZeit, msfsZeitStand, NEUSTART_TEXT, PAKET_ANLEITUNG, PROP_PAKETE, paketHinweis, paketHinweisFertig, paketSeite, propsAn, propsSuchen, propsTest, propsUebersicht, propsUmschalten, umfeld, welt, type PropsStand } from "./msfsExtra";
+import { ART_NAME, ersatzModell, modellFuer, ohneEigene, trageModell } from "./einsatzort/modelle";
 import { Aufsteller } from "./einsatzort/aufstellen";
 import { Lage } from "./einsatzort/lage";
 import { strassenTest } from "./einsatzort/strassen";
@@ -545,6 +545,7 @@ export function pilotOeffnen(): void {
         datenEmpfangen,
         flugsim,
         msfsProps,
+        msfsLage,
         hpgMissionFuer,
         hpgTestNachricht,
         hpgCarlsTest,
@@ -563,7 +564,7 @@ export function pilotOeffnen(): void {
             trage: trageModell(titel),
           };
         },
-        einsatzort: { Aufsteller, Lage, abJetzt, zumPlatz, vomPlatz, spiegel: () => import("../../net/spiegel"), welt: () => welt(propsStand(meinFz(), einsatzVon(meinFz()))), modellFuer, strassenTest, ART_NAME, umfeld: () => umfeld(propsStand(meinFz(), einsatzVon(meinFz()))) },
+        einsatzort: { Aufsteller, Lage, abJetzt, zumPlatz, vomPlatz, ersatzModell, ohneEigene, spiegel: () => import("../../net/spiegel"), welt: () => welt(propsStand(meinFz(), einsatzVon(meinFz()))), modellFuer, strassenTest, ART_NAME, umfeld: () => umfeld(propsStand(meinFz(), einsatzVon(meinFz()))) },
         // Handy im Test: Stand wie für das Handy, Befehle wie vom Handy
         handy: () => {
           const f = meinFz();
@@ -1188,7 +1189,7 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
       z: !an ? "aus" : dort || (fst.stand === "ok" ? "bereit" : fst.stand === "pruefe" ? "prüfe …" : fst.wort),
       f: !an ? PUNKT.aus : fOffen || fst.stand === "neustart" ? PUNKT.warn : PUNKT.ok,
       d: [
-        fOffen && `${fst.stand === "teil" || ue.modelle.length ? `Noch kein Modell für: ${ue.fehlt.join(", ")}.` : "Noch keine Fahrzeuge da."} Du brauchst ein kostenloses Zusatzpaket. ${PAKET_ANLEITUNG}`,
+        fOffen && `${fst.stand === "teil" || ue.modelle.length ? `Noch kein Modell für: ${ue.fehlt.join(", ")}.` : "Noch keine Fahrzeuge aus einem Paket da."} ${ersatzText()}${ue.ersatz ? ` LeitWerk nimmt dafür „${ue.ersatz}“.` : ""} Für alle Fahrzeuge brauchst du ein kostenloses Zusatzpaket. ${PAKET_ANLEITUNG}`,
         fst.stand === "neustart" && NEUSTART_TEXT,
         ue.modelle.length > 0 &&
           `Modelle: ${ue.modelle.map((x) => `${x.art} „${x.titel}“`).join(", ")}.${!fOffen && ue.fehlt.length ? ` Kein Modell für: ${ue.fehlt.join(", ")}.` : ""} Alles, was im Umkreis von 5 km unterwegs ist, fährt sichtbar auf der Straße, auch zu anderen Einsätzen. Im Zeitraffer stehen die Fahrzeuge gleich am Einsatzort.`,

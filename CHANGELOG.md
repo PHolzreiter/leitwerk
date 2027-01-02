@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.0.10-beta – Einsatzfahrzeuge fahren im MSFS · „Mein Hangar“ zeigt, welches Paket du brauchst
+- **Einsatzfahrzeuge im MSFS:** Fliegst du als Pilot, siehst du RTW, KTW, NEF, Polizei und Feuerwehr auf der Straße zum Einsatz fahren, am Straßenrand stehen und wieder wegfahren, mit und ohne Blaulicht. Auch Fahrzeuge zu anderen Einsätzen in deiner Nähe sind zu sehen. Im Zeitraffer stehen sie gleich am Einsatzort.
+- **Dafür brauchst du ein kostenloses Zusatzpaket:** „Mein Hangar“ zeigt dir in der Zeile „Einsatzfahrzeuge“, welches, und erklärt das Einbauen in drei Schritten. Beim Fliegen kommt einmal ein Hinweis, wenn es fehlt.
+- **Ohne Zusatzpaket:** Ein einzelnes Fahrzeug steht am Einsatzort, damit du aus der Luft siehst, wo du hinmusst.
+- **Bitte ausprobieren:** Das ist ganz neu. Im Cockpit-Menü gibt es „Test: Fahrzeug fährt vor“. Steht etwas falsch oder fehlt das Blaulicht, schreib uns ein Ticket.
+- **MSFS nach Menü oder Laden:** Fahrzeuge und Uhrzeit bleiben danach nicht mehr stehen.
+- **Mit Freunden:** Polizei und Feuerwehr fahren bei Mitspielern jetzt zur selben Zeit los wie beim Host.
+
 ## 1.0.9-beta – Fahrzeuge beim Ort rufen · Ruhigere, gleich laute Töne · Mehrere Sprechtasten
 - **Fahrzeuge beim Ort rufen:** „RTW Langenlois von LEO, kommen“ funktioniert jetzt, wenn es dort nur einen RTW gibt. Das Fahrzeug meldet sich auch so. Die Nummer geht weiterhin.
 - **Anfunken klappt öfter:** LeitWerk vergleicht, wie ein Name klingt. So wird auch „RTW Gföhl“ verstanden, und Fahrzeuge im Einsatz haben Vorrang. Ist nicht klar, wen du meinst, wird nachgefragt, statt dass das falsche Fahrzeug antwortet.

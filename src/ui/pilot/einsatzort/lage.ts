@@ -5,7 +5,7 @@
 import { distanceM, type LatLon } from "../../../sim/geo";
 import type { Fahrt, PartnerFz, SimFahrzeug } from "../../../sim/engine";
 import { Aufsteller, HELI_M, laenge, type FzArt, type Platz } from "./aufstellen";
-import { modellFuer, trageModell, type Licht } from "./modelle";
+import { modellFuer, trageModell, type Licht, type Modell } from "./modelle";
 import { nahe, strassenLaden, zuGrad, zuMeter, type Netz } from "./strassen";
 import { abJetzt, punktBei, streckeKennung, streckeRest, vomPlatz, zumPlatz, type Weg } from "./strecke";
 
@@ -112,6 +112,8 @@ type Stand = {
   strecke: string | null;
   /** seit wann es auf seine Strecke wartet (das Spiel rechnet sie gerade) */
   wartet?: number;
+  /** Ersatzfahrzeug, dessen Modell der MSFS nicht gemeldet hat */
+  geraten?: boolean;
 };
 /** Zusatz im Schlüssel: Aufstellung am Ende der Strecke statt beim Patienten */
 const ENDE = ":ende";
@@ -136,6 +138,8 @@ export interface Umfeld {
   /** 1 = Echtzeit; 0 = Pause */
   tempo: number;
   titel: string[];
+  /** ohne Zusatzpaket: Modell für das eine Fahrzeug, das den Einsatzort zeigt */
+  ersatz?: (Modell & { geraten: boolean }) | null;
   /** wohin ein Fahrzeug fährt, das nicht mehr gebraucht wird */
   nach: (id: string) => { ziel: LatLon | null; blau: boolean };
 }
@@ -144,6 +148,8 @@ export class Lage {
   readonly stand = new Map<string, Stand>();
   /** Titel, die der MSFS nicht kennt */
   readonly gesperrt = new Set<string>();
+  /** zuletzt nicht gesetzt: bleibt auch beim nächsten Versuch hier, bis es klappt */
+  readonly abgelehnt = new Set<string>();
   /** Fahrzeuge, für die es kein Modell gibt */
   readonly fehlt = new Set<FzArt>();
   private orte = new Map<string, Ort>();
@@ -182,7 +188,7 @@ export class Lage {
     if (pause !== this.pausiert) this.senden({ was: "pause", an: (this.pausiert = pause) });
     if (pause) for (const s of this.stand.values()) s.bis += Math.max(0, Math.min(dt, 5000));
     for (const [id, s] of this.stand) if (s.z !== "steht" && t > s.bis) this.entfernen(id);
-    for (const x of this.gesperrt) if (t - (this.versuche.get(x)?.zuletzt ?? 0) > SPERRE_MS) this.entsperren(x);
+    for (const x of this.gesperrt) if (t - (this.versuche.get(x)?.zuletzt ?? 0) > SPERRE_MS) this.wiederVersuchen(x);
     // Menü, Laden, Aussetzer: Ohne Position weiß niemand, was in der Nähe ist. Alles bleibt, wie es ist.
     if (b && !b.heli) return;
     // Spielstand geladen oder Zeit verstellt: Alles steht woanders, also neu hinstellen
@@ -218,8 +224,14 @@ export class Lage {
     const frei = new Map((w?.fahrende ?? []).filter((x) => !soll.has(x.id)).map((x) => [x.id, x]));
     const trageId = u?.trage && entfernt(u.bo) < LOESCHEN_M ? `pat:${u.einsatz}` : "";
 
+    const ersatzId = u?.ersatz && entfernt(u.bo) < LOESCHEN_M ? `ers:${u.einsatz}` : "";
+
     for (const [id, s] of [...this.stand]) {
-      if (id === trageId && s.ort === this.key(u!, false)) continue;
+      if ((id === trageId || id === ersatzId) && s.ort === this.key(u!, false) && !(s.geraten && u!.ersatz && !u!.ersatz.geraten)) continue;
+      if (id.startsWith("ers:")) {
+        this.entfernen(id);
+        continue;
+      }
       const da = soll.get(id), f = frei.get(id), x = da?.x ?? f;
       // außer Sicht oder im Zeitraffer fährt niemand
       if (s.strecke && s.z !== "steht" && x && tempo !== 0 && !siehtFahren(x.ort, true)) {
@@ -267,14 +279,19 @@ export class Lage {
     for (const o of orte) {
       const eigen = o === u, weit = entfernt(o.bo);
       if (weit > (eigen ? SETZEN_M : SICHT_M)) continue;
-      const mitTrage = eigen && !!trageId;
-      if (!o.einheiten.some((x) => !x.br || o.br) && !mitTrage) continue;
+      const mitTrage = eigen && !!trageId, mitErsatz = eigen && !!ersatzId;
+      if (!o.einheiten.some((x) => !x.br || o.br) && !mitTrage && !mitErsatz) continue;
       const bo = this.ort(this.key(o, false), o.bo);
       const br = o.br ? this.ort(this.key(o, true), o.br) : null;
       const trage = mitTrage && bo && !this.stand.has(trageId) && (this.pause.get(trageId)?.bis ?? 0) <= t ? trageModell(titel, this.gesperrt) : null;
       if (trage) {
         const p = bo!.grad(bo!.patient());
         this.setzen(trageId, { ort: this.key(o, false), titel: trage, art: null, licht: "beacon", platz: null, ...p, kurs: 0, z: "steht", seit: t, bis: 0, blau: false, strecke: null }, null);
+      }
+      // steht schon da, bevor jemand eintrifft: Es zeigt dem Piloten nur, wo er hinmuss
+      if (mitErsatz && bo && !this.stand.has(ersatzId) && (this.pause.get(ersatzId)?.bis ?? 0) <= t) {
+        const pl = bo.platz(ersatzId, "rtw", { heli, notfalls: o.bo, patient: mitTrage });
+        this.setzen(ersatzId, { ort: this.key(o, false), titel: o.ersatz!.titel, art: "rtw", licht: o.ersatz!.licht, platz: pl, ...bo.grad(pl.p), kurs: pl.kurs, z: "steht", seit: t, bis: 0, blau: true, strecke: null, geraten: o.ersatz!.geraten }, null);
       }
       const zahl = (wo: string): number => [...this.stand.values()].filter((s) => s.platz && s.z !== "faehrt" && (s.ort === wo || s.ort === `${wo}${ENDE}`)).length;
       for (const x of o.einheiten) {
@@ -524,10 +541,17 @@ export class Lage {
   nichtGesetzt(titel: string, um: number): void {
     const t = this.jetzt(), v = this.versuche.get(titel) ?? { n: 0, zuletzt: -1e9 };
     if (um >= v.zuletzt) this.versuche.set(titel, { n: v.n + 1, zuletzt: t });
-    if (this.versuche.get(titel)!.n >= 2) this.gesperrt.add(titel);
+    if (this.versuche.get(titel)!.n >= 2) {
+      this.gesperrt.add(titel);
+      this.abgelehnt.add(titel);
+    }
   }
   /** Das Modell gibt es: Es steht, oder es kam nur zu spät */
   entsperren(titel: string): void {
+    this.abgelehnt.delete(titel);
+    this.wiederVersuchen(titel);
+  }
+  private wiederVersuchen(titel: string): void {
     this.gesperrt.delete(titel);
     this.versuche.delete(titel);
   }
@@ -549,6 +573,7 @@ export class Lage {
     this.mitten.clear();
     this.pause.clear();
     this.pausiert = false;
+    this.abgelehnt.clear();
     this.neuVersuchen();
   }
 }

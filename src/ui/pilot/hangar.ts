@@ -10,7 +10,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../../platform";
 import { einrichtungGruppen, einrichtungPruefen, einrichtungStand, gescheitertSetzen, melden, OFFEN, verbindungKaputt, type Aktion, type Eintrag, type Gruppe, type Zustand } from "./einrichtung";
 import { autoVerbinden, carlsAn, carlsUmschalten, ec135, flugsim, flugsimVerbinden, gtn, gtnAn, gtnUmschalten, msfsWegSetzen, vorgabe, wiederVerbinden, type MsfsWeg } from "./flugsim";
-import { fahrzeugStand, msfsProps, NEUSTART_TEXT, PAKET_ANLEITUNG, paketDa, paketSeite, PROP_PAKETE, propsAn, propsOrdner, propsUmschalten } from "./msfsExtra";
+import { ersatzText, fahrzeugStand, msfsProps, NEUSTART_TEXT, PAKET_ANLEITUNG, paketDa, paketSeite, PROP_PAKETE, propsAn, propsOrdner, propsUmschalten } from "./msfsExtra";
 
 type SimId = "msfs" | "xplane";
 export interface HangarHeli { sim: SimId; ordner: string; paket: string; name: string; hersteller: string; version: string }
@@ -187,7 +187,7 @@ function fahrzeugReihe(): HangarReihe {
   return {
     id: "fahrzeuge",
     titel: "Einsatzfahrzeuge",
-    was: offen ? `Du brauchst ein kostenloses Zusatzpaket, damit du sie im MSFS siehst. Noch ohne Modell: ${f.ohne.join(", ")}.` : f.stand === "neustart" ? NEUSTART_TEXT : "RTW, NEF, Polizei und Feuerwehr fahren im MSFS mit",
+    was: offen ? `${ersatzText()} Mit einem kostenlosen Zusatzpaket siehst du alle Fahrzeuge, und sie fahren auch. Noch ohne Modell: ${f.ohne.join(", ")}.`.trim() : f.stand === "neustart" ? NEUSTART_TEXT : "RTW, NEF, Polizei und Feuerwehr fahren im MSFS mit",
     zustand,
     wort: f.wort,
     hilfe: offen ? "So geht’s" : undefined,

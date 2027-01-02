@@ -1,5 +1,33 @@
 [
  {
+  "version": "1.0.10-beta",
+  "datum": "2027-01-02",
+  "titel": "Einsatzfahrzeuge fahren im MSFS · „Mein Hangar“ zeigt, welches Paket du brauchst",
+  "punkte": [
+   "Im MSFS siehst du Einsatzfahrzeuge auf der Straße fahren, mit und ohne Blaulicht, auch Polizei und Feuerwehr",
+   "Dafür brauchst du ein kostenloses Zusatzpaket. „Mein Hangar“ zeigt dir, welches, und wie du es einbaust",
+   "Ohne Zusatzpaket zeigt dir ein einzelnes Fahrzeug, wo der Einsatzort ist",
+   "Ganz neu, bitte ausprobieren: Im Cockpit-Menü gibt es „Test: Fahrzeug fährt vor“",
+   "Nach Menü oder Laden im MSFS bleiben Fahrzeuge und Uhrzeit nicht mehr stehen",
+   "Polizei und Feuerwehr fahren bei Mitspielern zur selben Zeit los wie beim Host"
+  ],
+  "discord": {
+   "kurz": "Im MSFS fahren jetzt Einsatzfahrzeuge: RTW, Polizei und Feuerwehr kommen über die Straße zum Einsatzort und fahren wieder weg. Dafür brauchst du ein kostenloses Zusatzpaket, „Mein Hangar“ zeigt dir, welches. Das ist ganz neu, sagt uns bitte, wie es bei euch läuft.",
+   "neu": [
+    "Einsatzfahrzeuge fahren im MSFS sichtbar auf der Straße, mit und ohne Blaulicht",
+    "Auch Fahrzeuge zu anderen Einsätzen in deiner Nähe sind zu sehen",
+    "„Mein Hangar“ zeigt, welches Zusatzpaket du brauchst und wie du es einbaust",
+    "Ohne Zusatzpaket zeigt dir ein einzelnes Fahrzeug, wo der Einsatzort ist"
+   ],
+   "geaendert": [],
+   "behoben": [
+    "Nach Menü oder Laden im MSFS blieben Fahrzeuge und Uhrzeit stehen",
+    "Polizei und Feuerwehr fuhren bei Mitspielern zu spät los"
+   ],
+   "entfernt": []
+  }
+ },
+ {
   "version": "1.0.9-beta",
   "datum": "2027-01-01",
   "titel": "Fahrzeuge beim Ort rufen · Ruhigere, gleich laute Töne · Mehrere Sprechtasten",
