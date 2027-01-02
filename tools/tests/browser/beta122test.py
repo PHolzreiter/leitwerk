@@ -91,13 +91,13 @@ try:
         A.evaluate("() => window.__sende('msfs-status', { zustand: 'verbunden', text: 'Mit dem Flugsimulator verbunden', dll: null, weg: 'direkt' })"); A.evaluate(HOER); A.wait_for_timeout(2500)
         gesetzt = lambda: A.evaluate("() => window.__fake.ruf.filter((x) => x[0] === 'msfs_zeit_setzen').length")
         check(str(st("Uhrzeit")).startswith("stimmt"), f"Uhrzeit: „{st('Uhrzeit')}“"); check(gesetzt() == 0, "stimmt sie, wird nichts gestellt")
-        check(all(st(n) is not None for n in ("MSFS", "Wetter", "Fahrzeuge am Einsatzort", "Navi GTN750", "Handy")), f"alle Zeilen da ({A.locator('.pv-ck > span').all_inner_texts()})"); bild(A, "cockpit-msfs"); heil("mit MSFS")
+        check(all(st(n) is not None for n in ("MSFS", "Wetter", "Einsatzfahrzeuge im MSFS", "Navi GTN750", "Handy")), f"alle Zeilen da ({A.locator('.pv-ck > span').all_inner_texts()})"); bild(A, "cockpit-msfs"); heil("mit MSFS")
         A.evaluate("() => { window.__lw.sim.state.laeuft = false; window.__ab = 7200; }"); A.wait_for_timeout(2500); n0 = gesetzt(); check(n0 == 0, "Pause: nichts wird zurückgestellt"); check(A.evaluate("() => getComputedStyle(document.querySelector('.pv-cks.an')).backgroundColor") not in ("rgba(0, 0, 0, 0)", "transparent"), "Schalter hat eine Fläche")
         A.evaluate("() => { window.__lw.sim.state.laeuft = true; }"); A.wait_for_timeout(2500); check(gesetzt() == 1 and st("Uhrzeit") == "weicht ab", f"ohne App im Tablet stellt LeitWerk selbst ({gesetzt()}, {st('Uhrzeit')})")
         A.click(".pv-ck:has-text('Uhrzeit')"); A.wait_for_timeout(300); check(re.search(r"MSFS: \d\d:\d\d Uhr\. Spiel: \d\d:\d\d Uhr", A.locator(".pv-cd").inner_text()), "beide Uhrzeiten stehen da"); bild(A, "cockpit-uhrzeit")
         s = zeile("Uhrzeit").locator("[role=switch]"); check(s.get_attribute("aria-checked") == "true", "Schalter an"); s.click(); A.wait_for_timeout(500)
         check(s.get_attribute("aria-checked") == "false" and st("Uhrzeit") == "stellst du selbst" and A.locator(".pv-cd").count() == 1, "Schalter aus: klappt nichts auf oder zu"); s.click(); A.wait_for_timeout(400)
-        for n in ("Fahrzeuge am Einsatzort", "Navi GTN750"):
+        for n in ("Einsatzfahrzeuge im MSFS", "Navi GTN750"):
             s = zeile(n).locator("[role=switch]"); vor = s.get_attribute("aria-checked"); s.click(); A.wait_for_timeout(500); nach = s.get_attribute("aria-checked"); s.click(); A.wait_for_timeout(400); check(vor != nach and s.get_attribute("aria-checked") == vor, f"{n}: Schalter geht")
         A.evaluate("() => { window.__ab = 0; }"); A.click(".pv-ckn"); A.wait_for_timeout(1000); check(A.locator(".pv-pop").count() == 0 and A.locator(".pv-anker.reiter").count() == 0, "Menü schließt wieder ganz")
 

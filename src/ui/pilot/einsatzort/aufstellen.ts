@@ -32,7 +32,8 @@ const ANFAHRT_M = 280;
 /** weiteste Aufstellung vom Einsatzort */
 const WEIT_M = 220;
 const ABSTAND_M = 5;
-const HELI_M = 18;
+/** So nah am gelandeten Hubschrauber parkt niemand. Durchfahren darf man (Paul 01.01.2027). */
+export const HELI_M = 18;
 const ABSEITS_M = 150;
 
 export interface Platz {
@@ -253,12 +254,6 @@ export class Aufsteller {
     const ende = abstand(l[l.length - 1], selbst) < 0.5;
     if (ende) out[out.length - 1] = l[l.length - 1];
     return out;
-  }
-
-  /** Führt diese Strecke zu nah am Hubschrauber vorbei? */
-  streift(l: P[], heli: LatLon): boolean {
-    const h = zuMeter(this.mitte, heli);
-    return l.some((p, i) => i > 0 && zurStrecke(h, l[i - 1], p).m < HELI_M - 1);
   }
 
   private aufKante(k: Kante, p: P): P {

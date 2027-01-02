@@ -736,6 +736,8 @@ pub fn run() {
             msfs::msfs_prop_setzen,
             msfs::msfs_prop_weg,
             msfs::msfs_prop_fahren,
+            msfs::msfs_prop_licht,
+            msfs::msfs_props_pause,
             msfs::msfs_props_suchen,
             msfs::msfs_props_ordner,
             msfs::link_oeffnen,

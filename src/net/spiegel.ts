@@ -2,7 +2,7 @@
  * Spiegel des Simulationszustands: Änderungen („Delta“) bauen und anwenden.
  * Genutzt vom Multiplayer (Host → Mitspieler) und von weiteren Programmfenstern (Hauptfenster → Nebenfenster).
  */
-import { letzteChatNr, sim, type Einsatz, type SimFahrzeug, type SimState } from "../sim/engine";
+import { letzteChatNr, sim, type Einsatz, type Fahrt, type PartnerFz, type SimFahrzeug, type SimState } from "../sim/engine";
 
 export type Nachricht = { t: string; [k: string]: unknown };
 
@@ -34,12 +34,16 @@ function leer() {
     kt: new Map<string, string>(),
     ktIds: "",
     partner: "",
+    partnerFahrt: new Map<string, string>(),
     khBel: "",
     statusLog: "",
     statusLetzter: undefined as unknown,
     echt: "",
   };
 }
+
+/** Woran man eine Fahrt wiedererkennt, ohne die Route zu vergleichen */
+const fahrtNr = (f: Fahrt): string => `${f.start}|${f.dauer}|${f.coords.length}`;
 
 /** Merkt sich, was schon geschickt wurde, und baut daraus die nächste Änderung */
 export class DeltaBauer {
@@ -100,6 +104,7 @@ export class DeltaBauer {
       zeit: st.zeit,
       tempo: st.tempo,
       laeuft: st.laeuft,
+      wirkTempo: sim.wirksamesTempo(),
       wetter: st.wetter,
       naechster: st.naechster,
       zaehler: st.zaehler,
@@ -169,11 +174,14 @@ export class DeltaBauer {
       d.gsShuttles = st.gsShuttles ?? [];
       c.shuttles = sKeyGs;
     }
-    // Partner-Fahrzeuge (wenige): ohne Route, nur Position und Phase
-    const pf = (st.partnerFz ?? []).map((u) => ({ ...u, fahrt: null }));
+    // Partner-Fahrzeuge (wenige): Position und Phase, die Route nur einmal je Fahrt (fürs Zufahren im Flugsimulator)
+    const pf = (st.partnerFz ?? []).map((u) => ({ ...u, fahrt: null, fahrtNr: u.fahrt ? fahrtNr(u.fahrt) : null }));
     const pKey = JSON.stringify(pf);
     if (pKey !== c.partner) {
       d.partnerFz = pf;
+      const neu = (st.partnerFz ?? []).filter((u) => u.fahrt && c.partnerFahrt.get(u.id) !== fahrtNr(u.fahrt));
+      if (neu.length) d.partnerFahrt = Object.fromEntries(neu.map((u) => [u.id, u.fahrt]));
+      c.partnerFahrt = new Map((st.partnerFz ?? []).flatMap((u) => (u.fahrt ? [[u.id, fahrtNr(u.fahrt)] as [string, string]] : [])));
       c.partner = pKey;
     }
     const kb = JSON.stringify(st.khBelegung ?? {});
@@ -206,9 +214,14 @@ function ersetzen<T extends object>(alt: T, neu: T): T {
   return Object.assign(alt, neu);
 }
 
+/** Wie schnell das Spiel beim Host wirklich läuft; null = noch nicht gemeldet (ältere Version) */
+let tempoVomHost: number | null = null;
+export const hostTempo = (): number | null => tempoVomHost;
+
 /** Änderung auf den eigenen (gespiegelten) Zustand anwenden */
 export function deltaAnwenden(d: Nachricht): void {
   const st = sim.state;
+  tempoVomHost = typeof d.wirkTempo === "number" ? d.wirkTempo : null;
   Object.assign(st, {
     spielId: d.spielId,
     taten: d.taten,
@@ -284,7 +297,14 @@ export function deltaAnwenden(d: Nachricht): void {
   if (d.partnerZaehler !== undefined) st.partnerZaehler = (d.partnerZaehler as number | null) ?? undefined;
   if (d.hilfe !== undefined) st.hilfe = (d.hilfe as SimState["hilfe"] | null) ?? undefined;
   if (d.gsShuttles) st.gsShuttles = d.gsShuttles as SimState["gsShuttles"];
-  if (d.partnerFz) st.partnerFz = d.partnerFz as SimState["partnerFz"];
+  if (d.partnerFz) {
+    const neu = (d.partnerFahrt ?? {}) as Record<string, Fahrt>;
+    const alt = new Map((st.partnerFz ?? []).map((u) => [u.id, u.fahrt]));
+    st.partnerFz = (d.partnerFz as (PartnerFz & { fahrtNr?: string | null })[]).map(({ fahrtNr: nr, ...u }) => {
+      const f = neu[u.id] ?? alt.get(u.id);
+      return { ...u, fahrt: nr && f && fahrtNr(f) === nr ? f : null };
+    });
+  }
   if (d.khBelegung) st.khBelegung = d.khBelegung as SimState["khBelegung"];
   if (d.chat) st.chat = d.chat as SimState["chat"];
   if (d.statusLog) {

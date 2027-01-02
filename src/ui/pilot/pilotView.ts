@@ -49,11 +49,12 @@ import { efbStarten, handyAktionen, handyBuchung, handyDialog, handyEkg, handyLa
 import { carlsStand, hpg, hpgAktualisieren, hpgCarlsTest, hpgEinrichten, hpgMissionFuer, hpgStarten, hpgTestNachricht } from "./hpg";
 import { letzterCarls } from "./eingabe";
 import { carlsAn, carlsUmschalten, communityWaehlen, gtn, gtnAn, gtnBereitlegen, gtnSuchen, gtnUmschalten } from "./flugsim";
-import { msfsExtraTick, msfsLage, msfsProps, msfsZeit, msfsZeitStand, PROP_PAKETE, paketSeite, propsAn, propsSuchen, propsTest, propsUebersicht, propsUmschalten, umfeld, type PropsStand } from "./msfsExtra";
+import { msfsExtraTick, msfsLage, msfsProps, msfsZeit, msfsZeitStand, PROP_PAKETE, paketSeite, propsAn, propsSuchen, propsTest, propsUebersicht, propsUmschalten, umfeld, welt, type PropsStand } from "./msfsExtra";
 import { ART_NAME, modellFuer, trageModell } from "./einsatzort/modelle";
 import { Aufsteller } from "./einsatzort/aufstellen";
 import { Lage } from "./einsatzort/lage";
 import { strassenTest } from "./einsatzort/strassen";
+import { abJetzt, vomPlatz, zumPlatz } from "./einsatzort/strecke";
 import { autoVerbinden, datenEmpfangen, datenFrisch, flugplanSpeichern, flugsim, flugsimAnbinden, flugsimBeenden, flugsimTrennen, flugsimVerbinden, koordText, vorgabe, wetterDialog, msfsWetter, msfsWetterStand, wetterUebergang, xpAbgleich, xplaneFlugplanBereitlegen, xpPlugin, xpPluginDa, xpZeitUmschalten } from "./flugsim";
 import { IC, wetterHtml, wetterKurz, wetterSchluessel, type WetterReiter } from "../ws/kopfleisteInhalt";
 import { mb, onUpdate, updateImHintergrund, updateInfo, updateStand, updateStandZuruecksetzen } from "../updateDienst";
@@ -561,7 +562,7 @@ export function pilotOeffnen(): void {
             trage: trageModell(titel),
           };
         },
-        einsatzort: { Aufsteller, Lage, modellFuer, strassenTest, ART_NAME, umfeld: () => umfeld(propsStand(meinFz(), einsatzVon(meinFz()))) },
+        einsatzort: { Aufsteller, Lage, abJetzt, zumPlatz, vomPlatz, spiegel: () => import("../../net/spiegel"), welt: () => welt(propsStand(meinFz(), einsatzVon(meinFz()))), modellFuer, strassenTest, ART_NAME, umfeld: () => umfeld(propsStand(meinFz(), einsatzVon(meinFz()))) },
         // Handy im Test: Stand wie für das Handy, Befehle wie vom Handy
         handy: () => {
           const f = meinFz();
@@ -1178,23 +1179,23 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
     const an = propsAn();
     const ue = propsUebersicht();
     const keine = !ue.modelle.length;
-    const dort = [ue.stehen && `${ue.stehen} ${ue.stehen === 1 ? "steht" : "stehen"} dort`, ue.fahren && `${ue.fahren} ${ue.fahren === 1 ? "fährt" : "fahren"}`].filter(Boolean).join(", ");
+    const dort = [ue.stehen && `${ue.stehen} ${ue.stehen === 1 ? "steht" : "stehen"}`, ue.fahren && `${ue.fahren} ${ue.fahren === 1 ? "fährt" : "fahren"}`].filter(Boolean).join(", ");
     out.push({
       k: "msfsprops",
-      t: "Fahrzeuge am Einsatzort",
+      t: "Einsatzfahrzeuge im MSFS",
       z: !an ? "aus" : keine ? "Modelle fehlen" : dort || "bereit",
       f: !an ? PUNKT.aus : keine ? PUNKT.warn : PUNKT.ok,
       d: [
         keine
           ? "Es sind noch keine Fahrzeug-Modelle installiert. So geht es: unten ein kostenloses Paket laden, in den Community-Ordner entpacken, MSFS neu starten, dann „Modelle suchen“."
-          : `Modelle: ${ue.modelle.map((x) => `${x.art} „${x.titel}“`).join(", ")}.${ue.fehlt.length ? ` Kein Modell für: ${ue.fehlt.join(", ")}.` : ""} Bist du näher als 5 km, fahren sie sichtbar zu und wieder weg, im Zeitraffer stehen sie gleich da.`,
+          : `Modelle: ${ue.modelle.map((x) => `${x.art} „${x.titel}“`).join(", ")}.${ue.fehlt.length ? ` Kein Modell für: ${ue.fehlt.join(", ")}.` : ""} Alles, was im Umkreis von 5 km unterwegs ist, fährt sichtbar auf der Straße, auch zu anderen Einsätzen. Im Zeitraffer stehen die Fahrzeuge gleich am Einsatzort.`,
         msfsProps.quelleText,
         msfsProps.meldung,
       ]
         .filter(Boolean)
         .join(" "),
-      sch: { an, t: "Fahrzeuge am Einsatzort zeigen", klick: () => propsUmschalten(!an) },
-      hinw: "Sie kommen, sobald du im Flug und näher als 12 km bist. Im MSFS kann die Straße ein paar Meter neben unserer Karte liegen.",
+      sch: { an, t: "Einsatzfahrzeuge zeigen", klick: () => propsUmschalten(!an) },
+      hinw: "An deinem Einsatzort stehen sie, sobald du näher als 12 km bist. Stören dich die normalen Autos, stell im MSFS bei den Verkehrseinstellungen die Straßenfahrzeuge („Road Vehicles“) niedriger. Im MSFS kann die Straße ein paar Meter neben unserer Karte liegen.",
       knoepfe: [
         { t: "Modelle suchen", klick: () => void propsSuchen(vorgabe().community) },
         { t: "Test: Fahrzeug fährt vor", klick: () => {

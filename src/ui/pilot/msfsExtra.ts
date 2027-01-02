@@ -12,8 +12,10 @@ import { sim, type Einsatz, type PartnerFz, type SimFahrzeug } from "../../sim/e
 import { adresseReicht } from "../../sim/falscheAdresse";
 import { distanceM, type LatLon } from "../../sim/geo";
 import type { FzArt } from "./einsatzort/aufstellen";
-import { einheiten, Lage, type Auftrag, type Umfeld } from "./einsatzort/lage";
+import { einheiten, fahrende, Lage, type Auftrag, type Umfeld, type Welt } from "./einsatzort/lage";
 import { ART_NAME, modellFuer, titelFuer } from "./einsatzort/modelle";
+import { mp } from "../../net/mehrspieler";
+import { hostTempo } from "../../net/spiegel";
 import { strassenLaden, strassenTest } from "./einsatzort/strassen";
 import { msfsWetterStand } from "./flugsim";
 
@@ -123,10 +125,11 @@ export const msfsProps = {
 };
 
 function senden(a: Auftrag): void {
-  protokoll("msfs-fahrzeug", { text: a.was === "setzen" ? `${a.id} „${a.titel}“ ${a.lat.toFixed(6)},${a.lon.toFixed(6)} Kurs ${Math.round(a.kurs)} ${a.pfad.length ? "fährt zu" : "steht"}` : `${a.id} ${a.was}` });
+  const wie = a.was === "setzen" || a.was === "fahren" ? `${a.was === "setzen" ? `„${a.titel}“ ${a.lat.toFixed(6)},${a.lon.toFixed(6)} Kurs ${Math.round(a.kurs)} ` : ""}${!a.pfad.length ? "steht" : `fährt, ${a.pfad.length} Punkte${a.zeiten?.length ? `, ${Math.round(a.zeiten[a.zeiten.length - 1])} s` : ""}`}` : a.was;
+  protokoll("msfs-fahrzeug", { text: a.was === "pause" ? `Pause ${a.an ? "an" : "aus"}` : `${a.id} ${wie}` });
   if (!inTauri()) return;
   const { was, ...o } = a;
-  void invoke(was === "setzen" ? "msfs_prop_setzen" : was === "fahren" ? "msfs_prop_fahren" : "msfs_prop_weg", o).catch(() => undefined);
+  void invoke({ setzen: "msfs_prop_setzen", fahren: "msfs_prop_fahren", licht: "msfs_prop_licht", pause: "msfs_props_pause", weg: "msfs_prop_weg" }[was], o).catch(() => undefined);
 }
 /** ohne Straßennetz (Browser) gleich die einfache Aufstellung */
 const laden = (p: LatLon): ReturnType<typeof strassenLaden> | null => (inTauri() || strassenTest.laden ? strassenLaden(p) : null);
@@ -149,8 +152,56 @@ export interface PropsStand {
 }
 
 export function umfeld(o: PropsStand): Umfeld | null {
-  const { fz, e } = o;
-  if (!fz || !e || e.zustand === "abgeschlossen") return null;
+  return o.fz && o.e ? umfeldVon(o.e, o) : null;
+}
+
+/** Wie schnell das Spiel gerade läuft, beim Mitspieler so, wie es der Host sagt. Ist der Host weg, steht das Spiel. */
+function spielTempo(): number {
+  if (mp.status.rolle !== "client") return sim.wirksamesTempo();
+  return mp.status.hostDa && mp.status.verbunden ? (hostTempo() ?? sim.wirksamesTempo()) : 0;
+}
+
+/** Ab hier rechnet man nicht weiter: So weit weg zeigt der MSFS keinen anderen Einsatz */
+const ANDERE_M = 9_000;
+
+/** Andere Einsätze und fahrende Fahrzeuge rund um den Hubschrauber */
+export function welt(o: PropsStand): Welt | null {
+  if (!o.fz) return null;
+  const st = sim.state, heli = o.heli, eigen = (o.gs ?? o.e)?.id;
+  const b = { heli, tempo: spielTempo(), titel: msfsProps.titel, nach, zeit: st.zeit };
+  if (!heli) return { ...b, andere: [], fahrende: [] };
+  const nah = (p: LatLon): boolean => Number.isFinite(p.lat) && distanceM(heli, p) < ANDERE_M;
+  const fz = Object.values(st.fahrzeuge).filter((x) => x.id !== o.fz!.id && nah(x));
+  const partner = (st.partnerFz ?? []).filter(nah);
+  // wer gehört zu welchem Einsatz (Patienten eines Großeinsatzes zum Großeinsatz)
+  const je = new Map<string, { e: Einsatz; mit: SimFahrzeug[]; partner: PartnerFz[] }>();
+  const bei = (id: string | null | undefined): { mit: SimFahrzeug[]; partner: PartnerFz[] } | null => {
+    const e = id ? st.einsaetze.find((x) => x.id === id) : undefined;
+    const basis = e?.gsKind ? (st.einsaetze.find((x) => x.id === e.gsKind!.parent) ?? e) : e;
+    if (!basis || basis.id === eigen) return null;
+    return je.get(basis.id) ?? je.set(basis.id, { e: basis, mit: [], partner: [] }).get(basis.id)!;
+  };
+  for (const x of fz) bei(x.einsatzId)?.mit.push(x);
+  for (const x of partner) bei(x.einsatzId)?.partner.push(x);
+  const andere = [...je.values()].flatMap((x) => umfeldVon(x.e, { mit: x.mit, partner: x.partner, heli }) ?? []).filter((u) => nah(u.bo)).map((u) => ({ ...u, trage: false }));
+  andere.sort((a, b) => distanceM(heli, a.bo) - distanceM(heli, b.bo));
+  return { ...b, andere, fahrende: fahrende(fz, partner) };
+}
+
+/** wohin ein Fahrzeug fährt, das hier nicht mehr gebraucht wird */
+function nach(id: string): { ziel: LatLon | null; blau: boolean } {
+  const k = id.slice(3);
+  const x = id.startsWith("fz:") ? sim.state.fahrzeuge[k] : (sim.state.partnerFz ?? []).find((u) => u.id === k);
+  // gleich nach dem Losfahren wird die Strecke noch berechnet, dann steht das Ziel nur in fahrtZiel
+  if (x?.phase === "routing" && x.fahrtZiel) return { ziel: x.fahrtZiel.ziel, blau: x.fahrtZiel.blau };
+  const z = x?.fahrt?.coords.at(-1);
+  return { ziel: z ? { lat: z[1], lon: z[0] } : (x?.heim ?? null), blau: !!x?.blaulicht && !!x.fahrt };
+}
+
+function umfeldVon(e: Einsatz, o: Pick<PropsStand, "gs" | "mit" | "partner" | "heli">): Umfeld | null {
+  // abgeschlossen: Wer noch dort steht (die Feuerwehr bleibt länger), bleibt auch im MSFS
+  const vorbei = e.zustand === "abgeschlossen", da = einheiten(o.mit, o.partner, sim.state.zeit);
+  if (vorbei && !da.length) return null;
   const basis = o.gs ?? e;
   if (!Number.isFinite(basis.wahr.lat)) return null;
   // Falsche Adresse: Alle fahren dorthin und suchen, der wahre Ort wird nicht verraten
@@ -162,19 +213,12 @@ export function umfeld(o: PropsStand): Umfeld | null {
     bo: { lat: ort.lat, lon: ort.lon },
     // Großeinsatz, oder der Rettungsdienst wartet auf die Freigabe der Polizei
     br: basis.gs?.br ?? basis.br ?? e.br ?? null,
-    trage: !falsch && !e.gs && !e.gsKind,
-    einheiten: einheiten(o.mit, o.partner, sim.state.zeit),
+    trage: !vorbei && !falsch && !e.gs && !e.gsKind,
+    einheiten: da,
     heli: o.heli,
-    tempo: sim.wirksamesTempo(),
+    tempo: spielTempo(),
     titel: msfsProps.titel,
-    nach: (id) => {
-      const k = id.slice(3);
-      const x = id.startsWith("fz:") ? sim.state.fahrzeuge[k] : (sim.state.partnerFz ?? []).find((u) => u.id === k);
-      // gleich nach dem Losfahren wird die Strecke noch berechnet, dann steht das Ziel nur in fahrtZiel
-      if (x?.phase === "routing" && x.fahrtZiel) return { ziel: x.fahrtZiel.ziel, blau: x.fahrtZiel.blau };
-      const z = x?.fahrt?.coords.at(-1);
-      return { ziel: z ? { lat: z[1], lon: z[0] } : (x?.heim ?? null), blau: !!x?.blaulicht && !!x.fahrt };
-    },
+    nach,
   };
 }
 
@@ -226,6 +270,8 @@ async function zuhoeren(): Promise<void> {
     } else msfsLage.gescheitert(p.id);
     neuZeichnen();
   });
+  // fürs Protokoll: Stürzt der Hubschrauber ab, weil ein Fahrzeug durch ihn fährt?
+  await listen("msfs-absturz", () => protokoll("msfs-fahrzeug", { text: "MSFS meldet einen Absturz" }));
   await listen<string>("msfs-prop-spaet", (ev) => msfsLage.entsperren(ev.payload));
   await listen<{ id: string; art: string }>("msfs-prop-fahrt", (ev) => {
     protokoll("msfs-fahrzeug", { text: `${ev.payload.id} Fahrt zu Ende: ${ev.payload.art}` });
@@ -293,7 +339,7 @@ export function msfsExtraTick(o: PropsStand & { verbunden: boolean; zeitAn: bool
     msfsProps.testBis = 0;
     senden({ was: "fahren", id: "test", pfad: msfsProps.testWeg, blau: true });
   }
-  if (propsAn()) msfsLage.takt(umfeld(o));
+  if (propsAn()) msfsLage.takt(umfeld(o), welt(o) ?? undefined);
 }
 
 /** Download-Seite öffnen (im Programm über den Browser des Systems) */

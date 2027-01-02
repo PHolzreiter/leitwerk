@@ -24,6 +24,9 @@ const RECV_QUIT: u32 = 3;
 /// Objekt dazugekommen oder entfernt: Kopf, Gruppe, Ereignis, Objekt, Art
 const RECV_OBJEKT_WEG: u32 = 5;
 const EV_OBJEKT_WEG: u32 = 14;
+/// Absturz des Spielers (nur fürs Protokoll); kommt als gewöhnliches Ereignis
+const EV_ABSTURZ: u32 = 15;
+const RECV_EREIGNIS: u32 = 4;
 const RECV_SIMOBJECT_DATA: u32 = 8;
 /// Beginn der Werte in SIMCONNECT_RECV_SIMOBJECT_DATA (Kopf 12 Byte + 7 DWORD)
 const DATEN_AB: usize = 40;
@@ -88,8 +91,11 @@ static CARLS_AN: AtomicBool = AtomicBool::new(true);
 enum Auftrag {
     Zeit(f64),
     Setzen(Box<Prop>),
-    /// Strecke abfahren, dann verschwinden
-    Fahren { id: String, pfad: Vec<[f64; 2]>, blau: bool },
+    /// Strecke abfahren, dann verschwinden oder (`halt`) an diesem Platz stehen bleiben
+    Fahren { id: String, pfad: Vec<[f64; 2]>, zeiten: Vec<f64>, blau: bool, halt: Option<[f64; 3]>, um: Instant },
+    Licht { id: String, blau: bool },
+    /// Das Spiel steht: fahrende Fahrzeuge halten an
+    Pause(bool),
     Weg(String),
     Suchen,
 }
@@ -106,6 +112,16 @@ struct Prop {
     blau: bool,
     /// Anfahrt; leer = steht gleich am Platz
     pfad: Vec<[f64; 2]>,
+    /// Zeitplan dazu (Sekunden ab `um`), leer = ohne
+    zeiten: Vec<f64>,
+    um: Option<Instant>,
+    /// verschwindet am Ende der Strecke
+    hinaus: bool,
+}
+impl Prop {
+    fn lenker(&self) -> Option<Lenker> {
+        Lenker::mit_plan(&self.pfad, &self.zeiten, self.um.map_or(0.0, |u| u.elapsed().as_secs_f64()), !self.hinaus)
+    }
 }
 
 /// gesetztes Fahrzeug im Simulator
@@ -113,13 +129,13 @@ struct Gesetzt {
     objekt: u32,
     prop: Prop,
     fahrt: Option<Fahrt>,
+    /// zuletzt gemeldeter Ort
+    hier: (f64, f64),
 }
 struct Fahrt {
     req: u32,
     lenker: Lenker,
     zuletzt: Instant,
-    /// fährt weg und verschwindet am Ende
-    hinaus: bool,
 }
 
 /// Meter zwischen zwei nahen Punkten
@@ -417,6 +433,7 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
     d.wert(DEF_PROP_GAS, "GENERAL ENG THROTTLE LEVER POSITION:1", "percent");
     d.wert(DEF_PROP_LEUTE, "SPOILERS LEFT POSITION", "percent");
     d.abonnieren(EV_OBJEKT_WEG, "ObjectRemoved");
+    d.abonnieren(EV_ABSTURZ, "Crashed");
     for var in BLITZ_WERTE {
         d.wert(DEF_BLITZ, var, "number");
     }
@@ -430,6 +447,7 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
     let mut blitz: Option<(Instant, bool)> = None;
     let mut halt: Vec<(Instant, u32)> = Vec::new();
     let mut naechste_req = REQ_PROP_AB;
+    let mut pause = false;
     let mut liste: Vec<String> = Vec::new();
     let mut ausnahmen = 0u32;
     // alte Aufträge (aus einer früheren Verbindung) verwerfen – Fahrzeuge setzt die Oberfläche neu
@@ -473,27 +491,59 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
                     verwerfen(&mut offen, &p.id);
                     setzen(d, app, *p, &mut offen, &mut naechste_req);
                 }
-                Auftrag::Fahren { id, pfad, blau } => {
+                Auftrag::Fahren { id, pfad, zeiten, blau, halt: platz, um } => {
+                    let neu = |p: &mut Prop| {
+                        (p.pfad, p.zeiten, p.um, p.blau, p.hinaus) = (pfad.clone(), zeiten.clone(), Some(um), blau, platz.is_none());
+                        if let Some([lat, lon, kurs]) = platz {
+                            (p.lat, p.lon, p.kurs) = (lat, lon, kurs);
+                        }
+                    };
                     let Some(g) = props.get_mut(&id) else {
-                        if verwerfen(&mut offen, &id) {
+                        // noch gar nicht da: Es kommt gleich mit der neuen Strecke
+                        let wartet = offen.values_mut().find(|o| !o.verworfen && o.prop.id == id);
+                        if let (Some(o), true) = (wartet, pfad.len() > 1) {
+                            neu(&mut o.prop);
+                        } else if verwerfen(&mut offen, &id) {
                             melde(app, "msfs-prop-fahrt", FahrtMeldung { id, art: "weg" });
+                        } else {
+                            // gerade erst am Ende verschwunden: Die Oberfläche stellt es neu hin
+                            melde(app, "msfs-prop-fahrt", FahrtMeldung { id, art: "verloren" });
                         }
                         continue;
                     };
-                    if let Some(f) = g.fahrt.take() {
+                    let alt = g.fahrt.take().map(|f| {
                         d.anfordern(f.req, DEF_PROP_ORT, g.objekt, Periode::Nie, false);
-                    }
-                    g.prop.blau = blau;
-                    if let Some(lenker) = Lenker::neu(&pfad, false) {
+                        f.lenker
+                    });
+                    let (kurs, v) = alt.as_ref().map_or((g.prop.kurs, 0.0), |l| (l.kurs(), l.tempo()));
+                    neu(&mut g.prop);
+                    let lenker = g.prop.lenker();
+                    let fahrbar = lenker.is_some();
+                    if let Some(lenker) = lenker.and_then(|l| l.wechseln(alt.as_ref(), &g.prop.pfad, &g.prop.zeiten, g.hier, kurs, v)) {
                         halt.retain(|(_, o)| *o != g.objekt);
                         d.schreiben(DEF_PROP_HALT, g.objekt, &[0.0]);
                         licht(d, &g.prop, g.objekt);
-                        losfahren(d, g, lenker, true, &mut naechste_fahrt);
+                        losfahren(d, g, lenker, &mut naechste_fahrt);
                     } else if let Some(g) = props.remove(&id) {
                         wegnehmen(d, &g, &mut halt);
-                        melde(app, "msfs-prop-fahrt", FahrtMeldung { id, art: "weg" });
+                        if fahrbar {
+                            // die neue Strecke beginnt ganz woanders (Spielstand geladen): dort neu hinstellen
+                            setzen(d, app, g.prop, &mut offen, &mut naechste_req);
+                        } else {
+                            melde(app, "msfs-prop-fahrt", FahrtMeldung { id, art: "weg" });
+                        }
                     }
                 }
+                Auftrag::Licht { id, blau } => {
+                    if let Some(g) = props.get_mut(&id) {
+                        g.prop.blau = blau;
+                        licht(d, &g.prop, g.objekt);
+                    }
+                    for o in offen.values_mut().filter(|o| o.prop.id == id) {
+                        o.prop.blau = blau;
+                    }
+                }
+                Auftrag::Pause(an) => pause = an,
                 Auftrag::Weg(id) => {
                     if let Some(g) = props.remove(&id) {
                         wegnehmen(d, &g, &mut halt);
@@ -578,18 +628,29 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
                 RECV_ASSIGNED_OBJECT_ID if b.len() >= 20 => {
                     let req = u32_bei(b, 12);
                     let obj = u32_bei(b, 16);
-                    if let Some(Anfrage { prop, verworfen, .. }) = offen.remove(&req) {
+                    if let Some(Anfrage { prop, ort, verworfen, .. }) = offen.remove(&req) {
                         if verworfen {
                             d.entfernen(obj);
                             // kam nur zu spät: das Modell gibt es also
                             melde(app, "msfs-prop-spaet", prop.titel);
                             continue;
                         }
+                        let mut lenker = prop.lenker();
+                        if let Some(l) = lenker.take() {
+                            let (kurs, v) = (l.kurs(), l.tempo());
+                            lenker = l.wechseln(None, &prop.pfad, &prop.zeiten, ort, kurs, v);
+                            if lenker.is_none() {
+                                // inzwischen gilt eine Strecke, die woanders beginnt
+                                d.entfernen(obj);
+                                setzen(d, app, prop, &mut offen, &mut naechste_req);
+                                continue;
+                            }
+                        }
                         licht(d, &prop, obj);
                         let (id, titel) = (prop.id.clone(), prop.titel.clone());
-                        let mut g = Gesetzt { objekt: obj, prop, fahrt: None };
-                        if let Some(lenker) = Lenker::neu(&g.prop.pfad, true) {
-                            losfahren(d, &mut g, lenker, false, &mut naechste_fahrt);
+                        let mut g = Gesetzt { objekt: obj, prop, fahrt: None, hier: ort };
+                        if let Some(lenker) = lenker {
+                            losfahren(d, &mut g, lenker, &mut naechste_fahrt);
                         } else {
                             halt.push((Instant::now() + Duration::from_secs(4), obj));
                         }
@@ -605,8 +666,9 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
                     let hier = (f64_bei(b, DATEN_AB), f64_bei(b, DATEN_AB + 8));
                     let dt = f.zuletzt.elapsed().as_secs_f64();
                     f.zuletzt = Instant::now();
-                    let schritt = f.lenker.schritt(hier.0, hier.1, dt);
-                    let hinaus = f.hinaus;
+                    let schritt = f.lenker.schritt(hier.0, hier.1, dt, pause && id != "test");
+                    let (hinaus, weit) = (g.prop.hinaus, f.lenker.nach_plan());
+                    g.hier = hier;
                     match schritt {
                         Schritt::Tempo { v, kurs } => d.schreiben(DEF_PROP_TEMPO, g.objekt, &[0.0, v * FUSS_JE_METER, kurs]),
                         Schritt::Ort { lat, lon, kurs } => d.schreiben(DEF_PROP_SETZEN, g.objekt, &[lat, lon, kurs]),
@@ -621,6 +683,11 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
                                 melde(app, "msfs-prop-fahrt", FahrtMeldung { id, art: "da" });
                             } else if let Some(g) = props.remove(&id) {
                                 wegnehmen(d, &g, &mut halt);
+                                // Auf einer langen Strecke hängen geblieben: nicht Minuten zu früh ans Ziel stellen
+                                if schritt == Schritt::Hakt && weit {
+                                    melde(app, "msfs-prop-fahrt", FahrtMeldung { id, art: "verloren" });
+                                    continue;
+                                }
                                 if !hinaus {
                                     setzen(d, app, Prop { pfad: Vec::new(), ..g.prop }, &mut offen, &mut naechste_req);
                                 }
@@ -635,6 +702,7 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
                         zusehen.gelesen(f64_bei(b, DATEN_AB));
                     }
                 }
+                RECV_EREIGNIS if b.len() >= 20 && u32_bei(b, 16) == EV_ABSTURZ => melde(app, "msfs-absturz", ()),
                 // MSFS hat ein Fahrzeug selbst entfernt (neuer Flug): Die Oberfläche setzt es wieder hin
                 RECV_OBJEKT_WEG if b.len() >= 24 && u32_bei(b, 16) == EV_OBJEKT_WEG => {
                     let obj = u32_bei(b, 20);
@@ -738,6 +806,8 @@ fn sitzung(d: &mut dyn Draht, app: &dyn Melder, stop: &AtomicBool, dll: Option<&
 /// Offene Anfrage „Fahrzeug setzen“. Verworfen: Kommt es doch noch, wird es gleich wieder entfernt.
 struct Anfrage {
     prop: Prop,
+    /// wo es hingestellt wurde (die Strecke kann sich inzwischen geändert haben)
+    ort: (f64, f64),
     seit: Instant,
     verworfen: bool,
 }
@@ -780,19 +850,19 @@ impl Zusehen {
 fn setzen(d: &mut dyn Draht, app: &dyn Melder, p: Prop, offen: &mut Offen, naechste_req: &mut u32) {
     let req = *naechste_req;
     *naechste_req = if req > 900_000 { REQ_PROP_AB } else { req + 1 };
-    let (lat, lon, kurs) = Lenker::neu(&p.pfad, true).map_or((p.lat, p.lon, p.kurs), |l| (p.pfad[0][0], p.pfad[0][1], l.kurs()));
+    let (lat, lon, kurs) = p.lenker().map_or((p.lat, p.lon, p.kurs), |l| (p.pfad[0][0], p.pfad[0][1], l.kurs()));
     if let Err(e) = d.setzen(&p.titel, lat, lon, kurs, req) {
         melde(app, "msfs-prop", PropMeldung { id: p.id, ok: false, text: format!("„{}“ ließ sich nicht setzen ({e})", p.titel) });
     } else {
-        offen.insert(req, Anfrage { prop: p, seit: Instant::now(), verworfen: false });
+        offen.insert(req, Anfrage { prop: p, ort: (lat, lon), seit: Instant::now(), verworfen: false });
     }
 }
 
-fn losfahren(d: &mut dyn Draht, g: &mut Gesetzt, lenker: Lenker, hinaus: bool, naechste: &mut u32) {
+fn losfahren(d: &mut dyn Draht, g: &mut Gesetzt, lenker: Lenker, naechste: &mut u32) {
     let req = *naechste;
     *naechste = if req > REQ_FAHRT_AB + 900_000 { REQ_FAHRT_AB } else { req + 1 };
     d.anfordern(req, DEF_PROP_ORT, g.objekt, Periode::Bild, false);
-    g.fahrt = Some(Fahrt { req, lenker, zuletzt: Instant::now(), hinaus });
+    g.fahrt = Some(Fahrt { req, lenker, zuletzt: Instant::now() });
 }
 
 fn wegnehmen(d: &mut dyn Draht, g: &Gesetzt, halt: &mut Vec<(Instant, u32)>) {
@@ -934,15 +1004,27 @@ pub fn msfs_zeit_setzen(ms: f64) {
 /// Fahrzeug (oder Trage) am Einsatzort setzen: Titel des SimObjects, Platz, Richtung (Grad). Mit `pfad` ([Breite, Länge]) fährt es zu.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub fn msfs_prop_setzen(id: String, titel: String, lat: f64, lon: f64, kurs: f64, licht: Option<String>, blau: Option<bool>, pfad: Option<Vec<[f64; 2]>>) {
+pub fn msfs_prop_setzen(id: String, titel: String, lat: f64, lon: f64, kurs: f64, licht: Option<String>, blau: Option<bool>, pfad: Option<Vec<[f64; 2]>>, zeiten: Option<Vec<f64>>, hinaus: Option<bool>) {
     let gas = licht.as_deref() == Some("gas");
-    auftrag(Auftrag::Setzen(Box::new(Prop { id, titel, lat, lon, kurs, gas, blau: blau.unwrap_or(true), pfad: pfad.unwrap_or_default() })));
+    auftrag(Auftrag::Setzen(Box::new(Prop { id, titel, lat, lon, kurs, gas, blau: blau.unwrap_or(true), pfad: pfad.unwrap_or_default(), zeiten: zeiten.unwrap_or_default(), um: Some(Instant::now()), hinaus: hinaus.unwrap_or(false) })));
 }
 
-/// Fahrzeug fährt die Strecke ab und verschwindet am Ende
+/// Fahrzeug fährt die Strecke ab (mit Zeitplan, wenn `zeiten` da ist) und verschwindet am Ende oder hält bei `halt` [Breite, Länge, Kurs]
 #[tauri::command]
-pub fn msfs_prop_fahren(id: String, pfad: Vec<[f64; 2]>, blau: bool) {
-    auftrag(Auftrag::Fahren { id, pfad, blau });
+pub fn msfs_prop_fahren(id: String, pfad: Vec<[f64; 2]>, blau: bool, zeiten: Option<Vec<f64>>, halt: Option<[f64; 3]>) {
+    auftrag(Auftrag::Fahren { id, pfad, zeiten: zeiten.unwrap_or_default(), blau, halt, um: Instant::now() });
+}
+
+/// Blaulicht an oder aus
+#[tauri::command]
+pub fn msfs_prop_licht(id: String, blau: bool) {
+    auftrag(Auftrag::Licht { id, blau });
+}
+
+/// Das Spiel steht oder läuft wieder
+#[tauri::command]
+pub fn msfs_props_pause(an: bool) {
+    auftrag(Auftrag::Pause(an));
 }
 
 #[tauri::command]
@@ -1365,7 +1447,7 @@ mod tests {
                 let tempo = p.iter().rfind(|(_, i)| i.len() == 44 && u32_bei(i, 0) == DEF_PROP_TEMPO).unwrap();
                 assert_eq!(f64_bei(&tempo.1, 28), 0.0);
             }
-            auftrag(Auftrag::Fahren { id: "b".into(), pfad: vec![[ziel.0, ziel.1], [ziel.0 + 40.0 * m_la, ziel.1]], blau: false });
+            auftrag(Auftrag::Fahren { id: "b".into(), pfad: vec![[ziel.0, ziel.1], [ziel.0 + 40.0 * m_la, ziel.1]], zeiten: vec![], blau: false, halt: None, um: Instant::now() });
             m.warte(20, "msfs-prop-fahrt", |w| w["id"] == "b" && w["art"] == "weg");
         });
     }
@@ -1386,7 +1468,7 @@ mod tests {
             // Wegfahren, solange die Anfrage offen ist: gleich als weg gemeldet und später entfernt
             AUFTRAEGE.lock().unwrap().push(Auftrag::Setzen(Box::new(Prop { id: "d".into(), titel: "Spaet NEF".into(), ..Prop::default() })));
             std::thread::sleep(Duration::from_millis(300));
-            auftrag(Auftrag::Fahren { id: "d".into(), pfad: vec![], blau: false });
+            auftrag(Auftrag::Fahren { id: "d".into(), pfad: vec![], zeiten: vec![], blau: false, halt: None, um: Instant::now() });
             m.warte(2, "msfs-prop-fahrt", |w| w["id"] == "d" && w["art"] == "weg");
             std::thread::sleep(Duration::from_millis(1200));
             assert!(weg(3) && !m.hat("msfs-prop", |w| w["id"] == "d"));

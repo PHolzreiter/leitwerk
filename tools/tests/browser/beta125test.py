@@ -63,7 +63,7 @@ LAGE = r"""async (titel) => {
   R.ohnePosition = await takt(u([ein('fz:neu', 'rtw')], { heli: null }));
   t += 60000; L.fertig('fz:n', 'verloren'); R.wiederDa = await takt(u(ohneR));
   t += 400000; R.wiederFrei = await takt(u(ohneR));
-  R.pauseWeg = await takt(u([], { tempo: 0 }));
+  R.pauseWeg = await takt(u([], { tempo: 5 }));
   R.ende = [L.stand.size];
   const H = new E.Lage((a) => auf.push(a), undefined, () => t);
   const heli = { ...__grad(-8, 20), amBoden: true }; await 0;
@@ -74,11 +74,11 @@ LAGE = r"""async (titel) => {
   const mit = async (X, x) => { const alt = L.takt; L.takt = (y) => X.takt(y); const r = await takt(x); L.takt = alt; return r; };
   const nefKommt = ein('fz:n', 'nef', { zustand: 'kommt', rest: 20 });
   const A = neu(); const imWeg = { ...__grad(-130, 20), amBoden: true };
-  R.wegVersperrt = await mit(A, u([nefKommt], { heli: imWeg })); R.wegVersperrtDa = await mit(A, u([ein('fz:n', 'nef')], { heli: imWeg }));
+  R.wegVersperrt = await mit(A, u([nefKommt], { heli: imWeg }));
   const B = neu(); await mit(B, u([nefKommt])); R.landetImWeg = await mit(B, u([nefKommt], { heli: imWeg }));
   const C = neu(); R.brUnbekannt = await mit(C, u([ein('fz:r', 'rtw', { br: true })])); R.brBekannt = await mit(C, u([ein('fz:r', 'rtw', { br: true })], { br: __grad(-60, 400) }));
   const D = neu(); await mit(D, u([nefKommt])); t += 130000; R.haengt = await mit(D, u([nefKommt], { heli: { ...__grad(0, -15000), amBoden: false } }));
-  const F = neu(); await mit(F, u([ein('fz:r', 'rtw')])); R.neueAdresse = await mit(F, u([ein('fz:r', 'rtw')], { bo: __grad(-300, 0), tempo: 0 }));
+  const F = neu(); await mit(F, u([ein('fz:r', 'rtw')])); R.neueAdresse = await mit(F, u([ein('fz:r', 'rtw')], { bo: __grad(-300, 0), tempo: 5 }));
   // ---- Modell gibt es, MSFS lädt nur lange
   const G = neu(), zwei = [ein('fz:r', 'rtw'), ein('fz:s', 'rtw')];
   await mit(G, u(zwei.slice(0, 1))); t += 9000; await mit(G, u(zwei)); G.gescheitert('fz:r'); t += 11000; G.gescheitert('fz:s'); R.eineLadepause = [...G.gesperrt];
@@ -140,8 +140,8 @@ try:
         check(R["ohnePosition"] == [], "Menü oder Laden (keine Position): nichts setzen, nichts entfernen")
         check([(x["id"], x["was"], x["pfad"]) for x in R["wiederDa"]] == [("fz:n", "setzen", 0)], "MSFS hat das NEF selbst entfernt (neuer Flug): steht gleich wieder da")
         check([x["id"] for x in R["wiederFrei"]] == ["pf:p"], "Nach fünf Minuten wird ein gesperrtes Modell wieder versucht")
-        check(R["wegVersperrt"] == [] and [(x["was"], x["pfad"]) for x in R["wegVersperrtDa"]] == [("setzen", 0)], "Hubschrauber steht auf der Zufahrt: NEF fährt nicht hindurch, steht bei der Ankunft da")
-        check([x["was"] for x in R["landetImWeg"]] == ["weg"], "Hubschrauber landet auf der Zufahrt: fahrendes NEF verschwindet")
+        check([x["was"] for x in R["wegVersperrt"]] == ["setzen"] and R["wegVersperrt"][0]["pfad"] > 2, "Hubschrauber steht auf der Zufahrt: NEF fährt trotzdem zu")
+        check(R["landetImWeg"] == [], "Hubschrauber landet auf der Zufahrt: das NEF fährt weiter, durch ihn hindurch")
         check(R["brUnbekannt"] == [], "Wartet abseits, Ort unbekannt: steht nicht beim Patienten")
         check(len(R["brBekannt"]) == 1 and R["brBekannt"][0]["xy"]["y"] > 300, f"Bereitstellungsraum: RTW wartet dort ({R['brBekannt'] and R['brBekannt'][0]['xy']})")
         check([x["was"] for x in R["haengt"]] == ["weg"], "Zufahrt hängt: wird im MSFS auch wirklich entfernt")
@@ -159,7 +159,7 @@ try:
         U = g.evaluate(r"""async () => { const s = window.__lw.sim; await s.call('pilotStatus', window.__heli, 'alarmiert');
           const h = s.state.fahrzeuge[window.__heli], e = s.einsatz(h.einsatzId), nimm = () => { const u = window.__pilot.einsatzort.umfeld(); return { bo: u.bo, br: u.br, trage: u.trage }; };
           const a = { lat: e.adresse.lat, lon: e.adresse.lon }, w = { lat: e.wahr.lat, lon: e.wahr.lon }, R = { a };
-          R.normal = nimm(); e.wahr.lat = a.lat + 0.02; R.falsch = nimm(); e.wahr.lat = a.lat + 0.003; R.hinterhaus = nimm(); R.w2 = e.wahr.lat; e.wahr.lat = w.lat;
+          if (e.meldung) e.meldung.adresseFalsch = false; R.normal = nimm(); e.wahr.lat = a.lat + 0.02; R.falsch = nimm(); e.wahr.lat = a.lat + 0.003; R.hinterhaus = nimm(); R.w2 = e.wahr.lat; e.wahr.lat = w.lat;
           e.br = { lat: a.lat + 0.005, lon: a.lon, label: 'x' }; R.br = nimm().br; e.br = null;
           const x = Object.values(s.state.fahrzeuge).find((f) => f.kategorie === 'RTW' && !f.einsatzId), alt = { phase: x.phase, fahrt: x.fahrt, fahrtZiel: x.fahrtZiel };
           Object.assign(x, { phase: 'routing', fahrt: null, fahrtZiel: { ziel: { lat: 48.9, lon: 15.1 }, phase: 'transport', blau: true } });
