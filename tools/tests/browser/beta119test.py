@@ -61,7 +61,7 @@ try:
         # ---------------- 1) alles da: ruhig, kein Hinweis, Verbindung mit (i) und Umschalter
         A = seite(vor=TAB); hangar(A); t = A.locator(".hg").inner_text(); bild(A, "hangar-bereit")
         check("Alles bereit" in t and "Du kannst losfliegen" in t and A.locator(".hg-alles").count() == 0, "alles da: „Alles bereit“, kein Knopf „Alles einrichten“")
-        check(A.locator(".hg-reihe").count() == 6 and "H160" not in t, f"sechs Zeilen, nur Eingebautes ({A.locator('.hg-was b').all_inner_texts()})")
+        check(A.locator(".hg-reihe").count() == 7 and "H160" not in t, f"sieben Zeilen, nur Eingebautes ({A.locator('.hg-was b').all_inner_texts()})")
         check("noch in Arbeit" in t, "X-Plane: noch in Arbeit")
         check("in keiner Weise verbunden" in t and "kein Geld" in t, "Satz zu den Herstellern steht da")
         v = R(A, "Verbindung zu MSFS"); check("Bereit" in v.inner_text() and "SimConnect.dll" not in t, "Verbindung bereit, auch ohne SimConnect-Datei")

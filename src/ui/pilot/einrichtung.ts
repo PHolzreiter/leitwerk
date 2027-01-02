@@ -422,7 +422,8 @@ export interface Hinweis { id: string; text: string; knopf: string }
 export function einrichtungHinweise(verbindung: boolean): Hinweis[] {
   const out: Hinweis[] = [];
   const merk = neustartListe();
-  const ms = merk.filter((m) => m.sim === "msfs");
+  // neue Fahrzeug-Pakete hat der Spieler selbst eingebaut, das steht im Hangar und im Cockpit-Menü
+  const ms = merk.filter((m) => m.sim === "msfs" && m.id !== "fahrzeuge");
   if (ms.length)
     out.push({ id: "msfs-neustart", knopf: "Ansehen", text: ms.some((m) => m.update) ? "Die H145 wurde aktualisiert. LeitWerk ist wieder eingebaut, starte MSFS einmal neu." : "LeitWerk wurde in MSFS erneuert. Starte MSFS einmal neu, damit es wirkt." });
   // EC135: Hubschrauber neu laden genügt, das steht im Hangar

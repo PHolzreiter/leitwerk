@@ -44,12 +44,12 @@ import { dateiLoeschen } from "../sounds";
 import { ablageZeigen } from "../../net/ablage";
 import { flugEingeschraenkt, flugverbot, lageVon, type WetterLage } from "../../sim/weather";
 import { einrichtungAuto, einrichtungBeobachten, einrichtungHinweise } from "./einrichtung";
-import { hangarSims, hangarStand } from "./hangar";
+import { hangarSims, hangarStand, hangarZeigen } from "./hangar";
 import { efbStarten, handyAktionen, handyBuchung, handyDialog, handyEkg, handyLaeuft, handyStand, handyStandBauen } from "./handy";
 import { carlsStand, hpg, hpgAktualisieren, hpgCarlsTest, hpgEinrichten, hpgMissionFuer, hpgStarten, hpgTestNachricht } from "./hpg";
 import { letzterCarls } from "./eingabe";
 import { carlsAn, carlsUmschalten, communityWaehlen, gtn, gtnAn, gtnBereitlegen, gtnSuchen, gtnUmschalten } from "./flugsim";
-import { msfsExtraTick, msfsLage, msfsProps, msfsZeit, msfsZeitStand, PROP_PAKETE, paketSeite, propsAn, propsSuchen, propsTest, propsUebersicht, propsUmschalten, umfeld, welt, type PropsStand } from "./msfsExtra";
+import { fahrzeugStand, msfsExtraTick, propsOrdner, msfsLage, msfsProps, msfsZeit, msfsZeitStand, NEUSTART_TEXT, PAKET_ANLEITUNG, PROP_PAKETE, paketHinweis, paketHinweisFertig, paketSeite, propsAn, propsSuchen, propsTest, propsUebersicht, propsUmschalten, umfeld, welt, type PropsStand } from "./msfsExtra";
 import { ART_NAME, modellFuer, trageModell } from "./einsatzort/modelle";
 import { Aufsteller } from "./einsatzort/aufstellen";
 import { Lage } from "./einsatzort/lage";
@@ -544,6 +544,7 @@ export function pilotOeffnen(): void {
         flugsimTrennen,
         datenEmpfangen,
         flugsim,
+        msfsProps,
         hpgMissionFuer,
         hpgTestNachricht,
         hpgCarlsTest,
@@ -1178,17 +1179,20 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
     // Fahrzeuge am Einsatzort (Paul 18.11.2026, neu 01.01.2027): am Straßenrand, mit Zufahren und Wegfahren
     const an = propsAn();
     const ue = propsUebersicht();
-    const keine = !ue.modelle.length;
+    const fst = fahrzeugStand();
+    const fOffen = fst.stand === "fehlt" || fst.stand === "teil";
     const dort = [ue.stehen && `${ue.stehen} ${ue.stehen === 1 ? "steht" : "stehen"}`, ue.fahren && `${ue.fahren} ${ue.fahren === 1 ? "fährt" : "fahren"}`].filter(Boolean).join(", ");
     out.push({
       k: "msfsprops",
       t: "Einsatzfahrzeuge im MSFS",
-      z: !an ? "aus" : keine ? "Modelle fehlen" : dort || "bereit",
-      f: !an ? PUNKT.aus : keine ? PUNKT.warn : PUNKT.ok,
+      z: !an ? "aus" : dort || (fst.stand === "ok" ? "bereit" : fst.stand === "pruefe" ? "prüfe …" : fst.wort),
+      f: !an ? PUNKT.aus : fOffen || fst.stand === "neustart" ? PUNKT.warn : PUNKT.ok,
       d: [
-        keine
-          ? "Es sind noch keine Fahrzeug-Modelle installiert. So geht es: unten ein kostenloses Paket laden, in den Community-Ordner entpacken, MSFS neu starten, dann „Modelle suchen“."
-          : `Modelle: ${ue.modelle.map((x) => `${x.art} „${x.titel}“`).join(", ")}.${ue.fehlt.length ? ` Kein Modell für: ${ue.fehlt.join(", ")}.` : ""} Alles, was im Umkreis von 5 km unterwegs ist, fährt sichtbar auf der Straße, auch zu anderen Einsätzen. Im Zeitraffer stehen die Fahrzeuge gleich am Einsatzort.`,
+        fOffen && `${fst.stand === "teil" || ue.modelle.length ? `Noch kein Modell für: ${ue.fehlt.join(", ")}.` : "Noch keine Fahrzeuge da."} Du brauchst ein kostenloses Zusatzpaket. ${PAKET_ANLEITUNG}`,
+        fst.stand === "neustart" && NEUSTART_TEXT,
+        ue.modelle.length > 0 &&
+          `Modelle: ${ue.modelle.map((x) => `${x.art} „${x.titel}“`).join(", ")}.${!fOffen && ue.fehlt.length ? ` Kein Modell für: ${ue.fehlt.join(", ")}.` : ""} Alles, was im Umkreis von 5 km unterwegs ist, fährt sichtbar auf der Straße, auch zu anderen Einsätzen. Im Zeitraffer stehen die Fahrzeuge gleich am Einsatzort.`,
+        ue.abgelehnt.length > 0 && fst.stand !== "neustart" && `MSFS hat gerade nicht gezeigt: ${ue.abgelehnt.join(", ")}. LeitWerk versucht es in ein paar Minuten wieder. Ist das Paket neu, starte MSFS einmal neu.`,
         msfsProps.quelleText,
         msfsProps.meldung,
       ]
@@ -1197,12 +1201,12 @@ function cockpitDaten(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
       sch: { an, t: "Einsatzfahrzeuge zeigen", klick: () => propsUmschalten(!an) },
       hinw: "An deinem Einsatzort stehen sie, sobald du näher als 12 km bist. Stören dich die normalen Autos, stell im MSFS bei den Verkehrseinstellungen die Straßenfahrzeuge („Road Vehicles“) niedriger. Im MSFS kann die Straße ein paar Meter neben unserer Karte liegen.",
       knoepfe: [
-        { t: "Modelle suchen", klick: () => void propsSuchen(vorgabe().community) },
+        { t: "Neu prüfen", klick: () => void propsSuchen() },
         { t: "Test: Fahrzeug fährt vor", klick: () => {
           const d = flugsim.daten;
           fenster?.k.toast(propsTest(d && datenFrisch() ? { lat: d.lat, lon: d.lon, kurs: d.kurs } : null));
         } },
-        ...PROP_PAKETE.map((p) => ({ t: `${p.t} ↗`, klick: () => paketSeite(p.url) })),
+        ...PROP_PAKETE.map((p) => ({ t: `${p.name} (${p.rang}) ↗`, klick: () => paketSeite(p.url) })),
       ],
     });
   }
@@ -1283,7 +1287,7 @@ function cockpitRest(fz: SimFahrzeug | undefined): Record<string, unknown>[] {
             z: "nicht installiert",
             f: PUNKT.aus,
             d: `PMS50 GTN750 nicht gefunden${gtn.community ? "" : " (Community-Ordner unbekannt)"}.`,
-            knoepfe: [{ t: "Community-Ordner wählen …", klick: () => void communityWaehlen() }],
+            knoepfe: [{ t: "Community-Ordner wählen …", klick: () => void communityWaehlen().then(propsOrdner) }],
           },
     );
   }
@@ -1955,7 +1959,22 @@ function ansichtDaten(): Record<string, unknown> {
       { ic: IC.tuer, t: "Zum Hauptmenü", i: fz ? `${fz.kurzname || fz.funkrufname} geht zurück an die Leitstelle` : "Spiel verlassen", gefahr: true, klick: () => void pilotVerlassen() },
     ],
     warte: warteText(fz),
-    hinweise: einrichtungHinweise(true).map((h) => ({ t: h.text, k: h.knopf, klick: () => einstellungenSeite("hangar") })),
+    hinweise: [
+      ...einrichtungHinweise(true).map((h) => ({ t: h.text, k: h.knopf, klick: () => einstellungenSeite("hangar") })),
+      ...[paketHinweis()].filter(Boolean).map((t) => ({
+        t,
+        k: "So geht’s",
+        klick: () => {
+          paketHinweisFertig();
+          hangarZeigen("msfs:fahrzeuge");
+          einstellungenSeite("hangar");
+        },
+        zu: () => {
+          paketHinweisFertig();
+          fenster?.zeichnen();
+        },
+      })),
+    ],
     alarm,
     gs: G ? gsD : null,
     phasen,

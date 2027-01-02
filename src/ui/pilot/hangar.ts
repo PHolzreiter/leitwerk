@@ -10,7 +10,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../../platform";
 import { einrichtungGruppen, einrichtungPruefen, einrichtungStand, gescheitertSetzen, melden, OFFEN, verbindungKaputt, type Aktion, type Eintrag, type Gruppe, type Zustand } from "./einrichtung";
 import { autoVerbinden, carlsAn, carlsUmschalten, ec135, flugsim, flugsimVerbinden, gtn, gtnAn, gtnUmschalten, msfsWegSetzen, vorgabe, wiederVerbinden, type MsfsWeg } from "./flugsim";
-import { paketSeite } from "./msfsExtra";
+import { fahrzeugStand, msfsProps, NEUSTART_TEXT, PAKET_ANLEITUNG, paketDa, paketSeite, PROP_PAKETE, propsAn, propsOrdner, propsUmschalten } from "./msfsExtra";
 
 type SimId = "msfs" | "xplane";
 export interface HangarHeli { sim: SimId; ordner: string; paket: string; name: string; hersteller: string; version: string }
@@ -96,7 +96,7 @@ export async function hangarPruefen(): Promise<void> {
   st.fehler = "";
   melden();
   try {
-    const [l] = await Promise.all([invoke<HangarHeli[]>("hangar_suchen", { community: vorgabe().community ?? null }), einrichtungPruefen()]);
+    const [l] = await Promise.all([invoke<HangarHeli[]>("hangar_suchen", { community: vorgabe().community ?? null }), einrichtungPruefen(), propsOrdner()]);
     st.helis = l;
   } catch (e) {
     st.fehler = String((e as Error)?.message ?? e);
@@ -125,7 +125,7 @@ function wort(z: Zustand, sim: SimId, id = ""): string {
   }[z];
 }
 
-export interface HangarReihe { id: string; titel: string; was: string; zustand: Zustand; wort: string; teile: Eintrag[]; seite?: string }
+export interface HangarReihe { id: string; titel: string; was: string; zustand: Zustand; wort: string; teile: Eintrag[]; seite?: string; hilfe?: string }
 export interface HangarSim { id: SimId; titel: string; da: boolean; reihen: HangarReihe[]; andere: string[] }
 
 /** Eintrag für den Hangar: eigene Titel, und die Tablet-App der H145 gehört dazu, solange man sie nicht abgewählt hat */
@@ -178,6 +178,46 @@ function verbindungReihe(alle: Map<string, Eintrag>, simDa: boolean): HangarReih
   return { id: "verbindung", titel: "Verbindung zu MSFS", was, zustand, wort: w, teile: [alle.get("community"), datei].filter((e): e is Eintrag => !!e && (e.id === "community" || windows())) };
 }
 
+/** Einsatzfahrzeuge: Die Modelle kommen aus Paketen, die man selbst installiert. LeitWerk kann sie nicht einbauen, deshalb zählen sie nie als „fehlt“. */
+function fahrzeugReihe(): HangarReihe {
+  const f = fahrzeugStand();
+  const offen = f.stand === "fehlt" || f.stand === "teil";
+  const ordner = gtn.community;
+  const zustand: Zustand = f.stand === "ok" || f.stand === "pruefe" || f.stand === "neustart" ? f.stand : "optional";
+  return {
+    id: "fahrzeuge",
+    titel: "Einsatzfahrzeuge",
+    was: offen ? `Du brauchst ein kostenloses Zusatzpaket, damit du sie im MSFS siehst. Noch ohne Modell: ${f.ohne.join(", ")}.` : f.stand === "neustart" ? NEUSTART_TEXT : "RTW, NEF, Polizei und Feuerwehr fahren im MSFS mit",
+    zustand,
+    wort: f.wort,
+    hilfe: offen ? "So geht’s" : undefined,
+    teile: [
+      {
+        id: "fahrzeuge",
+        titel: "Im MSFS zeigen",
+        zustand: f.stand === "neustart" ? "neustart" : propsAn() ? "ok" : "optional",
+        wort: propsAn() ? "Eingeschaltet" : "Ausgeschaltet",
+        text: `LeitWerk liefert keine Modelle mit, du holst sie dir selbst. ${PAKET_ANLEITUNG}`,
+        hinw: ordner
+          ? `Gefundener Community-Ordner: ${ordner}. Hast du MSFS 2020 und 2024, nimm den Ordner der Version, mit der du fliegst.`
+          : "LeitWerk hat deinen Community-Ordner nicht gefunden. Wähle ihn aus, dann siehst du hier, ob ein Paket da ist.",
+        aktionen: [...(ordner ? [] : [{ t: "Community-Ordner wählen …", klick: () => einrichtungGruppen()[0].eintraege[0].aktionen[0]?.klick() }]), { t: propsAn() ? "Ausschalten" : "Einschalten", klick: () => propsUmschalten(!propsAn()) }],
+      },
+      ...PROP_PAKETE.map((p): Eintrag => {
+        const da = paketDa(p);
+        return {
+          id: `paket:${p.id}`,
+          titel: `${p.name} (${p.rang})`,
+          zustand: da ? "ok" : "optional",
+          wort: da ? "Gefunden" : "Nicht gefunden",
+          text: p.was,
+          aktionen: [{ t: da ? "Seite öffnen" : "Herunterladen", klick: () => paketSeite(p.url) }],
+        };
+      }),
+    ],
+  };
+}
+
 function simBauen(g: Gruppe): HangarSim {
   const alle = new Map(g.eintraege.map((e) => [e.id, e]));
   const hole = (x: string | Eintrag) => (typeof x === "string" ? (alle.get(x) ? [anpassen(alle.get(x)!)] : []) : [x]);
@@ -190,9 +230,12 @@ function simBauen(g: Gruppe): HangarSim {
   if (g.da) {
     const a = FUER_ALLE[g.id];
     reihen.push(reihe(a.teil, a.titel, a.was, hole(a.teil)));
+    if (g.id === "msfs") reihen.push(fahrzeugReihe());
     for (const m of MODELLE.filter((x) => x.sim === g.id))
       reihen.push(m.da() ? reihe(m.id, m.titel, m.was, m.teile().flatMap(hole)) : { id: m.id, titel: m.titel, was: m.was, teile: [], ...(st.helis ? { zustand: "unnoetig", wort: wort("unnoetig", g.id), seite: m.seite } : { zustand: "pruefe", wort: wort("pruefe", g.id) }) });
   }
+  // verbunden, aber der Community-Ordner ist unbekannt: Die Anleitung braucht man trotzdem
+  if (g.id === "msfs" && !g.da && flugsim.ms.weg) reihen.push(fahrzeugReihe());
   const andere = (st.helis ?? []).filter((h) => h.sim === g.id && !MODELLE.some((m) => m.sim === g.id && m.passt(h))).map((h) => h.name);
   return { id: g.id, titel: g.titel, da: g.da, reihen, andere: [...new Set(andere)] };
 }
@@ -261,10 +304,35 @@ const klappen = (id: string) => () => {
   melden();
 };
 
+/** Gleich nach dem Öffnen des Hangars diese Zeile („msfs:fahrzeuge“) aufgeklappt ins Bild holen */
+export function hangarZeigen(id: string): void {
+  auf.add(id);
+  let n = 0;
+  const halt = () => {
+    window.clearInterval(t);
+    for (const e of ["wheel", "pointerdown", "keydown"]) window.removeEventListener(e, halt, true);
+  };
+  // ab dem ersten eigenen Scrollen oder Klicken gehört die Seite dem Spieler
+  for (const e of ["wheel", "pointerdown", "keydown"]) window.addEventListener(e, halt, true);
+  const t = window.setInterval(() => {
+    const z = document.querySelector(`.hg-reihe[data-zeile="${id}"]`);
+    if (z) z.scrollIntoView({ block: "start" });
+    // der Stand kommt erst nach dem Prüfen, dann verschiebt sich die Liste noch einmal
+    if (++n > 20 || (z && !st.sucht && st.helis)) halt();
+  }, 200);
+}
+
 /** Werte für die Zeilenart „hangar“ (einstellungen/zusatz.html) */
 export function hangarZeile(melde: (f: () => unknown) => void): Record<string, unknown> {
   const s = hangarStand();
-  const nach = (f: () => unknown) => () => melde(async () => { await f(); await einrichtungPruefen(); });
+  // Paket inzwischen entpackt? Beim Ansehen selbst nachsehen, nicht öfter als alle 10 s
+  if (s.bereit && ["fehlt", "teil"].includes(fahrzeugStand().stand) && Date.now() - msfsProps.ordnerUm > 10_000) void propsOrdner().then(melden);
+  const nach = (f: () => unknown) => () => melde(async () => {
+    const vorher = vorgabe().community;
+    await f();
+    await Promise.all([einrichtungPruefen(), vorgabe().community !== vorher ? propsOrdner() : null]);
+    melden();
+  });
   const fertig = s.bereit && s.simDa && !s.offen && !s.laeuft && !s.verbindung;
   const nurEc135 = s.neustart > 0 && hangarSims().every((x) => x.reihen.every((r) => r.id === "ec135" || r.teile.every((t) => t.zustand !== "neustart")));
   const [summe, text] = s.fehler
@@ -308,6 +376,7 @@ export function hangarZeile(melde: (f: () => unknown) => void): Record<string, u
         const offen = OFFEN.includes(r.zustand) && !s.laeuft;
         const verb = r.id === "verbindung";
         return {
+          zeile: id,
           titel: r.titel,
           was: r.was,
           zeichen: ZEICHEN[r.zustand],
@@ -318,8 +387,8 @@ export function hangarZeile(melde: (f: () => unknown) => void): Record<string, u
           infoKlick: klappen("weg"),
           infoText: verb && auf.has("weg") ? WEG_INFO.map((t) => ({ t })) : [],
           infoDa: verb && auf.has("weg"),
-          knopf: verb && r.wort === GETRENNT ? "Verbinden" : offen && (verb || r.teile.some((t) => OFFEN.includes(t.zustand) && tun(t))) ? (verb ? (r.zustand === "fehlt" ? "Automatisch verbinden" : "Neu verbinden") : r.zustand === "fehlt" ? "Einbauen" : r.zustand === "update" ? "Erneuern" : "Nochmal versuchen") : "",
-          knopfKlick: verb ? nach(() => (r.wort === GETRENNT ? wiederVerbinden() : r.zustand === "fehlt" ? msfsWegSetzen("auto") : flugsimVerbinden())) : () => melde(() => einbauen(r.teile)),
+          knopf: r.hilfe && !auf.has(id) ? r.hilfe : verb && r.wort === GETRENNT ? "Verbinden" : offen && (verb || r.teile.some((t) => OFFEN.includes(t.zustand) && tun(t))) ? (verb ? (r.zustand === "fehlt" ? "Automatisch verbinden" : "Neu verbinden") : r.zustand === "fehlt" ? "Einbauen" : r.zustand === "update" ? "Erneuern" : "Nochmal versuchen") : "",
+          knopfKlick: r.hilfe ? klappen(id) : verb ? nach(() => (r.wort === GETRENNT ? wiederVerbinden() : r.zustand === "fehlt" ? msfsWegSetzen("auto") : flugsimVerbinden())) : () => melde(() => einbauen(r.teile)),
           seite: r.seite ? "Seite des Herstellers" : "",
           seiteKlick: () => paketSeite(r.seite!),
           details: r.teile.length > 0,

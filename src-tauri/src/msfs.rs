@@ -1038,8 +1038,8 @@ pub fn msfs_props_suchen() {
     auftrag(Auftrag::Suchen);
 }
 
-/// Titel aus dem Community-Ordner (SimObjects/*/*/aircraft.cfg bzw. sim.cfg) – auch ohne laufenden Simulator
-#[tauri::command]
+/// Titel aus dem Community-Ordner (SimObjects/*/*/aircraft.cfg bzw. sim.cfg) – auch ohne laufenden Simulator. Viele Pakete brauchen einen Moment, deshalb nicht im Hauptfaden.
+#[tauri::command(async)]
 pub fn msfs_props_ordner(community: Option<String>) -> Vec<String> {
     let ordner: Vec<PathBuf> = match community.filter(|c| !c.trim().is_empty()) {
         Some(c) => vec![PathBuf::from(c)],

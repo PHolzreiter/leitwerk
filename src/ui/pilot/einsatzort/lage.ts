@@ -531,7 +531,7 @@ export class Lage {
     this.gesperrt.delete(titel);
     this.versuche.delete(titel);
   }
-  /** „Modelle suchen“: alles noch einmal versuchen */
+  /** „Neu prüfen“: alles noch einmal versuchen */
   neuVersuchen(): void {
     this.gesperrt.clear();
     this.versuche.clear();

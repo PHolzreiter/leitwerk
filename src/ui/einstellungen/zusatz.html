@@ -126,7 +126,7 @@
                             <div class="hg-simk"><b>{{s.titel}}</b><sc-if value="{{s.arbeit}}"><span>{{s.arbeit}}</span></sc-if><sc-if value="{{s.weg}}"><span>nicht gefunden</span></sc-if><sc-if value="{{s.ordnerDa}}"><button class="l-ghost sm" onClick="{{s.ordner}}">Community-Ordner wählen …</button></sc-if></div>
                             <sc-if value="{{s.hatReihen}}"><div class="hg-liste">
                               <sc-for list="{{s.reihen}}" as="k">
-                                <div class="{{k.cls}}">
+                                <div data-zeile="{{k.zeile}}" class="{{k.cls}}">
                                   <i aria-hidden="true">{{k.zeichen}}</i>
                                   <div class="hg-was"><b>{{k.titel}}</b><sc-if value="{{k.info}}"><button class="hg-i" aria-label="Wofür ist das?" title="Wofür ist das?" aria-expanded="{{k.infoAuf}}" onClick="{{k.infoKlick}}">i</button></sc-if><p>{{k.was}}</p></div>
                                   <em>{{k.wort}}</em>

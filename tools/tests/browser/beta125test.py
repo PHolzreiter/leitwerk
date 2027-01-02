@@ -173,9 +173,9 @@ try:
         # ---- Cockpit-Menü
         ck = lambda: g.evaluate("() => { window.__pilot.flugsim.ms.zustand = 'verbunden'; const x = (window.__pilot.daten().cockpit || []).find((c) => c.k === 'msfsprops'); return x && { z: x.z, d: x.d, kn: x.knoepfe.map((k) => k.t) }; }")
         c = ck() or {}
-        check(c.get("z") == "Modelle fehlen" and "Community-Ordner" in c["d"] and "Test: Fahrzeug fährt vor" in c["kn"], f"Cockpit-Menü ohne Modelle: sagt, was zu tun ist ({c})")
+        check(c.get("z") == "Paket fehlt" and "Community-Ordner" in c["d"] and "Test: Fahrzeug fährt vor" in c["kn"], f"Cockpit-Menü ohne Modelle: sagt, was zu tun ist ({c})")
         g.evaluate("(t) => window.__pilot.propsSoll(t)", TITEL[:3]); c = ck() or {}
-        check("NEF „DE Emergency Doctor 1“" in c.get("d", "") and "Kein Modell für: Feuerwehr" in c["d"], f"Cockpit-Menü mit Modellen: zeigt sie und was fehlt ({c.get('d', '')[:160]})")
+        check("NEF „DE Emergency Doctor 1“" in c.get("d", "") and "kein Modell für: Feuerwehr" in c["d"], f"Cockpit-Menü mit Modellen: zeigt sie und was fehlt ({c.get('d', '')[:160]})")
         check(not logs, f"Keine Fehler auf der Seite ({logs[:2]})")
         b.close()
 finally:
